@@ -9,11 +9,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
@@ -32,7 +34,9 @@ import org.junit.Test
 
 /** Outgoing Library content stays drawn while its exit runs; frames are sampled on the paused test clock. */
 class LibraryTransitionTest {
-    @get:Rule val composeRule = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val composeRule = createAndroidComposeRule<ComponentActivity>(
+        ComposeUiTestConfig(effectContext = object : MotionDurationScale { override val scaleFactor = 1f })
+    )
     private val context get() = composeRule.activity
 
     @Test fun outgoingFeedAndDomainKeepTheirBookmarksUntilExitCompletes(): Unit = runBlocking {

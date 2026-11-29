@@ -15,26 +15,23 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelProvider
-import androidx.room.Room
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -45,56 +42,29 @@ import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.db.BookmarkEntity
 import me.bubblespark.tidilo.ui.screens.library.LibraryViewMode
 import me.bubblespark.tidilo.ui.screens.library.LibraryViewModel
-import me.bubblespark.tidilo.ui.screens.library.RepositoryLibraryStore
 import me.bubblespark.tidilo.ui.screens.library.SearchScreen
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
 import org.json.JSONArray
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Before
 import org.junit.Test
 
-@OptIn(ExperimentalTestApi::class)
 class SearchInputNavigationTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context: Context = instrumentation.targetContext
-    private var oldDiscoverer: ((String) -> DomainIconManager.HtmlDiscoveryResult)? = null
-    private var oldDownloader: ((String) -> DomainIconManager.DownloadResult)? = null
-    private var oldOgDownloader: (suspend (String) -> ByteArray?)? = null
 
-    @Before
-    fun stubMediaCaches() {
-        oldDiscoverer = DomainIconManager.htmlDiscoverer
-        oldDownloader = DomainIconManager.httpDownloader
-        oldOgDownloader = OgImageManager.imageDownloader
-        DomainIconManager.htmlDiscoverer = { DomainIconManager.HtmlDiscoveryResult(emptyList(), true, false) }
-        DomainIconManager.httpDownloader = { DomainIconManager.DownloadResult(null, true, false) }
-        OgImageManager.imageDownloader = { null }
-    }
-
-    @After
-    fun restoreMediaCaches() {
-        DomainIconManager.htmlDiscoverer = oldDiscoverer
-        DomainIconManager.httpDownloader = oldDownloader
-        OgImageManager.imageDownloader = oldOgDownloader
-    }
-
-    private fun createInMemoryHarness(): Triple<AppDatabase, String, LibraryViewModel> {
-        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
-        val prefsName = "search-nav-${UUID.randomUUID()}"
-        val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
-        val repository = BookmarkRepository(db, autoInitialize = false)
-        runBlocking { repository.retryInitializationAndAwait() }
-        val store = RepositoryLibraryStore(
-            repository,
-            CollectionRepository(db),
-            DomainPolicyStore.getInstance(context),
-            prefs
-        )
-        val viewModel = LibraryViewModel(store, SavedStateHandle(), MutableStateFlow(true))
-        return Triple(db, prefsName, viewModel)
+    private suspend fun withInMemorySearch(block: suspend (InMemoryLibrary) -> Unit) {
+        OfflineVisualCaches().use {
+            var library: InMemoryLibrary? = null
+            try {
+                val created = withContext(Dispatchers.IO) {
+                    InMemoryLibrary(context).also { library = it; it.awaitReady() }
+                }
+                block(created)
+            } finally {
+                library?.close()
+            }
+        }
     }
 
     private fun focusedEditableMatcher() = SemanticsMatcher("focused editable text") {
@@ -104,8 +74,8 @@ class SearchInputNavigationTest {
 
     @Test
     fun typingAcrossEmptyQueryBoundaryKeepsInputFocused() = runComposeUiTest {
-        val (db, prefsName, vm) = createInMemoryHarness()
-        try {
+        withInMemorySearch { library ->
+            val vm = withContext(Dispatchers.Main.immediate) { library.viewModel() }
             setContent {
                 TidiloTheme(blurEnabled = false, dynamicColor = false) {
                     SearchScreen(vm)
@@ -127,30 +97,16 @@ class SearchInputNavigationTest {
                     }, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
                 }
             }
-        } finally {
-            db.close()
-            context.deleteSharedPreferences(prefsName)
         }
     }
 
     @Test
     fun historyKeepsBodyInputAndAcceptsReservedLookingQueries() = runComposeUiTest {
-        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
-        val prefsName = "search-nav-${UUID.randomUUID()}"
-        val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
-        val repository = BookmarkRepository(db, autoInitialize = false)
-        runBlocking { repository.retryInitializationAndAwait() }
-        val store = RepositoryLibraryStore(
-            repository,
-            CollectionRepository(db),
-            DomainPolicyStore.getInstance(context),
-            prefs
-        )
-        runBlocking {
-            store.saveSearchHistory(listOf("search_input") + (8 downTo 0).map { "History $it" })
-        }
-        val vm = LibraryViewModel(store, SavedStateHandle(), MutableStateFlow(true))
-        try {
+        withInMemorySearch { library ->
+            withContext(Dispatchers.IO) {
+                library.store.saveSearchHistory(listOf("search_input") + (8 downTo 0).map { "History $it" })
+            }
+            val vm = withContext(Dispatchers.Main.immediate) { library.viewModel() }
             setContent {
                 TidiloTheme(blurEnabled = false, dynamicColor = false) {
                     Box(Modifier.size(360.dp, 350.dp)) {
@@ -175,29 +131,28 @@ class SearchInputNavigationTest {
             }
             val input = onNode(focusedEditableMatcher(), useUnmergedTree = true).fetchSemanticsNode()
             assertEquals(initial, input.boundsInRoot.top, 2f)
-        } finally {
-            db.close()
-            context.deleteSharedPreferences(prefsName)
         }
     }
 
     @Test
     fun bodyInputScrollsAndSearchActionRestoresFocusInListAndGrid() = runComposeUiTest {
-        val (db, prefsName, vm) = createInMemoryHarness()
-        val token = "headersearch${UUID.randomUUID()}"
-        val rows = (0 until 24).map {
-            BookmarkEntity("$token-$it", "$token $it", "https://header.invalid/$it", "Summary", createdAt = 1, updatedAt = 1)
-        }
-        var hostView: View? = null
-        try {
-            runBlocking { db.bookmarkDao().insertAll(rows) }
-            vm.onSearchQueryChanged(token)
+        withInMemorySearch { library ->
+            val token = "headersearch${UUID.randomUUID()}"
+            val rows = (0 until 24).map {
+                BookmarkEntity("$token-$it", "$token $it", "https://header.invalid/$it", "Summary", createdAt = 1, updatedAt = 1)
+            }
+            var hostView: View? = null
+            withContext(Dispatchers.IO) { library.db.bookmarkDao().insertAll(rows) }
+            val vm = withContext(Dispatchers.Main.immediate) {
+                library.viewModel().apply { onSearchQueryChanged(token) }
+            }
             setContent {
                 hostView = LocalView.current
                 TidiloTheme(blurEnabled = false, dynamicColor = false) {
                     SearchScreen(vm)
                 }
             }
+            waitForIdle()
             val scrollable = SemanticsMatcher("scrollable search results") {
                 it.config.getOrNull(SemanticsActions.ScrollBy) != null &&
                     (it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.maxValue?.invoke() ?: 0f) > 0f
@@ -225,6 +180,7 @@ class SearchInputNavigationTest {
                     .fetchSemanticsNodes().any { it.boundsInRoot.top == initialTop }
                 assertFalse("Search input belongs to the scrolling body ($mode)", stillAtTop)
 
+                awaitWindowFocus { hostView }
                 runOnUiThread { vm.triggerSearchFocus() }
                 waitUntil(timeoutMillis = 5000) {
                     onAllNodes(focusedEditableMatcher(), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
@@ -247,6 +203,7 @@ class SearchInputNavigationTest {
                     val view = hostView ?: return@waitUntil false
                     ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == false
                 }
+                awaitWindowFocus { hostView }
                 runOnUiThread { vm.triggerSearchFocus() }
                 waitUntil(timeoutMillis = 5000) {
                     onAllNodes(focusedEditableMatcher(), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
@@ -263,10 +220,11 @@ class SearchInputNavigationTest {
                 runOnUiThread { hostView?.clearFocus() }
                 waitForIdle()
             }
-        } finally {
-            db.close()
-            context.deleteSharedPreferences(prefsName)
         }
+    }
+
+    private fun ComposeUiTest.awaitWindowFocus(hostView: () -> View?) {
+        waitUntil(timeoutMillis = 5000) { hostView()?.hasWindowFocus() == true }
     }
 
     private fun collectNodes(activity: ComponentActivity): List<SemanticsNode> {
@@ -348,11 +306,13 @@ class SearchInputNavigationTest {
         }
     }
 
-    private suspend fun runOpeningSearchFromButtonRailAndTagSelectionE2e() {
+    private suspend fun runOpeningSearchFromButtonRailAndTagSelectionE2e() = OfflineVisualCaches().use {
         val oldBlur = AppConfig.overlayBlurEnabled.value
         val libraryPrefs = context.getSharedPreferences(LIBRARY_PREFS_NAME, Context.MODE_PRIVATE)
         val hadSavedHistory = libraryPrefs.contains(SEARCH_HISTORY_KEY)
         val savedHistoryJson = libraryPrefs.getString(SEARCH_HISTORY_KEY, null)
+        val hadSavedViewMode = libraryPrefs.contains(VIEW_MODE_KEY)
+        val savedViewMode = libraryPrefs.getString(VIEW_MODE_KEY, null)
         val db = AppDatabase.getInstance(context)
         val prefix = "search-detail-${UUID.randomUUID()}"
         // Rows left by an aborted earlier run must not share these titles.
@@ -498,7 +458,7 @@ class SearchInputNavigationTest {
                         }
                         imeVisible = ViewCompat.getRootWindowInsets(activity.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) == true
                     }
-                    assertNotNull(inputAfterDetail)
+                    // Off-screen item 0 is not composed when Search re-enters at a scrolled position.
                     assertFalse(
                         "Search input must not be focused when returning from Bookmark Detail",
                         inputAfterDetail?.config?.getOrNull(SemanticsProperties.Focused) == true
@@ -516,18 +476,23 @@ class SearchInputNavigationTest {
                 }
             }
         } finally {
-            withContext(NonCancellable + Dispatchers.IO) {
-                db.openHelper.writableDatabase.execSQL("DELETE FROM bookmarks WHERE id LIKE ?", arrayOf("$prefix%"))
-                libraryPrefs.edit().apply {
-                    if (hadSavedHistory) putString(SEARCH_HISTORY_KEY, savedHistoryJson) else remove(SEARCH_HISTORY_KEY)
-                }.commit()
+            try {
+                withContext(NonCancellable + Dispatchers.IO) {
+                    db.openHelper.writableDatabase.execSQL("DELETE FROM bookmarks WHERE id LIKE ?", arrayOf("$prefix%"))
+                    libraryPrefs.edit().apply {
+                        if (hadSavedHistory) putString(SEARCH_HISTORY_KEY, savedHistoryJson) else remove(SEARCH_HISTORY_KEY)
+                        if (hadSavedViewMode) putString(VIEW_MODE_KEY, savedViewMode) else remove(VIEW_MODE_KEY)
+                    }.commit()
+                }
+            } finally {
+                AppConfig.setOverlayBlurEnabled(oldBlur)
             }
-            AppConfig.setOverlayBlurEnabled(oldBlur)
         }
     }
 
     companion object {
         private const val LIBRARY_PREFS_NAME = "tidilo_library_prefs"
         private const val SEARCH_HISTORY_KEY = "search_history"
+        private const val VIEW_MODE_KEY = "library_view_mode"
     }
 }

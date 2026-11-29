@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
@@ -76,7 +77,7 @@ import org.junit.Test
 class PlateTransitionTest {
     @get:Rule val composeRule = createAndroidComposeRule<ComponentActivity>(
         // Device animation scale must not decide the outcome; the test steps time itself.
-        effectContext = object : MotionDurationScale { override val scaleFactor = 1f }
+        config = ComposeUiTestConfig(effectContext = object : MotionDurationScale { override val scaleFactor = 1f })
     )
     private val domain = "${UUID.randomUUID().toString().take(8)}.example"
     private val modelScope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())

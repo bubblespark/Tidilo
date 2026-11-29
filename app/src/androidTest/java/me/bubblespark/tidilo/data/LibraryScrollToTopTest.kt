@@ -12,6 +12,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
+import androidx.room.withTransaction
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
@@ -71,8 +72,10 @@ class LibraryScrollToTopTest {
         InMemoryLibrary(context).use { library ->
             runBlocking {
                 library.awaitReady()
-                feeds.forEach { library.db.rssDao().putFeed(it) }
-                library.db.bookmarkDao().insertAll(rssBookmarks + manualBookmarks)
+                library.db.withTransaction {
+                    feeds.forEach { library.db.rssDao().putFeed(it) }
+                    library.db.bookmarkDao().insertAll(rssBookmarks + manualBookmarks)
+                }
             }
             val vm = library.viewModel()
 

@@ -98,7 +98,10 @@ class OgImageCardTest {
                 context, "https://other.example/a", "other.example", a.ogImageUrl
             ))
             composeRule.waitForIdle()
-            assertEquals("A missing domain cache entry must not erase the rendered image", displayedColor, screenPixel())
+            val artworkPresent = composeRule.onAllNodes(hasContentDescription(a.title), useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+            assertEquals("A missing domain cache entry must not erase the rendered image (artwork node present=$artworkPresent)",
+                displayedColor, screenPixel())
             assertEquals(generation, OgImageManager.getCurrentGeneration())
             composeRule.runOnUiThread { fallback.value = true }
             composeRule.waitForIdle()

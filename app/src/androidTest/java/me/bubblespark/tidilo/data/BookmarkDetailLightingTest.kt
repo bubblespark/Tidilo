@@ -150,11 +150,13 @@ class BookmarkDetailLightingTest {
         }
     }
 
-    /** Samples at most 10 screenshots 100ms apart and returns the first accepted (or last) reading. */
+    /** Samples at most 10 screenshots 100ms apart, each after idle, and returns the first accepted (or last) reading. */
     private suspend fun <T> sampleScreen(read: (Bitmap) -> T, accept: (T) -> Boolean): T {
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
         var attempt = 0
         while (true) {
+            // Lets queued effects (the async OG palette) apply before each capture.
+            composeRule.waitForIdle()
             val screenshot = automation.takeScreenshot()
             val value = try { read(screenshot) } finally { screenshot.recycle() }
             if (accept(value) || ++attempt == 10) return value

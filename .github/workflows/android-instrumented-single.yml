@@ -1,0 +1,321 @@
+name: Single Android Instrumented Tests
+
+# Runs selected instrumentation tests on one emulator for a pull request and replies with the results.
+#
+# PR comment (owner only; the first line must start with the command):
+#   /androidtest [api=34|35|36|37.1] [repeat=1..5] [anim=off|on] <Test> [<Test> ...]
+# <Test> is a class or Class#method. A name without a package gets me.bubblespark.tidilo.data.
+# Example:
+#   /androidtest api=36 repeat=3 OgImageCardTest BookmarkDetailLightingTest#detailGlowTracksTheCurrentOgPaletteAndScrolls
+#
+# issue_comment workflows run from the default branch; workflow_dispatch also works from any branch.
+
+on:
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: 'Pull request number'
+        required: true
+      tests:
+        description: 'Space-separated tests (Class or Class#method)'
+        required: true
+      api:
+        description: 'Emulator API level'
+        type: choice
+        options: ['34', '35', '36', '37.1']
+        default: '34'
+      repeat:
+        description: 'Runs of the same selection (1-5)'
+        default: '1'
+      anim:
+        description: 'System animations'
+        type: choice
+        options: ['off', 'on']
+        default: 'off'
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  actions: read
+
+# Only accepted requests share a PR group, so ordinary comments never cancel a running test.
+concurrency:
+  group: >-
+    ${{ (github.event_name == 'workflow_dispatch' ||
+         (github.event.comment.author_association == 'OWNER' && startsWith(github.event.comment.body, '/androidtest')))
+        && format('androidtest-single-pr-{0}', github.event.issue.number || github.event.inputs.pr)
+        || format('androidtest-single-ignored-{0}', github.run_id) }}
+  cancel-in-progress: true
+
+jobs:
+  parse:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.issue.pull_request &&
+       github.event.comment.author_association == 'OWNER' &&
+       startsWith(github.event.comment.body, '/androidtest'))
+    runs-on: ubuntu-latest
+    outputs:
+      pr: ${{ steps.parse.outputs.pr }}
+      sha: ${{ steps.parse.outputs.sha }}
+      api: ${{ steps.parse.outputs.api }}
+      repeat: ${{ steps.parse.outputs.repeat }}
+      anim: ${{ steps.parse.outputs.anim }}
+      classes: ${{ steps.parse.outputs.classes }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      EVENT: ${{ github.event_name }}
+      COMMENT_BODY: ${{ github.event.comment.body }}
+      COMMENT_ID: ${{ github.event.comment.id }}
+      ISSUE_NUMBER: ${{ github.event.issue.number }}
+      IN_PR: ${{ github.event.inputs.pr }}
+      IN_TESTS: ${{ github.event.inputs.tests }}
+      IN_API: ${{ github.event.inputs.api }}
+      IN_REPEAT: ${{ github.event.inputs.repeat }}
+      IN_ANIM: ${{ github.event.inputs.anim }}
+    steps:
+      - name: Parse request
+        id: parse
+        shell: bash
+        run: |
+          set -euo pipefail
+          usage='Usage: `/androidtest [api=34|35|36|37.1] [repeat=1..5] [anim=off|on] <Test> [<Test> ...]`'
+          fail() {
+            echo "::error::$1"
+            if [ "$EVENT" = "issue_comment" ]; then
+              gh api -X POST "repos/$REPO/issues/comments/$COMMENT_ID/reactions" -f content=-1 > /dev/null || true
+              gh pr comment "$PR" -R "$REPO" --body "Instrumented test request rejected: $1"$'\n\n'"$usage" || true
+            fi
+            exit 1
+          }
+          if [ "$EVENT" = "issue_comment" ]; then
+            PR="$ISSUE_NUMBER"
+            first_line=$(printf '%s\n' "$COMMENT_BODY" | head -n1 | tr -d '\r')
+            # Exact command token: "/androidtest" followed by a space or the end of the line.
+            [[ "$first_line" =~ ^/androidtest(\ |$) ]] || { echo "Not an /androidtest command."; exit 0; }
+            gh api -X POST "repos/$REPO/issues/comments/$COMMENT_ID/reactions" -f content=eyes > /dev/null || true
+            read -r -a tokens <<< "${first_line#/androidtest}"
+          else
+            PR="$IN_PR"
+            [[ "$PR" =~ ^[0-9]+$ ]] || fail "PR must be a number."
+            read -r -a tokens <<< "api=$IN_API repeat=$IN_REPEAT anim=$IN_ANIM $IN_TESTS"
+          fi
+          api=34; repeat=1; anim=off; classes=()
+          for token in "${tokens[@]}"; do
+            case "$token" in
+              api=*) api="${token#api=}" ;;
+              repeat=*) repeat="${token#repeat=}" ;;
+              anim=*) anim="${token#anim=}" ;;
+              *)
+                [[ "$token" =~ ^[A-Za-z_][A-Za-z0-9_.]*(#[A-Za-z_][A-Za-z0-9_]*)?$ ]] || fail "Invalid test name \`$token\`."
+                class_part="${token%%#*}"
+                [[ "$class_part" == *.* ]] || token="me.bubblespark.tidilo.data.$token"
+                classes+=("$token") ;;
+            esac
+          done
+          [[ "$api" =~ ^(34|35|36|37\.1)$ ]] || fail "Unsupported api \`$api\`."
+          [[ "$repeat" =~ ^[1-5]$ ]] || fail "repeat must be 1-5."
+          [[ "$anim" =~ ^(off|on)$ ]] || fail "anim must be off or on."
+          [ "${#classes[@]}" -gt 0 ] || fail "Name at least one test; this workflow never runs the full suite."
+          pr_state=$(gh pr view "$PR" -R "$REPO" --json state,headRefOid -q '.state + " " + .headRefOid') || fail "PR #$PR not found."
+          [ "${pr_state%% *}" = "OPEN" ] || fail "PR #$PR is not open."
+          {
+            echo "pr=$PR"
+            echo "sha=${pr_state#* }"
+            echo "api=$api"
+            echo "repeat=$repeat"
+            echo "anim=$anim"
+            echo "classes=$(IFS=,; echo "${classes[*]}")"
+          } >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: parse
+    if: needs.parse.outputs.classes != ''
+    name: Instrumented Tests (API ${{ needs.parse.outputs.api }}, PR ${{ needs.parse.outputs.pr }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # Without a keystore, `CI == "true"` makes the release signingConfigs throw; debug tests do not need it.
+    env:
+      CI: 'false'
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      EVENT: ${{ github.event_name }}
+      COMMENT_ID: ${{ github.event.comment.id }}
+      PR: ${{ needs.parse.outputs.pr }}
+      SHA: ${{ needs.parse.outputs.sha }}
+      API: ${{ needs.parse.outputs.api }}
+      REPEAT: ${{ needs.parse.outputs.repeat }}
+      ANIM: ${{ needs.parse.outputs.anim }}
+      CLASSES: ${{ needs.parse.outputs.classes }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Checkout PR head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.parse.outputs.sha }}
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Enable KVM group perms
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Prepare test runner script
+        run: |
+          chmod +x ./gradlew
+          cat << 'EOF' > /tmp/run-selected.sh
+          #!/usr/bin/env bash
+          set -u
+          mkdir -p diagnostics results
+          adb logcat -c || true
+          adb logcat -v threadtime > diagnostics/logcat.txt 2>&1 &
+          LOGCAT_PID=$!
+          # Boot-time ANRs (launcher, GMS) otherwise leave a dialog that owns window focus during tests.
+          adb shell settings put global hide_error_dialogs 1 || true
+          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace -Dorg.gradle.jvmargs="-Xmx2g"
+          STATUS=$?
+          if [ "$STATUS" -eq 0 ]; then
+            for i in $(seq 1 "$REPEAT"); do
+              for _ in 1 2 3 4 5; do
+                FOCUS=$(adb shell dumpsys window | grep mCurrentFocus || true)
+                echo "$FOCUS" | grep -qE 'Not Responding|Application Error' || break
+                adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null || true
+                adb shell input keyevent KEYCODE_BACK || true
+                sleep 2
+              done
+              echo "::group::Run $i of $REPEAT"
+              ./gradlew :app:connectedDebugAndroidTest --rerun --stacktrace -Dorg.gradle.jvmargs="-Xmx2g" \
+                "-Pandroid.testInstrumentationRunnerArguments.class=$CLASSES"
+              RUN_STATUS=$?
+              echo "::endgroup::"
+              mkdir -p "results/run-$i"
+              cp -r app/build/outputs/androidTest-results/connected/. "results/run-$i/" 2>/dev/null || true
+              [ "$RUN_STATUS" -eq 0 ] || STATUS=$RUN_STATUS
+            done
+          else
+            echo "build-failed" > results/BUILD_FAILED
+          fi
+          kill "$LOGCAT_PID" 2>/dev/null || true
+          wait "$LOGCAT_PID" 2>/dev/null || true
+          exit "$STATUS"
+          EOF
+          chmod +x /tmp/run-selected.sh
+
+      - name: Run selected tests
+        id: run
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ needs.parse.outputs.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          ram-size: 4096M
+          heap-size: 512M
+          disable-animations: ${{ needs.parse.outputs.anim == 'off' }}
+          emulator-options: -no-snapshot -no-window -gpu guest -noaudio -no-boot-anim -camera-back none
+          script: /tmp/run-selected.sh
+
+      - name: Summarize results
+        if: always()
+        id: summary
+        shell: bash
+        run: |
+          python3 - << 'EOF'
+          import glob, os, xml.etree.ElementTree as ET
+          from collections import defaultdict
+          repeat = int(os.environ["REPEAT"])
+          runs, failures, outcomes = [], defaultdict(list), defaultdict(list)
+          for i in range(1, repeat + 1):
+              passed = failed = skipped = 0
+              files = glob.glob(f"results/run-{i}/**/TEST-*.xml", recursive=True)
+              for path in files:
+                  for case in ET.parse(path).getroot().iter("testcase"):
+                      name = case.get("classname", "").rsplit(".", 1)[-1] + "#" + case.get("name", "")
+                      problem = case.find("failure")
+                      if problem is None:
+                          problem = case.find("error")
+                      if case.find("skipped") is not None:
+                          skipped += 1
+                          outcomes[name].append("skip")
+                      elif problem is not None:
+                          failed += 1
+                          outcomes[name].append("fail")
+                          text = (problem.get("message") or problem.text or "").strip().splitlines()
+                          failures[name].append(f"run {i}: {text[0][:300] if text else '(no message)'}")
+                      else:
+                          passed += 1
+                          outcomes[name].append("pass")
+              runs.append((i, passed, failed, skipped, bool(files)))
+          ok = bool(runs) and all(has and f == 0 for _, _, f, _, has in runs) and not os.path.exists("results/BUILD_FAILED")
+          lines = [
+              f"### {'✅ Passed' if ok else '❌ Failed'}: instrumented tests on API {os.environ['API']}",
+              "",
+              f"- Commit: `{os.environ['SHA'][:7]}` · animations {os.environ['ANIM']} · repeat {repeat}",
+              f"- Tests: {', '.join('`' + c.replace('me.bubblespark.tidilo.data.', '') + '`' for c in os.environ['CLASSES'].split(','))}",
+              "",
+          ]
+          if os.path.exists("results/BUILD_FAILED"):
+              lines.append("Build failed before any test ran; see the run log.")
+          else:
+              lines += ["| Run | Passed | Failed | Skipped |", "| :---: | :---: | :---: | :---: |"]
+              for i, p, f, s, has in runs:
+                  lines.append(f"| {i} | {p} | {f} | {s} |" if has else f"| {i} | — | no results (runner crash?) | — |")
+          flaky = [n for n, o in outcomes.items() if "fail" in o and "pass" in o]
+          if failures:
+              lines += ["", "**Failures**", ""]
+              for name, messages in sorted(failures.items()):
+                  tag = " (flaky)" if name in flaky else ""
+                  lines.append(f"- `{name}`{tag}: {outcomes[name].count('fail')}/{len(outcomes[name])} failed")
+                  lines += [f"  - {m}" for m in messages]
+          with open("summary.md", "w", encoding="utf-8") as out:
+              out.write("\n".join(lines) + "\n")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write(f"ok={'true' if ok else 'false'}\n")
+          EOF
+          cat summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload results
+        if: always()
+        id: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: androidtest-pr${{ needs.parse.outputs.pr }}-api${{ needs.parse.outputs.api }}-${{ github.run_id }}
+          path: |
+            results/
+            diagnostics/
+            app/build/reports/androidTests/connected/
+          retention-days: 7
+
+      - name: Reply on the pull request
+        if: always()
+        shell: bash
+        env:
+          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+          OK: ${{ steps.summary.outputs.ok }}
+        run: |
+          [ -f summary.md ] || echo "### ❌ Failed before results were summarized" > summary.md
+          {
+            echo
+            echo "- Run: $RUN_URL"
+            echo "- Artifacts: ${ARTIFACT_URL:-not uploaded}"
+          } >> summary.md
+          gh pr comment "$PR" -R "$REPO" --body-file summary.md
+          if [ "$EVENT" = "issue_comment" ]; then
+            reaction=$([ "$OK" = "true" ] && echo "+1" || echo "-1")
+            gh api -X POST "repos/$REPO/issues/comments/$COMMENT_ID/reactions" -f content="$reaction" > /dev/null || true
+          fi
+          [ "$OK" = "true" ]

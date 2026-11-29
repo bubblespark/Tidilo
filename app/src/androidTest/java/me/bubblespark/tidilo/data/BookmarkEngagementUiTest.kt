@@ -1,6 +1,5 @@
 package me.bubblespark.tidilo.data
 
-import android.content.Intent
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.ComposeTimeoutException
@@ -9,27 +8,21 @@ import androidx.compose.ui.test.hasText
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import me.bubblespark.tidilo.MainActivity
-import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.data.engagement.EngagementType
-import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.db.BookmarkEntity
 import me.bubblespark.tidilo.ui.screens.library.BookmarkDetailScreen
-import me.bubblespark.tidilo.ui.screens.library.LibraryViewModel
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -75,28 +68,26 @@ class BookmarkEngagementUiTest {
     @Test fun toolbarLikeChangesImmediatelyAndCollectionDoesNotChangeLike(): Unit = runBlocking {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
-        val db = AppDatabase.getInstance(context)
         val id = UUID.randomUUID().toString()
-        val previousBlur = AppConfig.overlayBlurEnabled.value
         val caches = OfflineVisualCaches()
-        var activity: ComponentActivity? = null
+        val library = withContext(Dispatchers.IO) { InMemoryLibrary(context).also { it.awaitReady() } }
+        val db = library.db
+        var scenario: ActivityScenario<ComponentActivity>? = null
         suspend fun stored() = withContext(Dispatchers.IO) { requireNotNull(db.bookmarkDao().getBookmarkById(id)) }
         suspend fun detailViews() = withContext(Dispatchers.IO) {
             db.engagementDao().eventsFor(id).count { it.type == EngagementType.DETAIL.code }
         }
         try {
-            AppConfig.setOverlayBlurEnabled(false)
             withContext(Dispatchers.IO) {
                 db.bookmarkDao().insertOrUpdate(BookmarkEntity(id, "Toolbar test", "https://example.com/$id", "Summary", createdAt = 1, updatedAt = 1))
             }
-            val host = instrumentation.startActivitySync(Intent(context, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as ComponentActivity
-            activity = host
-            instrumentation.runOnMainSync {
-                val vm = ViewModelProvider(host)[LibraryViewModel::class.java]
-                host.setContent { TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) { BookmarkDetailScreen(id, vm, {}) } }
+            val vm = library.viewModel()
+            scenario = ActivityScenario.launch(ComponentActivity::class.java).also {
+                it.onActivity { host ->
+                    host.setContent { TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) { BookmarkDetailScreen(id, vm, {}) } }
+                }
             }
-            // The rule drives MainActivity's composition on its test clock, so every wait goes through it.
+            // The rule drives the activity's composition on its test clock, so every wait goes through it.
             fun node(description: String) = try {
                 composeRule.awaitNode(hasContentDescription(description))
             } catch (e: ComposeTimeoutException) { throw AssertionError("Missing toolbar control: $description", e) }
@@ -106,7 +97,7 @@ class BookmarkEngagementUiTest {
                 composeRule.runOnUiThread { assertTrue(action?.invoke() == true) }
                 composeRule.waitForIdle()
             }
-            /** Polls the shared database off the main thread every 100ms, letting the composition settle in between. */
+            /** Polls the database off the main thread every 100ms, letting the composition settle in between. */
             suspend fun awaitStored(condition: suspend () -> Boolean) = withTimeout(10_000) {
                 while (true) {
                     composeRule.waitForIdle()
@@ -125,10 +116,9 @@ class BookmarkEngagementUiTest {
             node("Unlike")
             awaitStored { detailViews() > 0 }
             assertTrue(detailViews() == 1)
-            instrumentation.runOnMainSync { host.moveTaskToBack(true) }
-            withTimeout(10000) { while (host.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) delay(100) }
-            context.startActivity(Intent(context, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+            // Stop and restart the same entry, as leaving and reopening the app does.
+            scenario.moveToState(Lifecycle.State.CREATED)
+            scenario.moveToState(Lifecycle.State.RESUMED)
             node("Unlike")
             // Negative window: a second DETAIL view would be recorded within this time.
             composeRule.waitForIdle()
@@ -136,9 +126,8 @@ class BookmarkEngagementUiTest {
             composeRule.waitForIdle()
             assertTrue("Returning to the same detail entry must not count a second view", detailViews() == 1)
         } finally {
-            activity?.let { host -> instrumentation.runOnMainSync { host.finish() } }
-            withContext(NonCancellable + Dispatchers.IO) { db.bookmarkDao().deleteById(id) }
-            AppConfig.setOverlayBlurEnabled(previousBlur)
+            scenario?.close()
+            library.close()
             caches.close()
         }
     }

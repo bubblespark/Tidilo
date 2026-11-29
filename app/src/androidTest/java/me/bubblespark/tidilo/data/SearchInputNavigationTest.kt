@@ -54,13 +54,16 @@ class SearchInputNavigationTest {
     private val context: Context = instrumentation.targetContext
 
     private suspend fun withInMemorySearch(block: suspend (InMemoryLibrary) -> Unit) {
-        val caches = OfflineVisualCaches()
-        val library = withContext(Dispatchers.IO) { InMemoryLibrary(context).also { it.awaitReady() } }
-        try {
-            block(library)
-        } finally {
-            library.close()
-            caches.close()
+        OfflineVisualCaches().use {
+            var library: InMemoryLibrary? = null
+            try {
+                val created = withContext(Dispatchers.IO) {
+                    InMemoryLibrary(context).also { library = it; it.awaitReady() }
+                }
+                block(created)
+            } finally {
+                library?.close()
+            }
         }
     }
 

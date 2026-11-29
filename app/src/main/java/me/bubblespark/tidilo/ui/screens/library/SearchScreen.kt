@@ -128,6 +128,7 @@ fun SearchScreen(
     LaunchedEffect(searchQuery) {
         if (lastScrollQuery != searchQuery) {
             resultGridAnchor.clear()
+            feedbackState.requestScrollToItem(0)
             resultListState.requestScrollToItem(0)
             resultGridState.requestScrollToItem(0)
             lastScrollQuery = searchQuery
@@ -141,26 +142,6 @@ fun SearchScreen(
     var hadFocus by remember { mutableStateOf(false) }
 
     var inputAttachment by remember { mutableStateOf<Any?>(null) }
-    val currentQuery by rememberUpdatedState(searchQuery)
-    val currentViewMode by rememberUpdatedState(viewMode)
-    // Lazy input may be detached: bring its item back before requesting keyboard focus.
-    LaunchedEffect(viewModel) {
-        viewModel.searchFocusTrigger
-            .filter { it > 0L }
-            .collect { token ->
-                peek.peekId = null
-                when {
-                    currentQuery.isBlank() -> historyState.scrollToItem(0)
-                    currentViewMode == LibraryViewMode.GRID -> resultGridState.scrollToItem(0)
-                    else -> resultListState.scrollToItem(0)
-                }
-                snapshotFlow { inputAttachment }.first { it != null }
-                withFrameNanos { }
-                focusRequester.requestFocus()
-                keyboardController?.show()
-                viewModel.consumeSearchFocus(token)
-            }
-    }
 
     // Pre-parse and memoize search tokens once per screen to eliminate scroll overhead
     val (wordKeywords, tagKeywords) = remember(searchQuery) {
@@ -301,6 +282,28 @@ fun SearchScreen(
         filteredBookmarks.loadState.refresh is LoadState.Error -> ({ PagingFeedback(filteredBookmarks.loadState.refresh, filteredBookmarks::retry) })
         filteredBookmarks.itemCount == 0 -> ({ EmptySearchResult(query = searchQuery) })
         else -> null
+    }
+    val currentQuery by rememberUpdatedState(searchQuery)
+    val currentFeedback by rememberUpdatedState(feedback)
+    val currentViewMode by rememberUpdatedState(viewMode)
+    // Lazy input may be detached: bring its item back before requesting keyboard focus.
+    LaunchedEffect(viewModel) {
+        viewModel.searchFocusTrigger
+            .filter { it > 0L }
+            .collect { token ->
+                peek.peekId = null
+                when {
+                    currentQuery.isBlank() -> historyState.scrollToItem(0)
+                    currentFeedback != null -> feedbackState.scrollToItem(0)
+                    currentViewMode == LibraryViewMode.GRID -> resultGridState.scrollToItem(0)
+                    else -> resultListState.scrollToItem(0)
+                }
+                snapshotFlow { inputAttachment }.first { it != null }
+                withFrameNanos { }
+                focusRequester.requestFocus()
+                keyboardController?.show()
+                viewModel.consumeSearchFocus(token)
+            }
     }
     val peekOpen = peek.isOpen
     val backgroundSemantics = if (peekOpen) Modifier.clearAndSetSemantics {} else Modifier

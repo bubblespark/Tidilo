@@ -116,7 +116,7 @@ jobs:
           cp -r app/build/outputs/androidTest-results/connected/ diagnostics/utp-results/ 2>/dev/null || true
 
       - name: Upload test report
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: android-test-report-api-${{ inputs.api_level }}-shard-${{ matrix.shard }}

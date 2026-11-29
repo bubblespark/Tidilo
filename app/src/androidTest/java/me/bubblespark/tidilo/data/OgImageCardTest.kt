@@ -3,6 +3,7 @@ package me.bubblespark.tidilo.data
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.platform.app.InstrumentationRegistry
@@ -11,6 +12,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
+import kotlin.math.roundToInt
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
 import me.bubblespark.tidilo.ui.screens.library.Tag
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
@@ -47,16 +49,14 @@ class OgImageCardTest {
         val a = bookmark("a")
         val b = bookmark("b")
         val fallback = mutableStateOf(false)
+        val caches = OfflineVisualCaches { url ->
+            val id = if (url.contains("/a.png")) "a" else "b"
+            calls.computeIfAbsent(id) { AtomicInteger() }.incrementAndGet()
+            entered.send(id)
+            gates.getValue(id).await()
+            bytes
+        }
         try {
-            DomainIconManager.htmlDiscoverer = { DomainIconManager.HtmlDiscoveryResult(emptyList(), true, false) }
-            DomainIconManager.httpDownloader = { DomainIconManager.DownloadResult(null, true, false) }
-            OgImageManager.imageDownloader = { url ->
-                val id = if (url.contains("/a.png")) "a" else "b"
-                calls.computeIfAbsent(id) { AtomicInteger() }.incrementAndGet()
-                entered.send(id)
-                gates.getValue(id).await()
-                bytes
-            }
             composeRule.setContent {
                 TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) {
                     Column {
@@ -75,35 +75,38 @@ class OgImageCardTest {
             gates.getValue("b").complete(Unit)
             composeRule.waitUntil(5_000) { OgImageManager.getCachedOgImageBitmap(domain, b.ogImageFilename) != null }
             // A notification for the same image on another domain must not erase A's displayed bitmap.
-            composeRule.waitForIdle()
-            val before = instrumentation.uiAutomation.takeScreenshot()
-            val displayedColor = try { before.getPixel(before.width / 2, before.width / 4) } finally { before.recycle() }
-            assertTrue("The image must be visible before the notification",
-                android.graphics.Color.blue(displayedColor) > 240 &&
-                    android.graphics.Color.red(displayedColor) < 10 && android.graphics.Color.green(displayedColor) < 10)
+            // Sample A's own artwork, not a fixed screen point, so the check holds on any display size.
+            composeRule.waitUntil(5_000) {
+                composeRule.onAllNodes(hasContentDescription(a.title), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            val artwork = composeRule.onNode(hasContentDescription(a.title), useUnmergedTree = true).fetchSemanticsNode()
+            val sampleX = (artwork.positionOnScreen.x + artwork.size.width / 2f).roundToInt()
+            val sampleY = (artwork.positionOnScreen.y + artwork.size.height / 2f).roundToInt()
+            fun screenPixel(): Int {
+                val screenshot = instrumentation.uiAutomation.takeScreenshot()
+                return try { screenshot.getPixel(sampleX, sampleY) } finally { screenshot.recycle() }
+            }
+            fun isBlue(color: Int) = android.graphics.Color.blue(color) > 240 &&
+                android.graphics.Color.red(color) < 10 && android.graphics.Color.green(color) < 10
+            // Idle covers Compose, not the presented frame: sample at most 10 screenshots 100ms apart.
+            var displayedColor = screenPixel()
+            repeat(9) { if (!isBlue(displayedColor)) { delay(100); displayedColor = screenPixel() } }
+            assertTrue("The image must be visible before the notification", isBlue(displayedColor))
             OgImageManager.clearMemoryCache()
             OgImageManager.getOgImageFile(context, a.ogImageFilename!!).delete()
             assertNotNull(OgImageManager.loadOrFetchOgImage(
                 context, "https://other.example/a", "other.example", a.ogImageUrl
             ))
             composeRule.waitForIdle()
-            val retained = instrumentation.uiAutomation.takeScreenshot()
-            try {
-                assertEquals("A missing domain cache entry must not erase the rendered image",
-                    displayedColor, retained.getPixel(retained.width / 2, retained.width / 4))
-            } finally {
-                retained.recycle()
-            }
+            assertEquals("A missing domain cache entry must not erase the rendered image", displayedColor, screenPixel())
             assertEquals(generation, OgImageManager.getCurrentGeneration())
             composeRule.runOnUiThread { fallback.value = true }
             composeRule.waitForIdle()
             composeRule.onNodeWithText("Preview link").assertExists()
             assertEquals(3, calls.values.sumOf { it.get() })
         } finally {
-            DomainIconManager.htmlDiscoverer = null
-            DomainIconManager.httpDownloader = null
-            OgImageManager.imageDownloader = null
             gates.values.forEach { it.complete(Unit) }
+            caches.close()
             for (item in listOf(a, b)) {
                 OgImageManager.getOgImageFile(context, item.ogImageFilename!!).delete()
             }

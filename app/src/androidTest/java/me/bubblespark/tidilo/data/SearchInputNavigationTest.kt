@@ -306,9 +306,8 @@ class SearchInputNavigationTest {
         }
     }
 
-    private suspend fun runOpeningSearchFromButtonRailAndTagSelectionE2e() {
+    private suspend fun runOpeningSearchFromButtonRailAndTagSelectionE2e() = OfflineVisualCaches().use {
         val oldBlur = AppConfig.overlayBlurEnabled.value
-        val caches = OfflineVisualCaches()
         val libraryPrefs = context.getSharedPreferences(LIBRARY_PREFS_NAME, Context.MODE_PRIVATE)
         val hadSavedHistory = libraryPrefs.contains(SEARCH_HISTORY_KEY)
         val savedHistoryJson = libraryPrefs.getString(SEARCH_HISTORY_KEY, null)
@@ -477,15 +476,17 @@ class SearchInputNavigationTest {
                 }
             }
         } finally {
-            withContext(NonCancellable + Dispatchers.IO) {
-                db.openHelper.writableDatabase.execSQL("DELETE FROM bookmarks WHERE id LIKE ?", arrayOf("$prefix%"))
-                libraryPrefs.edit().apply {
-                    if (hadSavedHistory) putString(SEARCH_HISTORY_KEY, savedHistoryJson) else remove(SEARCH_HISTORY_KEY)
-                    if (hadSavedViewMode) putString(VIEW_MODE_KEY, savedViewMode) else remove(VIEW_MODE_KEY)
-                }.commit()
+            try {
+                withContext(NonCancellable + Dispatchers.IO) {
+                    db.openHelper.writableDatabase.execSQL("DELETE FROM bookmarks WHERE id LIKE ?", arrayOf("$prefix%"))
+                    libraryPrefs.edit().apply {
+                        if (hadSavedHistory) putString(SEARCH_HISTORY_KEY, savedHistoryJson) else remove(SEARCH_HISTORY_KEY)
+                        if (hadSavedViewMode) putString(VIEW_MODE_KEY, savedViewMode) else remove(VIEW_MODE_KEY)
+                    }.commit()
+                }
+            } finally {
+                AppConfig.setOverlayBlurEnabled(oldBlur)
             }
-            AppConfig.setOverlayBlurEnabled(oldBlur)
-            caches.close()
         }
     }
 

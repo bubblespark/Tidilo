@@ -33,9 +33,7 @@ class LibraryScrollToTopTest {
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
-    fun titleReturnsAllEightActiveLayoutsToTheBeginning() {
-        val caches = OfflineVisualCaches()
-        val library = InMemoryLibrary(context)
+    fun titleReturnsAllEightActiveLayoutsToTheBeginning() = OfflineVisualCaches().use {
         val id = "header142-${UUID.randomUUID().toString().take(8)}"
         val feeds = (0 until 10).map { index ->
             RssFeedEntity("$id-$index", "https://$id-$index.invalid/rss", "0000 Header feed $index", enabled = false)
@@ -70,7 +68,7 @@ class LibraryScrollToTopTest {
             }
         }
 
-        try {
+        InMemoryLibrary(context).use { library ->
             runBlocking {
                 library.awaitReady()
                 feeds.forEach { library.db.rssDao().putFeed(it) }
@@ -158,9 +156,6 @@ class LibraryScrollToTopTest {
                     throw AssertionError("Failed at layout $filter / detail=$detail / view=$view", t)
                 }
             }
-        } finally {
-            library.close()
-            caches.close()
         }
     }
 }

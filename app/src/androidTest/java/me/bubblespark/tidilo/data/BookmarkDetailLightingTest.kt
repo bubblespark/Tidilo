@@ -128,16 +128,17 @@ class BookmarkDetailLightingTest {
                         composeRule.waitForIdle()
                         val backAfter = composeRule.awaitNode(back).let { it.positionOnScreen to it.size }
                         assertTrue("The floating Back button remains fixed while the image scrolls", backBefore == backAfter)
-                        val after = instrumentation.uiAutomation.takeScreenshot()
-                        try {
-                            var changed = 0
-                            // Outside the banner, so image motion alone cannot satisfy this assertion.
-                            for (sample in sampleY..sampleY + (100 * density).roundToInt() step 4) {
+                        // Idle covers Compose, not the presented frame, so resample until the scrolled frame is on screen.
+                        val changed = sampleScreen(
+                            read = { after ->
+                                // Outside the banner, so image motion alone cannot satisfy this assertion.
                                 val px = (8 * density).roundToInt()
-                                if (before.getPixel(px, sample) != after.getPixel(px, sample)) changed++
-                            }
-                            assertTrue("The painted ambient light follows scrolling content", changed > 10)
-                        } finally { after.recycle() }
+                                (sampleY..sampleY + (100 * density).roundToInt() step 4)
+                                    .count { sample -> before.getPixel(px, sample) != after.getPixel(px, sample) }
+                            },
+                            accept = { it > 10 }
+                        )
+                        assertTrue("The painted ambient light follows scrolling content, changed=$changed", changed > 10)
                     } finally { before.recycle() }
                 }
             }

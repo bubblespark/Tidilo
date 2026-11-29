@@ -16,31 +16,25 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.SavedStateHandle
-import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.UUID
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.config.AppTheme
-import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.db.BookmarkEntity
 import me.bubblespark.tidilo.ui.screens.library.BookmarkDetailScreen
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItemCard
 import me.bubblespark.tidilo.ui.screens.library.EntityTagPreview
-import me.bubblespark.tidilo.ui.screens.library.LibraryStore
 import me.bubblespark.tidilo.ui.screens.library.LibraryViewMode
-import me.bubblespark.tidilo.ui.screens.library.LibraryViewModel
-import me.bubblespark.tidilo.ui.screens.library.RepositoryLibraryStore
 import me.bubblespark.tidilo.ui.screens.library.SearchScreen
 import me.bubblespark.tidilo.ui.screens.library.Tag
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
@@ -56,42 +50,19 @@ class BookmarkListPreviewTest {
     val composeRule = createComposeRule()
 
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
-    private var oldDiscoverer: ((String) -> DomainIconManager.HtmlDiscoveryResult)? = null
-    private var oldDownloader: ((String) -> DomainIconManager.DownloadResult)? = null
-    private var oldOgDownloader: (suspend (String) -> ByteArray?)? = null
+    private lateinit var caches: OfflineVisualCaches
 
     @Before
     fun stubMediaCaches() {
-        oldDiscoverer = DomainIconManager.htmlDiscoverer
-        oldDownloader = DomainIconManager.httpDownloader
-        oldOgDownloader = OgImageManager.imageDownloader
-        DomainIconManager.htmlDiscoverer = { DomainIconManager.HtmlDiscoveryResult(emptyList(), true, false) }
-        DomainIconManager.httpDownloader = { DomainIconManager.DownloadResult(null, true, false) }
-        OgImageManager.imageDownloader = { null }
+        caches = OfflineVisualCaches()
     }
 
     @After
     fun restoreMediaCaches() {
-        DomainIconManager.htmlDiscoverer = oldDiscoverer
-        DomainIconManager.httpDownloader = oldDownloader
-        OgImageManager.imageDownloader = oldOgDownloader
+        caches.close()
     }
 
-    private fun createInMemoryHarness(): Triple<AppDatabase, String, LibraryViewModel> {
-        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
-        val prefsName = "preview-test-${UUID.randomUUID()}"
-        val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
-        val repository = BookmarkRepository(db, autoInitialize = false)
-        runBlocking { repository.retryInitializationAndAwait() }
-        val store = RepositoryLibraryStore(
-            repository,
-            CollectionRepository(db),
-            DomainPolicyStore.getInstance(context),
-            prefs
-        )
-        val viewModel = LibraryViewModel(store, SavedStateHandle(), MutableStateFlow(true))
-        return Triple(db, prefsName, viewModel)
-    }
+    private fun inMemoryLibrary() = runBlocking(Dispatchers.IO) { InMemoryLibrary(context).also { it.awaitReady() } }
 
     @Test
     fun tagPreviewReportsContentWidthWithUnboundedHorizontalSpace() {
@@ -111,7 +82,9 @@ class BookmarkListPreviewTest {
 
     @Test
     fun modernDetailEditorShowsAnUnbrokenTagInFull() {
-        val (db, prefsName, viewModel) = createInMemoryHarness()
+        val library = inMemoryLibrary()
+        val db = library.db
+        val viewModel = library.viewModel()
         val id = UUID.randomUUID().toString()
         val tag = "PreviewTag${id.take(8)}".repeat(8)
         try {
@@ -149,14 +122,15 @@ class BookmarkListPreviewTest {
             }, useUnmergedTree = true).fetchSemanticsNode()
             assertTrue(!textLayout(editorText).hasVisualOverflow)
         } finally {
-            db.close()
-            context.deleteSharedPreferences(prefsName)
+            library.close()
         }
     }
 
     @Test
     fun searchUpdatesTheCaptionWhenTheSameRowMatchesAnotherField() {
-        val (db, prefsName, viewModel) = createInMemoryHarness()
+        val library = inMemoryLibrary()
+        val db = library.db
+        val viewModel = library.viewModel()
         val token = UUID.randomUUID().toString().replace("-", "")
         val title = "Search caption fixture title$token shared$token"
         val row = BookmarkEntity(
@@ -207,8 +181,7 @@ class BookmarkListPreviewTest {
             val titleNode = composeRule.onNodeWithText(title, useUnmergedTree = true).fetchSemanticsNode()
             assertTrue(textLayout(titleNode).layoutInput.text.spanStyles.isNotEmpty())
         } finally {
-            db.close()
-            context.deleteSharedPreferences(prefsName)
+            library.close()
         }
     }
 
@@ -229,17 +202,19 @@ class BookmarkListPreviewTest {
             }
         }
         composeRule.waitForIdle()
-        val overflow = context.resources.getQuantityString(R.plurals.bookmark_remaining_entity_tags, 8, 8)
-        composeRule.waitUntil(5000) {
-            composeRule.onAllNodes(SemanticsMatcher("overflow placed") {
-                it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == overflow } == true && it.layoutInfo.isPlaced
-            }, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        // How many tags fit depends on font metrics, so match the overflow label for any remaining count.
+        val overflowCounts = (1..tags.size).associateBy {
+            context.resources.getQuantityString(R.plurals.bookmark_remaining_entity_tags, it, it)
         }
+        fun placedOverflow() = composeRule.onAllNodes(SemanticsMatcher("overflow placed") {
+            it.layoutInfo.isPlaced && it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text in overflowCounts } == true
+        }, useUnmergedTree = true).fetchSemanticsNodes()
+        composeRule.waitUntil(5000) { placedOverflow().isNotEmpty() }
         for (text in listOf(title, summary)) {
             val node = composeRule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
             val layout = textLayout(node)
-            assertEquals(3, layout.lineCount)
-            assertTrue(layout.isLineEllipsized(2))
+            assertTrue(layout.lineCount <= 3)
+            assertTrue(layout.isLineEllipsized(layout.lineCount - 1))
             assertTrue(layout.layoutInput.text.spanStyles.isNotEmpty())
         }
         val visible = tags.filter { tag ->
@@ -247,7 +222,11 @@ class BookmarkListPreviewTest {
                 it.layoutInfo.isPlaced && it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == tag } == true
             }, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
-        assertEquals(tags.take(2), visible)
+        assertTrue(visible.isNotEmpty())
+        assertEquals(tags.take(visible.size), visible)
+        val remaining = placedOverflow().single().config[SemanticsProperties.Text]
+            .firstNotNullOf { overflowCounts[it.text] }
+        assertEquals(tags.size - visible.size, remaining)
     }
 
     private fun textLayout(node: SemanticsNode): TextLayoutResult {

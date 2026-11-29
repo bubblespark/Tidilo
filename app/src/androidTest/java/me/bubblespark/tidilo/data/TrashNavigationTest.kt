@@ -6,7 +6,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -20,6 +20,7 @@ import kotlinx.coroutines.withContext
 import me.bubblespark.tidilo.MainActivity
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.config.AppConfig
+import me.bubblespark.tidilo.config.AppTheme
 import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.db.TrashedBookmarkEntity
 import org.junit.After
@@ -37,6 +38,7 @@ class TrashNavigationTest {
     private var oldDownloader: ((String) -> DomainIconManager.DownloadResult)? = null
     private var oldOgDownloader: (suspend (String) -> ByteArray?)? = null
     private var oldBlurEnabled: Boolean = true
+    private var oldTheme: AppTheme = AppTheme.DEFAULT
 
     @Before
     fun setUp() {
@@ -44,15 +46,18 @@ class TrashNavigationTest {
         oldDownloader = DomainIconManager.httpDownloader
         oldOgDownloader = OgImageManager.imageDownloader
         oldBlurEnabled = AppConfig.overlayBlurEnabled.value
+        oldTheme = AppConfig.currentTheme.value
         DomainIconManager.htmlDiscoverer = { DomainIconManager.HtmlDiscoveryResult(emptyList(), true, false) }
         DomainIconManager.httpDownloader = { DomainIconManager.DownloadResult(null, true, false) }
         OgImageManager.imageDownloader = { null }
         AppConfig.setOverlayBlurEnabled(false)
+        AppConfig.setTheme(AppTheme.DEFAULT)
     }
 
     @After
     fun tearDown() {
         AppConfig.setOverlayBlurEnabled(oldBlurEnabled)
+        AppConfig.setTheme(oldTheme)
         DomainIconManager.htmlDiscoverer = oldDiscoverer
         DomainIconManager.httpDownloader = oldDownloader
         OgImageManager.imageDownloader = oldOgDownloader

@@ -20,7 +20,7 @@ import org.junit.Rule
 import org.junit.Test
 
 class OgImageRetentionTest {
-    @get:Rule val composeRule = androidx.compose.ui.test.junit4.createEmptyComposeRule()
+    @get:Rule val composeRule = androidx.compose.ui.test.junit4.v2.createEmptyComposeRule()
 
     private val day = 86_400_000L
     private val now = 100 * day
@@ -213,7 +213,8 @@ class OgImageRetentionTest {
             composeRule.waitForIdle()
             OgImageManager.imageDownloader = { entered.complete(Unit); release.await(); bytes }
             repo.cleanOgImages(now)
-            withTimeout(5000) { entered.await() }
+            // The refetch starts from a composition effect, which v2 runs only while the rule drives the clock.
+            composeRule.waitUntil(5_000) { entered.isCompleted }
             composeRule.waitUntil(5_000) { observed.get()?.bitmap == null }
             release.complete(Unit)
             composeRule.waitUntil(5_000) { observed.get()?.bitmap != null }

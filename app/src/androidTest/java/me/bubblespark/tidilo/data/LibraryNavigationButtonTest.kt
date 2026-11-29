@@ -18,12 +18,12 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -37,10 +37,9 @@ import androidx.compose.ui.MotionDurationScale
 import org.junit.Rule
 import org.junit.Test
 
-@OptIn(ExperimentalTestApi::class)
 class LibraryNavigationButtonTest {
     private val motion = TestMotionScale()
-    @get:Rule val composeRule = createAndroidComposeRule<ComponentActivity>(effectContext = motion)
+    @get:Rule val composeRule = createAndroidComposeRule<ComponentActivity>(ComposeUiTestConfig(effectContext = motion))
 
     @Test fun crossfadeKeepsOneCurrentActionAndFixedGeometry() = verifyButton(false)
     @Test fun rtlLargeFontAndDarkAppearanceKeepNavigationStable() = verifyButton(true)

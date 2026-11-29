@@ -27,10 +27,12 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
@@ -46,7 +48,9 @@ import org.junit.Test
 
 /** Real pointer dispatch proves hit testing, including the overlapping lazy-list sibling. */
 class HeaderTouchTest {
-    @get:Rule val composeRule = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val composeRule = createAndroidComposeRule<ComponentActivity>(
+        ComposeUiTestConfig(effectContext = object : MotionDurationScale { override val scaleFactor = 1f })
+    )
 
     private fun mount(content: @Composable () -> Unit) {
         // MainActivity draws edge to edge; the header blocks the status-bar padding above its row.

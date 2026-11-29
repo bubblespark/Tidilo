@@ -9,30 +9,20 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.SavedStateHandle
-import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.UUID
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import me.bubblespark.tidilo.R
-import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.db.BookmarkEntity
 import me.bubblespark.tidilo.data.db.RssFeedEntity
 import me.bubblespark.tidilo.ui.screens.library.LibraryFilterMode
 import me.bubblespark.tidilo.ui.screens.library.LibraryScreen
-import me.bubblespark.tidilo.ui.screens.library.LibraryStore
 import me.bubblespark.tidilo.ui.screens.library.LibraryViewMode
-import me.bubblespark.tidilo.ui.screens.library.LibraryViewModel
-import me.bubblespark.tidilo.ui.screens.library.RepositoryLibraryStore
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
-import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
@@ -41,32 +31,11 @@ class LibraryScrollToTopTest {
     val composeRule = createComposeRule()
 
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
-    private var oldDiscoverer: ((String) -> DomainIconManager.HtmlDiscoveryResult)? = null
-    private var oldDownloader: ((String) -> DomainIconManager.DownloadResult)? = null
-    private var oldOgDownloader: (suspend (String) -> ByteArray?)? = null
-
-    @Before
-    fun stubMediaCaches() {
-        oldDiscoverer = DomainIconManager.htmlDiscoverer
-        oldDownloader = DomainIconManager.httpDownloader
-        oldOgDownloader = OgImageManager.imageDownloader
-        DomainIconManager.htmlDiscoverer = { DomainIconManager.HtmlDiscoveryResult(emptyList(), true, false) }
-        DomainIconManager.httpDownloader = { DomainIconManager.DownloadResult(null, true, false) }
-        OgImageManager.imageDownloader = { null }
-    }
-
-    @After
-    fun restoreMediaCaches() {
-        DomainIconManager.htmlDiscoverer = oldDiscoverer
-        DomainIconManager.httpDownloader = oldDownloader
-        OgImageManager.imageDownloader = oldOgDownloader
-    }
 
     @Test
     fun titleReturnsAllEightActiveLayoutsToTheBeginning() {
-        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
-        val prefsName = "scroll-top-${UUID.randomUUID()}"
-        val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+        val caches = OfflineVisualCaches()
+        val library = InMemoryLibrary(context)
         val id = "header142-${UUID.randomUUID().toString().take(8)}"
         val feeds = (0 until 10).map { index ->
             RssFeedEntity("$id-$index", "https://$id-$index.invalid/rss", "0000 Header feed $index", enabled = false)
@@ -102,19 +71,12 @@ class LibraryScrollToTopTest {
         }
 
         try {
-            val repository = BookmarkRepository(db, autoInitialize = false)
             runBlocking {
-                feeds.forEach { db.rssDao().putFeed(it) }
-                db.bookmarkDao().insertAll(rssBookmarks + manualBookmarks)
-                repository.retryInitializationAndAwait()
+                library.awaitReady()
+                feeds.forEach { library.db.rssDao().putFeed(it) }
+                library.db.bookmarkDao().insertAll(rssBookmarks + manualBookmarks)
             }
-            val store = RepositoryLibraryStore(
-                repository,
-                CollectionRepository(db),
-                DomainPolicyStore.getInstance(context),
-                prefs
-            )
-            val vm = LibraryViewModel(store, SavedStateHandle(), MutableStateFlow(true))
+            val vm = library.viewModel()
 
             composeRule.setContent {
                 TidiloTheme(blurEnabled = false, dynamicColor = false) {
@@ -197,8 +159,8 @@ class LibraryScrollToTopTest {
                 }
             }
         } finally {
-            db.close()
-            context.deleteSharedPreferences(prefsName)
+            library.close()
+            caches.close()
         }
     }
 }

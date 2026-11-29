@@ -12,7 +12,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.core.view.ViewCompat
@@ -103,6 +103,7 @@ class DiscoverNavigationShellTest {
         val prefix = "shell-${UUID.randomUUID()}-"
         val prefs = context.getSharedPreferences("tidilo_library_prefs", Context.MODE_PRIVATE)
         val savedPrefs = PREF_KEYS.associateWith { prefs.getString(it, null) }
+        check(prefs.edit().apply { PREF_KEYS.forEach(::remove) }.commit()) { "Failed to reset Library preferences" }
         val caches = OfflineVisualCaches()
         try {
             block(prefix)

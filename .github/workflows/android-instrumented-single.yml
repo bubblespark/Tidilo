@@ -3,10 +3,15 @@ name: Single Android Instrumented Tests
 # Runs selected instrumentation tests on one emulator for a pull request and replies with the results.
 #
 # PR comment (owner only; the first line must start with the command):
-#   /androidtest [api=34|35|36|37.1] [repeat=1..5] [anim=off|on] <Test> [<Test> ...]
+#   /androidtest [api=34|35|36|37.1] [repeat=1..5] [anim=off|on] [<Test> ...]
+#   [<Test> ...]
+# Options and tests are separated by spaces or new lines, on the first line or any later line.
+# Write nothing else in the comment: every token is read as an option or a test.
 # <Test> is a class or Class#method. A name without a package gets me.bubblespark.tidilo.data.
 # Example:
-#   /androidtest api=36 repeat=3 OgImageCardTest BookmarkDetailLightingTest#detailGlowTracksTheCurrentOgPaletteAndScrolls
+#   /androidtest api=36 repeat=3
+#   OgImageCardTest
+#   BookmarkDetailLightingTest#detailGlowTracksTheCurrentOgPaletteAndScrolls
 #
 # issue_comment workflows run from the default branch; workflow_dispatch also works from any branch.
 
@@ -83,12 +88,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          usage='Usage: `/androidtest [api=34|35|36|37.1] [repeat=1..5] [anim=off|on] <Test> [<Test> ...]`'
+          usage='Usage: `/androidtest [api=34|35|36|37.1] [repeat=1..5] [anim=off|on] <Test> ...` (tests may also go on the following lines, one or more per line)'
           fail() {
             echo "::error::$1"
             if [ "$EVENT" = "issue_comment" ]; then
               gh api -X POST "repos/$REPO/issues/comments/$COMMENT_ID/reactions" -f content=-1 > /dev/null || true
-              gh pr comment "$PR" -R "$REPO" --body "Instrumented test request rejected: $1"$'\n\n'"$usage" || true
+              gh api -X POST "repos/$REPO/issues/$PR/comments" \
+                -f body="Instrumented test request rejected: $1"$'\n\n'"$usage" > /dev/null || true
             fi
             exit 1
           }
@@ -98,7 +104,9 @@ jobs:
             # Exact command token: "/androidtest" followed by a space or the end of the line.
             [[ "$first_line" =~ ^/androidtest(\ |$) ]] || { echo "Not an /androidtest command."; exit 0; }
             gh api -X POST "repos/$REPO/issues/comments/$COMMENT_ID/reactions" -f content=eyes > /dev/null || true
-            read -r -a tokens <<< "${first_line#/androidtest}"
+            # Options and tests may follow on the first line and on any later lines; blank lines are ignored.
+            rest=$(printf '%s\n' "$COMMENT_BODY" | tr -d '\r' | tail -n +2)
+            read -r -d '' -a tokens <<< "${first_line#/androidtest} $rest" || true
           else
             PR="$IN_PR"
             [[ "$PR" =~ ^[0-9]+$ ]] || fail "PR must be a number."
@@ -121,8 +129,8 @@ jobs:
           [[ "$repeat" =~ ^[1-5]$ ]] || fail "repeat must be 1-5."
           [[ "$anim" =~ ^(off|on)$ ]] || fail "anim must be off or on."
           [ "${#classes[@]}" -gt 0 ] || fail "Name at least one test; this workflow never runs the full suite."
-          pr_state=$(gh pr view "$PR" -R "$REPO" --json state,headRefOid -q '.state + " " + .headRefOid') || fail "PR #$PR not found."
-          [ "${pr_state%% *}" = "OPEN" ] || fail "PR #$PR is not open."
+          pr_state=$(gh api "repos/$REPO/pulls/$PR" -q '.state + " " + .head.sha') || fail "PR #$PR not found."
+          [ "${pr_state%% *}" = "open" ] || fail "PR #$PR is not open."
           {
             echo "pr=$PR"
             echo "sha=${pr_state#* }"
@@ -313,7 +321,13 @@ jobs:
             echo "- Run: $RUN_URL"
             echo "- Artifacts: ${ARTIFACT_URL:-not uploaded}"
           } >> summary.md
-          gh pr comment "$PR" -R "$REPO" --body-file summary.md
+          cat summary.md
+          # REST with retries: a transient API error must not hide a finished run's result.
+          for attempt in 1 2 3 4 5; do
+            gh api -X POST "repos/$REPO/issues/$PR/comments" -F body=@summary.md > /dev/null && break
+            [ "$attempt" -eq 5 ] && { echo "::error::Could not post the result comment"; exit 1; }
+            sleep $((attempt * 10))
+          done
           if [ "$EVENT" = "issue_comment" ]; then
             reaction=$([ "$OK" = "true" ] && echo "+1" || echo "-1")
             gh api -X POST "repos/$REPO/issues/comments/$COMMENT_ID/reactions" -f content="$reaction" > /dev/null || true

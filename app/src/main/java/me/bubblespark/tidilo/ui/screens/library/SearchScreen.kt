@@ -119,6 +119,7 @@ fun SearchScreen(
     val filteredBookmarks = searchGeneration.flow.collectAsLazyPagingItems()
     val viewMode by viewModel.viewMode.collectAsStateWithLifecycle()
     val historyState = rememberLazyGridState()
+    val feedbackState = rememberLazyGridState()
     val resultListState = rememberLazyGridState()
     val resultGridState = rememberLazyGridState()
     val resultGridAnchor = rememberBookmarkGridAnchor()
@@ -319,6 +320,7 @@ fun SearchScreen(
             }
         }, scrollState = when {
             searchQuery.isBlank() -> historyState
+            feedback != null -> feedbackState
             viewMode == LibraryViewMode.GRID -> resultGridState
             else -> resultListState
         }, title = {
@@ -375,6 +377,7 @@ fun SearchScreen(
                 columns = GridCells.Fixed(gridLayout?.columns ?: 1),
                 state = when {
                     showingHistory -> historyState
+                    feedback != null -> feedbackState
                     showingGrid -> resultGridState
                     else -> resultListState
                 },

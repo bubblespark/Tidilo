@@ -1,7 +1,7 @@
 package me.bubblespark.tidilo.data
 
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.lifecycle.SavedStateHandle
 import androidx.room.withTransaction
 import androidx.test.platform.app.InstrumentationRegistry

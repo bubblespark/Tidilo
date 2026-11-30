@@ -15,7 +15,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.text.AnnotatedString
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.core.app.ActivityScenario
@@ -34,6 +34,7 @@ import me.bubblespark.tidilo.MainActivity
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.TidiloApp
 import me.bubblespark.tidilo.config.AppConfig
+import me.bubblespark.tidilo.config.AppTheme
 import me.bubblespark.tidilo.data.db.CollectionEntity
 import me.bubblespark.tidilo.data.notifications.KEY_NOTIFICATION_PERMISSION_REQUESTED
 import me.bubblespark.tidilo.data.notifications.NOTIFICATION_PREFS_NAME
@@ -82,6 +83,7 @@ class NotificationPermissionColdLaunchTest {
         val hadRequestedKey = notificationPrefs.contains(KEY_NOTIFICATION_PERMISSION_REQUESTED)
         val previousRequested = notificationPrefs.getBoolean(KEY_NOTIFICATION_PERMISSION_REQUESTED, false)
         val oldBlur = AppConfig.overlayBlurEnabled.value
+        val oldTheme = AppConfig.currentTheme.value
         val caches = OfflineVisualCaches()
         val library = withContext(Dispatchers.IO) { InMemoryLibrary(context).also { it.awaitReady() } }
         val importJob = SupervisorJob()
@@ -254,6 +256,7 @@ class NotificationPermissionColdLaunchTest {
         }
         try {
             AppConfig.setOverlayBlurEnabled(false)
+            AppConfig.setTheme(AppTheme.DEFAULT)
             assertTrue(notificationPrefs.edit().remove(KEY_NOTIFICATION_PERMISSION_REQUESTED).commit())
             if (wasPermissionGranted) {
                 revokePostNotificationsWithoutKill()
@@ -391,6 +394,7 @@ class NotificationPermissionColdLaunchTest {
                 runCleanupStep { library.close() }
                 runCleanupStep {
                     AppConfig.setOverlayBlurEnabled(oldBlur)
+                    AppConfig.setTheme(oldTheme)
                     caches.close()
                 }
                 runCleanupStep {

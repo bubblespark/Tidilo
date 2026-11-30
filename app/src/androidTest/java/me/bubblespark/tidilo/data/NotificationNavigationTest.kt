@@ -3,6 +3,7 @@ package me.bubblespark.tidilo.data
 import android.app.ActivityOptions
 import android.app.PendingIntent
 import android.content.Intent
+import android.os.Build
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.ComponentActivity
 import androidx.test.platform.app.InstrumentationRegistry
@@ -12,6 +13,7 @@ import kotlinx.coroutines.withTimeout
 import me.bubblespark.tidilo.MainActivity
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.config.AppConfig
+import me.bubblespark.tidilo.config.AppTheme
 import me.bubblespark.tidilo.config.AiAnalysisMode
 import me.bubblespark.tidilo.data.notifications.NotificationCategory
 import me.bubblespark.tidilo.data.notifications.NotificationCoordinator
@@ -27,9 +29,13 @@ class NotificationNavigationTest {
      * has no visible window on a cold start, so it borrows that privilege for the send only.
      */
     private fun PendingIntent.sendLikeSystemUi() {
-        val options = ActivityOptions.makeBasic()
-            .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
-            .toBundle()
+        val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+            ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS
+        } else {
+            // ALLOW_ALWAYS is API 36+; API 34-35 have only the deprecated ALLOWED.
+            @Suppress("DEPRECATION") ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+        }
+        val options = ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(mode).toBundle()
         instrumentation.uiAutomation.adoptShellPermissionIdentity("android.permission.START_ACTIVITIES_FROM_BACKGROUND")
         try {
             send(context, 0, null, null, null, null, options)
@@ -41,8 +47,10 @@ class NotificationNavigationTest {
     @Test fun pendingIntentOpensNotificationsOnColdStartAndRssAndLibraryOnWarmStart() = runBlocking {
         val mode = AppConfig.aiAnalysisMode.value
         val blur = AppConfig.overlayBlurEnabled.value
+        val theme = AppConfig.currentTheme.value
         AppConfig.setAiAnalysisMode(AiAnalysisMode.DISABLE)
         AppConfig.setOverlayBlurEnabled(false)
+        AppConfig.setTheme(AppTheme.DEFAULT)
         val monitor = instrumentation.addMonitor(MainActivity::class.java.name, null, false)
         var activity: ComponentActivity? = null
         try {
@@ -65,12 +73,15 @@ class NotificationNavigationTest {
             activity?.let { current -> instrumentation.runOnMainSync { current.finish() } }
             AppConfig.setAiAnalysisMode(mode)
             AppConfig.setOverlayBlurEnabled(blur)
+            AppConfig.setTheme(theme)
         }
     }
 
     @Test fun notificationCardDirectlyLaunchesAppSystemSettings() = runBlocking {
         val blur = AppConfig.overlayBlurEnabled.value
+        val theme = AppConfig.currentTheme.value
         AppConfig.setOverlayBlurEnabled(false)
+        AppConfig.setTheme(AppTheme.DEFAULT)
         var activity: ComponentActivity? = null
         try {
             val launched = instrumentation.startActivitySync(Intent(context, MainActivity::class.java)
@@ -96,6 +107,7 @@ class NotificationNavigationTest {
         } finally {
             activity?.let { current -> instrumentation.runOnMainSync { current.finish() } }
             AppConfig.setOverlayBlurEnabled(blur)
+            AppConfig.setTheme(theme)
         }
     }
 

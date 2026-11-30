@@ -2,7 +2,7 @@ package me.bubblespark.tidilo.data
 
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import me.bubblespark.tidilo.ui.components.OverlayBlurController
 import org.junit.Assert.assertTrue
 import org.junit.Rule

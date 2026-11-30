@@ -3,9 +3,10 @@ package me.bubblespark.tidilo.data
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.bubblespark.tidilo.R
@@ -17,7 +18,7 @@ import org.junit.Test
 /** Tag editor drafts across a saved-instance-state restore of the Detail screen. */
 class EntityTagConflictRestorationTest {
     // Dialog and sheet motion settles at once; these tests assert outcomes, not motion.
-    @get:Rule val composeRule = createComposeRule(effectContext = object : MotionDurationScale { override val scaleFactor = 0f })
+    @get:Rule val composeRule = createComposeRule(ComposeUiTestConfig(effectContext = object : MotionDurationScale { override val scaleFactor = 0f }))
 
     @Test fun restorationAndRoomEmissionKeepNestedChoice() = runEntityConflict(composeRule) {
         conflict(); restore(); click(R.string.entity_conflict_replace)

@@ -2,9 +2,11 @@ package me.bubblespark.tidilo.data
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.*
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.text.AnnotatedString
 import androidx.room.withTransaction
 import androidx.test.platform.app.InstrumentationRegistry
@@ -27,7 +29,7 @@ import org.junit.Rule
  * unique IDs and delete them through [cleanUp].
  */
 abstract class CollectionComposeTestBase {
-    @get:Rule val composeRule = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val composeRule = createAndroidComposeRule<ComponentActivity>(ComposeUiTestConfig(inputMode = InputMode.Keyboard))
     protected val instrumentation = InstrumentationRegistry.getInstrumentation()
     protected val context = instrumentation.targetContext
     protected val db by lazy { AppDatabase.getInstance(context) }

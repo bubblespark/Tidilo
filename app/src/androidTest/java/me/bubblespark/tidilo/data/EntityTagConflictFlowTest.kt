@@ -3,8 +3,9 @@ package me.bubblespark.tidilo.data
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.bubblespark.tidilo.R
@@ -16,7 +17,7 @@ import org.junit.Test
 
 class EntityTagConflictFlowTest {
     // Dialog and sheet motion settles at once; these tests assert outcomes, not motion.
-    @get:Rule val composeRule = createComposeRule(effectContext = object : MotionDurationScale { override val scaleFactor = 0f })
+    @get:Rule val composeRule = createComposeRule(ComposeUiTestConfig(effectContext = object : MotionDurationScale { override val scaleFactor = 0f }))
 
     private fun verify(currentHasEntity: Boolean = true, classified: Boolean = false, action: suspend EntityTagConflictFixture.() -> Unit) =
         runEntityConflict(composeRule, currentHasEntity, classified, action)

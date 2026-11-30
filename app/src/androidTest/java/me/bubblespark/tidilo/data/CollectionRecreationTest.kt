@@ -9,7 +9,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.ViewModelProvider
 import androidx.room.withTransaction
@@ -22,6 +22,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import me.bubblespark.tidilo.MainActivity
 import me.bubblespark.tidilo.config.AppConfig
+import me.bubblespark.tidilo.config.AppTheme
 import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.db.BookmarkEntity
 import me.bubblespark.tidilo.ui.screens.library.LibraryFilterMode
@@ -60,11 +61,13 @@ class CollectionRecreationTest {
     /** Launches the app with overlay blur off and offline caches, restoring the Library filter afterwards. */
     private fun withApp(block: suspend (ActivityScenario<MainActivity>) -> Unit) = runBlocking {
         val oldBlur = AppConfig.overlayBlurEnabled.value
+        val oldTheme = AppConfig.currentTheme.value
         val caches = OfflineVisualCaches()
         var scenario: ActivityScenario<MainActivity>? = null
         var oldMode: LibraryFilterMode? = null
         try {
             AppConfig.setOverlayBlurEnabled(false)
+            AppConfig.setTheme(AppTheme.DEFAULT)
             scenario = ActivityScenario.launch(MainActivity::class.java)
             scenario.onActivity { oldMode = ViewModelProvider(it)[LibraryViewModel::class.java].filterMode.value }
             block(scenario)
@@ -76,6 +79,7 @@ class CollectionRecreationTest {
             } finally {
                 caches.close()
                 AppConfig.setOverlayBlurEnabled(oldBlur)
+                AppConfig.setTheme(oldTheme)
             }
         }
     }

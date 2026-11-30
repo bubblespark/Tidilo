@@ -10,7 +10,7 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -21,6 +21,7 @@ import kotlinx.coroutines.withContext
 import me.bubblespark.tidilo.MainActivity
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.config.AppConfig
+import me.bubblespark.tidilo.config.AppTheme
 import me.bubblespark.tidilo.data.notifications.KEY_NOTIFICATION_PERMISSION_REQUESTED
 import me.bubblespark.tidilo.data.notifications.NOTIFICATION_PREFS_NAME
 import me.bubblespark.tidilo.data.notifications.NotificationCoordinator
@@ -51,10 +52,12 @@ class RssSettingsNavigationTest {
     /** Launches the app with overlay blur off and offline caches, closing everything afterwards. */
     private fun withApp(block: suspend (ActivityScenario<MainActivity>) -> Unit) = runBlocking {
         val oldBlur = AppConfig.overlayBlurEnabled.value
+        val oldTheme = AppConfig.currentTheme.value
         val caches = OfflineVisualCaches()
         var scenario: ActivityScenario<MainActivity>? = null
         try {
             AppConfig.setOverlayBlurEnabled(false)
+            AppConfig.setTheme(AppTheme.DEFAULT)
             scenario = ActivityScenario.launch(MainActivity::class.java)
             block(scenario)
         } finally {
@@ -63,6 +66,7 @@ class RssSettingsNavigationTest {
             } finally {
                 caches.close()
                 AppConfig.setOverlayBlurEnabled(oldBlur)
+                AppConfig.setTheme(oldTheme)
             }
         }
     }

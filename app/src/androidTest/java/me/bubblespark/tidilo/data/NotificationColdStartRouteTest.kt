@@ -2,12 +2,13 @@ package me.bubblespark.tidilo.data
 
 import android.content.Intent
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import me.bubblespark.tidilo.MainActivity
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.config.AppConfig
+import me.bubblespark.tidilo.config.AppTheme
 import me.bubblespark.tidilo.data.notifications.NotificationCoordinator
 import org.junit.Rule
 import org.junit.Test
@@ -22,9 +23,11 @@ class NotificationColdStartRouteTest {
 
     @Test fun coldStartDestinationOpensNotification() {
         val oldBlur = AppConfig.overlayBlurEnabled.value
+        val oldTheme = AppConfig.currentTheme.value
         val caches = OfflineVisualCaches()
         try {
             AppConfig.setOverlayBlurEnabled(false)
+            AppConfig.setTheme(AppTheme.DEFAULT)
             val intent = Intent(context, MainActivity::class.java)
                 .putExtra(NotificationCoordinator.EXTRA_DESTINATION, "import")
             ActivityScenario.launch<MainActivity>(intent).use {
@@ -32,6 +35,7 @@ class NotificationColdStartRouteTest {
             }
         } finally {
             AppConfig.setOverlayBlurEnabled(oldBlur)
+            AppConfig.setTheme(oldTheme)
             caches.close()
         }
     }

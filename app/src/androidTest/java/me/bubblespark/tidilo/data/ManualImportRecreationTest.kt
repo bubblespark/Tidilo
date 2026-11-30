@@ -169,12 +169,21 @@ class ManualImportRecreationTest {
                                 .fetchSemanticsNodes().isNotEmpty()
                         }
 
+                        // BACK goes to the window that has input focus. The sheet's window gains and loses it after its
+                        // content appears or leaves the semantics tree, and a BACK sent in between is dropped.
+                        fun awaitActivityWindowFocus(focused: Boolean) = composeRule.waitUntil(5000) {
+                            var current = !focused
+                            instrumentation.runOnMainSync { current = activity.hasWindowFocus() }
+                            current == focused
+                        }
+                        awaitActivityWindowFocus(false)
                         instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
                         composeRule.waitUntil(5000) {
                             composeRule.onAllNodes(hasText(collectionAssignTitle), useUnmergedTree = true)
                                 .fetchSemanticsNodes().isEmpty()
                         }
 
+                        awaitActivityWindowFocus(true)
                         instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
                         composeRule.waitUntil(8000) {
                             composeRule.onAllNodes(hasText(notificationTitle), useUnmergedTree = true)

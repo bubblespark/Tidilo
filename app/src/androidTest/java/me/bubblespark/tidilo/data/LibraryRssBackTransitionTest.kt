@@ -113,7 +113,8 @@ class LibraryRssBackTransitionTest {
                 db.bookmarkDao().insertAll(listOf(articles.last().copy(description = "Updated during RSS back")))
             }.join()
             withTimeout(5_000) { vm.selectedRssFeedFilter.first { it == null } }
-            awaitFrame(recorder, "feed list after back") { feed.title in it }
+            // The drill-down header also shows the feed title, so wait for a frame without its articles.
+            awaitFrame(recorder, "feed list after back") { feed.title in it && LAST_ARTICLE !in it }
             awaitQuiet(recorder)
             recorder.recording.set(false)
 

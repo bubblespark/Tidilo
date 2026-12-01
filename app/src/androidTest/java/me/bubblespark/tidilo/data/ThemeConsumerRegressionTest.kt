@@ -7,6 +7,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -131,6 +132,21 @@ class ThemeConsumerRegressionTest {
     }) {
         val bounds = tagged("foreground").screenBounds()
         awaitPixel("opaque foreground", bounds.center.x, bounds.center.y) { it == Color.Black.toArgb() }
+    }
+
+    @Test fun themeProvidesExpressiveMotionScheme() {
+        var provided: MotionScheme? = null
+        composeRule.setContent {
+            TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) {
+                provided = MaterialTheme.motionScheme
+            }
+        }
+        composeRule.waitForIdle()
+        val scheme = checkNotNull(provided)
+        val expressive = MotionScheme.expressive()
+        assertEquals(expressive.fastSpatialSpec<Float>(), scheme.fastSpatialSpec<Float>())
+        assertEquals(expressive.defaultSpatialSpec<Float>(), scheme.defaultSpatialSpec<Float>())
+        assertEquals(expressive.slowSpatialSpec<Float>(), scheme.slowSpatialSpec<Float>())
     }
 
     @Test fun groupedSettingsConsumePresetColors() {

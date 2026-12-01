@@ -1,8 +1,6 @@
 package me.bubblespark.tidilo.ui.screens.library
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.EaseInOutCubic
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -35,7 +33,7 @@ internal fun LibraryNavigationButton(
     ) {
         Crossfade(
             targetState = isDrillDown,
-            animationSpec = tween(220, easing = EaseInOutCubic),
+            animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
             label = "library_navigation_icon"
         ) { drillDown ->
             Icon(

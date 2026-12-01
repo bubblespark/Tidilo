@@ -7,8 +7,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
@@ -181,13 +179,15 @@ internal fun AiAnalysisContent(
             AiModelChoices(mode, readiness, onModeChange)
             Spacer(Modifier.height(20.dp))
             AiModelSetup(readiness, downloading, downloadProgress, downloadFailed, onRefresh, onDownload)
+            val motion = MaterialTheme.motionScheme
+            // The exit uses effects specs so a spatial spring cannot overshoot the collapse past zero height.
             AnimatedVisibility(visible = mode == AiAnalysisMode.AICORE,
-                enter = slideInVertically(spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow)) { -it / 3 } +
-                    fadeIn(spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow)) +
-                    expandVertically(spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow)),
-                exit = slideOutVertically(spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow)) { -it / 3 } +
-                    fadeOut(spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow)) +
-                    shrinkVertically(spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow))) {
+                enter = slideInVertically(motion.defaultSpatialSpec()) { -it / 3 } +
+                    fadeIn(motion.defaultEffectsSpec()) +
+                    expandVertically(motion.defaultSpatialSpec()),
+                exit = slideOutVertically(motion.defaultEffectsSpec()) { -it / 3 } +
+                    fadeOut(motion.defaultEffectsSpec()) +
+                    shrinkVertically(motion.defaultEffectsSpec())) {
                 Column {
                     Spacer(Modifier.height(20.dp))
                     SettingsSectionTitle(stringResource(R.string.settings_section_aicore_parameters))

@@ -56,13 +56,19 @@ Supports **Material You Dynamic Color** (Android 12+) with fallback M3 Expressiv
 
 ## 4. Motion & Animation Physics
 
-- **Library Header Transitions**: `spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)` with `fadeIn(200ms)` / `fadeOut(150ms)`. Scrolling down slides the header out upward together with the floating toolbar.
+- **Motion Scheme**: `TidiloTheme` provides `MotionScheme.expressive()` to `MaterialTheme`, so Material components and app code share one spring token set. Read specs from `MaterialTheme.motionScheme` instead of writing `spring(...)` or `tween(...)` values:
+  - **Spatial specs** (`fast` / `default` / `slowSpatialSpec`) animate position, size, scale, and shape. They may overshoot slightly.
+  - **Effects specs** (`fast` / `default` / `slowEffectsSpec`) animate alpha, color, and elevation without overshoot. Use `fastEffectsSpec` for small component color changes such as chip selection and `defaultEffectsSpec` for fades and crossfades.
+  - **Collapse exits**: An in-page `AnimatedVisibility` exit that shrinks or slides a section away uses effects specs, so the collapse cannot overshoot past zero height.
+  - **Retained tweens**: Ambient lighting (`350ms`, below), the parent blur fade (`300ms`, [ui_bookmark_detail.md](ui_bookmark_detail.md)), and Discover flip, flick, and heart-burst choreography ([ui_discover.md](ui_discover.md)) keep fixed durations.
+  - Non-composable lambdas such as `NavHost` transitions and `AnimatedContent.transitionSpec` use specs resolved in the enclosing composable.
+- **Library Header Transitions**: `defaultSpatialSpec` slide with `defaultEffectsSpec` fades. Scrolling down slides the header out upward together with the floating toolbar.
 - **Screen Navigation (`TidiloNavGraph.kt`)**:
-  - Symmetric lateral slides (`NoBouncy`, `StiffnessMediumLow`): `SlideDirection.Start` on forward, `SlideDirection.End` on pop/predictive-back (overriding default `scaleOut(0.7f)`).
+  - Symmetric lateral slides (`defaultSpatialSpec` for both screens of a pair, so they stay adjacent): `SlideDirection.Start` on forward, `SlideDirection.End` on pop/predictive-back (overriding default `scaleOut(0.7f)`). Screens draw no background over the stationary `TidiloBackground`, so the slight overshoot exposes no seam.
   - Evaluates direction dynamically via `targetState.id == navController.previousBackStackEntry?.id` so interrupted forward entrances reverse cleanly without depth mismatches.
   - **Plate ↔ Detail hero**: `PlateTransitionLayout` wraps `NavHost` in `SharedTransitionLayout`; Discover, Library, and Detail read the scope through `LocalSharedTransitionScope` / `LocalNavAnimatedScope` (`PlateTransition.kt`). A plate and the Detail og:image banner share `sharedBounds` keyed by `PlateKey(id, surface code)` (`motionScheme.defaultSpatialSpec` bounds, `defaultEffectsSpec` fades). Between Discover/Library and Detail the pages only fade; Detail pops and predictive-pops with `scaleOut(0.9f) + fadeOut`, and the shared hero follows the back gesture to its card. Without a match (poster, missing image, card no longer composed) Detail just crossfades. Reduced motion (animator scale `0`) provides no scope, so only the crossfade remains. Other origins (Search, Notifications, Settings) keep the lateral slides.
   - `MainActivity` hosts one stationary `TidiloBackground` under a transparent root `Scaffold`; individual screens omit `.background()` to avoid GPU overdraw and seams.
-- **In-Page Filter & Mode Transitions (`LibraryScreen.kt`)**: Crossfade (`fadeIn(220ms)` togetherWith `fadeOut(180ms)`).
+- **In-Page Filter & Mode Transitions (`LibraryScreen.kt`)**: Crossfade (`fadeIn` togetherWith `fadeOut`, both `defaultEffectsSpec`).
 
 ---
 

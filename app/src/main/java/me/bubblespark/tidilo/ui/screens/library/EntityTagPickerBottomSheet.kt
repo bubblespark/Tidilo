@@ -3,7 +3,6 @@ package me.bubblespark.tidilo.ui.screens.library
 import me.bubblespark.tidilo.ui.theme.ThemeCorner
 import me.bubblespark.tidilo.ui.theme.themeCorner
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -311,13 +310,13 @@ private fun AllEntityToggleChip(
         ThemeSurfaceState(enabled = !isAtMaxLimit, selected = isSelected))
     val backgroundColor by animateColorAsState(
         targetValue = visual.containerColor,
-        animationSpec = tween(150),
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "all_chip_bg"
     )
 
     val contentColor by animateColorAsState(
         targetValue = visual.contentColor,
-        animationSpec = tween(150),
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "all_chip_content"
     )
 

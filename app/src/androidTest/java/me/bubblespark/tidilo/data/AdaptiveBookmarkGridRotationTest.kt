@@ -84,11 +84,14 @@ class AdaptiveBookmarkGridRotationTest {
             // Move close to the bottom of the taller portrait row before rotating.
             scrollBy(cardFor(titleNode(bookmark)).size.height * 0.9f)
 
+            // The grid records its anchor in an effect, which v2 queues until idle.
+            composeRule.waitForIdle()
             scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
             bodyTop = awaitOrientation(scenario, Configuration.ORIENTATION_LANDSCAPE)
             val landscapeRow = awaitTopRow("landscape anchor $bookmark", bodyTop) { bookmark in it }
             assertTrue("Rotation must change the leading row width", landscapeRow.size > startRow.size)
 
+            composeRule.waitForIdle()
             scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
             bodyTop = awaitOrientation(scenario, Configuration.ORIENTATION_PORTRAIT)
             awaitTopRow("portrait anchor ${landscapeRow.first()}", bodyTop) { landscapeRow.first() in it }

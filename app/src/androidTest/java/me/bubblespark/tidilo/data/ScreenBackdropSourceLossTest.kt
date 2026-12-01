@@ -76,8 +76,11 @@ class ScreenBackdropSourceLossTest {
                 }
             }
         }
-        val first = composeRule.sampleScreen("owner red body") { frame ->
-            frame.getPixel(frame.width / 2, frame.height / 2)
+        // The first frames can precede the blurred body, so use the first value two samples agree on.
+        var previous: Int? = null
+        val first = composeRule.sampleScreen("stable owner red body") { frame ->
+            val pixel = frame.getPixel(frame.width / 2, frame.height / 2)
+            pixel.takeIf { it == previous }.also { previous = pixel }
         }
         composeRule.runOnUiThread { other = Color.Green }
         composeRule.waitForIdle()

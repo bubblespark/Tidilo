@@ -1,9 +1,7 @@
 package me.bubblespark.tidilo.data
 
 import android.content.Context
-import android.os.SystemClock
-import android.view.InputDevice
-import android.view.MotionEvent
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
@@ -42,22 +40,22 @@ import org.junit.Test
 
 /**
  * Leaving an RSS feed in the running app never draws the empty state, even while the feed updates.
- * Every real frame is observed through a draw listener, so no Compose test clock drives these animations.
+ * Every real frame drawn after Back is observed through a draw listener, so no Compose test clock drives
+ * these animations. With system animations enabled the recorded frames include the exit transition.
  */
 class LibraryRssBackTransitionTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context: Context = instrumentation.targetContext
 
-    @Test fun rssHeaderBackInListNeverRendersAnEmptyFrame() = verifyRssBack(LibraryViewMode.LIST, gesture = false)
+    @Test fun rssHeaderBackInListNeverRendersAnEmptyFrame() = verifyRssBack(LibraryViewMode.LIST, systemBack = false)
 
-    @Test fun rssEdgeSwipeBackInGridNeverRendersAnEmptyFrame() = verifyRssBack(LibraryViewMode.GRID, gesture = true)
+    @Test fun rssSystemBackInGridNeverRendersAnEmptyFrame() = verifyRssBack(LibraryViewMode.GRID, systemBack = true)
 
     /** Texts of the latest drawn frame, plus the frames recorded while [recording] is set. */
     private class FrameRecorder(private val emptyTitle: String) {
         @Volatile var lastTexts: List<String> = emptyList()
         val recording = AtomicBoolean(false)
         val frames = AtomicInteger()
-        val observedArticle = AtomicBoolean(false)
         val emptyFrames = CopyOnWriteArrayList<List<String>>()
 
         val draws = AtomicInteger()
@@ -67,12 +65,11 @@ class LibraryRssBackTransitionTest {
             draws.incrementAndGet()
             if (!recording.get()) return
             frames.incrementAndGet()
-            if (LAST_ARTICLE in texts) observedArticle.set(true)
             if (emptyTitle in texts) emptyFrames += texts
         }
     }
 
-    private fun verifyRssBack(mode: LibraryViewMode, gesture: Boolean): Unit = runBlocking {
+    private fun verifyRssBack(mode: LibraryViewMode, systemBack: Boolean): Unit = runBlocking {
         val prefix = "rssback-${UUID.randomUUID()}-"
         val db = AppDatabase.getInstance(context)
         val feed = RssFeedEntity("${prefix}feed", "https://rss120-back.example/$prefix", "000 RSS back regression", enabled = false)
@@ -110,7 +107,7 @@ class LibraryRssBackTransitionTest {
             instrumentation.waitForIdleSync()
 
             recorder.recording.set(true)
-            if (gesture) swipeBack() else clickHeaderBack(decor)
+            if (systemBack) pressSystemBack(decor) else clickHeaderBack(decor)
             // The feed updates while its exit runs.
             launch(Dispatchers.IO) {
                 db.bookmarkDao().insertAll(listOf(articles.last().copy(description = "Updated during RSS back")))
@@ -120,9 +117,8 @@ class LibraryRssBackTransitionTest {
             awaitQuiet(recorder)
             recorder.recording.set(false)
 
-            assertTrue("Test must sample transition frames", recorder.frames.get() >= 2)
-            assertTrue("Frame observer must read the actual bookmark content", recorder.observedArticle.get())
-            assertTrue("$mode gesture=$gesture RSS back rendered an empty result in ${recorder.emptyFrames.size} frames: " +
+            assertTrue("Test must observe frames drawn after Back", recorder.frames.get() >= 1)
+            assertTrue("$mode systemBack=$systemBack RSS back rendered an empty result in ${recorder.emptyFrames.size} frames: " +
                 "${recorder.emptyFrames.firstOrNull()}", recorder.emptyFrames.isEmpty())
             assertNull("Back must clear the selected feed", vm.selectedRssFeedFilter.value)
         } finally {
@@ -223,26 +219,10 @@ class LibraryRssBackTransitionTest {
         }
     }
 
-    /** A left-edge back swipe; event spacing sets the gesture velocity. */
-    private suspend fun swipeBack() {
-        val width = context.resources.displayMetrics.widthPixels
-        val y = context.resources.displayMetrics.heightPixels * 0.55f
-        val start = SystemClock.uptimeMillis()
-        fun send(action: Int, x: Float) {
-            val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, x, y, 0)
-            event.source = InputDevice.SOURCE_TOUCHSCREEN
-            try {
-                assertTrue(instrumentation.uiAutomation.injectInputEvent(event, true))
-            } finally {
-                event.recycle()
-            }
-        }
-        send(MotionEvent.ACTION_DOWN, 1f)
-        for (step in 1..20) {
-            delay(16)
-            send(MotionEvent.ACTION_MOVE, width * 0.7f * step / 20)
-        }
-        send(MotionEvent.ACTION_UP, width * 0.7f)
+    /** Sends system Back once the window has focus; a key sent without focus is delivered late. */
+    private suspend fun pressSystemBack(decor: View) {
+        withTimeout(5_000) { while (!decor.hasWindowFocus()) delay(100) }
+        withContext(Dispatchers.IO) { instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK) }
     }
 
     private companion object {

@@ -1,5 +1,6 @@
 package me.bubblespark.tidilo.data
 
+import android.view.WindowInsets
 import android.view.inspector.WindowInspector
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
@@ -15,7 +16,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.core.view.ViewCompat
@@ -87,9 +88,11 @@ class EdgeToEdgeOverlayTest {
         composeRule.awaitNode(editable)
         composeRule.waitForIdle()
         val field = nodes(editable).first()
+        // The IME ignores show requests from a window that does not have focus yet.
+        composeRule.waitUntil(5_000) { modalWindow().hasWindowFocus() }
         composeRule.runOnUiThread {
             check(field.config[SemanticsActions.RequestFocus].action?.invoke() == true)
-            ViewCompat.getWindowInsetsController(modalWindow())?.show(WindowInsetsCompat.Type.ime())
+            modalWindow().windowInsetsController?.show(WindowInsets.Type.ime())
         }
         composeRule.waitUntil(5_000) {
             WindowInspector.getGlobalWindowViews().any {

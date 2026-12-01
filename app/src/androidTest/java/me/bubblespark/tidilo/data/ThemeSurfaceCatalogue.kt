@@ -88,7 +88,7 @@ internal fun ThemeSurfaceCatalogue(
                     onBack = {}, onRetry = {}, onSettings = {}, onFeed = { _, _ -> },
                     onDelete = {}, onFetch = {}, onDismissError = {})
                 4 -> RssRegistrationDialog(2, false, onConfirm = {}, onDismiss = {})
-                5 -> TidiloModalBottomSheet({}, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+                5 -> TidiloModalBottomSheet({}, sheetState = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))) {
                     Text("Sheet fixture", Modifier.height(220.dp).padding(24.dp))
                 }
                 6 -> Box { TidiloDropdownMenu(true, {}) {

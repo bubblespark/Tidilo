@@ -14,7 +14,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.runBlocking
 import me.bubblespark.tidilo.config.AppTheme
@@ -76,8 +76,12 @@ class ScreenBackdropSourceLossTest {
                 }
             }
         }
-        val first = composeRule.sampleScreen("owner red body") { frame ->
-            frame.getPixel(frame.width / 2, frame.height / 2)
+        // The first frames can precede the blurred body (neutral gray), so use the first red value two samples agree on.
+        var previous: Int? = null
+        val first = composeRule.sampleScreen("stable owner red body") { frame ->
+            val pixel = frame.getPixel(frame.width / 2, frame.height / 2)
+            pixel.takeIf { it == previous && android.graphics.Color.red(it) > android.graphics.Color.blue(it) }
+                .also { previous = pixel }
         }
         composeRule.runOnUiThread { other = Color.Green }
         composeRule.waitForIdle()

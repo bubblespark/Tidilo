@@ -25,9 +25,12 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -149,6 +152,9 @@ class ThemeConsumerRegressionTest {
                 onBack = {}, onRetry = {}, onSettings = {}, onFeed = { _, _ -> },
                 onDelete = {}, onFetch = {}, onDismissError = {})
         }) {
+            // The card is the list's last item; on shorter screens it sits at or past the viewport edge.
+            composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Not set"))
+            composeRule.onNode(hasText("Not set")).performScrollTo()
             val text = composeRule.awaitNode(hasText("Not set")).screenBounds()
             awaitPixel("cyan RSS card", text.center.x, text.top - 6f) { it == Color.Cyan.toArgb() }
         }

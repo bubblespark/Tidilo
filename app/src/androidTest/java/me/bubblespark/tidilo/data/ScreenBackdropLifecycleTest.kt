@@ -70,6 +70,8 @@ class ScreenBackdropLifecycleTest {
                             val state = rememberScrollState()
                             SideEffect { scroll = state }
                             Column(Modifier.height(200.dp).verticalScroll(state)) {
+                                // Keeps the focused field visible at the 80 px offset; it otherwise scrolls itself back into view.
+                                Box(Modifier.height(120.dp))
                                 BasicTextField(draft, Modifier.focusRequester(focus).onFocusChanged { focused = it.isFocused })
                                 Box(Modifier.height(1000.dp))
                             }

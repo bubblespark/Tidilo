@@ -73,6 +73,8 @@ class EdgeToEdgeOverlayTest {
         it.isShown && it.width > activity.window.decorView.width / 2 && it.height > 200
     }
 
+    private fun topWindow() = WindowInspector.getGlobalWindowViews().last { it.isShown }
+
     private fun clickableAncestor(node: SemanticsNode): SemanticsNode {
         var action = node
         while (action.parent != null && action.config.getOrNull(SemanticsActions.OnClick) == null) action = requireNotNull(action.parent)
@@ -122,9 +124,10 @@ class EdgeToEdgeOverlayTest {
     private fun assertActionsSafe() {
         var safeBottom = 0
         var nav: androidx.core.graphics.Insets? = null
+        // A sheet window gains focus asynchronously; read its insets once it has focus.
+        composeRule.waitUntil(5_000) { topWindow().hasWindowFocus() }
         composeRule.runOnUiThread {
-            val focused = WindowInspector.getGlobalWindowViews().first { it.hasWindowFocus() }
-            nav = requireNotNull(ViewCompat.getRootWindowInsets(focused)).getInsets(WindowInsetsCompat.Type.navigationBars())
+            nav = requireNotNull(ViewCompat.getRootWindowInsets(topWindow())).getInsets(WindowInsetsCompat.Type.navigationBars())
             safeBottom = activity.window.decorView.height - requireNotNull(nav).bottom
         }
         for (node in nodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))) {

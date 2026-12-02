@@ -31,7 +31,7 @@ class EntityTagConflictFlowTest {
 
     @Test fun dismissAndParentCancelDoNotPersistReplacement() = verify {
         conflict()
-        pressSystemBack()
+        pressSystemBack(hasText(string(R.string.entity_conflict_replace)))
         assertEquals(canonical, spelling())
         click(R.string.common_cancel, inTagDialog)
         click(R.string.common_back)

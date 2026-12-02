@@ -2,6 +2,7 @@ package me.bubblespark.tidilo.data
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
+import android.view.inspector.WindowInspector
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -134,9 +135,14 @@ internal class EntityTagConflictFixture(
     /** Parent tag-dialog OK is the final persistence step; there is no Detail-level Save. */
     fun accept() = click(R.string.common_ok, inTagDialog)
 
-    fun pressSystemBack() {
+    /**
+     * Sends system Back to the top window once it has focus, then waits until [dismisses] is gone.
+     * Back sent without a focused window is delivered late, to whichever window has focus then.
+     */
+    fun pressSystemBack(dismisses: SemanticsMatcher) {
+        rule.waitUntil(5_000) { WindowInspector.getGlobalWindowViews().last { it.isShown }.hasWindowFocus() }
         check(InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
-        rule.waitForIdle()
+        rule.waitUntil(5_000) { nodes(dismisses).isEmpty() }
     }
 
     /** Emulates saving and restoring the Detail screen's instance state. */

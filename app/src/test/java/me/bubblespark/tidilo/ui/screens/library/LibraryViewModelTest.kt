@@ -146,6 +146,18 @@ class LibraryViewModelTest {
 
     private fun feed(id: String, title: String) = RssFeedGroup(RssFeedEntity(id = id, url = "https://$id.example/feed", title = title), 1)
 
+    @Test fun verifyConstructorSupportsSavedStateFactory() {
+        val constructors = LibraryViewModel::class.java.constructors
+        assertTrue(
+            "LibraryViewModel must expose public (SavedStateHandle) constructor",
+            constructors.any { it.parameterTypes.contentEquals(arrayOf(SavedStateHandle::class.java)) }
+        )
+        assertFalse(
+            "LibraryViewModel must not expose a zero-arg constructor",
+            constructors.any { it.parameterTypes.isEmpty() }
+        )
+    }
+
     @Test fun rssSubscriptionCountFollowsStore() = runTest {
         fixture { f ->
             val seen = mutableListOf<Int?>()

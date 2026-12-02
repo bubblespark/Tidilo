@@ -1,6 +1,5 @@
 package me.bubblespark.tidilo.ui.screens.library
 
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -37,25 +36,30 @@ data class CollectionEditorState(
  * to any other field is never overwritten.
  */
 class CollectionEditorViewModel(
-    private val saved: SavedStateHandle,
+    private val saved: MutableMap<String, Any?>,
     private val repository: CollectionRepository,
     private val collectionId: String?,
     // Not cancelled with the ViewModel, so the final flush in onCleared can still start its write.
     saveScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     private val assignToBookmarkId: String? = null
 ) : ViewModel() {
-    private val createId = saved.get<String>("createId") ?: UUID.randomUUID().toString().also { saved["createId"] = it }
+    private val createId = (saved["createId"] as? String) ?: UUID.randomUUID().toString().also { saved["createId"] = it }
     val createdId: String get() = createId
-    private fun restored() = CollectionDraft(saved["title"] ?: "", saved["description"] ?: "",
-        saved["icon"] ?: "folder", saved["symbol"], saved["color"] ?: 0)
+    private fun restored() = CollectionDraft(
+        saved["title"] as? String ?: "",
+        saved["description"] as? String ?: "",
+        saved["icon"] as? String ?: "folder",
+        saved["symbol"] as? String,
+        saved["color"] as? Int ?: 0
+    )
     private val mutable = MutableStateFlow(CollectionEditorState(restored(), loading = collectionId != null,
-        confirmDelete = saved["confirmDelete"] ?: false))
+        confirmDelete = saved["confirmDelete"] as? Boolean ?: false))
     val state = mutable.asStateFlow()
     private var loadJob: Job? = null
     /** Latest stored row; drives every field the user has not edited. */
     private var stored: CollectionDraft? = null
     private var firstLoad = true
-    private val edits = EditedFields(saved.get<ArrayList<String>>("edited").orEmpty().map(CollectionField::valueOf))
+    private val edits = EditedFields((saved["edited"] as? List<*>).orEmpty().filterIsInstance<String>().map(CollectionField::valueOf))
 
     /** An autosave snapshot: the draft plus the edited fields (and their edit versions) it persists. */
     private data class FieldWrite(val draft: CollectionDraft, val edits: Map<CollectionField, Long>)
@@ -107,7 +111,7 @@ class CollectionEditorViewModel(
         loadJob = viewModelScope.launch {
             try {
                 if (collectionId == null) {
-                    if (saved.get<Boolean>("submitting") == true) {
+                    if (saved["submitting"] == true) {
                         val outcome = CollectionRepository.editorWriteLock.withLock {
                             val exists = repository.observeCollection(createId).first() != null
                             if (!exists) {

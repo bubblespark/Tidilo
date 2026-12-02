@@ -93,7 +93,7 @@ Instrumentation tests must pass reliably on **software-GPU CI emulators** (`-gpu
 - **Deterministic Shared-Device Cleanup**:
   - Tag shared-DB fixture rows with a unique test ID/prefix and delete exactly those rows in `withContext(NonCancellable + Dispatchers.IO)` inside `finally`.
   - Release everything a test starts in `finally`: `finish()` launched Activities or `close()` scenarios, `cancel()` custom `Recomposer`s and their `CoroutineScope`s, remove `Choreographer` callbacks, and `recycle()` bitmaps. Leaks accumulate across tests in one instrumentation process.
-  - Read and restore every modified `SharedPreferences` entry, `AppConfig` flag, and existing test hook (see §9) in `finally`.
+  - Read and restore every modified `SharedPreferences` entry and `AppConfig` flag in `finally`.
   - Pass an explicit temporary directory to file-backed stores (verified against `applicationContext` path resolution when using `ContextWrapper`) and delete it in `finally`.
 
 ---
@@ -118,7 +118,6 @@ Instrumentation tests must pass reliably on **software-GPU CI emulators** (`-gpu
 - **No New Process-Wide Hooks**: Do not add process-wide mutable test hooks (for example, an `internal var` lambda on an `object`) to production code. They are shared by every test in the instrumentation process, and production reads of `@VisibleForTesting` members are reported by lint.
 - **Process Defaults**: Process-wide test configuration happens once, in the instrumentation runner (`TidiloTestRunner`), before the app starts. It installs an offline `MediaCacheStore` through `MediaCacheStore.initialize`, which throws if called again.
 - **Media Cache Content**: The process-wide media cache holds only offline results ("no image", "no icon"). Tests that seed, fetch, or clear media content use their own `MediaCacheStore` (`TestMediaCache`, or a store passed to the class under test). A test that drives a production pipeline writing through the process-wide store with an injected `ArticleNetwork` (RSS, import) uses a test-unique domain and deletes what it wrote in `finally`.
-- **Existing Hooks**: The `ImportRepository` transaction hooks remain until their area is migrated to injected fakes. A test that sets one restores it in `finally`.
 
 ---
 

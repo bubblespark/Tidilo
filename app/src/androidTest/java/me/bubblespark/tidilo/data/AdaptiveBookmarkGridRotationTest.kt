@@ -57,7 +57,6 @@ class AdaptiveBookmarkGridRotationTest {
         val savedPrefs = PREF_KEYS.associateWith { prefs.getString(it, null) }
         val oldBlur = AppConfig.overlayBlurEnabled.value
         val oldTheme = AppConfig.currentTheme.value
-        val caches = OfflineVisualCaches()
         var scenario: ActivityScenario<MainActivity>? = null
         try {
             AppConfig.setOverlayBlurEnabled(false)
@@ -106,7 +105,6 @@ class AdaptiveBookmarkGridRotationTest {
                     editor.commit()
                     AppConfig.setOverlayBlurEnabled(oldBlur)
                     AppConfig.setTheme(oldTheme)
-                    caches.close()
                 }
             }
         }

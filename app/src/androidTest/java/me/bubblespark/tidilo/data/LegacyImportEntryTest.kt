@@ -33,7 +33,6 @@ class LegacyImportEntryTest {
 
     @Test fun legacyImportEntryOpensNotificationList(): Unit = runBlocking {
         val oldBlur = AppConfig.overlayBlurEnabled.value
-        val caches = OfflineVisualCaches()
         try {
             AppConfig.setOverlayBlurEnabled(false)
             val intent = Intent(context, MainActivity::class.java)
@@ -52,7 +51,6 @@ class LegacyImportEntryTest {
             }
         } finally {
             AppConfig.setOverlayBlurEnabled(oldBlur)
-            caches.close()
         }
     }
 }

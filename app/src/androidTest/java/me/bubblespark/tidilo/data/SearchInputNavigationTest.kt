@@ -54,7 +54,7 @@ class SearchInputNavigationTest {
     private val context: Context = instrumentation.targetContext
 
     private suspend fun withInMemorySearch(block: suspend (InMemoryLibrary) -> Unit) {
-        OfflineVisualCaches().use {
+        run {
             var library: InMemoryLibrary? = null
             try {
                 val created = withContext(Dispatchers.IO) {
@@ -306,7 +306,7 @@ class SearchInputNavigationTest {
         }
     }
 
-    private suspend fun runOpeningSearchFromButtonRailAndTagSelectionE2e() = OfflineVisualCaches().use {
+    private suspend fun runOpeningSearchFromButtonRailAndTagSelectionE2e() = run {
         val oldBlur = AppConfig.overlayBlurEnabled.value
         val libraryPrefs = context.getSharedPreferences(LIBRARY_PREFS_NAME, Context.MODE_PRIVATE)
         val hadSavedHistory = libraryPrefs.contains(SEARCH_HISTORY_KEY)

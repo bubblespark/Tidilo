@@ -44,7 +44,7 @@ class BookmarkEngagementUiTest {
         val grid = mutableStateOf(false)
         val item = BookmarkItem(id = "heart-test", title = "Card", url = "https://example.com",
             description = "Summary", tag = Tag.createEmpty())
-        OfflineVisualCaches().use {
+        run {
             scenario.onActivity { activity ->
                 activity.setContent {
                     TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) {
@@ -69,7 +69,6 @@ class BookmarkEngagementUiTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val id = UUID.randomUUID().toString()
-        val caches = OfflineVisualCaches()
         val library = withContext(Dispatchers.IO) { InMemoryLibrary(context).also { it.awaitReady() } }
         val db = library.db
         var scenario: ActivityScenario<ComponentActivity>? = null
@@ -128,7 +127,6 @@ class BookmarkEngagementUiTest {
         } finally {
             scenario?.close()
             library.close()
-            caches.close()
         }
     }
 }

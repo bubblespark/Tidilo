@@ -105,7 +105,6 @@ class ManualAiAvailabilityStateTest {
     /** Runs [block] with one bookmark in an in-memory Library and offline visual caches. */
     private fun withReviewFixture(block: suspend (InMemoryLibrary, String) -> Unit): Unit = runBlocking {
         val id = "review-fixture"
-        val caches = OfflineVisualCaches()
         val library = withContext(Dispatchers.IO) { InMemoryLibrary(activity.applicationContext).also { it.awaitReady() } }
         try {
             withContext(Dispatchers.IO) {
@@ -114,7 +113,6 @@ class ManualAiAvailabilityStateTest {
             }
             block(library, id)
         } finally {
-            caches.close()
             library.close()
         }
     }

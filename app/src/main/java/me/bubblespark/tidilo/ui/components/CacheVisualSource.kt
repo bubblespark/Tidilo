@@ -56,8 +56,7 @@ interface CacheVisualSource {
 }
 
 /**
- * Production [CacheVisualSource] backed by [MediaCacheStore] while preserving
- * `@VisibleForTesting` downloader/discoverer compatibility providers.
+ * Production [CacheVisualSource] backed by the process-wide [MediaCacheStore].
  */
 internal object SingletonCacheVisualAdapter : CacheVisualSource {
     private fun storeFor(context: Context?): MediaCacheStore =

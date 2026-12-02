@@ -103,7 +103,6 @@ class DiscoverNavigationShellTest {
         val prefix = "shell-${UUID.randomUUID()}-"
         val prefs = context.getSharedPreferences("tidilo_library_prefs", Context.MODE_PRIVATE)
         val savedPrefs = PREF_KEYS.associateWith { prefs.getString(it, null) }
-        val caches = OfflineVisualCaches()
         try {
             check(prefs.edit().apply { PREF_KEYS.forEach(::remove) }.commit()) { "Failed to reset Library preferences" }
             block(prefix)
@@ -117,7 +116,6 @@ class DiscoverNavigationShellTest {
                     val editor = prefs.edit()
                     savedPrefs.forEach { (key, value) -> if (value == null) editor.remove(key) else editor.putString(key, value) }
                     editor.commit()
-                    caches.close()
                 }
             }
         }

@@ -345,26 +345,22 @@ class DomainIconManagerTest {
     fun fetchAndSaveDomainIcon_networkFailure_doesNotWriteNegativeMarker() = kotlinx.coroutines.runBlocking {
         val tempDir = java.nio.file.Files.createTempDirectory("domain_offline_test").toFile()
         try {
-            val fakeContext = object : android.content.ContextWrapper(null) {
-                override fun getCacheDir(): java.io.File = java.io.File(tempDir, "cache").apply { mkdirs() }
-                override fun getFilesDir(): java.io.File = java.io.File(tempDir, "files").apply { mkdirs() }
-            }
-
             val testDomain = "offline-example.com"
             val testUrl = "https://$testDomain/article"
 
             // Simulate offline network failure (no server contact)
-            DomainIconManager.htmlDiscoverer = { DomainIconManager.HtmlDiscoveryResult(emptyList(), hasServerContact = false) }
-            DomainIconManager.httpDownloader = { DomainIconManager.DownloadResult(null, hasServerContact = false) }
+            val icons = iconStore(
+                tempDir,
+                discover = { DomainIconManager.HtmlDiscoveryResult(emptyList(), hasServerContact = false) },
+                download = { DomainIconManager.DownloadResult(null, hasServerContact = false) }
+            )
 
-            val result = DomainIconManager.fetchAndSaveDomainIcon(fakeContext, testUrl)
+            val result = icons.fetchAndSaveDomainIcon(testUrl)
             assertFalse(result.success)
             assertTrue(result.hadTransientFailure)
             // Transient network failure without server contact must NOT write a negative marker
-            assertFalse(DomainIconManager.shouldSkipFetch(fakeContext, testDomain))
+            assertFalse(icons.shouldSkipFetch(testDomain))
         } finally {
-            DomainIconManager.htmlDiscoverer = null
-            DomainIconManager.httpDownloader = null
             tempDir.deleteRecursively()
         }
     }
@@ -373,26 +369,22 @@ class DomainIconManagerTest {
     fun fetchAndSaveDomainIcon_serverContactedWithNoUsableIcon_writesNegativeMarker() = kotlinx.coroutines.runBlocking {
         val tempDir = java.nio.file.Files.createTempDirectory("domain_server_contact_test").toFile()
         try {
-            val fakeContext = object : android.content.ContextWrapper(null) {
-                override fun getCacheDir(): java.io.File = java.io.File(tempDir, "cache").apply { mkdirs() }
-                override fun getFilesDir(): java.io.File = java.io.File(tempDir, "files").apply { mkdirs() }
-            }
-
             val testDomain = "no-icon-example.com"
             val testUrl = "https://$testDomain"
 
             // Simulate successful server contact (e.g. 404 or page without icons)
-            DomainIconManager.htmlDiscoverer = { DomainIconManager.HtmlDiscoveryResult(emptyList(), hasServerContact = true) }
-            DomainIconManager.httpDownloader = { DomainIconManager.DownloadResult(null, hasServerContact = true) }
+            val icons = iconStore(
+                tempDir,
+                discover = { DomainIconManager.HtmlDiscoveryResult(emptyList(), hasServerContact = true) },
+                download = { DomainIconManager.DownloadResult(null, hasServerContact = true) }
+            )
 
-            val result = DomainIconManager.fetchAndSaveDomainIcon(fakeContext, testUrl)
+            val result = icons.fetchAndSaveDomainIcon(testUrl)
             assertFalse(result.success)
             assertFalse(result.hadTransientFailure)
             // Completed discovery with server contact but no usable icon MUST write a negative marker
-            assertTrue(DomainIconManager.shouldSkipFetch(fakeContext, testDomain))
+            assertTrue(icons.shouldSkipFetch(testDomain))
         } finally {
-            DomainIconManager.htmlDiscoverer = null
-            DomainIconManager.httpDownloader = null
             tempDir.deleteRecursively()
         }
     }
@@ -401,26 +393,22 @@ class DomainIconManagerTest {
     fun fetchAndSaveDomainIcon_transientCandidateFailure_doesNotWriteNegativeMarker() = kotlinx.coroutines.runBlocking {
         val tempDir = java.nio.file.Files.createTempDirectory("domain_candidate_failure_test").toFile()
         try {
-            val fakeContext = object : android.content.ContextWrapper(null) {
-                override fun getCacheDir(): java.io.File = java.io.File(tempDir, "cache").apply { mkdirs() }
-                override fun getFilesDir(): java.io.File = java.io.File(tempDir, "files").apply { mkdirs() }
-            }
-
             val testDomain = "candidate-fail-example.com"
             val testUrl = "https://$testDomain"
 
             // HTML discovery succeeds (server contact = true), but candidate download fails transiently (server contact = false)
-            DomainIconManager.htmlDiscoverer = { DomainIconManager.HtmlDiscoveryResult(listOf("https://$testDomain/icon.png"), hasServerContact = true) }
-            DomainIconManager.httpDownloader = { DomainIconManager.DownloadResult(null, hasServerContact = false) }
+            val icons = iconStore(
+                tempDir,
+                discover = { DomainIconManager.HtmlDiscoveryResult(listOf("https://$testDomain/icon.png"), hasServerContact = true) },
+                download = { DomainIconManager.DownloadResult(null, hasServerContact = false) }
+            )
 
-            val result = DomainIconManager.fetchAndSaveDomainIcon(fakeContext, testUrl)
+            val result = icons.fetchAndSaveDomainIcon(testUrl)
             assertFalse(result.success)
             assertTrue(result.hadTransientFailure)
             // Transient download failure must prevent writing negative marker
-            assertFalse(DomainIconManager.shouldSkipFetch(fakeContext, testDomain))
+            assertFalse(icons.shouldSkipFetch(testDomain))
         } finally {
-            DomainIconManager.htmlDiscoverer = null
-            DomainIconManager.httpDownloader = null
             tempDir.deleteRecursively()
         }
     }
@@ -429,26 +417,22 @@ class DomainIconManagerTest {
     fun fetchAndSaveDomainIcon_transientDiscoveryFailure_doesNotWriteNegativeMarker() = kotlinx.coroutines.runBlocking {
         val tempDir = java.nio.file.Files.createTempDirectory("domain_discovery_failure_test").toFile()
         try {
-            val fakeContext = object : android.content.ContextWrapper(null) {
-                override fun getCacheDir(): java.io.File = java.io.File(tempDir, "cache").apply { mkdirs() }
-                override fun getFilesDir(): java.io.File = java.io.File(tempDir, "files").apply { mkdirs() }
-            }
-
             val testDomain = "discovery-fail-example.com"
             val testUrl = "https://$testDomain"
 
             // HTML discovery has transient failure, but candidate download responds with HTTP 404 (server contact = true)
-            DomainIconManager.htmlDiscoverer = { DomainIconManager.HtmlDiscoveryResult(emptyList(), hasServerContact = false, hasTransientFailure = true) }
-            DomainIconManager.httpDownloader = { DomainIconManager.DownloadResult(null, hasServerContact = true) }
+            val icons = iconStore(
+                tempDir,
+                discover = { DomainIconManager.HtmlDiscoveryResult(emptyList(), hasServerContact = false, hasTransientFailure = true) },
+                download = { DomainIconManager.DownloadResult(null, hasServerContact = true) }
+            )
 
-            val result = DomainIconManager.fetchAndSaveDomainIcon(fakeContext, testUrl)
+            val result = icons.fetchAndSaveDomainIcon(testUrl)
             assertFalse(result.success)
             assertTrue(result.hadTransientFailure)
             // Transient HTML discovery failure must prevent writing negative marker
-            assertFalse(DomainIconManager.shouldSkipFetch(fakeContext, testDomain))
+            assertFalse(icons.shouldSkipFetch(testDomain))
         } finally {
-            DomainIconManager.htmlDiscoverer = null
-            DomainIconManager.httpDownloader = null
             tempDir.deleteRecursively()
         }
     }
@@ -477,26 +461,22 @@ class DomainIconManagerTest {
     fun fetchAndSaveDomainIcon_unsupportedMimeType_writesNegativeMarkerWhenCandidatesFail() = kotlinx.coroutines.runBlocking {
         val tempDir = java.nio.file.Files.createTempDirectory("domain_mime_test").toFile()
         try {
-            val fakeContext = object : android.content.ContextWrapper(null) {
-                override fun getCacheDir(): java.io.File = java.io.File(tempDir, "cache").apply { mkdirs() }
-                override fun getFilesDir(): java.io.File = java.io.File(tempDir, "files").apply { mkdirs() }
-            }
-
             val testDomain = "pdf-domain.com"
             val testUrl = "https://$testDomain/document.pdf"
 
             // Target page is a PDF (non-HTML MIME type): server contacted, but discovery completed without icon (non-transient)
-            DomainIconManager.htmlDiscoverer = { DomainIconManager.HtmlDiscoveryResult(emptyList(), hasServerContact = true, hasTransientFailure = false) }
-            DomainIconManager.httpDownloader = { DomainIconManager.DownloadResult(null, hasServerContact = true, hasTransientFailure = false) }
+            val icons = iconStore(
+                tempDir,
+                discover = { DomainIconManager.HtmlDiscoveryResult(emptyList(), hasServerContact = true, hasTransientFailure = false) },
+                download = { DomainIconManager.DownloadResult(null, hasServerContact = true, hasTransientFailure = false) }
+            )
 
-            val result = DomainIconManager.fetchAndSaveDomainIcon(fakeContext, testUrl)
+            val result = icons.fetchAndSaveDomainIcon(testUrl)
             assertFalse(result.success)
             assertFalse(result.hadTransientFailure)
             // Permanent non-HTML failure with completed root fallback and 404 candidates MUST write negative marker
-            assertTrue(DomainIconManager.shouldSkipFetch(fakeContext, testDomain))
+            assertTrue(icons.shouldSkipFetch(testDomain))
         } finally {
-            DomainIconManager.htmlDiscoverer = null
-            DomainIconManager.httpDownloader = null
             tempDir.deleteRecursively()
         }
     }
@@ -505,26 +485,22 @@ class DomainIconManagerTest {
     fun fetchAndSaveDomainIcon_http429TooManyRequests_doesNotWriteNegativeMarker() = kotlinx.coroutines.runBlocking {
         val tempDir = java.nio.file.Files.createTempDirectory("domain_429_test").toFile()
         try {
-            val fakeContext = object : android.content.ContextWrapper(null) {
-                override fun getCacheDir(): java.io.File = java.io.File(tempDir, "cache").apply { mkdirs() }
-                override fun getFilesDir(): java.io.File = java.io.File(tempDir, "files").apply { mkdirs() }
-            }
-
             val testDomain = "rate-limited-domain.com"
             val testUrl = "https://$testDomain"
 
             // HTML discovery hit 429 Too Many Requests (server contacted = true, but transient = true)
-            DomainIconManager.htmlDiscoverer = { DomainIconManager.HtmlDiscoveryResult(emptyList(), hasServerContact = true, hasTransientFailure = true) }
-            DomainIconManager.httpDownloader = { DomainIconManager.DownloadResult(null, hasServerContact = true, hasTransientFailure = false) }
+            val icons = iconStore(
+                tempDir,
+                discover = { DomainIconManager.HtmlDiscoveryResult(emptyList(), hasServerContact = true, hasTransientFailure = true) },
+                download = { DomainIconManager.DownloadResult(null, hasServerContact = true, hasTransientFailure = false) }
+            )
 
-            val result = DomainIconManager.fetchAndSaveDomainIcon(fakeContext, testUrl)
+            val result = icons.fetchAndSaveDomainIcon(testUrl)
             assertFalse(result.success)
             assertTrue(result.hadTransientFailure)
             // HTTP 429 is temporary; must NOT write negative marker
-            assertFalse(DomainIconManager.shouldSkipFetch(fakeContext, testDomain))
+            assertFalse(icons.shouldSkipFetch(testDomain))
         } finally {
-            DomainIconManager.htmlDiscoverer = null
-            DomainIconManager.httpDownloader = null
             tempDir.deleteRecursively()
         }
     }
@@ -533,27 +509,35 @@ class DomainIconManagerTest {
     fun fetchAndSaveDomainIcon_candidate5xxServerError_doesNotWriteNegativeMarker() = kotlinx.coroutines.runBlocking {
         val tempDir = java.nio.file.Files.createTempDirectory("domain_5xx_test").toFile()
         try {
-            val fakeContext = object : android.content.ContextWrapper(null) {
-                override fun getCacheDir(): java.io.File = java.io.File(tempDir, "cache").apply { mkdirs() }
-                override fun getFilesDir(): java.io.File = java.io.File(tempDir, "files").apply { mkdirs() }
-            }
-
             val testDomain = "server-error-domain.com"
             val testUrl = "https://$testDomain"
 
             // HTML discovery found candidate, but downloading candidate returned 503 Service Unavailable (server contacted = true, transient = true)
-            DomainIconManager.htmlDiscoverer = { DomainIconManager.HtmlDiscoveryResult(listOf("https://$testDomain/icon.png"), hasServerContact = true, hasTransientFailure = false) }
-            DomainIconManager.httpDownloader = { DomainIconManager.DownloadResult(null, hasServerContact = true, hasTransientFailure = true) }
+            val icons = iconStore(
+                tempDir,
+                discover = { DomainIconManager.HtmlDiscoveryResult(listOf("https://$testDomain/icon.png"), hasServerContact = true, hasTransientFailure = false) },
+                download = { DomainIconManager.DownloadResult(null, hasServerContact = true, hasTransientFailure = true) }
+            )
 
-            val result = DomainIconManager.fetchAndSaveDomainIcon(fakeContext, testUrl)
+            val result = icons.fetchAndSaveDomainIcon(testUrl)
             assertFalse(result.success)
             assertTrue(result.hadTransientFailure)
             // Candidate 5xx error is temporary; must NOT write negative marker
-            assertFalse(DomainIconManager.shouldSkipFetch(fakeContext, testDomain))
+            assertFalse(icons.shouldSkipFetch(testDomain))
         } finally {
-            DomainIconManager.htmlDiscoverer = null
-            DomainIconManager.httpDownloader = null
             tempDir.deleteRecursively()
         }
     }
+
+    /** A store over [tempDir] with injected fakes, so no test touches the process-wide cache. */
+    private fun iconStore(
+        tempDir: java.io.File,
+        discover: (String) -> DomainIconManager.HtmlDiscoveryResult,
+        download: (String) -> DomainIconManager.DownloadResult
+    ) = me.bubblespark.tidilo.data.cache.MediaCacheStore(
+        cacheRootDir = java.io.File(tempDir, "cache"),
+        legacyFilesDir = java.io.File(tempDir, "files"),
+        iconHttpDownloader = download,
+        iconHtmlDiscoverer = discover
+    ).domainIcons
 }

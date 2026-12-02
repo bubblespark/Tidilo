@@ -89,11 +89,11 @@ Instrumentation tests must pass reliably on **software-GPU CI emulators** (`-gpu
 
 - **Minimal Fixture Size**: Seed only the rows the test observes (e.g., 1–4 items for card, detail, or layout checks; larger datasets only in dedicated Paging-append tests).
 - **Batched DB Setup & Cleanup**: Never insert or delete fixture rows inside single-row `forEach` DAO loops. Use bulk DAO methods, a single `@Transaction`, or a scoped batch `DELETE` (`WHERE id IN (...)` or unique prefix).
-- **Offline Visual-Cache Stubs & Tiny Bitmaps**: Because `TidiloTheme` binds `SingletonCacheVisualAdapter`, UI tests rendering bookmark or feed URLs must stub `OgImageManager` and `DomainIconManager` offline (restored in `finally`) or inject a fake `LocalCacheVisualSource`. Use tiny synthetic bitmaps (e.g., `4×4`–`38×20`) instead of allocating and PNG-compressing full-resolution `1200×630` images.
+- **Media Caches & Tiny Bitmaps**: The test runner installs an offline process-wide media cache, so tests that render bookmark or feed URLs without needing images need no setup (§9). A test that needs image bytes uses its own `TestMediaCache` and provides its `source` through `LocalCacheVisualSource` inside `TidiloTheme`. Use tiny synthetic bitmaps (e.g., `4×4`–`38×20`) instead of allocating and PNG-compressing full-resolution `1200×630` images.
 - **Deterministic Shared-Device Cleanup**:
   - Tag shared-DB fixture rows with a unique test ID/prefix and delete exactly those rows in `withContext(NonCancellable + Dispatchers.IO)` inside `finally`.
   - Release everything a test starts in `finally`: `finish()` launched Activities or `close()` scenarios, `cancel()` custom `Recomposer`s and their `CoroutineScope`s, remove `Choreographer` callbacks, and `recycle()` bitmaps. Leaks accumulate across tests in one instrumentation process.
-  - Read and restore every modified `SharedPreferences` entry, `AppConfig` flag, and existing test hook (`DomainIconManager`, `OgImageManager`; see §9) in `finally`.
+  - Read and restore every modified `SharedPreferences` entry and `AppConfig` flag in `finally`.
   - Pass an explicit temporary directory to file-backed stores (verified against `applicationContext` path resolution when using `ContextWrapper`) and delete it in `finally`.
 
 ---
@@ -116,7 +116,8 @@ Instrumentation tests must pass reliably on **software-GPU CI emulators** (`-gpu
 
 - **Inject Fakes**: New test seams are constructor parameters, factory arguments, or `CompositionLocal` providers that tests fill with fakes.
 - **No New Process-Wide Hooks**: Do not add process-wide mutable test hooks (for example, an `internal var` lambda on an `object`) to production code. They are shared by every test in the instrumentation process, and production reads of `@VisibleForTesting` members are reported by lint.
-- **Existing Hooks**: `DomainIconManager.httpDownloader` / `htmlDiscoverer` and `OgImageManager.imageDownloader` remain until their area is migrated to injected fakes. A test that sets one restores it in `finally`.
+- **Process Defaults**: Process-wide test configuration happens once, in the instrumentation runner (`TidiloTestRunner`), before the app starts. It installs an offline `MediaCacheStore` through `MediaCacheStore.initialize`, which throws if called again.
+- **Media Cache Content**: The process-wide media cache holds only offline results ("no image", "no icon"). Tests that seed, fetch, or clear media content use their own `MediaCacheStore` (`TestMediaCache`, or a store passed to the class under test). A test that drives a production pipeline writing through the process-wide store with an injected `ArticleNetwork` (RSS, import) uses a test-unique domain and deletes what it wrote in `finally`.
 
 ---
 

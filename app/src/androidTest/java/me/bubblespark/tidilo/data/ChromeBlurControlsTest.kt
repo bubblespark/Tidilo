@@ -58,7 +58,6 @@ class ChromeBlurControlsTest {
     @Test
     fun realDetailToolbarAndBrowserActionSampleCanvas() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val caches = OfflineVisualCaches()
         val library = withContext(Dispatchers.IO) { InMemoryLibrary(context).also { it.awaitReady() } }
         val detailId = "chrome-detail-0"
         var enabled by mutableStateOf(false)
@@ -125,7 +124,6 @@ class ChromeBlurControlsTest {
                 }
             }
         } finally {
-            caches.close()
             library.close()
         }
     }

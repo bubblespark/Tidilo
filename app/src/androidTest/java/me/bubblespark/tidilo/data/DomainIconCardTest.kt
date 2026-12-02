@@ -221,7 +221,7 @@ class DomainIconCardTest {
             iconHtmlDiscoverer = htmlDiscoverer,
             emissionScope = scope
         )
-        val source = CardCacheVisualSource(store)
+        val source = StoreCacheVisualSource(store)
         try {
             composeRule.setContent {
                 // TidiloTheme binds its own source, so the fake is provided inside it.
@@ -238,34 +238,5 @@ class DomainIconCardTest {
                 root.deleteRecursively()
             }
         }
-    }
-
-    private class CardCacheVisualSource(private val store: MediaCacheStore) : CacheVisualSource {
-        override val cacheGenerationState get() = store.revisionBus.cacheGenerationState
-
-        override fun extractDomain(url: String) = MediaCacheLayout.extractDomain(url)
-        override fun getCachedIconBitmap(domain: String) = store.domainIcons.getCachedIconBitmap(domain)
-        override fun getCachedDominantColor(domain: String) = store.domainIcons.getCachedDominantColor(domain)
-        override fun generateDomainAccentColor(domain: String) = MediaColorPalette.generateDomainAccentColor(domain)
-        override suspend fun getDominantColor(context: Context?, domain: String) =
-            withContext(Dispatchers.IO) { store.domainIcons.getDominantColor(domain) }
-        override suspend fun loadIconFromDisk(context: Context?, domain: String) =
-            withContext(Dispatchers.IO) { store.domainIcons.loadIconFromDisk(domain) }
-        override suspend fun loadOrFetchIcon(context: Context?, domain: String, pageUrl: String?) =
-            store.domainIcons.loadOrFetchIcon(domain, pageUrl)
-        override fun observeIconUpdates(domain: String?) = store.revisionBus.observeIconUpdates(domain)
-
-        override fun feedIconKey(feed: RssFeedEntity) = MediaCacheLayout.feedIconKey(feed)
-        override fun feedPublisherDomain(feed: RssFeedEntity) = MediaCacheLayout.feedPublisherDomain(feed)
-        override suspend fun loadOrFetchFeedIcon(context: Context?, feed: RssFeedEntity) =
-            store.domainIcons.loadOrFetchFeedIcon(feed)
-
-        override fun getCachedOgImageBitmap(domain: String, imageKey: String?) =
-            store.ogImages.getCachedOgImageBitmap(domain, imageKey)
-        override suspend fun loadOrFetchOgImage(context: Context?, pageUrl: String, domain: String, ogImageUrl: String?) =
-            store.ogImages.loadOrFetchOgImage(pageUrl, domain, ogImageUrl)
-        override fun observeExactImageUpdates(imageKey: String) = store.revisionBus.observeExactImageUpdates(imageKey)
-        override suspend fun getDetailHeroPalette(domain: String, imageKey: String?, bitmap: ImageBitmap) =
-            store.ogImages.getDetailHeroPalette(domain, imageKey, bitmap)
     }
 }

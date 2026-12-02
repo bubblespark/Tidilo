@@ -33,7 +33,6 @@ class BookmarkPagingAppendTest {
             BookmarkEntity("append-$index", "Grid card $index", "https://append.invalid/$index", "Summary",
                 createdAt = now - index, updatedAt = now)
         }
-        val caches = OfflineVisualCaches()
         val library = withContext(Dispatchers.IO) {
             InMemoryLibrary(context).also {
                 it.awaitReady()
@@ -62,7 +61,6 @@ class BookmarkPagingAppendTest {
             // A poster repeats the title on its plate; the caption below it is the last node.
             composeRule.onAllNodesWithText("Grid card 74", useUnmergedTree = true).onLast().assertIsDisplayed()
         } finally {
-            caches.close()
             library.close()
         }
     }

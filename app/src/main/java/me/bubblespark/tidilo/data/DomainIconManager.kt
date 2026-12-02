@@ -47,12 +47,6 @@ object DomainIconManager {
     val cacheGenerationState: StateFlow<Long>
         get() = MediaCacheStore.shared.revisionBus.cacheGenerationState
 
-    @VisibleForTesting
-    internal var httpDownloader: ((String) -> DownloadResult)? = null
-
-    @VisibleForTesting
-    internal var htmlDiscoverer: ((String) -> HtmlDiscoveryResult)? = null
-
     fun feedIconKey(feed: RssFeedEntity): String =
         MediaCacheLayout.feedIconKey(feed)
 

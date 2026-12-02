@@ -24,7 +24,6 @@ class NotificationColdStartRouteTest {
     @Test fun coldStartDestinationOpensNotification() {
         val oldBlur = AppConfig.overlayBlurEnabled.value
         val oldTheme = AppConfig.currentTheme.value
-        val caches = OfflineVisualCaches()
         try {
             AppConfig.setOverlayBlurEnabled(false)
             AppConfig.setTheme(AppTheme.DEFAULT)
@@ -36,7 +35,6 @@ class NotificationColdStartRouteTest {
         } finally {
             AppConfig.setOverlayBlurEnabled(oldBlur)
             AppConfig.setTheme(oldTheme)
-            caches.close()
         }
     }
 }

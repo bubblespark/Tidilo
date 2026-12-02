@@ -36,7 +36,6 @@ internal fun runEntityConflict(
     action: suspend EntityTagConflictFixture.() -> Unit
 ): Unit = runBlocking {
     val context = InstrumentationRegistry.getInstrumentation().targetContext
-    val caches = OfflineVisualCaches()
     val library = withContext(Dispatchers.IO) { InMemoryLibrary(context).also { it.awaitReady() } }
     try {
         val fixture = EntityTagConflictFixture(rule, context, library)
@@ -57,7 +56,6 @@ internal fun runEntityConflict(
         }
         fixture.action()
     } finally {
-        caches.close()
         library.close()
     }
 }

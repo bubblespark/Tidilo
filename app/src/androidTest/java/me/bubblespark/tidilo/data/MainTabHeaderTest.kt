@@ -22,7 +22,6 @@ class MainTabHeaderTest {
 
     @Test fun actionCentersStayFixedAcrossRootAndDrillDownTitles(): Unit = runBlocking {
         val context = composeRule.activity
-        val caches = OfflineVisualCaches()
         val library = withContext(Dispatchers.IO) { InMemoryLibrary(context.applicationContext).also { it.awaitReady() } }
         try {
             val vm = library.viewModel()
@@ -52,7 +51,6 @@ class MainTabHeaderTest {
             }
             assertEquals("Titles must not move the view style action vertically: $centers", centers.values.min(), centers.values.max(), 1f)
         } finally {
-            caches.close()
             library.close()
         }
     }

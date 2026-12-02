@@ -30,6 +30,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
+import me.bubblespark.tidilo.ui.components.LocalCacheVisualSource
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
 import me.bubblespark.tidilo.ui.screens.library.Tag
 import me.bubblespark.tidilo.ui.screens.library.rememberBookmarkGridTextMetrics
@@ -76,12 +77,12 @@ class BookmarkGridGeometryTest {
             context.resources.displayMetrics.density,
             context.resources.displayMetrics.widthPixels / 576f
         )
-        val caches = OfflineVisualCaches { tinyPng(16, 9) }
+        val caches = TestMediaCache(context, ogImage = { tinyPng(16, 9) })
         try {
             composeRule.setContent {
                 CompositionLocalProvider(LocalContext provides context,
                     LocalDensity provides Density(density, scale.floatValue)) {
-                    TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) {
+                    TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) { CompositionLocalProvider(LocalCacheVisualSource provides caches.source) {
                         val labelHeight = with(LocalDensity.current) { rememberBookmarkGridTextMetrics().labelHeight.toPx() }
                         SideEffect { labelHeightPx = labelHeight }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -95,7 +96,7 @@ class BookmarkGridGeometryTest {
                                 )
                             }
                         }
-                    }
+                    } }
                 }
             }
             if (withImage) composeRule.waitUntil(8_000) { nodes(hasContentDescription(short.title)).isNotEmpty() }

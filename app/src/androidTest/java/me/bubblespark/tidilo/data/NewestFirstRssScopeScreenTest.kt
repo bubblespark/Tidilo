@@ -37,9 +37,7 @@ import me.bubblespark.tidilo.ui.screens.library.LibraryViewMode
 import me.bubblespark.tidilo.ui.screens.library.LibraryViewModel
 import me.bubblespark.tidilo.ui.screens.library.RepositoryLibraryStore
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
-import org.junit.After
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
@@ -49,26 +47,6 @@ class NewestFirstRssScopeScreenTest {
     val composeRule = createComposeRule()
 
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
-    private var oldDiscoverer: ((String) -> DomainIconManager.HtmlDiscoveryResult)? = null
-    private var oldDownloader: ((String) -> DomainIconManager.DownloadResult)? = null
-    private var oldOgDownloader: (suspend (String) -> ByteArray?)? = null
-
-    @Before
-    fun stubMediaCaches() {
-        oldDiscoverer = DomainIconManager.htmlDiscoverer
-        oldDownloader = DomainIconManager.httpDownloader
-        oldOgDownloader = OgImageManager.imageDownloader
-        DomainIconManager.htmlDiscoverer = { DomainIconManager.HtmlDiscoveryResult(emptyList(), true, false) }
-        DomainIconManager.httpDownloader = { DomainIconManager.DownloadResult(null, true, false) }
-        OgImageManager.imageDownloader = { null }
-    }
-
-    @After
-    fun restoreMediaCaches() {
-        DomainIconManager.htmlDiscoverer = oldDiscoverer
-        DomainIconManager.httpDownloader = oldDownloader
-        OgImageManager.imageDownloader = oldOgDownloader
-    }
 
     @Test
     fun includeRssChipControlsNewestFirstScope() {

@@ -3,6 +3,7 @@ package me.bubblespark.tidilo.data
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Color
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.positionInRoot
@@ -25,6 +26,8 @@ import kotlinx.coroutines.withTimeout
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.db.BookmarkEntity
 import me.bubblespark.tidilo.data.db.RssFeedEntity
+import me.bubblespark.tidilo.data.cache.IconDownloadResult
+import me.bubblespark.tidilo.ui.components.LocalCacheVisualSource
 import me.bubblespark.tidilo.ui.screens.library.LibraryFilterMode
 import me.bubblespark.tidilo.ui.screens.library.LibraryScreen
 import me.bubblespark.tidilo.ui.screens.library.LibraryViewMode
@@ -153,10 +156,8 @@ class RssFeedLibraryScreenTest {
         }
         val (alphaArticle, betaArticle) = articles
         val library = InMemoryLibrary(activity.applicationContext)
-        val caches = OfflineVisualCaches()
+        val caches = TestMediaCache(activity.applicationContext, iconDownload = { IconDownloadResult(tinyPng(4, 4, Color.BLUE), hasServerContact = true) })
         try {
-            val iconBytes = tinyPng(4, 4, Color.BLUE)
-            DomainIconManager.httpDownloader = { DomainIconManager.DownloadResult(iconBytes, true, false) }
             library.awaitReady()
             library.db.withTransaction {
                 for (feed in allFeeds.asReversed()) library.db.rssDao().putFeed(feed)
@@ -169,7 +170,9 @@ class RssFeedLibraryScreenTest {
                 model.setViewMode(LibraryViewMode.LIST)
             }
             composeRule.setContent {
-                TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) { LibraryScreen(model) }
+                TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) {
+                    CompositionLocalProvider(LocalCacheVisualSource provides caches.source) { LibraryScreen(model) }
+                }
             }
             val withLeading = assertDeckOrderAndLayout(model, decks, leading, hasLeadingFeed = true)
             library.db.bookmarkDao().deleteById(leading.id)

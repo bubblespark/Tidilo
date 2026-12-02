@@ -59,7 +59,6 @@ class DetailAiRecreationTest {
             generated.await()
         }
         val previous = AppConfig.aiAnalysisMode.value
-        val caches = OfflineVisualCaches()
         val library = withContext(Dispatchers.IO) {
             InMemoryLibrary(composeRule.activity.applicationContext).also { it.awaitReady() }
         }
@@ -104,7 +103,6 @@ class DetailAiRecreationTest {
             assertEquals(savedDescription, withContext(Dispatchers.IO) { library.db.bookmarkDao().getBookmarkById(id)?.description })
         } finally {
             composeRule.runOnUiThread { AppConfig.setAiAnalysisMode(previous) }
-            caches.close()
             library.close()
         }
     }

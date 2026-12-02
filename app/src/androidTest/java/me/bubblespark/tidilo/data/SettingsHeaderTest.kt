@@ -64,29 +64,24 @@ class SettingsHeaderTest {
         var index by mutableIntStateOf(0)
         var returned = false
         val back = composeRule.onNode(hasContentDescription(context.getString(R.string.common_back)) and hasClickAction())
-        val caches = OfflineVisualCaches()
-        try {
-            composeRule.setContent {
-                TidiloTheme(blurEnabled = false, dynamicColor = false) {
-                    CompositionLocalProvider(LocalBarsVisible provides false) {
-                        Box(Modifier.size(360.dp, 350.dp)) { screens[index] { returned = true } }
-                    }
+        composeRule.setContent {
+            TidiloTheme(blurEnabled = false, dynamicColor = false) {
+                CompositionLocalProvider(LocalBarsVisible provides false) {
+                    Box(Modifier.size(360.dp, 350.dp)) { screens[index] { returned = true } }
                 }
             }
-            screens.indices.forEach { current ->
-                index = current
-                returned = false
-                composeRule.waitForIdle()
-                val before = back.fetchSemanticsNode().boundsInRoot.top
-                composeRule.onAllNodes(hasScrollAction())[0].performTouchInput { swipeUp() }
-                composeRule.waitForIdle()
-                assertEquals("Screen $current header remains fixed when body scrolls",
-                    before, back.fetchSemanticsNode().boundsInRoot.top, 1f)
-                back.performClick()
-                assertTrue("Screen $current keeps its Back callback", returned)
-            }
-        } finally {
-            caches.close()
+        }
+        screens.indices.forEach { current ->
+            index = current
+            returned = false
+            composeRule.waitForIdle()
+            val before = back.fetchSemanticsNode().boundsInRoot.top
+            composeRule.onAllNodes(hasScrollAction())[0].performTouchInput { swipeUp() }
+            composeRule.waitForIdle()
+            assertEquals("Screen $current header remains fixed when body scrolls",
+                before, back.fetchSemanticsNode().boundsInRoot.top, 1f)
+            back.performClick()
+            assertTrue("Screen $current keeps its Back callback", returned)
         }
     }
 }

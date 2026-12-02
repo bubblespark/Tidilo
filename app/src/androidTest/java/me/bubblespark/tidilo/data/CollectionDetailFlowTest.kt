@@ -39,7 +39,6 @@ class CollectionDetailFlowTest : CollectionComposeTestBase() {
     @Test fun toolbarCollectionSelectionTracksStoredMembership(): Unit = runBlocking {
         val id = UUID.randomUUID().toString()
         val dark = mutableStateOf(false)
-        val caches = OfflineVisualCaches()
         try {
             db.withTransaction {
                 db.collectionDao().insert(CollectionEntity(id, "Membership", "", "folder", null, 0, 1, 1))
@@ -58,7 +57,6 @@ class CollectionDetailFlowTest : CollectionComposeTestBase() {
             db.collectionDao().delete(id)
             composeRule.waitUntil(5_000) { !selected() }
         } finally {
-            caches.close()
             cleanUp(collectionIds = listOf(id), bookmarkIds = listOf(id))
         }
     }
@@ -71,7 +69,6 @@ class CollectionDetailFlowTest : CollectionComposeTestBase() {
         val duplicateTitle = "Shared ${existingDupId.take(6)}"
         val cancelledTitle = "Cancelled ${bookmarkId.take(6)}"
         val backs = AtomicInteger()
-        val caches = OfflineVisualCaches()
         try {
             db.withTransaction {
                 db.bookmarkDao().insertOrUpdate(BookmarkEntity(bookmarkId, "Detail collection flow", "https://example.com/$bookmarkId", "",
@@ -131,7 +128,6 @@ class CollectionDetailFlowTest : CollectionComposeTestBase() {
             awaitDb { requireNotNull(db.bookmarkDao().getBookmarkById(bookmarkId)).note == "Unsaved note" }
             assertEquals(0, backs.get())
         } finally {
-            caches.close()
             cleanUp(collectionTitles = listOf(duplicateTitle, cancelledTitle), collectionIds = listOf(existingAId, existingDupId),
                 bookmarkIds = listOf(bookmarkId))
         }
@@ -149,7 +145,6 @@ class CollectionDetailFlowTest : CollectionComposeTestBase() {
         val newTitle = "TopFocused ${bookmarkId.take(6)}"
         val stage = mutableStateOf(FlowStage.EMPTY)
         val emptyClicks = AtomicInteger()
-        val caches = OfflineVisualCaches()
         val selectionList = SemanticsMatcher("scrollable selection list") {
             it.config.getOrNull(SemanticsActions.ScrollBy) != null &&
                 (it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.maxValue?.invoke() ?: 0f) > 0f
@@ -261,7 +256,6 @@ class CollectionDetailFlowTest : CollectionComposeTestBase() {
             }
         } finally {
             instrumentation.setInTouchMode(true)
-            caches.close()
             cleanUp(collectionTitles = listOf(newTitle, missingTitle), collectionIds = seededIds, bookmarkIds = listOf(bookmarkId))
         }
     }
@@ -270,7 +264,6 @@ class CollectionDetailFlowTest : CollectionComposeTestBase() {
         val bookmarkId = UUID.randomUUID().toString()
         val draftTitle = "LifecycleDraft ${bookmarkId.take(6)}"
         val now = System.currentTimeMillis()
-        val caches = OfflineVisualCaches()
         try {
             db.bookmarkDao().insertOrUpdate(BookmarkEntity(bookmarkId, "Lifecycle Bookmark", "https://example.com/$bookmarkId", "", createdAt = now, updatedAt = now))
             val model = ViewModelProvider(composeRule.activity)[LibraryViewModel::class.java]
@@ -310,7 +303,6 @@ class CollectionDetailFlowTest : CollectionComposeTestBase() {
             composeRule.runOnUiThread { owner.registry.currentState = Lifecycle.State.RESUMED }
             await(text("Item not found"))
         } finally {
-            caches.close()
             cleanUp(collectionTitles = listOf(draftTitle), bookmarkIds = listOf(bookmarkId))
         }
     }

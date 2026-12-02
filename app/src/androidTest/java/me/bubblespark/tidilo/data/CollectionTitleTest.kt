@@ -101,7 +101,6 @@ class CollectionTitleTest {
     }
 
     @Test fun rssDrillDownScalesAtAllBoundariesWithoutChangingCollectionHeader(): Unit = runBlocking {
-        val caches = OfflineVisualCaches()
         val library = InMemoryLibrary(context)
         try {
             library.awaitReady()
@@ -166,7 +165,6 @@ class CollectionTitleTest {
         } finally {
             composeRule.mainClock.autoAdvance = true
             library.close()
-            caches.close()
         }
     }
 }

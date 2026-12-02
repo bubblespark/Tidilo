@@ -42,6 +42,7 @@ import me.bubblespark.tidilo.data.db.RssFeedGroup
 import me.bubblespark.tidilo.data.db.TagCount
 import me.bubblespark.tidilo.data.db.TagKind
 import me.bubblespark.tidilo.data.engagement.EngagementSurface
+import me.bubblespark.tidilo.ui.components.LocalCacheVisualSource
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
 import me.bubblespark.tidilo.ui.screens.library.DomainGroupItem
 import me.bubblespark.tidilo.ui.screens.library.LibraryFilterMode
@@ -65,10 +66,10 @@ class LibraryLayerTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val domain = "${UUID.randomUUID().toString().take(8)}.example"
     private val modelScope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
-    private lateinit var caches: OfflineVisualCaches
+    private lateinit var caches: TestMediaCache
 
     @Before fun images() {
-        caches = OfflineVisualCaches { tinyPng(16, 9) }
+        caches = TestMediaCache(context, ogImage = { tinyPng(16, 9) })
     }
 
     @After fun restore() {
@@ -152,13 +153,15 @@ class LibraryLayerTest {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
                 TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) {
-                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface))
-                    LibraryScreen(
-                        viewModel = model,
-                        onOpenManualImport = { calls.saves.incrementAndGet() },
-                        onNavigateToDetail = { calls.opened += it },
-                        onOpenRssSettings = { calls.rssSettings.incrementAndGet() }
-                    )
+                    CompositionLocalProvider(LocalCacheVisualSource provides caches.source) {
+                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface))
+                        LibraryScreen(
+                            viewModel = model,
+                            onOpenManualImport = { calls.saves.incrementAndGet() },
+                            onNavigateToDetail = { calls.opened += it },
+                            onOpenRssSettings = { calls.rssSettings.incrementAndGet() }
+                        )
+                    }
                 }
             }
         }
@@ -261,7 +264,9 @@ class LibraryLayerTest {
         lateinit var model: LibraryViewModel
         composeRule.runOnUiThread { model = LibraryViewModel(store, SavedStateHandle(), MutableStateFlow(true), modelScope) }
         composeRule.setContent {
-            TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) { SearchScreen(viewModel = model) }
+            TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) {
+                CompositionLocalProvider(LocalCacheVisualSource provides caches.source) { SearchScreen(viewModel = model) }
+            }
         }
         val peekSheet = tag("discover_peek_sheet")
         val searchCard = SemanticsMatcher("Search card with Peek") {

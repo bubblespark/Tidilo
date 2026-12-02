@@ -62,7 +62,6 @@ class CollectionRecreationTest {
     private fun withApp(block: suspend (ActivityScenario<MainActivity>) -> Unit) = runBlocking {
         val oldBlur = AppConfig.overlayBlurEnabled.value
         val oldTheme = AppConfig.currentTheme.value
-        val caches = OfflineVisualCaches()
         var scenario: ActivityScenario<MainActivity>? = null
         var oldMode: LibraryFilterMode? = null
         try {
@@ -77,7 +76,6 @@ class CollectionRecreationTest {
                 runCatching { oldMode?.let { mode -> scenario?.onActivity { ViewModelProvider(it)[LibraryViewModel::class.java].setFilterMode(mode) } } }
                 scenario?.close()
             } finally {
-                caches.close()
                 AppConfig.setOverlayBlurEnabled(oldBlur)
                 AppConfig.setTheme(oldTheme)
             }

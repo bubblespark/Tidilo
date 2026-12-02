@@ -19,17 +19,29 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.room.Room
 import java.io.ByteArrayOutputStream
+import java.nio.file.Files
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import me.bubblespark.tidilo.data.cache.IconDownloadResult
+import me.bubblespark.tidilo.data.cache.IconHtmlDiscoveryResult
+import me.bubblespark.tidilo.data.cache.MediaCacheLayout
+import me.bubblespark.tidilo.data.cache.MediaCacheStore
+import me.bubblespark.tidilo.data.cache.MediaColorPalette
 import me.bubblespark.tidilo.data.db.AppDatabase
+import me.bubblespark.tidilo.data.db.RssFeedEntity
+import me.bubblespark.tidilo.ui.components.CacheVisualSource
 import me.bubblespark.tidilo.ui.screens.library.LibraryViewModel
 import me.bubblespark.tidilo.ui.screens.library.RepositoryLibraryStore
 
@@ -44,23 +56,65 @@ internal fun tinyPng(width: Int, height: Int, color: Int = Color.GREEN): ByteArr
     }
 }
 
-/** Keeps og:image and favicon lookups offline until [close] restores the previous hooks. */
-internal class OfflineVisualCaches(imageBytes: suspend (String) -> ByteArray? = { null }) : AutoCloseable {
-    private val oldImageDownloader = OgImageManager.imageDownloader
-    private val oldIconDownloader = DomainIconManager.httpDownloader
-    private val oldIconDiscoverer = DomainIconManager.htmlDiscoverer
-
-    init {
-        OgImageManager.imageDownloader = imageBytes
-        DomainIconManager.httpDownloader = { DomainIconManager.DownloadResult(null, true, false) }
-        DomainIconManager.htmlDiscoverer = { DomainIconManager.HtmlDiscoveryResult(emptyList(), true, false) }
-    }
+/**
+ * A media cache owned by one test: its own temp directory and fakes, so bytes and cached images
+ * never reach other tests. Provide [source] through `LocalCacheVisualSource` inside `TidiloTheme`.
+ */
+internal class TestMediaCache(
+    context: Context,
+    ogImage: suspend (String) -> ByteArray? = { null },
+    iconDownload: (String) -> IconDownloadResult = { IconDownloadResult(null, hasServerContact = true) },
+    iconDiscovery: (String) -> IconHtmlDiscoveryResult = { IconHtmlDiscoveryResult(emptyList(), hasServerContact = true) }
+) : AutoCloseable {
+    private val root = Files.createTempDirectory(context.cacheDir.toPath(), "media-test-").toFile()
+    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    val store = MediaCacheStore(
+        cacheRootDir = root,
+        ogImageDownloader = ogImage,
+        iconHttpDownloader = iconDownload,
+        iconHtmlDiscoverer = iconDiscovery,
+        emissionScope = scope
+    )
+    val source: CacheVisualSource = StoreCacheVisualSource(store)
 
     override fun close() {
-        OgImageManager.imageDownloader = oldImageDownloader
-        DomainIconManager.httpDownloader = oldIconDownloader
-        DomainIconManager.htmlDiscoverer = oldIconDiscoverer
+        try {
+            runBlocking { withContext(NonCancellable) { store.clearCache() } }
+        } finally {
+            scope.cancel()
+            root.deleteRecursively()
+        }
     }
+}
+
+/** [CacheVisualSource] over one [MediaCacheStore] instead of the process-wide instance. */
+internal class StoreCacheVisualSource(private val store: MediaCacheStore) : CacheVisualSource {
+    override val cacheGenerationState get() = store.revisionBus.cacheGenerationState
+
+    override fun extractDomain(url: String) = MediaCacheLayout.extractDomain(url)
+    override fun getCachedIconBitmap(domain: String) = store.domainIcons.getCachedIconBitmap(domain)
+    override fun getCachedDominantColor(domain: String) = store.domainIcons.getCachedDominantColor(domain)
+    override fun generateDomainAccentColor(domain: String) = MediaColorPalette.generateDomainAccentColor(domain)
+    override suspend fun getDominantColor(context: Context?, domain: String) =
+        withContext(Dispatchers.IO) { store.domainIcons.getDominantColor(domain) }
+    override suspend fun loadIconFromDisk(context: Context?, domain: String) =
+        withContext(Dispatchers.IO) { store.domainIcons.loadIconFromDisk(domain) }
+    override suspend fun loadOrFetchIcon(context: Context?, domain: String, pageUrl: String?) =
+        store.domainIcons.loadOrFetchIcon(domain, pageUrl)
+    override fun observeIconUpdates(domain: String?) = store.revisionBus.observeIconUpdates(domain)
+
+    override fun feedIconKey(feed: RssFeedEntity) = MediaCacheLayout.feedIconKey(feed)
+    override fun feedPublisherDomain(feed: RssFeedEntity) = MediaCacheLayout.feedPublisherDomain(feed)
+    override suspend fun loadOrFetchFeedIcon(context: Context?, feed: RssFeedEntity) =
+        store.domainIcons.loadOrFetchFeedIcon(feed)
+
+    override fun getCachedOgImageBitmap(domain: String, imageKey: String?) =
+        store.ogImages.getCachedOgImageBitmap(domain, imageKey)
+    override suspend fun loadOrFetchOgImage(context: Context?, pageUrl: String, domain: String, ogImageUrl: String?) =
+        store.ogImages.loadOrFetchOgImage(pageUrl, domain, ogImageUrl)
+    override fun observeExactImageUpdates(imageKey: String) = store.revisionBus.observeExactImageUpdates(imageKey)
+    override suspend fun getDetailHeroPalette(domain: String, imageKey: String?, bitmap: ImageBitmap) =
+        store.ogImages.getDetailHeroPalette(domain, imageKey, bitmap)
 }
 
 /** The production Library store over an in-memory database, isolated from the app's on-disk data. */

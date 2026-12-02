@@ -64,13 +64,11 @@ class LibraryNavigationRouteTest {
     /** Runs [block] with blur and visual caches pinned for `MainActivity`, restoring them afterwards. */
     private fun e2e(block: suspend () -> Unit): Unit = runBlocking {
         val oldBlur = AppConfig.overlayBlurEnabled.value
-        val caches = OfflineVisualCaches()
         try {
             AppConfig.setOverlayBlurEnabled(false)
             block()
         } finally {
             AppConfig.setOverlayBlurEnabled(oldBlur)
-            caches.close()
         }
     }
 

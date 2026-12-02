@@ -51,7 +51,6 @@ class LibraryTransitionTest {
         // The leads sort first, so each sampled article sits below the tab group that returns over the outgoing list's top.
         val rssLead = BookmarkEntity("transition-rss-lead", "Transition RSS lead", "https://transition120.example/lead",
             "Summary", createdAt = 3, updatedAt = 3, rssFeedId = feed.id)
-        val caches = OfflineVisualCaches()
         val library = withContext(Dispatchers.IO) {
             InMemoryLibrary(context.applicationContext).also {
                 it.awaitReady()
@@ -104,7 +103,6 @@ class LibraryTransitionTest {
             composeRule.runOnIdle { vm.selectRssFeedFilter(emptyFeed) }
             awaitText(empty)
         } finally {
-            caches.close()
             library.close()
         }
     }

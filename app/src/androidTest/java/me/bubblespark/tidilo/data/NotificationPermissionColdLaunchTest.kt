@@ -84,7 +84,6 @@ class NotificationPermissionColdLaunchTest {
         val previousRequested = notificationPrefs.getBoolean(KEY_NOTIFICATION_PERMISSION_REQUESTED, false)
         val oldBlur = AppConfig.overlayBlurEnabled.value
         val oldTheme = AppConfig.currentTheme.value
-        val caches = OfflineVisualCaches()
         val library = withContext(Dispatchers.IO) { InMemoryLibrary(context).also { it.awaitReady() } }
         val importJob = SupervisorJob()
         val testImportRepo = ImportRepository(
@@ -395,7 +394,6 @@ class NotificationPermissionColdLaunchTest {
                 runCleanupStep {
                     AppConfig.setOverlayBlurEnabled(oldBlur)
                     AppConfig.setTheme(oldTheme)
-                    caches.close()
                 }
                 runCleanupStep {
                     val notifEdit = notificationPrefs.edit()

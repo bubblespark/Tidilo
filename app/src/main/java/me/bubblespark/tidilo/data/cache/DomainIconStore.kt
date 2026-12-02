@@ -280,8 +280,6 @@ internal class DomainIconStore(
         CoalescedFetchCoordinator(generation = revisionBus.iconGeneration),
     private val httpDownloader: ((String) -> IconDownloadResult)? = null,
     private val htmlDiscoverer: ((String) -> IconHtmlDiscoveryResult)? = null,
-    private val compatHttpDownloaderProvider: (() -> ((String) -> IconDownloadResult)?)? = null,
-    private val compatHtmlDiscovererProvider: (() -> ((String) -> IconHtmlDiscoveryResult)?)? = null,
     private val onSiteDisplayNameDiscovered: ((String, String) -> Unit)? = null,
     private val wallClockMillis: () -> Long = System::currentTimeMillis,
     private val codec: DomainIconCodec = AndroidDomainIconCodec
@@ -609,7 +607,7 @@ internal class DomainIconStore(
             ?.takeIf { it.isNotBlank() }
 
     private fun findHtmlIconUrls(pageUrl: String): IconHtmlDiscoveryResult {
-        (compatHtmlDiscovererProvider?.invoke() ?: htmlDiscoverer)?.let { return it.invoke(pageUrl) }
+        htmlDiscoverer?.let { return it.invoke(pageUrl) }
         var results = emptyList<DomainIconCandidate>()
         var hasServerContact = false
         var hasTransientFailure = false
@@ -644,7 +642,7 @@ internal class DomainIconStore(
     }
 
     private fun downloadBytes(urlStr: String): IconDownloadResult {
-        (compatHttpDownloaderProvider?.invoke() ?: httpDownloader)?.let { return it.invoke(urlStr) }
+        httpDownloader?.let { return it.invoke(urlStr) }
         return try {
             val response = Jsoup.connect(urlStr)
                 .userAgent(USER_AGENT)

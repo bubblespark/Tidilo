@@ -53,7 +53,6 @@ class RssSettingsNavigationTest {
     private fun withApp(block: suspend (ActivityScenario<MainActivity>) -> Unit) = runBlocking {
         val oldBlur = AppConfig.overlayBlurEnabled.value
         val oldTheme = AppConfig.currentTheme.value
-        val caches = OfflineVisualCaches()
         var scenario: ActivityScenario<MainActivity>? = null
         try {
             AppConfig.setOverlayBlurEnabled(false)
@@ -64,7 +63,6 @@ class RssSettingsNavigationTest {
             try {
                 scenario?.close()
             } finally {
-                caches.close()
                 AppConfig.setOverlayBlurEnabled(oldBlur)
                 AppConfig.setTheme(oldTheme)
             }

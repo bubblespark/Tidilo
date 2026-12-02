@@ -28,7 +28,6 @@ class CollectionLibraryTest {
 
     @Test fun pagingUsesMembershipAndSurvivesRapidSwitchesAndDeletion(): Unit = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val caches = OfflineVisualCaches()
         val library = InMemoryLibrary(context)
         val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val oldPrivateVisible = AppConfig.isPrivateContentVisible.value
@@ -80,7 +79,6 @@ class CollectionLibraryTest {
             composeRule.runOnUiThread { AppConfig.setPrivateContentVisible(oldPrivateVisible) }
             uiScope.cancel()
             library.close()
-            caches.close()
         }
     }
 }

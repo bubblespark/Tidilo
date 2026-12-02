@@ -187,7 +187,6 @@ class DetailAiAvailabilityTest {
     private fun withBookmark(mode: AiAnalysisMode, exercise: suspend (InMemoryLibrary, String) -> Unit): Unit = runBlocking {
         val id = "ai-availability"
         val previous = AppConfig.aiAnalysisMode.value
-        val caches = OfflineVisualCaches()
         val library = withContext(Dispatchers.IO) { InMemoryLibrary(activity.applicationContext).also { it.awaitReady() } }
         try {
             withContext(Dispatchers.IO) {
@@ -198,7 +197,6 @@ class DetailAiAvailabilityTest {
             exercise(library, id)
         } finally {
             composeRule.runOnUiThread { AppConfig.setAiAnalysisMode(previous) }
-            caches.close()
             library.close()
         }
     }

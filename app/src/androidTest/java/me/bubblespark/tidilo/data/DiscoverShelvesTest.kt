@@ -43,6 +43,7 @@ import me.bubblespark.tidilo.data.discover.MapBubble
 import me.bubblespark.tidilo.data.discover.OnThisDayPeriod
 import me.bubblespark.tidilo.data.discover.RisingGroup
 import me.bubblespark.tidilo.data.engagement.EngagementSurface
+import me.bubblespark.tidilo.ui.components.LocalCacheVisualSource
 import me.bubblespark.tidilo.ui.screens.discover.DiscoverScreen
 import me.bubblespark.tidilo.ui.screens.discover.DiscoverSource
 import me.bubblespark.tidilo.ui.screens.discover.DiscoverViewModel
@@ -61,11 +62,11 @@ class DiscoverShelvesTest {
     @get:Rule val composeRule = createComposeRule()
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val domain = "${UUID.randomUUID().toString().take(8)}.example"
-    private lateinit var caches: OfflineVisualCaches
+    private lateinit var caches: TestMediaCache
 
     @Before fun images() {
         // Wide art keeps a 16:9 ratio; "square" URLs return 1:1 art, which plates crop to fill.
-        caches = OfflineVisualCaches { url -> if ("square" in url) tinyPng(8, 8) else tinyPng(16, 9) }
+        caches = TestMediaCache(instrumentation.targetContext, ogImage = { url -> if ("square" in url) tinyPng(8, 8) else tinyPng(16, 9) })
     }
 
     @After fun restore() {
@@ -162,16 +163,18 @@ class DiscoverShelvesTest {
                 LocalDensity provides Density(context.resources.displayMetrics.density, context.resources.configuration.fontScale)
             ) {
                 TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) {
-                    // The app draws the canvas behind every screen; this host has no app chrome.
-                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface))
-                    DiscoverScreen(
-                        onOpenNavigation = {},
-                        onOpenBookmark = { id, shelf -> calls.opened += id to shelf },
-                        onOpenEntity = { calls.entities += it },
-                        onSaveUrl = { calls.saves.incrementAndGet() },
-                        onRetryImport = { calls.retries += it },
-                        viewModel = remember { DiscoverViewModel(source) }
-                    )
+                    CompositionLocalProvider(LocalCacheVisualSource provides caches.source) {
+                        // The app draws the canvas behind every screen; this host has no app chrome.
+                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface))
+                        DiscoverScreen(
+                            onOpenNavigation = {},
+                            onOpenBookmark = { id, shelf -> calls.opened += id to shelf },
+                            onOpenEntity = { calls.entities += it },
+                            onSaveUrl = { calls.saves.incrementAndGet() },
+                            onRetryImport = { calls.retries += it },
+                            viewModel = remember { DiscoverViewModel(source) }
+                        )
+                    }
                 }
             }
         }

@@ -1,6 +1,7 @@
 package me.bubblespark.tidilo.data.cache
 
 import android.content.Context
+import androidx.annotation.VisibleForTesting
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,9 +21,7 @@ import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import me.bubblespark.tidilo.data.CoalescedFetchCoordinator
-import me.bubblespark.tidilo.data.DomainIconManager
 import me.bubblespark.tidilo.data.DomainPolicyManager
-import me.bubblespark.tidilo.data.OgImageManager
 import me.bubblespark.tidilo.data.db.RssFeedEntity
 import java.io.File
 import java.lang.ref.WeakReference
@@ -443,7 +442,7 @@ internal class MediaCacheRevisionBus(
  * File-rooted owner of Tidilo's media cache subsystem ([OgImageStore], [DomainIconStore],
  * [MediaCacheLayout], and [MediaCacheRevisionBus]).
  */
-internal class MediaCacheStore private constructor(
+internal class MediaCacheStore(
     cacheRootDir: File,
     legacyFilesDir: File? = null,
     ogImageDownloader: (suspend (String) -> ByteArray?)? = null,
@@ -454,40 +453,8 @@ internal class MediaCacheStore private constructor(
     wallClockMillis: () -> Long = System::currentTimeMillis,
     ogImageCodec: OgImageCodec = AndroidOgImageCodec,
     domainIconCodec: DomainIconCodec = AndroidDomainIconCodec,
-    emissionScope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
-    compatOgImageDownloaderProvider: (() -> (suspend (String) -> ByteArray?)?)? = null,
-    compatIconHttpDownloaderProvider: (() -> ((String) -> IconDownloadResult)?)? = null,
-    compatIconHtmlDiscovererProvider: (() -> ((String) -> IconHtmlDiscoveryResult)?)? = null
+    emissionScope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 ) {
-    constructor(
-        cacheRootDir: File,
-        legacyFilesDir: File? = null,
-        ogImageDownloader: (suspend (String) -> ByteArray?)? = null,
-        iconHttpDownloader: ((String) -> IconDownloadResult)? = null,
-        iconHtmlDiscoverer: ((String) -> IconHtmlDiscoveryResult)? = null,
-        onSiteDisplayNameDiscovered: ((String, String) -> Unit)? = null,
-        nowMillis: () -> Long = { System.nanoTime() / 1_000_000 },
-        wallClockMillis: () -> Long = System::currentTimeMillis,
-        ogImageCodec: OgImageCodec = AndroidOgImageCodec,
-        domainIconCodec: DomainIconCodec = AndroidDomainIconCodec,
-        emissionScope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-    ) : this(
-        cacheRootDir = cacheRootDir,
-        legacyFilesDir = legacyFilesDir,
-        ogImageDownloader = ogImageDownloader,
-        iconHttpDownloader = iconHttpDownloader,
-        iconHtmlDiscoverer = iconHtmlDiscoverer,
-        onSiteDisplayNameDiscovered = onSiteDisplayNameDiscovered,
-        nowMillis = nowMillis,
-        wallClockMillis = wallClockMillis,
-        ogImageCodec = ogImageCodec,
-        domainIconCodec = domainIconCodec,
-        emissionScope = emissionScope,
-        compatOgImageDownloaderProvider = null,
-        compatIconHttpDownloaderProvider = null,
-        compatIconHtmlDiscovererProvider = null
-    )
-
     val layout: MediaCacheLayout = MediaCacheLayout(cacheRootDir, legacyFilesDir)
     val revisionBus: MediaCacheRevisionBus = MediaCacheRevisionBus(emissionScope = emissionScope)
 
@@ -496,7 +463,6 @@ internal class MediaCacheStore private constructor(
         revisionBus = revisionBus,
         coordinator = CoalescedFetchCoordinator(nowMillis = nowMillis, generation = revisionBus.ogGeneration),
         imageDownloader = ogImageDownloader,
-        compatImageDownloaderProvider = compatOgImageDownloaderProvider,
         codec = ogImageCodec
     )
 
@@ -506,8 +472,6 @@ internal class MediaCacheStore private constructor(
         coordinator = CoalescedFetchCoordinator(nowMillis = nowMillis, generation = revisionBus.iconGeneration),
         httpDownloader = iconHttpDownloader,
         htmlDiscoverer = iconHtmlDiscoverer,
-        compatHttpDownloaderProvider = compatIconHttpDownloaderProvider,
-        compatHtmlDiscovererProvider = compatIconHtmlDiscovererProvider,
         onSiteDisplayNameDiscovered = onSiteDisplayNameDiscovered,
         wallClockMillis = wallClockMillis,
         codec = domainIconCodec
@@ -528,8 +492,18 @@ internal class MediaCacheStore private constructor(
 
         internal val shared: MediaCacheStore
             get() = instance ?: synchronized(this) {
-                instance ?: buildCompatStore(defaultRoot, null).also { instance = it }
+                instance ?: buildDefaultStore(defaultRoot, null).also { instance = it }
             }
+
+        /**
+         * Installs [store] as the process-wide instance before anything creates the default one.
+         * Only the instrumentation runner calls this, once, so every test sees the same offline store.
+         */
+        @VisibleForTesting
+        internal fun initialize(store: MediaCacheStore) = synchronized(this) {
+            check(instance == null) { "MediaCacheStore is already initialized" }
+            instance = store
+        }
 
         fun getInstance(context: Context): MediaCacheStore {
             val current = instance
@@ -538,20 +512,17 @@ internal class MediaCacheStore private constructor(
                 return current
             }
             return synchronized(this) {
-                val created = instance ?: buildCompatStore(defaultRoot, null).also { instance = it }
+                val created = instance ?: buildDefaultStore(defaultRoot, null).also { instance = it }
                 created.layout.bindContext(context)
                 created
             }
         }
 
-        private fun buildCompatStore(cacheRootDir: File, legacyFilesDir: File?): MediaCacheStore =
+        private fun buildDefaultStore(cacheRootDir: File, legacyFilesDir: File?): MediaCacheStore =
             MediaCacheStore(
                 cacheRootDir = cacheRootDir,
                 legacyFilesDir = legacyFilesDir,
-                onSiteDisplayNameDiscovered = DomainPolicyManager::setDomainDisplayName,
-                compatOgImageDownloaderProvider = { OgImageManager.imageDownloader },
-                compatIconHttpDownloaderProvider = { DomainIconManager.httpDownloader },
-                compatIconHtmlDiscovererProvider = { DomainIconManager.htmlDiscoverer }
+                onSiteDisplayNameDiscovered = DomainPolicyManager::setDomainDisplayName
             )
     }
 }

@@ -48,7 +48,6 @@ class SecondaryHeaderNavigationTest {
 
     /** Runs [block] against an in-memory Library seeded with [seed], with offline visual caches. */
     private fun withLibrary(vararg seed: BookmarkEntity, block: suspend (InMemoryLibrary) -> Unit): Unit = runBlocking {
-        val caches = OfflineVisualCaches()
         val library = withContext(Dispatchers.IO) {
             InMemoryLibrary(context.applicationContext).also {
                 it.awaitReady()
@@ -56,7 +55,6 @@ class SecondaryHeaderNavigationTest {
             }
         }
         try { block(library) } finally {
-            caches.close()
             library.close()
         }
     }

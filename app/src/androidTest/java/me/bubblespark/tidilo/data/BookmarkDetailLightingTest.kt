@@ -30,6 +30,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.db.BookmarkEntity
+import me.bubblespark.tidilo.ui.components.LocalCacheVisualSource
 import me.bubblespark.tidilo.ui.screens.library.BookmarkDetailScreen
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
 import org.junit.Assert.assertTrue
@@ -52,7 +53,7 @@ class BookmarkDetailLightingTest {
             BookmarkEntity("$id-$name", "Radiant $name", "https://$domain/$name", "A long summary. ".repeat(60),
                 createdAt = 1, updatedAt = 1, ogImageUrl = if (name == "Fallback") null else "https://$domain/$name.png")
         }
-        val caches = OfflineVisualCaches()
+        val caches = TestMediaCache(context)
         val library = withContext(Dispatchers.IO) { InMemoryLibrary(context).also { it.awaitReady() } }
         try {
             withContext(Dispatchers.IO) {
@@ -60,7 +61,7 @@ class BookmarkDetailLightingTest {
                 items.forEachIndexed { index, item ->
                     val key = item.ogImageKey ?: return@forEachIndexed
                     val color = if (index == 0) android.graphics.Color.rgb(245, 170, 20) else android.graphics.Color.rgb(20, 190, 240)
-                    OgImageManager.getOgImageFile(context, key).writeBytes(tinyPng(48, 27, color))
+                    caches.store.layout.ogImageFile(key).writeBytes(tinyPng(48, 27, color))
                 }
             }
             val vm = library.viewModel()
@@ -70,10 +71,12 @@ class BookmarkDetailLightingTest {
                 val current = state.value
                 CompositionLocalProvider(LocalDensity provides Density(density, current.fontScale)) {
                     TidiloTheme(darkTheme = current.dark, dynamicColor = false, blurEnabled = false) {
-                        MaterialTheme(colorScheme = if (current.dark) darkColorScheme(background = Color(0xFF141414))
-                            else lightColorScheme(background = Color(0xFFF4F4F4))) {
-                            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                                BookmarkDetailScreen(items[current.index].id, vm, {})
+                        CompositionLocalProvider(LocalCacheVisualSource provides caches.source) {
+                            MaterialTheme(colorScheme = if (current.dark) darkColorScheme(background = Color(0xFF141414))
+                                else lightColorScheme(background = Color(0xFFF4F4F4))) {
+                                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                                    BookmarkDetailScreen(items[current.index].id, vm, {})
+                                }
                             }
                         }
                     }
@@ -145,8 +148,6 @@ class BookmarkDetailLightingTest {
         } finally {
             caches.close()
             library.close()
-            items.forEach { item -> item.ogImageKey?.let { OgImageManager.getOgImageFile(context, it).delete() } }
-            OgImageManager.clearMemoryCache()
         }
     }
 

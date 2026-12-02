@@ -80,7 +80,6 @@ class LibraryRssBackTransitionTest {
         val prefs = context.getSharedPreferences("tidilo_library_prefs", Context.MODE_PRIVATE)
         val savedPrefs = PREF_KEYS.associateWith { prefs.getString(it, null) }
         val oldBlur = AppConfig.overlayBlurEnabled.value
-        val caches = OfflineVisualCaches()
         val recorder = FrameRecorder(context.getString(R.string.library_empty_title))
         var scenario: ActivityScenario<MainActivity>? = null
         try {
@@ -134,7 +133,6 @@ class LibraryRssBackTransitionTest {
                     savedPrefs.forEach { (key, value) -> if (value == null) editor.remove(key) else editor.putString(key, value) }
                     editor.commit()
                     AppConfig.setOverlayBlurEnabled(oldBlur)
-                    caches.close()
                 }
             }
         }

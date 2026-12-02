@@ -21,6 +21,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import me.bubblespark.tidilo.data.db.BookmarkEntity
+import me.bubblespark.tidilo.ui.components.LocalCacheVisualSource
 import me.bubblespark.tidilo.ui.screens.library.BookmarkDetailScreen
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
 import org.junit.Assert.assertTrue
@@ -55,7 +56,7 @@ class BookmarkDetailImageLayoutTest {
         }
         val bytes = items.entries.associate { (artwork, item) -> item.ogImageUrl to tinyPng(artwork.width, artwork.height, Color.BLUE) }
         // Delay resolution so the test also exercises the asynchronous insertion of the banner.
-        val caches = OfflineVisualCaches { url -> delay(100); bytes[url] }
+        val caches = TestMediaCache(context, ogImage = { url -> delay(100); bytes[url] })
         val library = withContext(Dispatchers.IO) { InMemoryLibrary(context).also { it.awaitReady() } }
         try {
             withContext(Dispatchers.IO) { library.db.bookmarkDao().insertAll(items.values.toList()) }
@@ -65,9 +66,11 @@ class BookmarkDetailImageLayoutTest {
                 val (artwork, width) = case.value
                 CompositionLocalProvider(LocalDensity provides Density(DENSITY)) {
                     TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) {
-                        Surface {
-                            Box(Modifier.width(width.dp)) {
-                                key(case.value) { BookmarkDetailScreen(items.getValue(artwork).id, vm, {}) }
+                        CompositionLocalProvider(LocalCacheVisualSource provides caches.source) {
+                            Surface {
+                                Box(Modifier.width(width.dp)) {
+                                    key(case.value) { BookmarkDetailScreen(items.getValue(artwork).id, vm, {}) }
+                                }
                             }
                         }
                     }
@@ -77,7 +80,7 @@ class BookmarkDetailImageLayoutTest {
                 val item = items.getValue(artwork)
                 composeRule.runOnUiThread { case.value = artwork to availableWidth }
                 composeRule.waitUntil(10_000) {
-                    OgImageManager.getCachedOgImageBitmap(requireNotNull(item.domain), requireNotNull(item.ogImageKey)) != null
+                    caches.store.ogImages.getCachedOgImageBitmap(requireNotNull(item.domain), requireNotNull(item.ogImageKey)) != null
                 }
                 composeRule.waitForIdle()
                 val titleTop = composeRule.awaitNode(hasText(item.title)).positionOnScreen.y.roundToInt()
@@ -105,10 +108,6 @@ class BookmarkDetailImageLayoutTest {
         } finally {
             caches.close()
             library.close()
-            items.values.forEach { item ->
-                OgImageManager.getOgImageFile(context, requireNotNull(item.ogImageKey)).delete()
-                OgImageManager.getDomainLatestImageFile(context, requireNotNull(item.domain)).delete()
-            }
         }
     }
 

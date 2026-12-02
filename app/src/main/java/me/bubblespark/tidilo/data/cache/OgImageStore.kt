@@ -202,7 +202,6 @@ internal class OgImageStore(
     private val coordinator: CoalescedFetchCoordinator<ImageBitmap> =
         CoalescedFetchCoordinator(generation = revisionBus.ogGeneration),
     private val imageDownloader: (suspend (String) -> ByteArray?)? = null,
-    private val compatImageDownloaderProvider: (() -> (suspend (String) -> ByteArray?)?)? = null,
     private val codec: OgImageCodec = AndroidOgImageCodec,
     private val loadScope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 ) {
@@ -394,7 +393,7 @@ internal class OgImageStore(
             loadOgImage(domain, imageKey)?.let { return@fetch it }
             currentCoroutineContext().ensureActive()
             if (revisionBus.getOgGeneration() != startGen) return@fetch null
-            val downloader = compatImageDownloaderProvider?.invoke() ?: imageDownloader
+            val downloader = imageDownloader
             val raw = if (network != null) {
                 val response = network.fetch(resolvedUrl)
                 if (response.status !in 200..299) throw IOException("Image HTTP ${response.status}")

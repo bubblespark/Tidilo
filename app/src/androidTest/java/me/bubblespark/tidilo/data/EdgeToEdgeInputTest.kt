@@ -61,7 +61,6 @@ class EdgeToEdgeInputTest {
     }
 
     @Test fun detailMemoHidesOnlyLowerActionsWhileImeIsVisible(): Unit = runBlocking {
-        val caches = OfflineVisualCaches()
         val library = withContext(Dispatchers.IO) { InMemoryLibrary(activity.applicationContext).also { it.awaitReady() } }
         try {
             val id = "inset-memo"
@@ -73,7 +72,6 @@ class EdgeToEdgeInputTest {
             mount { BookmarkDetailScreen(id, viewModel, {}) }
             checkViewport(detail = true)
         } finally {
-            caches.close()
             library.close()
         }
     }

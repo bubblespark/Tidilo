@@ -1,28 +1,35 @@
 package me.bubblespark.tidilo.data
 
-import android.content.ContextWrapper
 import android.graphics.Bitmap
 import androidx.test.platform.app.InstrumentationRegistry
-import java.io.File
-import java.util.UUID
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import org.junit.Assert.*
 import org.junit.After
-import org.junit.Before
 import org.junit.Test
 
 class OgImageRecoveryTest {
+    private var downloader: suspend (String) -> ByteArray? = { error("Unexpected og:image download: $it") }
+    private val cache = TestMediaCache(
+        InstrumentationRegistry.getInstrumentation().targetContext,
+        ogImage = { downloader(it) }
+    )
+    private val images = cache.store.ogImages
+    private val layout = cache.store.layout
+
+    @After
+    fun cleanup() = cache.close()
+
     @Test fun restrictedRssRequestDoesNotBorrowConcurrentManualDownload() = runBlocking {
         val entered = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
         val bytes = imageBytes()
-        OgImageManager.imageDownloader = { entered.complete(Unit); release.await(); bytes }
+        downloader = { entered.complete(Unit); release.await(); bytes }
         val page = "https://example.com/article"
         val image = "https://cdn.example.com/permission.png"
-        val manual = async { OgImageManager.loadOrFetchOgImage(context, page, "example.com", image) }
+        val manual = async { images.loadOrFetchOgImage(page, "example.com", image) }
         entered.await()
         var restrictedCalls = 0
         val restricted = object : me.bubblespark.tidilo.parser.ArticleNetwork {
@@ -32,30 +39,13 @@ class OgImageRecoveryTest {
                 throw me.bubblespark.tidilo.data.rss.RssWifiUnavailable()
             }
         }
-        assertNull(withTimeout(5000) { OgImageManager.loadOrFetchOgImage(context, page, "example.com", image, restricted) })
+        assertNull(withTimeout(5000) { images.loadOrFetchOgImage(page, "example.com", image, restricted) })
         assertEquals(1, restrictedCalls)
         release.complete(Unit)
         assertNotNull(withTimeout(5000) { manual.await() })
         // Once permission-independent cache data exists, the RSS caller may use it without networking.
-        assertNotNull(OgImageManager.loadOrFetchOgImage(context, page, "example.com", image, restricted))
+        assertNotNull(images.loadOrFetchOgImage(page, "example.com", image, restricted))
         assertEquals(1, restrictedCalls)
-    }
-
-    private val target = InstrumentationRegistry.getInstrumentation().targetContext
-    private val root = File(target.cacheDir, "og-test-${UUID.randomUUID()}")
-    private val context = object : ContextWrapper(target) {
-        override fun getCacheDir(): File = root.apply { mkdirs() }
-    }
-
-    @Before
-    fun reset() { runBlocking { OgImageManager.clearImageCache(context) } }
-
-    @After
-    fun cleanup() = runBlocking {
-        OgImageManager.imageDownloader = null
-        OgImageManager.clearImageCache(context)
-        root.deleteRecursively()
-        Unit
     }
 
     private fun imageBytes(): ByteArray {
@@ -76,20 +66,20 @@ class OgImageRecoveryTest {
         val page = "https://example.com/rss"
         val image = "https://example.com/retained-cover"
         val key = OgImageManager.computeImageKey(image)
-        OgImageManager.imageDownloader = { entered.complete(Unit); release.await(); bytes }
-        val old = async { OgImageManager.loadOrFetchOgImage(context, page, "example.com", image) }
+        downloader = { entered.complete(Unit); release.await(); bytes }
+        val old = async { images.loadOrFetchOgImage(page, "example.com", image) }
         entered.await()
-        OgImageManager.deleteUnreferencedImage(context, "example.com", key, true)
+        images.deleteUnreferencedImage("example.com", key, true)
         release.complete(Unit)
         assertNull(withTimeout(5000) { old.await() })
-        assertFalse(OgImageManager.getOgImageFile(context, key).exists())
-        OgImageManager.imageDownloader = { bytes }
-        assertNotNull(OgImageManager.loadOrFetchOgImage(context, page, "example.com", image))
-        val latest = OgImageManager.getDomainLatestImageFile(context, "example.com")
+        assertFalse(layout.ogImageFile(key).exists())
+        downloader = { bytes }
+        assertNotNull(images.loadOrFetchOgImage(page, "example.com", image))
+        val latest = layout.domainLatestOgImageFile("example.com")
         latest.writeText("unrelated")
-        OgImageManager.deleteUnreferencedImage(context, "example.com", key, true)
+        images.deleteUnreferencedImage("example.com", key, true)
         assertEquals("unrelated", latest.readText())
-        assertNull(OgImageManager.getCachedOgImageBitmap("example.com", key))
+        assertNull(images.getCachedOgImageBitmap("example.com", key))
     }
 
     @Test
@@ -98,53 +88,53 @@ class OgImageRecoveryTest {
         val release = CompletableDeferred<Unit>()
         val calls = AtomicInteger()
         val bytes = imageBytes()
-        OgImageManager.imageDownloader = {
+        downloader = {
             calls.incrementAndGet(); entered.complete(Unit); release.await(); bytes
         }
         val page = "https://example.com/article"
         val image = "https://cdn.example.com/cover.png"
-        val importing = async { OgImageManager.processAndSaveOgImage(context, page, image) }
+        val importing = async { images.processAndSaveOgImage(page, image) }
         entered.await()
         val cards = (0 until 5).map { async {
-            OgImageManager.loadOrFetchOgImage(context, page, "example.com", image)
+            images.loadOrFetchOgImage(page, "example.com", image)
         } }
         release.complete(Unit)
         assertTrue(withTimeout(5000) { importing.await() })
         cards.awaitAll().forEach { assertNotNull(it); assertEquals(40, it!!.width) }
         assertEquals(1, calls.get())
-        val file = OgImageManager.getOgImageFile(context, OgImageManager.computeImageKey(image))
+        val file = layout.ogImageFile(OgImageManager.computeImageKey(image))
         assertTrue(file.length() in 1 until 50 * 1024)
-        OgImageManager.clearMemoryCache()
-        assertNotNull(OgImageManager.loadOgImage(context, "example.com", file.name))
-        assertNull(OgImageManager.getCachedOgImageBitmap("example.com", "different.webp"))
-        assertNull(OgImageManager.loadOgImage(context, "example.com", "different.webp"))
+        images.clearMemoryCache()
+        assertNotNull(images.loadOgImage("example.com", file.name))
+        assertNull(images.getCachedOgImageBitmap("example.com", "different.webp"))
+        assertNull(images.loadOgImage("example.com", "different.webp"))
     }
 
     @Test
     fun corruptDiskImageIsFetchedAgainAndBlankUrlNeverUsesLatest() = runBlocking {
         val image = "https://example.com/cover.png"
-        val file = OgImageManager.getOgImageFile(context, OgImageManager.computeImageKey(image))
+        val file = layout.ogImageFile(OgImageManager.computeImageKey(image))
         file.writeText("corrupt")
         val calls = AtomicInteger()
         val bytes = imageBytes()
-        OgImageManager.imageDownloader = { calls.incrementAndGet(); bytes }
-        assertNotNull(OgImageManager.loadOrFetchOgImage(context, "https://example.com/a", "example.com", image))
+        downloader = { calls.incrementAndGet(); bytes }
+        assertNotNull(images.loadOrFetchOgImage("https://example.com/a", "example.com", image))
         assertEquals(1, calls.get())
-        assertNull(OgImageManager.loadOrFetchOgImage(context, "https://example.com/b", "example.com", "  "))
+        assertNull(images.loadOrFetchOgImage("https://example.com/b", "example.com", "  "))
     }
 
     @Test
     fun invalidImageIsSuppressedUntilCacheClear() = runBlocking {
         val calls = AtomicInteger()
-        OgImageManager.imageDownloader = { calls.incrementAndGet(); byteArrayOf(1, 2, 3) }
+        downloader = { calls.incrementAndGet(); byteArrayOf(1, 2, 3) }
         repeat(2) {
-            assertNull(OgImageManager.loadOrFetchOgImage(context, "https://example.com/a", "example.com", "/broken"))
+            assertNull(images.loadOrFetchOgImage("https://example.com/a", "example.com", "/broken"))
         }
         assertEquals(1, calls.get())
-        OgImageManager.clearImageCache(context)
+        images.clearImageCache()
         val bytes = imageBytes()
-        OgImageManager.imageDownloader = { calls.incrementAndGet(); bytes }
-        assertNotNull(OgImageManager.loadOrFetchOgImage(context, "https://example.com/a", "example.com", "/broken"))
+        downloader = { calls.incrementAndGet(); bytes }
+        assertNotNull(images.loadOrFetchOgImage("https://example.com/a", "example.com", "/broken"))
         assertEquals(2, calls.get())
     }
 
@@ -153,20 +143,20 @@ class OgImageRecoveryTest {
         val entered = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
         val bytes = imageBytes()
-        OgImageManager.imageDownloader = {
+        downloader = {
             entered.complete(Unit)
             withContext(NonCancellable) { release.await() }
             bytes
         }
-        val old = async { OgImageManager.loadOrFetchOgImage(context, "https://example.com/a", "example.com", "/cover") }
+        val old = async { images.loadOrFetchOgImage("https://example.com/a", "example.com", "/cover") }
         entered.await()
-        OgImageManager.clearImageCache(context)
+        images.clearImageCache()
         release.complete(Unit)
         assertNull(withTimeout(5000) { old.await() })
-        assertNull(OgImageManager.getCachedOgImageBitmap("example.com", OgImageManager.computeImageKey("https://example.com/cover")))
-        assertFalse(OgImageManager.getOgImageFile(context, OgImageManager.computeImageKey("https://example.com/cover")).exists())
-        OgImageManager.imageDownloader = { bytes }
-        assertNotNull(OgImageManager.loadOrFetchOgImage(context, "https://example.com/a", "example.com", "/cover"))
+        assertNull(images.getCachedOgImageBitmap("example.com", OgImageManager.computeImageKey("https://example.com/cover")))
+        assertFalse(layout.ogImageFile(OgImageManager.computeImageKey("https://example.com/cover")).exists())
+        downloader = { bytes }
+        assertNotNull(images.loadOrFetchOgImage("https://example.com/a", "example.com", "/cover"))
     }
 
     @Test
@@ -174,27 +164,21 @@ class OgImageRecoveryTest {
         val image = "https://example.com/revision.png"
         val key = OgImageManager.computeImageKey(image)
         val bytes = imageBytes()
-        OgImageManager.imageDownloader = { bytes }
+        downloader = { bytes }
         val completed = async(start = CoroutineStart.UNDISPATCHED) {
-            OgImageManager.observeExactImageUpdates(key).first()
+            cache.store.revisionBus.observeExactImageUpdates(key).first()
         }
-        assertNotNull(OgImageManager.loadOrFetchOgImage(context, "https://example.com/a", "example.com", image))
+        assertNotNull(images.loadOrFetchOgImage("https://example.com/a", "example.com", image))
         assertEquals(key, withTimeout(5000) { completed.await() })
     }
 
     @Test
     fun specificMissNeverUsesAnotherBookmarksLatestImage() = runBlocking {
-        OgImageManager.clearImageCache(context)
-        try {
-            val bitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
-            OgImageManager.getDomainLatestImageFile(context, "example.com").outputStream().use {
-                bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
-            }
-            bitmap.recycle()
-            assertNull(OgImageManager.loadOgImage(context, "example.com", "missing.webp"))
-        } finally {
-            OgImageManager.clearImageCache(context)
-            root.deleteRecursively()
+        val bitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+        layout.domainLatestOgImageFile("example.com").outputStream().use {
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
         }
+        bitmap.recycle()
+        assertNull(images.loadOgImage("example.com", "missing.webp"))
     }
 }

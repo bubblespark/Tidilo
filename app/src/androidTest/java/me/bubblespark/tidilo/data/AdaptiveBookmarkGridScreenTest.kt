@@ -340,7 +340,6 @@ class AdaptiveBookmarkGridScreenTest {
 
     private class Fixture(context: Context) : AutoCloseable {
         val library = InMemoryLibrary(context)
-        private val caches = OfflineVisualCaches()
         private val now = System.currentTimeMillis()
         val domain = "grid.invalid"
         val feed = RssFeedEntity("grid-feed", "https://feed.invalid/rss", "Grid RSS", enabled = false)
@@ -367,7 +366,6 @@ class AdaptiveBookmarkGridScreenTest {
             if (destination == Destination.RSS) rssBookmark else bookmarks.first()
 
         override fun close() {
-            caches.close()
             library.close()
         }
     }

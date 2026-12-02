@@ -44,9 +44,6 @@ object OgImageManager {
     val cacheClearedEvent: SharedFlow<Long>
         get() = MediaCacheStore.shared.revisionBus.cacheClearedEvent
 
-    @VisibleForTesting
-    internal var imageDownloader: (suspend (String) -> ByteArray?)? = null
-
     internal suspend fun getDominantColor(domain: String, imageKey: String?, bitmap: ImageBitmap): Color? =
         MediaCacheStore.shared.ogImages.getDominantColor(domain, imageKey, bitmap)
 

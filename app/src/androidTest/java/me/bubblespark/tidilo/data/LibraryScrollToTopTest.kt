@@ -34,7 +34,7 @@ class LibraryScrollToTopTest {
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
-    fun titleReturnsAllEightActiveLayoutsToTheBeginning() = OfflineVisualCaches().use {
+    fun titleReturnsAllEightActiveLayoutsToTheBeginning() = run {
         val id = "header142-${UUID.randomUUID().toString().take(8)}"
         val feeds = (0 until 10).map { index ->
             RssFeedEntity("$id-$index", "https://$id-$index.invalid/rss", "0000 Header feed $index", enabled = false)

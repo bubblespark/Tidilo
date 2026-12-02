@@ -38,10 +38,8 @@ import me.bubblespark.tidilo.ui.screens.library.LibraryViewMode
 import me.bubblespark.tidilo.ui.screens.library.SearchScreen
 import me.bubblespark.tidilo.ui.screens.library.Tag
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
@@ -50,17 +48,6 @@ class BookmarkListPreviewTest {
     val composeRule = createComposeRule()
 
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
-    private lateinit var caches: OfflineVisualCaches
-
-    @Before
-    fun stubMediaCaches() {
-        caches = OfflineVisualCaches()
-    }
-
-    @After
-    fun restoreMediaCaches() {
-        caches.close()
-    }
 
     private fun inMemoryLibrary() = runBlocking(Dispatchers.IO) { InMemoryLibrary(context).also { it.awaitReady() } }
 

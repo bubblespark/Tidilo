@@ -44,22 +44,13 @@ class ManualImportRecreationTest {
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context: Context = instrumentation.targetContext
-    private var oldDiscoverer: ((String) -> DomainIconManager.HtmlDiscoveryResult)? = null
-    private var oldDownloader: ((String) -> DomainIconManager.DownloadResult)? = null
-    private var oldOgDownloader: (suspend (String) -> ByteArray?)? = null
     private var oldBlurEnabled: Boolean = true
     private var oldTheme: AppTheme = AppTheme.DEFAULT
 
     @Before
     fun setUp() {
-        oldDiscoverer = DomainIconManager.htmlDiscoverer
-        oldDownloader = DomainIconManager.httpDownloader
-        oldOgDownloader = OgImageManager.imageDownloader
         oldBlurEnabled = AppConfig.overlayBlurEnabled.value
         oldTheme = AppConfig.currentTheme.value
-        DomainIconManager.htmlDiscoverer = { DomainIconManager.HtmlDiscoveryResult(emptyList(), true, false) }
-        DomainIconManager.httpDownloader = { DomainIconManager.DownloadResult(null, true, false) }
-        OgImageManager.imageDownloader = { null }
         AppConfig.setOverlayBlurEnabled(false)
         AppConfig.setTheme(AppTheme.DEFAULT)
     }
@@ -68,9 +59,6 @@ class ManualImportRecreationTest {
     fun tearDown() {
         AppConfig.setOverlayBlurEnabled(oldBlurEnabled)
         AppConfig.setTheme(oldTheme)
-        DomainIconManager.htmlDiscoverer = oldDiscoverer
-        DomainIconManager.httpDownloader = oldDownloader
-        OgImageManager.imageDownloader = oldOgDownloader
     }
 
     @Test

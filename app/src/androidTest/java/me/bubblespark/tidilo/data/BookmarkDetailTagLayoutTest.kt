@@ -100,7 +100,6 @@ class BookmarkDetailTagLayoutTest {
         rows: List<BookmarkEntity>,
         body: suspend (List<BookmarkEntity>, androidx.compose.runtime.MutableState<String>) -> Unit
     ): Unit = runBlocking {
-        val caches = OfflineVisualCaches()
         library = withContext(Dispatchers.IO) { InMemoryLibrary(context).also { it.awaitReady() } }
         try {
             withContext(Dispatchers.IO) { library.db.bookmarkDao().insertAll(rows) }
@@ -113,7 +112,6 @@ class BookmarkDetailTagLayoutTest {
             }
             body(rows, selected)
         } finally {
-            caches.close()
             library.close()
         }
     }

@@ -401,7 +401,6 @@ internal fun ComposeTestRule.clickNode(node: SemanticsNode) {
  */
 internal fun withEntityPickerLibrary(rule: EntityPickerRule, block: suspend (InMemoryLibrary, String) -> Unit): Unit = runBlocking {
     val detailId = "picker-detail"
-    val caches = OfflineVisualCaches()
     val library = withContext(Dispatchers.IO) { InMemoryLibrary(rule.activity.applicationContext).also { it.awaitReady() } }
     try {
         val candidates = listOf("DraftOne", "DraftTwo") + (3..40).map { "Picker fixture entity $it" }
@@ -415,7 +414,6 @@ internal fun withEntityPickerLibrary(rule: EntityPickerRule, block: suspend (InM
         }
         block(library, detailId)
     } finally {
-        caches.close()
         library.close()
     }
 }

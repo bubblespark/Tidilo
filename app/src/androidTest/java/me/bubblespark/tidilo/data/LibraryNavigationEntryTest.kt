@@ -75,10 +75,8 @@ class LibraryNavigationEntryTest {
 
     /** Runs [block] against an in-memory Library with offline visual caches. */
     private fun withLibrary(block: suspend (InMemoryLibrary) -> Unit): Unit = runBlocking {
-        val caches = OfflineVisualCaches()
         val library = withContext(Dispatchers.IO) { InMemoryLibrary(activity.applicationContext).also { it.awaitReady() } }
         try { block(library) } finally {
-            caches.close()
             library.close()
         }
     }

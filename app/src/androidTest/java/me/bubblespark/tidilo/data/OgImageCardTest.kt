@@ -2,6 +2,7 @@ package me.bubblespark.tidilo.data
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -13,6 +14,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlin.math.roundToInt
+import me.bubblespark.tidilo.ui.components.LocalCacheVisualSource
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
 import me.bubblespark.tidilo.ui.screens.library.Tag
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
@@ -38,8 +40,6 @@ class OgImageCardTest {
             bitmap.recycle()
             it.toByteArray()
         }
-        val generation = OgImageManager.getCurrentGeneration()
-        // Use unique keys; do not clear the user's application-wide image cache in this UI test.
         val suffix = System.nanoTime()
         fun bookmark(id: String, image: Boolean = true) = BookmarkItem(
             id = id, title = "Preview $id", url = "https://$domain/$id",
@@ -49,31 +49,34 @@ class OgImageCardTest {
         val a = bookmark("a")
         val b = bookmark("b")
         val fallback = mutableStateOf(false)
-        val caches = OfflineVisualCaches { url ->
+        val caches = TestMediaCache(context, ogImage = { url ->
             val id = if (url.contains("/a.png")) "a" else "b"
             calls.computeIfAbsent(id) { AtomicInteger() }.incrementAndGet()
             entered.send(id)
             gates.getValue(id).await()
             bytes
-        }
+        })
+        val generation = caches.store.revisionBus.getOgGeneration()
         try {
             composeRule.setContent {
                 TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) {
-                    Column {
-                        if (fallback.value) BookmarkGridCardFixture(bookmark("link", false)) else {
-                            BookmarkGridCardFixture(a)
-                            BookmarkGridCardFixture(b)
+                    CompositionLocalProvider(LocalCacheVisualSource provides caches.source) {
+                        Column {
+                            if (fallback.value) BookmarkGridCardFixture(bookmark("link", false)) else {
+                                BookmarkGridCardFixture(a)
+                                BookmarkGridCardFixture(b)
+                            }
                         }
                     }
                 }
             }
             assertEquals(setOf("a", "b"), withTimeout(5000) { setOf(entered.receive(), entered.receive()) })
             gates.getValue("a").complete(Unit)
-            composeRule.waitUntil(5_000) { OgImageManager.getCachedOgImageBitmap(domain, a.ogImageFilename) != null }
+            composeRule.waitUntil(5_000) { caches.store.ogImages.getCachedOgImageBitmap(domain, a.ogImageFilename) != null }
             composeRule.waitForIdle()
             assertEquals(1, calls.getValue("b").get())
             gates.getValue("b").complete(Unit)
-            composeRule.waitUntil(5_000) { OgImageManager.getCachedOgImageBitmap(domain, b.ogImageFilename) != null }
+            composeRule.waitUntil(5_000) { caches.store.ogImages.getCachedOgImageBitmap(domain, b.ogImageFilename) != null }
             // A notification for the same image on another domain must not erase A's displayed bitmap.
             // Sample A's own artwork, not a fixed screen point, so the check holds on any display size.
             composeRule.waitUntil(5_000) {
@@ -92,17 +95,17 @@ class OgImageCardTest {
             var displayedColor = screenPixel()
             repeat(9) { if (!isBlue(displayedColor)) { delay(100); displayedColor = screenPixel() } }
             assertTrue("The image must be visible before the notification", isBlue(displayedColor))
-            OgImageManager.clearMemoryCache()
-            OgImageManager.getOgImageFile(context, a.ogImageFilename!!).delete()
-            assertNotNull(OgImageManager.loadOrFetchOgImage(
-                context, "https://other.example/a", "other.example", a.ogImageUrl
+            caches.store.ogImages.clearMemoryCache()
+            caches.store.layout.ogImageFile(a.ogImageFilename!!).delete()
+            assertNotNull(caches.store.ogImages.loadOrFetchOgImage(
+                "https://other.example/a", "other.example", a.ogImageUrl
             ))
             composeRule.waitForIdle()
             val artworkPresent = composeRule.onAllNodes(hasContentDescription(a.title), useUnmergedTree = true)
                 .fetchSemanticsNodes().isNotEmpty()
             assertEquals("A missing domain cache entry must not erase the rendered image (artwork node present=$artworkPresent)",
                 displayedColor, screenPixel())
-            assertEquals(generation, OgImageManager.getCurrentGeneration())
+            assertEquals(generation, caches.store.revisionBus.getOgGeneration())
             composeRule.runOnUiThread { fallback.value = true }
             composeRule.waitForIdle()
             composeRule.onNodeWithText("Preview link").assertExists()
@@ -110,11 +113,6 @@ class OgImageCardTest {
         } finally {
             gates.values.forEach { it.complete(Unit) }
             caches.close()
-            for (item in listOf(a, b)) {
-                OgImageManager.getOgImageFile(context, item.ogImageFilename!!).delete()
-            }
-            OgImageManager.getDomainLatestImageFile(context, domain).delete()
-            OgImageManager.getDomainLatestImageFile(context, "other.example").delete()
         }
     }
 }

@@ -24,22 +24,25 @@ class OgImageRetentionTest {
 
     private val day = 86_400_000L
     private val now = 100 * day
+    private var downloader: suspend (String) -> ByteArray? = { error("Unexpected og:image download: $it") }
+    private lateinit var cache: TestMediaCache
 
     private suspend fun fixture(body: suspend (Context, AppDatabase, LibraryMaintenanceRepository) -> Unit) {
         val real = InstrumentationRegistry.getInstrumentation().targetContext
         val dir = Files.createTempDirectory(real.cacheDir.toPath(), "retention-test-").toFile()
+        cache = TestMediaCache(real, ogImage = { downloader(it) })
         var db: AppDatabase? = null
         var failure: Throwable? = null
         try {
             val context = object : ContextWrapper(real) { override fun getCacheDir(): File = dir }
             val database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
             db = database
-            body(context, database, LibraryMaintenanceRepository(context, database) { now })
+            body(context, database, LibraryMaintenanceRepository(context, database, cache.store) { now })
         } catch (error: Throwable) { failure = error }
         finally {
             finishFixture(failure, { db?.close() },
                 { check(dir.deleteRecursively()) { "Could not delete fixture directory" } },
-                { OgImageManager.clearMemoryCache() })
+                { cache.close() })
         }
     }
 
@@ -79,7 +82,7 @@ class OgImageRetentionTest {
         updatedAt = now, ogImageUrl = image)
 
     private fun image(context: Context, url: String, age: Int): File =
-        OgImageManager.getOgImageFile(context, OgImageManager.computeImageKey(url)).apply {
+        cache.store.layout.ogImageFile(OgImageManager.computeImageKey(url)).apply {
             writeText("fixture-image")
             assertTrue(setLastModified(now - age * day))
         }
@@ -140,7 +143,7 @@ class OgImageRetentionTest {
         val copies = listOf("first.invalid", "second.invalid").map { domain ->
             db.bookmarkDao().insertOrUpdate(BookmarkEntity(domain, domain, "https://$domain/article", "",
                 createdAt = now - 10 * day, updatedAt = now, rssFeedId = "feed", ogImageUrl = url))
-            OgImageManager.getDomainLatestImageFile(context, domain).apply {
+            cache.store.layout.domainLatestOgImageFile(domain).apply {
                 writeBytes(file.readBytes()); assertTrue(setLastModified(now - day))
             }
         }
@@ -159,15 +162,15 @@ class OgImageRetentionTest {
             val copies = listOf("first.invalid", "second.invalid").map { domain ->
                 db.bookmarkDao().insertOrUpdate(BookmarkEntity(domain, domain, "https://$domain/article", "",
                     createdAt = now - 10 * day, updatedAt = now, rssFeedId = "feed", ogImageUrl = url))
-                OgImageManager.getDomainLatestImageFile(context, domain).apply { writeBytes(exact.readBytes()) }
+                cache.store.layout.domainLatestOgImageFile(domain).apply { writeBytes(exact.readBytes()) }
             }
-            LibraryMaintenanceRepository(context, db).expireRssBookmarks(now)
+            LibraryMaintenanceRepository(context, db, cache.store).expireRssBookmarks(now)
             db.close(); db = open()
             assertEquals(2, db.rssDao().cleanupItems().size)
             db.openHelper.writableDatabase.execSQL("""CREATE TRIGGER interrupt_cleanup BEFORE DELETE ON rss_image_cleanup
                 BEGIN SELECT RAISE(ABORT, 'interrupted commit'); END""")
             try {
-                LibraryMaintenanceRepository(context, db).drainImageCleanup()
+                LibraryMaintenanceRepository(context, db, cache.store).drainImageCleanup()
                 fail("Queue commit must fail after file removal")
             } catch (_: android.database.sqlite.SQLiteException) { }
             assertFalse(exact.exists())
@@ -175,7 +178,7 @@ class OgImageRetentionTest {
             db.close(); db = open()
             assertEquals(2, db.rssDao().cleanupItems().size)
             db.openHelper.writableDatabase.execSQL("DROP TRIGGER interrupt_cleanup")
-            LibraryMaintenanceRepository(context, db).drainImageCleanup()
+            LibraryMaintenanceRepository(context, db, cache.store).drainImageCleanup()
             assertTrue(db.rssDao().cleanupItems().isEmpty())
         } finally { db.close() }
     } }
@@ -184,7 +187,6 @@ class OgImageRetentionTest {
         // Launched here rather than by a class rule, so the other tests in this class start no activity.
         val scenario = androidx.test.core.app.ActivityScenario.launch(androidx.activity.ComponentActivity::class.java)
         val observed = java.util.concurrent.atomic.AtomicReference<me.bubblespark.tidilo.ui.components.OgImageState>()
-        val previous = OgImageManager.imageDownloader
         val entered = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
         val url = "https://cache-fixture.invalid/shared.webp"
@@ -194,15 +196,18 @@ class OgImageRetentionTest {
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, it); bitmap.recycle(); it.toByteArray()
         }
         try {
-            OgImageManager.imageDownloader = { bytes }
-            val initial = OgImageManager.loadOrFetchOgImage(context, "https://cache-fixture.invalid/old",
+            downloader = { bytes }
+            val initial = cache.store.ogImages.loadOrFetchOgImage("https://cache-fixture.invalid/old",
                 "cache-fixture.invalid", url)
             assertNotNull(initial)
-            assertTrue(OgImageManager.getOgImageFile(context, key).setLastModified(now - 8 * day))
+            assertTrue(cache.store.layout.ogImageFile(key).setLastModified(now - 8 * day))
             db.bookmarkDao().insertOrUpdate(bookmark("old", 20))
             scenario.onActivity { activity ->
                 activity.setContent {
-                    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalContext provides context) {
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        androidx.compose.ui.platform.LocalContext provides context,
+                        me.bubblespark.tidilo.ui.components.LocalCacheVisualSource provides cache.source
+                    ) {
                         val state = me.bubblespark.tidilo.ui.components.rememberOgImage(
                             "https://cache-fixture.invalid/old", "cache-fixture.invalid", url, key).value
                         androidx.compose.runtime.SideEffect { observed.set(state) }
@@ -211,7 +216,7 @@ class OgImageRetentionTest {
             }
             composeRule.waitUntil(5_000) { observed.get()?.bitmap != null }
             composeRule.waitForIdle()
-            OgImageManager.imageDownloader = { entered.complete(Unit); release.await(); bytes }
+            downloader = { entered.complete(Unit); release.await(); bytes }
             repo.cleanOgImages(now)
             // The refetch starts from a composition effect, which v2 runs only while the rule drives the clock.
             composeRule.waitUntil(5_000) { entered.isCompleted }
@@ -223,14 +228,13 @@ class OgImageRetentionTest {
         } finally {
             release.complete(Unit)
             scenario.close()
-            OgImageManager.imageDownloader = previous
         }
     } }
 
     @Test fun queuedTasksProtectExactAndFallbackImages() = runBlocking { fixture { context, db, repo ->
         val url = "https://cache-fixture.invalid/shared.webp"
         val file = image(context, url, 8)
-        val latest = OgImageManager.getDomainLatestImageFile(context, "cache-fixture.invalid")
+        val latest = cache.store.layout.domainLatestOgImageFile("cache-fixture.invalid")
         latest.writeText("fallback"); assertTrue(latest.setLastModified(now - 8 * day))
         db.importTaskDao().insertOrUpdate(ImportTaskEntity("pending", "https://cache-fixture.invalid/article",
             "Pending", "ERROR", "", createdAt = now - 20 * day, ogImageUrl = url))
@@ -242,7 +246,7 @@ class OgImageRetentionTest {
     } }
 
     @Test fun fallbackWithoutExactImageStillRespectsRecentDomainReference() = runBlocking { fixture { context, db, repo ->
-        val latest = OgImageManager.getDomainLatestImageFile(context, "cache-fixture.invalid")
+        val latest = cache.store.layout.domainLatestOgImageFile("cache-fixture.invalid")
         latest.writeText("fallback"); assertTrue(latest.setLastModified(now - 8 * day))
         db.bookmarkDao().insertOrUpdate(bookmark("no-image", 1).copy(ogImageUrl = null, ogImageKey = null))
         repo.cleanOgImages(now)
@@ -253,7 +257,7 @@ class OgImageRetentionTest {
         val file = image(context, "https://cache-fixture.invalid/shared.webp", 8)
         val oldTime = file.lastModified()
         assertTrue(file.setLastModified(now))
-        assertFalse(OgImageManager.evictExpiredImage(context, file.name, oldTime, emptySet()))
+        assertFalse(cache.store.ogImages.evictExpiredImage(file.name, oldTime, emptySet()))
         assertTrue(file.exists())
     } }
 
@@ -273,7 +277,7 @@ class OgImageRetentionTest {
 
     @Test fun failedFileDeletionRetainsOutboxForRetry() = runBlocking { fixture { context, db, repo ->
         val url = "https://cache-fixture.invalid/shared.webp"
-        val file = OgImageManager.getOgImageFile(context, OgImageManager.computeImageKey(url))
+        val file = cache.store.layout.ogImageFile(OgImageManager.computeImageKey(url))
         assertTrue(file.mkdir())
         val child = File(file, "fixture").apply { writeText("blocks directory removal") }
         db.rssDao().enqueueCleanup(RssImageCleanupEntity(url, "https://cache-fixture.invalid/article"))
@@ -294,10 +298,9 @@ class OgImageRetentionTest {
             val bytes = ByteArrayOutputStream().use {
                 bitmap.compress(Bitmap.CompressFormat.PNG, 100, it); bitmap.recycle(); it.toByteArray()
             }
-            val previous = OgImageManager.imageDownloader
             var calls = 0
-            OgImageManager.imageDownloader = { calls++; entered.complete(Unit); release.await(); bytes }
-            val pending = async { OgImageManager.loadOrFetchOgImage(context,
+            downloader = { calls++; entered.complete(Unit); release.await(); bytes }
+            val pending = async { cache.store.ogImages.loadOrFetchOgImage(
                 "https://cache-fixture.invalid/old", "cache-fixture.invalid", url) }
             try {
                 withTimeout(5000) { entered.await() }
@@ -307,8 +310,8 @@ class OgImageRetentionTest {
                 release.complete(Unit)
                 assertNull(withTimeout(5000) { pending.await() })
                 assertFalse(file.exists())
-                OgImageManager.imageDownloader = { calls++; bytes }
-                assertNotNull(OgImageManager.loadOrFetchOgImage(context,
+                downloader = { calls++; bytes }
+                assertNotNull(cache.store.ogImages.loadOrFetchOgImage(
                     "https://cache-fixture.invalid/old", "cache-fixture.invalid", url))
                 assertEquals(2, calls)
                 assertNull(db.bookmarkDao().getBookmarkById("old")!!.lastInteractedAt)
@@ -316,7 +319,6 @@ class OgImageRetentionTest {
                 assertTrue(file.exists())
             } finally {
                 release.complete(Unit); pending.cancel(); pending.join()
-                OgImageManager.imageDownloader = previous
             }
         }
     }

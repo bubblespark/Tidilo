@@ -19,7 +19,7 @@ android {
         versionCode = 64
         versionName = "0.5.33"
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = "me.bubblespark.tidilo.TidiloTestRunner"
     }
 
     signingConfigs {

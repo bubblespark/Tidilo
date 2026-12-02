@@ -2,6 +2,7 @@ package me.bubblespark.tidilo.data
 
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
@@ -81,12 +82,12 @@ class PlateTransitionTest {
     )
     private val domain = "${UUID.randomUUID().toString().take(8)}.example"
     private val modelScope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
-    private lateinit var caches: OfflineVisualCaches
+    private lateinit var caches: TestMediaCache
     private var scope: SharedTransitionScope? = null
 
     @Before fun images() {
         // A wide image, so Detail shows its hero banner.
-        caches = OfflineVisualCaches { tinyPng(191, 100) }
+        caches = TestMediaCache(InstrumentationRegistry.getInstrumentation().targetContext, ogImage = { tinyPng(191, 100) })
     }
 
     @After fun restore() {
@@ -145,7 +146,7 @@ class PlateTransitionTest {
         composeRule.runOnUiThread { model = LibraryViewModel(store, SavedStateHandle(), MutableStateFlow(true), modelScope) }
         composeRule.setContent {
             TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) {
-                val visuals = LocalCacheVisualSource.current
+                val visuals = caches.source
                 CompositionLocalProvider(LocalCacheVisualSource provides remember(visuals) { CountingPalettes(visuals) }) {
                 val nav = rememberNavController()
                 // The same page transitions TidiloNavGraph uses between plate screens and Detail.

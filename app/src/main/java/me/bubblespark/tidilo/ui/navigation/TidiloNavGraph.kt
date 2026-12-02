@@ -1,9 +1,6 @@
 package me.bubblespark.tidilo.ui.navigation
 
 import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -62,12 +59,15 @@ fun TidiloNavGraph(
     val context = LocalContext.current
     val density = LocalDensity.current
     val topLevelSlideOffsetPx = with(density) { 14.dp.roundToPx() }
-    val topLevelEnterSpec = spring<androidx.compose.ui.unit.IntOffset>(dampingRatio = 0.8f, stiffness = 380f)
+    // Transition lambdas are not composable, so the specs are resolved here.
+    val motion = MaterialTheme.motionScheme
+    val screenSlideSpec = motion.defaultSpatialSpec<androidx.compose.ui.unit.IntOffset>()
+    val screenFadeSpec = motion.defaultEffectsSpec<Float>()
     fun AnimatedContentTransitionScope<androidx.navigation.NavBackStackEntry>.isTopLevelSwitch(): Boolean =
         topLevelDestinationOf(initialState.destination.route) != null &&
             topLevelDestinationOf(targetState.destination.route) != null
     val reducedMotion = rememberReducedMotion()
-    val plate = PlateNavTransitions(MaterialTheme.motionScheme.defaultEffectsSpec(), reducedMotion)
+    val plate = PlateNavTransitions(motion.defaultEffectsSpec(), reducedMotion)
     fun AnimatedContentTransitionScope<androidx.navigation.NavBackStackEntry>.isPlateSwitch(): Boolean =
         isPlateOpen() || isPlateReturn()
 
@@ -86,7 +86,7 @@ fun TidiloNavGraph(
                 if (isPlateSwitch()) {
                     plate.enter
                 } else if (isTopLevelSwitch()) {
-                    fadeIn(animationSpec = tween(220)) + slideInVertically(animationSpec = topLevelEnterSpec) { topLevelSlideOffsetPx }
+                    fadeIn(animationSpec = screenFadeSpec) + slideInVertically(animationSpec = screenSlideSpec) { topLevelSlideOffsetPx }
                 } else {
                     val direction = if (targetState.id == navController.previousBackStackEntry?.id) {
                         AnimatedContentTransitionScope.SlideDirection.End
@@ -95,10 +95,7 @@ fun TidiloNavGraph(
                     }
                     slideIntoContainer(
                         towards = direction,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = Spring.StiffnessMediumLow
-                        )
+                        animationSpec = screenSlideSpec
                     )
                 }
             },
@@ -106,7 +103,7 @@ fun TidiloNavGraph(
                 if (isPlateSwitch()) {
                     plate.exit
                 } else if (isTopLevelSwitch()) {
-                    fadeOut(animationSpec = tween(220))
+                    fadeOut(animationSpec = screenFadeSpec)
                 } else {
                     val direction = if (targetState.id == navController.previousBackStackEntry?.id) {
                         AnimatedContentTransitionScope.SlideDirection.End
@@ -115,10 +112,7 @@ fun TidiloNavGraph(
                     }
                     slideOutOfContainer(
                         towards = direction,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = Spring.StiffnessMediumLow
-                        )
+                        animationSpec = screenSlideSpec
                     )
                 }
             },
@@ -126,14 +120,11 @@ fun TidiloNavGraph(
                 if (isPlateSwitch()) {
                     plate.enter
                 } else if (isTopLevelSwitch()) {
-                    fadeIn(animationSpec = tween(220)) + slideInVertically(animationSpec = topLevelEnterSpec) { topLevelSlideOffsetPx }
+                    fadeIn(animationSpec = screenFadeSpec) + slideInVertically(animationSpec = screenSlideSpec) { topLevelSlideOffsetPx }
                 } else {
                     slideIntoContainer(
                         towards = AnimatedContentTransitionScope.SlideDirection.End,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = Spring.StiffnessMediumLow
-                        )
+                        animationSpec = screenSlideSpec
                     )
                 }
             },
@@ -141,14 +132,11 @@ fun TidiloNavGraph(
                 if (isPlateSwitch()) {
                     plate.popExit
                 } else if (isTopLevelSwitch()) {
-                    fadeOut(animationSpec = tween(220))
+                    fadeOut(animationSpec = screenFadeSpec)
                 } else {
                     slideOutOfContainer(
                         towards = AnimatedContentTransitionScope.SlideDirection.End,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = Spring.StiffnessMediumLow
-                        )
+                        animationSpec = screenSlideSpec
                     )
                 }
             },
@@ -156,14 +144,11 @@ fun TidiloNavGraph(
                 if (isPlateSwitch()) {
                     plate.enter
                 } else if (isTopLevelSwitch()) {
-                    fadeIn(animationSpec = tween(220)) + slideInVertically(animationSpec = topLevelEnterSpec) { topLevelSlideOffsetPx }
+                    fadeIn(animationSpec = screenFadeSpec) + slideInVertically(animationSpec = screenSlideSpec) { topLevelSlideOffsetPx }
                 } else {
                     slideIntoContainer(
                         towards = AnimatedContentTransitionScope.SlideDirection.End,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = Spring.StiffnessMediumLow
-                        )
+                        animationSpec = screenSlideSpec
                     )
                 }
             },
@@ -171,14 +156,11 @@ fun TidiloNavGraph(
                 if (isPlateSwitch()) {
                     plate.popExit
                 } else if (isTopLevelSwitch()) {
-                    fadeOut(animationSpec = tween(220))
+                    fadeOut(animationSpec = screenFadeSpec)
                 } else {
                     slideOutOfContainer(
                         towards = AnimatedContentTransitionScope.SlideDirection.End,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = Spring.StiffnessMediumLow
-                        )
+                        animationSpec = screenSlideSpec
                     )
                 }
             }

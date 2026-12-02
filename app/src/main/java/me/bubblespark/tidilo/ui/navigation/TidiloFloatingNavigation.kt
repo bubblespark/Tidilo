@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -56,11 +55,6 @@ import me.bubblespark.tidilo.ui.components.HeaderDefaults
 import me.bubblespark.tidilo.ui.components.rememberAppChromeBackdropInput
 import me.bubblespark.tidilo.ui.components.screenActionInsets
 
-private const val DefaultSpatialDamping = 0.8f
-private const val DefaultSpatialStiffness = 380f
-private const val FastSpatialDamping = 0.6f
-private const val FastSpatialStiffness = 800f
-
 @Composable
 fun TidiloFloatingNavigation(
     selected: TopLevelDestination,
@@ -69,9 +63,8 @@ fun TidiloFloatingNavigation(
     onSave: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val visibilitySpec = remember {
-        spring<IntOffset>(dampingRatio = DefaultSpatialDamping, stiffness = DefaultSpatialStiffness)
-    }
+    val motion = MaterialTheme.motionScheme
+    val visibilitySpec = motion.defaultSpatialSpec<IntOffset>()
     AnimatedVisibility(
         visible = visible,
         enter = slideInVertically(animationSpec = visibilitySpec) { it },
@@ -82,12 +75,12 @@ fun TidiloFloatingNavigation(
         val fabPressed by fabInteractionSource.collectIsPressedAsState()
         val fabCorner by animateDpAsState(
             targetValue = if (fabPressed) 28.dp else 16.dp,
-            animationSpec = spring(dampingRatio = FastSpatialDamping, stiffness = FastSpatialStiffness),
+            animationSpec = motion.fastSpatialSpec(),
             label = "floating_nav_fab_corner"
         )
         val fabScale by animateFloatAsState(
             targetValue = if (fabPressed) 0.94f else 1f,
-            animationSpec = spring(dampingRatio = FastSpatialDamping, stiffness = FastSpatialStiffness),
+            animationSpec = motion.fastSpatialSpec(),
             label = "floating_nav_fab_scale"
         )
         val surfaceContainer = MaterialTheme.colorScheme.surfaceContainer
@@ -201,12 +194,7 @@ private fun FloatingNavigationItem(
                 }
             }
             .testTag(tag)
-            .animateContentSize(
-                animationSpec = spring<IntSize>(
-                    dampingRatio = DefaultSpatialDamping,
-                    stiffness = DefaultSpatialStiffness
-                )
-            )
+            .animateContentSize(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>())
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center

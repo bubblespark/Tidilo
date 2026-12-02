@@ -1,7 +1,6 @@
 package me.bubblespark.tidilo.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -24,10 +23,11 @@ fun StatusBarScrim(
     visible: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val fadeSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(animationSpec = tween(200)),
-        exit = fadeOut(animationSpec = tween(150)),
+        enter = fadeIn(animationSpec = fadeSpec),
+        exit = fadeOut(animationSpec = fadeSpec),
         modifier = modifier
     ) {
         val scrimBg = MaterialTheme.colorScheme.background

@@ -10,8 +10,6 @@ import androidx.paging.LoadState
 import androidx.activity.compose.BackHandler
 import me.bubblespark.tidilo.ui.navigation.rememberPlateTransition
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.EaseInOutCubic
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -359,10 +357,11 @@ fun LibraryScreen(
                             stringResource(R.string.library_subtitle_bookmarks, libraryCount)
                     }
 
+                    val headerFadeSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
                     AnimatedContent(
                         targetState = headerTitle to isDrillDown,
                         transitionSpec = {
-                            fadeIn(animationSpec = tween(220)) togetherWith fadeOut(animationSpec = tween(160))
+                            fadeIn(animationSpec = headerFadeSpec) togetherWith fadeOut(animationSpec = headerFadeSpec)
                         },
                         label = "header_title"
                     ) { (title, drillDown) ->
@@ -396,7 +395,7 @@ fun LibraryScreen(
                     AnimatedContent(
                         targetState = subtitlePresentation,
                         transitionSpec = {
-                            fadeIn(animationSpec = tween(220)) togetherWith fadeOut(animationSpec = tween(160))
+                            fadeIn(animationSpec = headerFadeSpec) togetherWith fadeOut(animationSpec = headerFadeSpec)
                         },
                         label = "header_subtitle"
                     ) { subtitle ->
@@ -450,12 +449,13 @@ fun LibraryScreen(
             }
         } else {
             key(isPrivateVisible) {
+                val displayFadeSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
                 AnimatedContent(
                     targetState = displayState,
                     transitionSpec = {
                         // Filter mode change, Domain Grid <-> DrillDown, or refresh: smooth Crossfade
-                        fadeIn(animationSpec = tween(220, easing = EaseInOutCubic)) togetherWith
-                                fadeOut(animationSpec = tween(180, easing = EaseInOutCubic))
+                        fadeIn(animationSpec = displayFadeSpec) togetherWith
+                                fadeOut(animationSpec = displayFadeSpec)
                     },
                     label = "library_display_state",
                     modifier = Modifier.fillMaxSize()
@@ -704,11 +704,12 @@ private fun LibraryPlates(
             lastWindow = window
         }
     }
+    val viewModeFadeSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     AnimatedContent(
         targetState = viewMode,
         transitionSpec = {
-            fadeIn(animationSpec = tween(220, easing = EaseInOutCubic)) togetherWith
-                fadeOut(animationSpec = tween(180, easing = EaseInOutCubic))
+            fadeIn(animationSpec = viewModeFadeSpec) togetherWith
+                fadeOut(animationSpec = viewModeFadeSpec)
         },
         label = "library_plates_view_mode"
     ) { mode ->

@@ -9,6 +9,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Surface
 import androidx.compose.material3.ripple
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -160,7 +161,6 @@ fun TidiloPrimaryActionSurface(expanded: Boolean, modifier: Modifier = Modifier,
     val style = currentThemeSurfaces().resolve(SurfaceRole.PRIMARY_ACTION,
         if (expanded) SurfaceVariant.EMPHASIZED else SurfaceVariant.STANDARD)
     val elevation = androidx.compose.animation.core.animateDpAsState(style.elevation,
-        androidx.compose.animation.core.spring(dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
-            stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow), label = "actionSurfaceElevation")
+        MaterialTheme.motionScheme.defaultEffectsSpec(), label = "actionSurfaceElevation")
     ResolvedTidiloSurface(style.copy(elevation = elevation.value), modifier, blurBackground, content)
 }

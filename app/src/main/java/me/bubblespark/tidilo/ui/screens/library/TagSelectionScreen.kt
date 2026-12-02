@@ -11,7 +11,6 @@ import me.bubblespark.tidilo.ui.components.screenSystemInsets
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -523,7 +522,7 @@ private fun TagGroupSection(
                             !isSelectable -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.18f)
                             else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
                         },
-                        animationSpec = tween(180),
+                        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
                         label = "chip_bg"
                     )
 
@@ -533,7 +532,7 @@ private fun TagGroupSection(
                             !isSelectable -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
                             else -> MaterialTheme.colorScheme.onSurfaceVariant
                         },
-                        animationSpec = tween(180),
+                        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
                         label = "chip_content"
                     )
 

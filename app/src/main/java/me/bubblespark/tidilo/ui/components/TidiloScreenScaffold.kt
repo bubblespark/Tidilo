@@ -1,9 +1,6 @@
 package me.bubblespark.tidilo.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -16,6 +13,7 @@ import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.onConsumedWindowInsetsChanged
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -87,16 +85,17 @@ private fun ScaffoldHeaderVisibility(
     headerVisible: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val motion = MaterialTheme.motionScheme
     AnimatedVisibility(
         visible = headerVisible && (!hideHeaderOnScroll || LocalBarsVisible.current),
         enter = slideInVertically(
             initialOffsetY = { -it },
-            animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
-        ) + fadeIn(tween(200)),
+            animationSpec = motion.defaultSpatialSpec()
+        ) + fadeIn(motion.defaultEffectsSpec()),
         exit = slideOutVertically(
             targetOffsetY = { -it },
-            animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
-        ) + fadeOut(tween(150)),
+            animationSpec = motion.defaultSpatialSpec()
+        ) + fadeOut(motion.defaultEffectsSpec()),
         modifier = modifier
     ) { header() }
 }

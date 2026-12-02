@@ -7,7 +7,7 @@
 ## 1. Library Shell & Chrome Actions
 
 - **Root Header**: Library displays its title, subtitle, the top-left modal navigation rail trigger (`ModalWideNavigationRail(hideOnCollapse = true)`), the tab button group, and the Grid/List toggle (§9).
-- **Domain, RSS & Collection Headers**: Overview modes expose the rail menu icon; drill-downs crossfade its glyph to `Up` (`220ms`, `EaseInOutCubic`) inside the same persistent `48.dp` slot (`4.dp` trailing padding) while keeping button geometry, title position, and the view toggle fixed. Click handling and accessible descriptions switch immediately with the active hierarchy.
+- **Domain, RSS & Collection Headers**: Overview modes expose the rail menu icon; drill-downs crossfade its glyph to `Up` (`defaultEffectsSpec`) inside the same persistent `48.dp` slot (`4.dp` trailing padding) while keeping button geometry, title position, and the view toggle fixed. Click handling and accessible descriptions switch immediately with the active hierarchy.
 - **Newest First Source Scope (`NewestFirstScopeRow.kt`)**: One Material 3 `FilterChip` labeled **Include RSS** / **RSSを含む** is the first scrolling item of Newest first, before bookmark cards, in List and Grid; it scrolls away with the content and is not a pinned toolbar. In Grid it occupies a full-width span. Its row height is the larger of the `48.dp` touch target and the single-line `labelLarge` height, and the Grid height budget includes it. Colors resolve from `SurfaceRole.FILTER_CHIP` (`SurfaceVariant.COMPACT`); the selected chip shows a leading check icon and exposes the checkbox role and selected state. The same row stays at the top of the Newest first empty, initial-loading, and refresh-error states. Unselected (default) shows manual bookmarks only (`rssFeedId IS NULL`, including browser-share imports and promoted RSS articles); selected adds RSS articles in the same `createdAt DESC, id DESC` result. The choice persists as `library_newest_include_rss` in `tidilo_library_prefs`, is shared by List and Grid, and survives restart, filter-mode changes, and Detail return. A scope change resets both Newest first scroll states to the top; Detail return keeps the position. The subtitle reads **Bookmarks (n)** / **ブックマーク (n)** or, while selected, **Bookmarks & RSS (n)** / **ブックマークとRSS (n)**. While selected, RSS articles show an `RssFeed` + **RSS** badge in the List tag row and an `RssFeed` icon (described as **RSS article** / **RSS記事**) at the end of the Grid domain row. Domain, RSS, Collection, and Search keep their own source scopes.
 
 ---
@@ -57,7 +57,7 @@ Search List places one localized caption above the card inside the same keyed pa
 
 ## 5. `LibraryViewMode` (`LibraryViewMode.kt`)
 
-- `LIST` (`R.drawable.ic_list`) and `GRID` (`R.drawable.ic_grid_view`), persisted via `LibraryViewModel.viewMode` (`tidilo_library_prefs`) and shared by Library (Newest and drill-downs, switched by the §9 view toggle) and Search. Library crossfades between them (`220ms` in / `180ms` out).
+- `LIST` (`R.drawable.ic_list`) and `GRID` (`R.drawable.ic_grid_view`), persisted via `LibraryViewModel.viewMode` (`tidilo_library_prefs`) and shared by Library (Newest and drill-downs, switched by the §9 view toggle) and Search. Library crossfades between them (`defaultEffectsSpec`).
 
 ---
 
@@ -73,7 +73,7 @@ Search List places one localized caption above the card inside the same keyed pa
 - **Drill-Down Ambient Background & Header**:
   - Publishes `selectedDomainColor` to `LocalAmbientLighting` (`RememberAmbientLighting`, `ownerId = "library_drilldown"`) driving a 6-stop radiant diagonal beam (`0.32f -> 0.22f -> 0.13f -> 0.05f -> 0.015f -> Transparent`) and top-right radial bloom (`size.height * 0.72f`: `0.22f -> 0.13f -> 0.05f -> 0.012f -> Transparent`).
   - Drill-down single-line titles scale by code points (`<= 6`: `headlineMedium`; `7–9`: `headlineSmall` 23/28sp; `10–13`: `titleLarge` 20/25sp; `>= 14`: `titleMedium` 17/22sp) with `basicMarquee(initialDelayMillis = 2000)` on overflow. Subtitle count uses immutable destination presentation and seeds from known collection counts without an intermediate `Loading` label.
-- **Transitions & Back Stack**: Domain/RSS/filter switches crossfade symmetrically (`220ms` in / `180ms` out, `EaseInOutCubic`); `BackHandler` returns to the overview grid (preserving `domainGridState`), while entering a drill-down resets its list to index `0`.
+- **Transitions & Back Stack**: Domain/RSS/filter switches crossfade symmetrically (`defaultEffectsSpec`); `BackHandler` returns to the overview grid (preserving `domainGridState`), while entering a drill-down resets its list to index `0`.
 
 ---
 

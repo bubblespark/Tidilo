@@ -228,6 +228,7 @@ internal fun StorageContent(
             ) {
                 Crossfade(
                     targetState = cache,
+                    animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
                     label = "cacheStorageTransition"
                 ) { targetCache ->
                     when (targetCache) {

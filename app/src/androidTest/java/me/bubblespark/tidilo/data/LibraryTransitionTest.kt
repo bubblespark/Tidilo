@@ -158,7 +158,10 @@ class LibraryTransitionTest {
     private fun awaitAbsent(text: String) = composeRule.waitUntil(10_000) { nodes(hasText(text)).isEmpty() }
 
     private companion object {
-        /** About a quarter into the 160–180ms Library fades. */
-        const val EXIT_SAMPLE_MS = 48L
+        /**
+         * Early in the Library fades (`defaultEffectsSpec`, critically damped, settling in about 165ms), where the
+         * outgoing alpha is still about 0.6. The spring fades faster at first than a tween of similar length.
+         */
+        const val EXIT_SAMPLE_MS = 32L
     }
 }

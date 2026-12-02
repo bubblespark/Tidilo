@@ -72,6 +72,19 @@ class CollectionTitleTest {
         }
     }
 
+    /** The compositor can present a paused-clock frame late: retake up to 10 times 100ms apart until two match. */
+    private suspend fun settledScreenshot(bounds: Rect): Bitmap {
+        var previous = screenshot(bounds)
+        repeat(9) {
+            delay(100)
+            val next = screenshot(bounds)
+            if (next.sameAs(previous)) { previous.recycle(); return next }
+            previous.recycle()
+            previous = next
+        }
+        return previous
+    }
+
     @Test fun sharedDeckFitsLongJapaneseNamesAtAllScaleBoundaries() {
         val title = mutableStateOf("IGN")
         val fontScale = mutableFloatStateOf(1f)
@@ -143,9 +156,9 @@ class CollectionTitleTest {
                 assertFalse(layout(value).isLineEllipsized(0))
                 composeRule.mainClock.advanceTimeBy(450)
                 val bounds = titleBounds(value)
-                val initial = screenshot(bounds)
+                val initial = settledScreenshot(bounds)
                 composeRule.mainClock.advanceTimeBy(500)
-                val waiting = screenshot(bounds)
+                val waiting = settledScreenshot(bounds)
                 composeRule.mainClock.advanceTimeBy(1600)
                 try {
                     assertTrue("Marquee must wait before moving (rss=$rss)", initial.sameAs(waiting))

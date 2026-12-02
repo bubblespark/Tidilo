@@ -391,23 +391,25 @@ class SearchInputNavigationTest {
                     phase = "detail fixtures"
                     db.bookmarkDao().insertAll(fixtureRows)
                     instrumentation.runOnMainSync { vm.onSearchQueryChanged(roundtrip) }
+                    // The newest fixture also tops the blank-query list; wait for the debounced search generation,
+                    // whose first load replaces that list.
+                    withTimeout(5000) { while (!vm.searchGeneration.value.key.startsWith("$roundtrip/")) delay(50) }
                     awaitSemantics(activity) { hasExactText(it, "$roundtrip 15") }
                     phase = "scroll"
-                    val scrollNode = awaitSemantics(activity) {
+                    fun scrollableResults(scrolled: Boolean): SemanticsNode? = collectNodes(activity).firstOrNull {
+                        val range = it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)
                         it.config.getOrNull(SemanticsActions.ScrollBy) != null &&
-                            (it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.maxValue?.invoke() ?: 0f) > 0f
+                            if (scrolled) (range?.value?.invoke() ?: 0f) > 0f else (range?.maxValue?.invoke() ?: 0f) > 0f
                     }
-                    instrumentation.runOnMainSync {
-                        check(scrollNode.config[SemanticsActions.ScrollBy].action?.invoke(0f, 600f) == true)
-                    }
+                    // A list composed one frame before the new generation can still receive the scroll; scroll again until it holds.
                     withTimeout(5000) {
                         while (true) {
                             var scrolled = false
                             instrumentation.runOnMainSync {
-                                scrolled = (collectNodes(activity).firstOrNull {
-                                    it.config.getOrNull(SemanticsActions.ScrollBy) != null &&
-                                        (it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value() ?: 0f) > 0f
-                                } != null)
+                                scrolled = scrollableResults(scrolled = true) != null
+                                if (!scrolled) scrollableResults(scrolled = false)?.let { node ->
+                                    check(node.config[SemanticsActions.ScrollBy].action?.invoke(0f, 600f) == true)
+                                }
                             }
                             if (scrolled) break
                             delay(100)

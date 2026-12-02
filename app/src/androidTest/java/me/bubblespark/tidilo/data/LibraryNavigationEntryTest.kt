@@ -137,6 +137,8 @@ class LibraryNavigationEntryTest {
         click(await(description(R.string.navigation_open)))
         await(text(R.string.app_name))
         pressSystemBack()
+        // The next Back must reach the activity, not the rail window that is still closing.
+        composeRule.waitUntil(5_000) { activity.hasWindowFocus() }
         composeRule.runOnIdle { selectGroup() }
         await(hasContentDescription(backLabel))
         pressSystemBack()

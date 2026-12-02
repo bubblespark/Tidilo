@@ -101,10 +101,14 @@ class OgImageCardTest {
                 "https://other.example/a", "other.example", a.ogImageUrl
             ))
             composeRule.waitForIdle()
+            // The notification makes A reload from disk off the main thread, which idle does not cover; the
+            // placeholder may show until that load lands, so sample again the same way as above.
+            var reloadedColor = screenPixel()
+            repeat(9) { if (reloadedColor != displayedColor) { delay(100); reloadedColor = screenPixel() } }
             val artworkPresent = composeRule.onAllNodes(hasContentDescription(a.title), useUnmergedTree = true)
                 .fetchSemanticsNodes().isNotEmpty()
             assertEquals("A missing domain cache entry must not erase the rendered image (artwork node present=$artworkPresent)",
-                displayedColor, screenPixel())
+                displayedColor, reloadedColor)
             assertEquals(generation, caches.store.revisionBus.getOgGeneration())
             composeRule.runOnUiThread { fallback.value = true }
             composeRule.waitForIdle()

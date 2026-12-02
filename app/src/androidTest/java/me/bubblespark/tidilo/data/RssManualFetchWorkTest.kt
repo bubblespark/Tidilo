@@ -29,82 +29,89 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 class RssManualFetchWorkTest {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    /** Runs [block] against a fresh test WorkManager so the app's own work is neither seen nor cancelled. */
     @SuppressLint("RestrictedApi")
-    @Test fun pendingWorkPreservesItsChoiceAcrossSchedulerReconciliation() = runBlocking {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val db = AppDatabase.getInstance(context)
-        val preferences = RssPreferences.getInstance(context)
-        preferences.initialize()
-        val original = preferences.state.value
-        val feedId = "manual-test-${UUID.randomUUID()}"
+    private suspend fun withTestWorkManager(block: suspend (WorkManager) -> Unit) {
         val defaultManager = WorkManager.getInstance(context)
         WorkManagerTestInitHelper.initializeTestWorkManager(context)
         val manager = WorkManager.getInstance(context)
-        fun pending() = manager.getWorkInfosForUniqueWork(RssScheduler.MANUAL).get().filter { !it.state.isFinished }
         try {
             assertNotNull(WorkManagerTestInitHelper.getTestDriver(context))
-            db.rssDao().putFeed(RssFeedEntity(feedId, "https://$feedId.invalid/feed", "Manual test"))
-            preferences.save(original.copy(wifiOnly = true))
-            RssScheduler.fetchNow(context)
-            val wait = pending().single()
-            assertNotNull(wait.constraints.requiredNetworkRequest)
-            RssScheduler.reschedule(context, finishingWorkId = wait.id)
-            assertEquals(wait.generation, pending().single().generation)
-            RssScheduler.fetchNow(context, mobileAllowed = true)
-            assertEquals(wait.id, pending().single().id)
-            assertTrue(RssScheduler.MANUAL_MOBILE !in pending().single().tags)
-            preferences.save(original.copy(wifiOnly = false))
-            RssScheduler.reschedule(context)
-            val ordinaryUpdate = pending().single()
-            assertEquals(wait.id, ordinaryUpdate.id)
-            assertNull(ordinaryUpdate.constraints.requiredNetworkRequest)
-            manager.cancelWorkById(wait.id).result.get()
-            preferences.save(original.copy(wifiOnly = true))
-
-            RssScheduler.fetchNow(context, mobileAllowed = true)
-            val consented = pending().single()
-            assertNull(consented.constraints.requiredNetworkRequest)
-            assertTrue(RssScheduler.MANUAL_MOBILE in consented.tags)
-            RssScheduler.reschedule(context)
-            val reconciled = pending().single()
-            assertEquals(consented.id, reconciled.id)
-            assertEquals(consented.tags, reconciled.tags)
-            assertNull(reconciled.constraints.requiredNetworkRequest)
-            assertTrue(preferences.state.value.wifiOnly)
-            manager.cancelWorkById(consented.id).result.get()
-
-            RssScheduler.fetchNow(context)
-            val later = pending().single()
-            assertNotNull(later.constraints.requiredNetworkRequest)
-            assertTrue(RssScheduler.MANUAL_MOBILE !in later.tags)
+            block(manager)
         } finally {
             try {
                 manager.cancelAllWork().result.get()
                 WorkManagerTestInitHelper.closeWorkDatabase()
             } finally {
                 WorkManagerImpl.setDelegate(null)
-                withContext(NonCancellable + Dispatchers.IO) {
-                    db.openHelper.writableDatabase.execSQL("DELETE FROM rss_feeds WHERE id = ?", arrayOf(feedId))
-                    preferences.save(original)
-                }
                 assertSame(defaultManager, WorkManager.getInstance(context))
             }
         }
     }
 
+    @Test fun pendingWorkPreservesItsChoiceAcrossSchedulerReconciliation() = runBlocking {
+        val db = AppDatabase.getInstance(context)
+        val preferences = RssPreferences.getInstance(context)
+        preferences.initialize()
+        val original = preferences.state.value
+        val feedId = "manual-test-${UUID.randomUUID()}"
+        withTestWorkManager { manager ->
+            fun pending() = manager.getWorkInfosForUniqueWork(RssScheduler.MANUAL).get().filter { !it.state.isFinished }
+            try {
+                db.rssDao().putFeed(RssFeedEntity(feedId, "https://$feedId.invalid/feed", "Manual test"))
+                preferences.save(original.copy(wifiOnly = true))
+                RssScheduler.fetchNow(context)
+                val wait = pending().single()
+                assertNotNull(wait.constraints.requiredNetworkRequest)
+                RssScheduler.reschedule(context, finishingWorkId = wait.id)
+                assertEquals(wait.generation, pending().single().generation)
+                RssScheduler.fetchNow(context, mobileAllowed = true)
+                assertEquals(wait.id, pending().single().id)
+                assertTrue(RssScheduler.MANUAL_MOBILE !in pending().single().tags)
+                preferences.save(original.copy(wifiOnly = false))
+                RssScheduler.reschedule(context)
+                val ordinaryUpdate = pending().single()
+                assertEquals(wait.id, ordinaryUpdate.id)
+                assertNull(ordinaryUpdate.constraints.requiredNetworkRequest)
+                manager.cancelWorkById(wait.id).result.get()
+                preferences.save(original.copy(wifiOnly = true))
+
+                RssScheduler.fetchNow(context, mobileAllowed = true)
+                val consented = pending().single()
+                assertNull(consented.constraints.requiredNetworkRequest)
+                assertTrue(RssScheduler.MANUAL_MOBILE in consented.tags)
+                RssScheduler.reschedule(context)
+                val reconciled = pending().single()
+                assertEquals(consented.id, reconciled.id)
+                assertEquals(consented.tags, reconciled.tags)
+                assertNull(reconciled.constraints.requiredNetworkRequest)
+                assertTrue(preferences.state.value.wifiOnly)
+                manager.cancelWorkById(consented.id).result.get()
+
+                RssScheduler.fetchNow(context)
+                val later = pending().single()
+                assertNotNull(later.constraints.requiredNetworkRequest)
+                assertTrue(RssScheduler.MANUAL_MOBILE !in later.tags)
+            } finally {
+                withContext(NonCancellable + Dispatchers.IO) {
+                    db.openHelper.writableDatabase.execSQL("DELETE FROM rss_feeds WHERE id = ?", arrayOf(feedId))
+                    preferences.save(original)
+                }
+            }
+        }
+    }
+
     @Test fun anUnfinishedManualRequestRejectsBothKindsOfDuplicate() = runBlocking {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val manager = WorkManager.getInstance(context)
-        val name = RssScheduler.MANUAL
-        assumeTrue(manager.getWorkInfosForUniqueWork(name).get().none { !it.state.isFinished })
-        val pending = OneTimeWorkRequestBuilder<RssFetchWorker>()
-            .setInitialDelay(1, TimeUnit.HOURS)
-            .build()
-        try {
+        withTestWorkManager { manager ->
+            val name = RssScheduler.MANUAL
+            val pending = OneTimeWorkRequestBuilder<RssFetchWorker>()
+                .setInitialDelay(1, TimeUnit.HOURS)
+                .build()
             manager.enqueueUniqueWork(name, ExistingWorkPolicy.KEEP, pending).result.get()
             listOf(
                 async { RssScheduler.fetchNow(context) },
@@ -113,8 +120,6 @@ class RssManualFetchWorkTest {
             val unfinished = manager.getWorkInfosForUniqueWork(name).get().filter { !it.state.isFinished }
             assertEquals(listOf(pending.id), unfinished.map { it.id })
             assertEquals(ManualFetchStatus.Waiting, manualFetchStatus(unfinished.map { it.state }))
-        } finally {
-            manager.cancelWorkById(pending.id).result.get()
         }
     }
 

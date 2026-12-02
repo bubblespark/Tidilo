@@ -114,7 +114,7 @@ class RssNotificationRationaleTest {
     }
 
     @Test fun dailyFetchOffersRationaleOnceWithoutBlocking(): Unit = runBlocking {
-        val model = RssSettingsViewModel(activity.application)
+        val model = RssSettingsViewModel(activity.application, SavedStateHandle())
         var permissionLaunches = 0
         composeRule.setContent {
             TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) {

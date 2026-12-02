@@ -105,8 +105,7 @@ class LibraryViewModel internal constructor(
     private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
 
-    /** Reflection-based factories (`viewModel()`, `ViewModelProvider`) use these constructors. */
-    constructor() : this(SavedStateHandle())
+    /** Reflection-based factories (`viewModel()`, `ViewModelProvider`) use this constructor. */
     constructor(savedState: SavedStateHandle) : this(
         RepositoryLibraryStore.create(), savedState, AppConfig.isPrivateContentVisible
     )

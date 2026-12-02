@@ -939,6 +939,7 @@ class ImportDuplicateRejectionTest {
         val acquirerGate = kotlinx.coroutines.CompletableDeferred<Unit>()
         val identifiedLatch = java.util.concurrent.CountDownLatch(1)
         val allowRegistrationLatch = java.util.concurrent.CountDownLatch(1)
+        val finalizationEntryLatch = java.util.concurrent.CountDownLatch(1)
         val firstImportFinished = kotlinx.coroutines.CompletableDeferred<Result<ImportOutcome>>()
 
         val repository = ImportRepository(
@@ -950,6 +951,13 @@ class ImportDuplicateRejectionTest {
             articleAcquirer = { url ->
                 acquirerGate.await()
                 createFakeParsedPage(url = url, finalUrl = canonicalUrl)
+            },
+            onDuplicateIdentified = { _ ->
+                identifiedLatch.countDown()
+                allowRegistrationLatch.await()
+            },
+            onEnteringFinalization = { _ ->
+                finalizationEntryLatch.countDown()
             }
         )
 
@@ -959,13 +967,7 @@ class ImportDuplicateRejectionTest {
         }
         assertTrue(res1.isSuccess)
 
-        // 2. Set test seam that pauses between identifying active import and registering its notification job
-        repository.onDuplicateIdentified = { _ ->
-            identifiedLatch.countDown()
-            allowRegistrationLatch.await()
-        }
-
-        // 3. Launch duplicate import on a background dispatcher so it hits the seam and pauses while holding the lock
+        // 2. Launch duplicate import on a background dispatcher so it hits the seam and pauses while holding the lock
         val duplicateDeferred = async(Dispatchers.Default) {
             repository.importUrl(aliasUrl)
         }
@@ -973,12 +975,7 @@ class ImportDuplicateRejectionTest {
         // Wait until duplicate import identifies the active import and pauses before registering
         assertTrue(identifiedLatch.await(5, java.util.concurrent.TimeUnit.SECONDS))
 
-        val finalizationEntryLatch = java.util.concurrent.CountDownLatch(1)
-        repository.onEnteringFinalization = { _ ->
-            finalizationEntryLatch.countDown()
-        }
-
-        // 4. Release first import so it resolves to canonicalUrl and reaches finally
+        // 3. Release first import so it resolves to canonicalUrl and reaches finally
         acquirerGate.complete(Unit)
 
         // Explicit signal: Wait for first import to reach finalization entry before synchronized(_importingTasks)
@@ -1032,9 +1029,5 @@ class ImportDuplicateRejectionTest {
         }
         assertFalse(repository.importingTasks.value.any { it.url == aliasUrl })
         assertNull(repository.inFlightResolvedUrls[aliasUrl])
-
-        // Reset test seams
-        repository.onDuplicateIdentified = null
-        repository.onEnteringFinalization = null
     }
 }

@@ -1,6 +1,5 @@
 package me.bubblespark.tidilo.data
 
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
@@ -42,8 +41,8 @@ class CollectionEditorTest {
         val host = InstrumentationRegistry.getInstrumentation()
         val db = Room.inMemoryDatabaseBuilder(host.targetContext, AppDatabase::class.java).build()
         val store = ViewModelStore()
-        val saved = if (restored) SavedStateHandle(mapOf("loaded" to true, "edited" to arrayListOf("TITLE", "DESCRIPTION", "ICON", "COLOR"), "title" to "Unsaved draft",
-            "description" to "Draft description", "icon" to "code", "color" to 7)) else SavedStateHandle()
+        val saved = if (restored) mutableMapOf<String, Any?>("loaded" to true, "edited" to arrayListOf("TITLE", "DESCRIPTION", "ICON", "COLOR"), "title" to "Unsaved draft",
+            "description" to "Draft description", "icon" to "code", "color" to 7) else mutableMapOf<String, Any?>()
         lateinit var vm: CollectionEditorViewModel
         try {
             db.collectionDao().insert(me.bubblespark.tidilo.data.db.CollectionEntity("a", "Stored", "Stored description", "work", null, 2, 1, 1))
@@ -84,7 +83,7 @@ class CollectionEditorTest {
             db.collectionDao().insert(me.bubblespark.tidilo.data.db.CollectionEntity("a", "Alpha", "Original description", "work", null, 2, 1, 1))
             delayed.set(true)
             host.runOnMainSync {
-                vm = ViewModelProvider(store, viewModelFactory { initializer { CollectionEditorViewModel(SavedStateHandle(), CollectionRepository(db), "a") } })[CollectionEditorViewModel::class.java]
+                vm = ViewModelProvider(store, viewModelFactory { initializer { CollectionEditorViewModel(mutableMapOf(), CollectionRepository(db), "a") } })[CollectionEditorViewModel::class.java]
                 vm.edit(vm.state.value.draft.copy(colorIndex = 7, customSymbol = "x"))
             }
             assertTrue(vm.state.value.loading)
@@ -100,19 +99,19 @@ class CollectionEditorTest {
         val host = InstrumentationRegistry.getInstrumentation()
         val db = Room.inMemoryDatabaseBuilder(host.targetContext, AppDatabase::class.java).build()
         val store = ViewModelStore()
-        val handle = SavedStateHandle()
+        val handle = mutableMapOf<String, Any?>()
         lateinit var vm: CollectionEditorViewModel
         try {
             db.collectionDao().insert(me.bubblespark.tidilo.data.db.CollectionEntity("a", "Alpha", "", "folder", null, 0, 1, 1))
             db.bookmarkDao().insertOrUpdate(me.bubblespark.tidilo.data.db.BookmarkEntity("one", "One", "https://example.com/one", "", createdAt = 1, updatedAt = 1))
             db.collectionDao().insertMembership(me.bubblespark.tidilo.data.db.BookmarkCollectionCrossRef("one", "a"))
-            fun create(saved: SavedStateHandle) { vm = ViewModelProvider(store, viewModelFactory { initializer { CollectionEditorViewModel(saved, CollectionRepository(db), "a") } })[CollectionEditorViewModel::class.java] }
+            fun create(saved: MutableMap<String, Any?>) { vm = ViewModelProvider(store, viewModelFactory { initializer { CollectionEditorViewModel(saved, CollectionRepository(db), "a") } })[CollectionEditorViewModel::class.java] }
             host.runOnMainSync { create(handle) }
             vm.state.await { !it.loading }
             host.runOnMainSync { vm.confirmDelete(true) }
             assertNotNull(db.collectionDao().getById("a"))
-            val snapshot = handle.keys().associateWith { handle.get<Any?>(it) }
-            host.runOnMainSync { store.clear(); create(SavedStateHandle(snapshot)) }
+            val snapshot = handle.toMap()
+            host.runOnMainSync { store.clear(); create(snapshot.toMutableMap()) }
             vm.state.await { !it.loading }
             assertTrue(vm.state.value.confirmDelete)
             host.runOnMainSync { vm.delete() }
@@ -127,7 +126,7 @@ class CollectionEditorTest {
         val db = Room.inMemoryDatabaseBuilder(instrumentation.targetContext, AppDatabase::class.java).build()
         val repo = CollectionRepository(db)
         val store = ViewModelStore()
-        val saved = SavedStateHandle()
+        val saved = mutableMapOf<String, Any?>()
         lateinit var vm: CollectionEditorViewModel
         try {
             instrumentation.runOnMainSync {
@@ -137,10 +136,10 @@ class CollectionEditorTest {
             assertEquals(40, vm.state.value.draft.title.length)
             assertEquals("a\nb c", vm.state.value.draft.description)
             assertEquals("👍🏽", vm.state.value.draft.customSymbol)
-            val snapshot = saved.keys().associateWith { saved.get<Any?>(it) }
+            val snapshot = saved.toMap()
             instrumentation.runOnMainSync { store.clear() }
             instrumentation.runOnMainSync {
-                vm = ViewModelProvider(store, viewModelFactory { initializer { CollectionEditorViewModel(SavedStateHandle(snapshot), repo, null) } })[CollectionEditorViewModel::class.java]
+                vm = ViewModelProvider(store, viewModelFactory { initializer { CollectionEditorViewModel(snapshot.toMutableMap(), repo, null) } })[CollectionEditorViewModel::class.java]
                 vm.create(); vm.create()
             }
             vm.state.await { it.done }
@@ -154,7 +153,7 @@ class CollectionEditorTest {
         val store = ViewModelStore()
         lateinit var vm: CollectionEditorViewModel
         try {
-            instrumentation.runOnMainSync { vm = ViewModelProvider(store, viewModelFactory { initializer { CollectionEditorViewModel(SavedStateHandle(), CollectionRepository(db), "missing") } })[CollectionEditorViewModel::class.java] }
+            instrumentation.runOnMainSync { vm = ViewModelProvider(store, viewModelFactory { initializer { CollectionEditorViewModel(mutableMapOf(), CollectionRepository(db), "missing") } })[CollectionEditorViewModel::class.java] }
             vm.state.await { !it.loading }
             assertTrue(vm.state.value.missing)
             instrumentation.runOnMainSync { vm.edit(CollectionDraft("Keep")) }
@@ -164,7 +163,7 @@ class CollectionEditorTest {
             instrumentation.runOnMainSync { store.clear() }
             db.openHelper.writableDatabase.execSQL("CREATE TRIGGER fail_create BEFORE INSERT ON collections BEGIN SELECT RAISE(ABORT, 'injected'); END")
             instrumentation.runOnMainSync {
-                vm = ViewModelProvider(store, viewModelFactory { initializer { CollectionEditorViewModel(SavedStateHandle(), CollectionRepository(db), null) } })[CollectionEditorViewModel::class.java]
+                vm = ViewModelProvider(store, viewModelFactory { initializer { CollectionEditorViewModel(mutableMapOf(), CollectionRepository(db), null) } })[CollectionEditorViewModel::class.java]
                 vm.edit(CollectionDraft("Keep")); vm.create()
             }
             vm.state.await { it.error != null }
@@ -180,7 +179,7 @@ class CollectionEditorTest {
         lateinit var vm: CollectionEditorViewModel
         try {
             db.collectionDao().insert(me.bubblespark.tidilo.data.db.CollectionEntity("a", "Stored", "", "folder", null, 0, 1, 1))
-            host.runOnMainSync { vm = ViewModelProvider(store, viewModelFactory { initializer { CollectionEditorViewModel(SavedStateHandle(), CollectionRepository(db), "a") } })[CollectionEditorViewModel::class.java] }
+            host.runOnMainSync { vm = ViewModelProvider(store, viewModelFactory { initializer { CollectionEditorViewModel(mutableMapOf(), CollectionRepository(db), "a") } })[CollectionEditorViewModel::class.java] }
             vm.state.await { !it.loading }
             host.runOnMainSync { vm.edit(vm.state.value.draft.copy(title = "Renamed", colorIndex = 3)) }
             db.awaitCollection("a") { it?.title == "Renamed" }
@@ -202,19 +201,19 @@ class CollectionEditorTest {
         val db = Room.inMemoryDatabaseBuilder(host.targetContext, AppDatabase::class.java).build()
         val store = ViewModelStore()
         lateinit var vm: CollectionEditorViewModel
-        fun create(saved: SavedStateHandle) = host.runOnMainSync {
+        fun create(saved: MutableMap<String, Any?>) = host.runOnMainSync {
             vm = ViewModelProvider(store, viewModelFactory { initializer { CollectionEditorViewModel(saved, CollectionRepository(db), "a") } })[CollectionEditorViewModel::class.java]
         }
         try {
             db.collectionDao().insert(me.bubblespark.tidilo.data.db.CollectionEntity("a", "Stored", "", "folder", null, 0, 1, 1))
             // A blank title restored after recreation keeps its recoverable-draft error.
-            create(SavedStateHandle(mapOf("loaded" to true, "edited" to arrayListOf("TITLE"), "title" to "", "description" to "", "icon" to "folder", "color" to 0)))
+            create(mutableMapOf("loaded" to true, "edited" to arrayListOf("TITLE"), "title" to "", "description" to "", "icon" to "folder", "color" to 0))
             vm.state.await { !it.loading }
             vm.autosaveStatus.await { it == AutosaveStatus.Invalid }
             assertEquals("Stored", db.collectionDao().getById("a")?.title)
             host.runOnMainSync { store.clear() }
             // A valid unsaved draft restored after recreation is written without further input.
-            create(SavedStateHandle(mapOf("loaded" to true, "edited" to arrayListOf("TITLE"), "title" to "Restored", "description" to "", "icon" to "folder", "color" to 0)))
+            create(mutableMapOf("loaded" to true, "edited" to arrayListOf("TITLE"), "title" to "Restored", "description" to "", "icon" to "folder", "color" to 0))
             db.awaitCollection("a") { it?.title == "Restored" }
         } finally { host.runOnMainSync { store.clear() }; db.close() }
     }
@@ -226,7 +225,7 @@ class CollectionEditorTest {
         lateinit var vm: CollectionEditorViewModel
         try {
             db.collectionDao().insert(me.bubblespark.tidilo.data.db.CollectionEntity("a", "A", "", "folder", null, 0, 1, 1))
-            host.runOnMainSync { vm = ViewModelProvider(store, viewModelFactory { initializer { CollectionEditorViewModel(SavedStateHandle(), CollectionRepository(db), "a") } })[CollectionEditorViewModel::class.java] }
+            host.runOnMainSync { vm = ViewModelProvider(store, viewModelFactory { initializer { CollectionEditorViewModel(mutableMapOf(), CollectionRepository(db), "a") } })[CollectionEditorViewModel::class.java] }
             vm.state.await { !it.loading }
             // Another editor renames the collection while this one is open without edits.
             CollectionRepository(db).update("a", CollectionDraft("B"), 2)
@@ -245,7 +244,7 @@ class CollectionEditorTest {
         lateinit var vm: CollectionEditorViewModel
         try {
             db.collectionDao().insert(me.bubblespark.tidilo.data.db.CollectionEntity("a", "A", "Old description", "folder", null, 0, 1, 1))
-            host.runOnMainSync { vm = ViewModelProvider(store, viewModelFactory { initializer { CollectionEditorViewModel(SavedStateHandle(), CollectionRepository(db), "a") } })[CollectionEditorViewModel::class.java] }
+            host.runOnMainSync { vm = ViewModelProvider(store, viewModelFactory { initializer { CollectionEditorViewModel(mutableMapOf(), CollectionRepository(db), "a") } })[CollectionEditorViewModel::class.java] }
             vm.state.await { !it.loading }
             CollectionRepository(db).update("a", CollectionDraft("B", "Old description"), 2)
             vm.state.await { it.draft.title == "B" }
@@ -262,7 +261,7 @@ class CollectionEditorTest {
         lateinit var vm: CollectionEditorViewModel
         try {
             db.collectionDao().insert(me.bubblespark.tidilo.data.db.CollectionEntity("a", "A", "Old description", "folder", null, 0, 1, 1))
-            host.runOnMainSync { vm = ViewModelProvider(store, viewModelFactory { initializer { CollectionEditorViewModel(SavedStateHandle(), CollectionRepository(db), "a") } })[CollectionEditorViewModel::class.java] }
+            host.runOnMainSync { vm = ViewModelProvider(store, viewModelFactory { initializer { CollectionEditorViewModel(mutableMapOf(), CollectionRepository(db), "a") } })[CollectionEditorViewModel::class.java] }
             vm.state.await { !it.loading }
             // The description edit is still waiting for its typing pause when another editor renames the collection.
             host.runOnMainSync { vm.edit(vm.state.value.draft.copy(description = "New description")) }
@@ -300,7 +299,7 @@ class CollectionEditorTest {
         lateinit var vm: CollectionEditorViewModel
         try {
             db.collectionDao().insert(me.bubblespark.tidilo.data.db.CollectionEntity("a", "A", "", "folder", null, 0, 1, 1))
-            host.runOnMainSync { vm = ViewModelProvider(store, viewModelFactory { initializer { CollectionEditorViewModel(SavedStateHandle(), CollectionRepository(db), "a") } })[CollectionEditorViewModel::class.java] }
+            host.runOnMainSync { vm = ViewModelProvider(store, viewModelFactory { initializer { CollectionEditorViewModel(mutableMapOf(), CollectionRepository(db), "a") } })[CollectionEditorViewModel::class.java] }
             vm.state.await { !it.loading }
             // Hold the database so the next write stays in flight.
             val entered = CompletableDeferred<Unit>()
@@ -322,7 +321,7 @@ class CollectionEditorTest {
         val db = Room.inMemoryDatabaseBuilder(host.targetContext, AppDatabase::class.java).build()
         val repo = CollectionRepository(db)
         val store = ViewModelStore()
-        val saved = SavedStateHandle()
+        val saved = mutableMapOf<String, Any?>()
         lateinit var vm: CollectionEditorViewModel
         try {
             db.bookmarkDao().insertOrUpdate(me.bubblespark.tidilo.data.db.BookmarkEntity("bm-1", "One", "https://example.com/1", "", createdAt = 1, updatedAt = 1))
@@ -357,7 +356,7 @@ class CollectionEditorTest {
 
             // Missing target bookmark sets error = "missing_bookmark" and creates no orphan collection.
             host.runOnMainSync { store.clear() }
-            val missingSaved = SavedStateHandle()
+            val missingSaved = mutableMapOf<String, Any?>()
             host.runOnMainSync {
                 vm = ViewModelProvider(store, viewModelFactory {
                     initializer { CollectionEditorViewModel(missingSaved, repo, null, assignToBookmarkId = "missing-bm") }
@@ -388,7 +387,7 @@ class CollectionEditorTest {
         val repo = CollectionRepository(db)
         val store = ViewModelStore()
         lateinit var vm: CollectionEditorViewModel
-        fun open(saved: SavedStateHandle, bookmarkId: String = "bm-rec") = host.runOnMainSync {
+        fun open(saved: MutableMap<String, Any?>, bookmarkId: String = "bm-rec") = host.runOnMainSync {
             vm = ViewModelProvider(store, viewModelFactory {
                 initializer { CollectionEditorViewModel(saved, repo, null, assignToBookmarkId = bookmarkId) }
             })[CollectionEditorViewModel::class.java]
@@ -399,7 +398,7 @@ class CollectionEditorTest {
             // 1. Committed create-and-assign while submitting=true: recreation marks done=true without duplicating.
             val committedId = java.util.UUID.randomUUID().toString()
             assertTrue(repo.createAndAssign(committedId, CollectionDraft("Committed"), "bm-rec", 10))
-            val committedHandle = SavedStateHandle(mapOf("createId" to committedId, "submitting" to true, "title" to "Committed"))
+            val committedHandle = mutableMapOf<String, Any?>("createId" to committedId, "submitting" to true, "title" to "Committed")
             open(committedHandle)
             vm.state.await { !it.loading }
             assertTrue(vm.state.value.done)
@@ -411,7 +410,7 @@ class CollectionEditorTest {
 
             // 2. Uncommitted submitting=true: recreation clears submitting cleanly (not done, no error), retry succeeds with same createId.
             val pendingId = java.util.UUID.randomUUID().toString()
-            val pendingHandle = SavedStateHandle(mapOf("createId" to pendingId, "submitting" to true, "title" to "Retried Pending"))
+            val pendingHandle = mutableMapOf<String, Any?>("createId" to pendingId, "submitting" to true, "title" to "Retried Pending")
             open(pendingHandle)
             vm.state.await { !it.loading }
             assertFalse(vm.state.value.done)
@@ -426,7 +425,7 @@ class CollectionEditorTest {
             val detachedId = java.util.UUID.randomUUID().toString()
             assertTrue(repo.createAndAssign(detachedId, CollectionDraft("Detached"), "bm-rec", 20))
             db.collectionDao().removeMembership("bm-rec", detachedId)
-            val detachedHandle = SavedStateHandle(mapOf("createId" to detachedId, "submitting" to true, "title" to "Detached"))
+            val detachedHandle = mutableMapOf<String, Any?>("createId" to detachedId, "submitting" to true, "title" to "Detached")
             open(detachedHandle)
             vm.state.await { !it.loading }
             assertFalse(vm.state.value.done)
@@ -438,7 +437,7 @@ class CollectionEditorTest {
             host.runOnMainSync { store.clear() }
 
             // 4. Collection exists, target bookmark was deleted before recovery: surfaces missing_bookmark immediately.
-            val orphanCreatorHandle = SavedStateHandle(mapOf("createId" to detachedId, "submitting" to true, "title" to "Detached"))
+            val orphanCreatorHandle = mutableMapOf<String, Any?>("createId" to detachedId, "submitting" to true, "title" to "Detached")
             db.bookmarkDao().deleteById("bm-rec")
             open(orphanCreatorHandle, bookmarkId = "bm-rec")
             vm.state.await { !it.loading }

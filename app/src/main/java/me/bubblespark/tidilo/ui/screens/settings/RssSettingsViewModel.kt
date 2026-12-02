@@ -83,7 +83,7 @@ class RssSettingsViewModel internal constructor(
 ) : AndroidViewModel(application) {
     constructor(
         application: Application,
-        savedState: androidx.lifecycle.SavedStateHandle = androidx.lifecycle.SavedStateHandle()
+        savedState: androidx.lifecycle.SavedStateHandle
     ) : this(application, savedState, RssRepository.getInstance(application), null)
 
     private val preferences = RssPreferences.getInstance(application)

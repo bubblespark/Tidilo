@@ -202,7 +202,10 @@ class ImportRepository internal constructor(
     private val notificationAdapter: ImportNotificationAdapter = ImportNotificationAdapter.NO_OP,
     private val reportImportError: (Throwable) -> Unit = { error -> notificationAdapter.importError(error) },
     private val legacyQueuePrefsProvider: () -> SharedPreferences? = { null },
-    private val acquisitionTimeoutMillis: Long = DIRECT_ACQUISITION_TIMEOUT_MS
+    private val acquisitionTimeoutMillis: Long = DIRECT_ACQUISITION_TIMEOUT_MS,
+    private val onEnteringTransaction: (suspend (url: String) -> Unit)? = null,
+    private val onDuplicateIdentified: ((activeId: String) -> Unit)? = null,
+    private val onEnteringFinalization: ((importingId: String) -> Unit)? = null
 ) {
 
     private val directExecutionMutex = Mutex()
@@ -245,9 +248,6 @@ class ImportRepository internal constructor(
 
     internal val inFlightResolvedUrls = java.util.concurrent.ConcurrentHashMap<String, ResolvedTarget>()
     private val pendingDuplicateNotificationJobs = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.CopyOnWriteArrayList<Job>>()
-    internal var onEnteringTransaction: (suspend (url: String) -> Unit)? = null
-    internal var onDuplicateIdentified: ((activeId: String) -> Unit)? = null
-    internal var onEnteringFinalization: ((importingId: String) -> Unit)? = null
 
     private suspend fun <T> runInDbOrLock(url: String? = null, block: suspend () -> T): T {
         if (url != null) {

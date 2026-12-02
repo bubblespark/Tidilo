@@ -246,9 +246,7 @@ class ImportDuplicateRoomTest {
             val repository = ImportRepository(taskDao = database.importTaskDao(), bookmarkDao = database.bookmarkDao(),
                 database = database, repositoryScope = CoroutineScope(coroutineContext + job),
                 articleAcquirer = { error("Completed promotion must not acquire HTML") },
-
-                )
-            repository.onEnteringFinalization = { finished.complete(Unit) }
+                onEnteringFinalization = { finished.complete(Unit) })
             repository.importUrl(original.url) {
                 callbackInTransaction = database.inTransaction()
                 outcome.complete(it)
@@ -272,8 +270,8 @@ class ImportDuplicateRoomTest {
             standardCategory = "Reference", standardClassificationEvaluated = true)))
         try {
             val repository = ImportRepository(taskDao = database.importTaskDao(), bookmarkDao = database.bookmarkDao(),
-                database = database, repositoryScope = CoroutineScope(coroutineContext + job))
-            repository.onEnteringFinalization = { finished.complete(Unit) }
+                database = database, repositoryScope = CoroutineScope(coroutineContext + job),
+                onEnteringFinalization = { finished.complete(Unit) })
             repository.importUrl(url) { outcome.complete(it.isSuccess && !database.inTransaction()) }
             withTimeout(5000) { finished.await() }
             assertTrue("Success must be reported after the promotion transaction commits", outcome.await())
@@ -322,8 +320,8 @@ class ImportDuplicateRoomTest {
         try {
             val repository = ImportRepository(taskDao = database.importTaskDao(), bookmarkDao = hookableDao,
                 database = database, repositoryScope = CoroutineScope(coroutineContext + job),
-                articleAcquirer = { createFakeParsedPage(it) })
-            repository.onEnteringFinalization = { finished.complete(Unit) }
+                articleAcquirer = { createFakeParsedPage(it) },
+                onEnteringFinalization = { finished.complete(Unit) })
             repository.importUrl("https://example.com/nested-failure") { callback.complete(it) }
             withTimeout(5000) { finished.await() }
             assertTrue(callback.await().isFailure)
@@ -501,15 +499,14 @@ class ImportDuplicateRoomTest {
                     } else {
                         createFakeParsedPage(url = url)
                     }
+                },
+                // Deterministic test seam: fires immediately before redirect enters runInDbOrLock database transaction
+                onEnteringTransaction = { url ->
+                    if (url == rssCanonicalUrl && allowRedirectGate.isCompleted) {
+                        redirectReachedTransactionBoundary.complete(Unit)
+                    }
                 }
             )
-
-            // Deterministic test seam: fires immediately before redirect enters runInDbOrLock database transaction
-            repository.onEnteringTransaction = { url ->
-                if (url == rssCanonicalUrl && allowRedirectGate.isCompleted) {
-                    redirectReachedTransactionBoundary.complete(Unit)
-                }
-            }
 
             // 1. Start import of converging redirect URL: suspends in articleAcquirer
             val redirectCallResult = repository.importUrl(redirectUrl) {

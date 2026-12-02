@@ -7,13 +7,14 @@ import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RssSettingsViewModelTest {
 
     @Test
-    fun verifyConstructorSupportsDefaultSavedState() {
+    fun verifyConstructorSupportsSavedStateFactory() {
         val constructors = RssSettingsViewModel::class.java.declaredConstructors
         val hasDefaultConstructor = constructors.any { constructor ->
             val types = constructor.parameterTypes
@@ -23,19 +24,18 @@ class RssSettingsViewModelTest {
                 types[2] == java.lang.Integer.TYPE &&
                 types[3].name == "kotlin.jvm.internal.DefaultConstructorMarker"
         }
-        assertTrue(
-            "RssSettingsViewModel should have a synthetic constructor supporting default parameters",
+        assertFalse(
+            "RssSettingsViewModel must not generate a synthetic default-SavedStateHandle constructor",
             hasDefaultConstructor
         )
 
-        val hasTwoArgConstructor = constructors.any { constructor ->
-            val types = constructor.parameterTypes
-            types.size == 2 &&
-                types[0] == Application::class.java &&
-                types[1] == SavedStateHandle::class.java
+        val hasTwoArgConstructor = RssSettingsViewModel::class.java.constructors.any { constructor ->
+            constructor.parameterTypes.contentEquals(
+                arrayOf(Application::class.java, SavedStateHandle::class.java)
+            )
         }
         assertTrue(
-            "RssSettingsViewModel should have (Application, SavedStateHandle) constructor",
+            "RssSettingsViewModel should have public (Application, SavedStateHandle) constructor",
             hasTwoArgConstructor
         )
     }

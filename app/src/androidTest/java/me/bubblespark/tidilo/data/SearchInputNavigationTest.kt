@@ -212,12 +212,13 @@ class SearchInputNavigationTest {
                     val view = hostView ?: return@waitUntil false
                     ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true
                 }
-                instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+                // Reset for the next mode without system Back: a Back sent while the IME is still showing can
+                // reach the activity and finish it.
+                runOnUiThread { hostView?.clearFocus() }
                 waitUntil(timeoutMillis = 5000) {
                     val view = hostView ?: return@waitUntil false
                     ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == false
                 }
-                runOnUiThread { hostView?.clearFocus() }
                 waitForIdle()
             }
         }

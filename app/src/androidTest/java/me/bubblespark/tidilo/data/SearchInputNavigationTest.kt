@@ -379,13 +379,33 @@ class SearchInputNavigationTest {
                     val backDesc = activity.getString(R.string.common_back)
                     clickOwner(awaitSemantics(activity) { hasDesc(it, backDesc) })
                     phase = "toolbar search again"
-                    clickOwner(awaitSemantics(activity) {
-                        it.config.getOrNull(SemanticsProperties.TestTag) == "floating_nav_search" && it.boundsInWindow.height > 0
-                    })
-                    phase = "search focus 3"
-                    awaitSemantics(activity) {
-                        it.config.getOrNull(SemanticsProperties.EditableText) != null &&
-                            it.config.getOrNull(SemanticsProperties.Focused) == true
+                    // A toolbar node found while Search is still leaving can detach or drop the click. Click only
+                    // after Search's input is gone, find and click in one main-thread pass, and retry until focus.
+                    withTimeout(8000) {
+                        var lastClick = 0L
+                        var left = false
+                        while (true) {
+                            var focused = false
+                            instrumentation.runOnMainSync {
+                                val nodes = collectNodes(activity)
+                                val inputs = nodes.filter { it.config.getOrNull(SemanticsProperties.EditableText) != null }
+                                // The leaving Search keeps its focused input until it is removed; ignore it.
+                                left = left || inputs.isEmpty()
+                                focused = left && inputs.any { it.config.getOrNull(SemanticsProperties.Focused) == true }
+                                if (inputs.isEmpty() && System.currentTimeMillis() - lastClick > 1500) {
+                                    nodes.firstOrNull {
+                                        it.config.getOrNull(SemanticsProperties.TestTag) == "floating_nav_search" && it.boundsInWindow.height > 0
+                                    }?.let { toolbar ->
+                                        generateSequence(toolbar) { it.parent }
+                                            .firstOrNull { it.config.getOrNull(SemanticsActions.OnClick) != null }
+                                            ?.let { owner -> runCatching { owner.config[SemanticsActions.OnClick].action?.invoke() } }
+                                        lastClick = System.currentTimeMillis()
+                                    }
+                                }
+                            }
+                            if (focused) break
+                            delay(100)
+                        }
                     }
 
                     // 4. Detail round-trip

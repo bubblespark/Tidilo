@@ -95,8 +95,9 @@ jobs:
           fi
           kill "$LOGCAT_PID" "$MON_PID" 2>/dev/null || true
           wait "$LOGCAT_PID" "$MON_PID" 2>/dev/null || true
-          # The runner's own shutdown can wait forever on an emulator that ignores `emu kill`.
-          adb emu kill > /dev/null 2>&1 || true
+          # The runner's own shutdown can wait forever on an emulator that ignores `emu kill`; a stalled
+          # console can also block `emu kill` itself, so bound it and fall through to the forced kill.
+          timeout 20 adb emu kill > /dev/null 2>&1 || true
           for _ in $(seq 1 30); do pgrep -f qemu-system > /dev/null || break; sleep 1; done
           pkill -9 -f qemu-system || true
           exit "$STATUS"

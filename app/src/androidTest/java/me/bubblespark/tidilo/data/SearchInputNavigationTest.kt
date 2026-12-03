@@ -212,12 +212,13 @@ class SearchInputNavigationTest {
                     val view = hostView ?: return@waitUntil false
                     ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true
                 }
-                instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+                // Reset for the next mode without system Back: a Back sent while the IME is still showing can
+                // reach the activity and finish it.
+                runOnUiThread { hostView?.clearFocus() }
                 waitUntil(timeoutMillis = 5000) {
                     val view = hostView ?: return@waitUntil false
                     ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == false
                 }
-                runOnUiThread { hostView?.clearFocus() }
                 waitForIdle()
             }
         }
@@ -378,36 +379,58 @@ class SearchInputNavigationTest {
                     val backDesc = activity.getString(R.string.common_back)
                     clickOwner(awaitSemantics(activity) { hasDesc(it, backDesc) })
                     phase = "toolbar search again"
-                    clickOwner(awaitSemantics(activity) {
-                        it.config.getOrNull(SemanticsProperties.TestTag) == "floating_nav_search" && it.boundsInWindow.height > 0
-                    })
-                    phase = "search focus 3"
-                    awaitSemantics(activity) {
-                        it.config.getOrNull(SemanticsProperties.EditableText) != null &&
-                            it.config.getOrNull(SemanticsProperties.Focused) == true
+                    // A toolbar node found while Search is still leaving can detach or drop the click. Click only
+                    // after Search's input is gone, find and click in one main-thread pass, and retry until focus.
+                    withTimeout(8000) {
+                        var lastClick = 0L
+                        var left = false
+                        while (true) {
+                            var focused = false
+                            instrumentation.runOnMainSync {
+                                val nodes = collectNodes(activity)
+                                val inputs = nodes.filter { it.config.getOrNull(SemanticsProperties.EditableText) != null }
+                                // The leaving Search keeps its focused input until it is removed; ignore it.
+                                left = left || inputs.isEmpty()
+                                focused = left && inputs.any { it.config.getOrNull(SemanticsProperties.Focused) == true }
+                                if (inputs.isEmpty() && System.currentTimeMillis() - lastClick > 1500) {
+                                    nodes.firstOrNull {
+                                        it.config.getOrNull(SemanticsProperties.TestTag) == "floating_nav_search" && it.boundsInWindow.height > 0
+                                    }?.let { toolbar ->
+                                        generateSequence(toolbar) { it.parent }
+                                            .firstOrNull { it.config.getOrNull(SemanticsActions.OnClick) != null }
+                                            ?.let { owner -> runCatching { owner.config[SemanticsActions.OnClick].action?.invoke() } }
+                                        lastClick = System.currentTimeMillis()
+                                    }
+                                }
+                            }
+                            if (focused) break
+                            delay(100)
+                        }
                     }
 
                     // 4. Detail round-trip
                     phase = "detail fixtures"
                     db.bookmarkDao().insertAll(fixtureRows)
                     instrumentation.runOnMainSync { vm.onSearchQueryChanged(roundtrip) }
+                    // The newest fixture also tops the blank-query list; wait for the debounced search generation,
+                    // whose first load replaces that list.
+                    withTimeout(5000) { while (!vm.searchGeneration.value.key.startsWith("$roundtrip/")) delay(50) }
                     awaitSemantics(activity) { hasExactText(it, "$roundtrip 15") }
                     phase = "scroll"
-                    val scrollNode = awaitSemantics(activity) {
+                    fun scrollableResults(scrolled: Boolean): SemanticsNode? = collectNodes(activity).firstOrNull {
+                        val range = it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)
                         it.config.getOrNull(SemanticsActions.ScrollBy) != null &&
-                            (it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.maxValue?.invoke() ?: 0f) > 0f
+                            if (scrolled) (range?.value?.invoke() ?: 0f) > 0f else (range?.maxValue?.invoke() ?: 0f) > 0f
                     }
-                    instrumentation.runOnMainSync {
-                        check(scrollNode.config[SemanticsActions.ScrollBy].action?.invoke(0f, 600f) == true)
-                    }
+                    // A list composed one frame before the new generation can still receive the scroll; scroll again until it holds.
                     withTimeout(5000) {
                         while (true) {
                             var scrolled = false
                             instrumentation.runOnMainSync {
-                                scrolled = (collectNodes(activity).firstOrNull {
-                                    it.config.getOrNull(SemanticsActions.ScrollBy) != null &&
-                                        (it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value() ?: 0f) > 0f
-                                } != null)
+                                scrolled = scrollableResults(scrolled = true) != null
+                                if (!scrolled) scrollableResults(scrolled = false)?.let { node ->
+                                    check(node.config[SemanticsActions.ScrollBy].action?.invoke(0f, 600f) == true)
+                                }
                             }
                             if (scrolled) break
                             delay(100)

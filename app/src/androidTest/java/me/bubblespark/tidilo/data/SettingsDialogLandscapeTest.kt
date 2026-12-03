@@ -29,6 +29,7 @@ import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.math.ceil
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.ui.screens.settings.SettingsScreen
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
@@ -42,9 +43,14 @@ import org.junit.Test
  *
  * Dialog windows take their size from the real window and their density from their own context, so a
  * parent box cannot shrink them. The test rotates only its own activity once and renders the screen in a
- * view whose context carries font scale 2, which the dialogs inherit.
+ * view whose context carries font scale 2 and a density that makes the window [SHORT_HEIGHT_DP] tall at
+ * most, which the dialogs inherit.
  */
 class SettingsDialogLandscapeTest {
+    private companion object {
+        const val SHORT_HEIGHT_DP = 400f
+    }
+
     @get:Rule val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private fun string(id: Int) = composeRule.activity.getString(id)
@@ -52,8 +58,12 @@ class SettingsDialogLandscapeTest {
     @Test fun languageAndThemeDialogsScrollInShortLandscapeWindowsAtLargeFont() {
         rotateToLandscape()
         composeRule.activityRule.scenario.onActivity { activity ->
+            // Raise the density so the window is at most SHORT_HEIGHT_DP tall on any device; a taller
+            // landscape window lets the Theme dialog fit without scrolling.
+            val shortDpi = maxOf(activity.resources.configuration.densityDpi,
+                ceil(activity.window.decorView.height * 160f / SHORT_HEIGHT_DP).toInt())
             val largeFont = ContextThemeWrapper(activity, activity.theme).apply {
-                applyOverrideConfiguration(Configuration().apply { fontScale = 2f })
+                applyOverrideConfiguration(Configuration().apply { fontScale = 2f; densityDpi = shortDpi })
             }
             activity.setContent {
                 AndroidView({

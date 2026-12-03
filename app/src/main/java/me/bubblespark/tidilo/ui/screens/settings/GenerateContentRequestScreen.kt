@@ -40,7 +40,9 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -280,14 +282,16 @@ fun GenerateContentRequestScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
+                            // 9 steps for 0.1 increments (0.1, 0.2, ..., 0.9)
+                            val temperatureSlider = rememberSliderState(state.temperature, 9, 0.0f..1.0f)
+                            // The ViewModel owns the value; the slider only reports drags through onValueChange.
+                            SideEffect { temperatureSlider.value = state.temperature }
                             Slider(
-                                value = state.temperature,
+                                state = temperatureSlider,
                                 onValueChange = { newValue ->
                                     val rounded = round(newValue * 10f) / 10f
                                     viewModel.setTemperature(rounded)
                                 },
-                                valueRange = 0.0f..1.0f,
-                                steps = 9, // 9 steps for 0.1 increments (0.1, 0.2, ..., 0.9)
                                 enabled = state.temperatureEnabled,
                                 modifier = Modifier.fillMaxWidth(0.9f)
                             )

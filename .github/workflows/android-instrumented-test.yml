@@ -15,11 +15,18 @@ on:
           - '35'
           - '34'
         default: '36'
+      anim:
+        description: 'System animations'
+        type: choice
+        options: ['off', 'on']
+        default: 'off'
 
 jobs:
   instrumented-test:
-    name: Instrumented Tests (API ${{ inputs.api_level }}, shard ${{ matrix.shard }})
+    name: Instrumented Tests (API ${{ inputs.api_level }}, anim ${{ inputs.anim }}, shard ${{ matrix.shard }})
     runs-on: ubuntu-latest
+    # A shard takes about 15 minutes; the emulator can hang on shutdown after the tests finish.
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -88,6 +95,11 @@ jobs:
           fi
           kill "$LOGCAT_PID" "$MON_PID" 2>/dev/null || true
           wait "$LOGCAT_PID" "$MON_PID" 2>/dev/null || true
+          # The runner's own shutdown can wait forever on an emulator that ignores `emu kill`; a stalled
+          # console can also block `emu kill` itself, so bound it and fall through to the forced kill.
+          timeout 20 adb emu kill > /dev/null 2>&1 || true
+          for _ in $(seq 1 30); do pgrep -f qemu-system > /dev/null || break; sleep 1; done
+          pkill -9 -f qemu-system || true
           exit "$STATUS"
           EOF
           chmod +x /tmp/run-instrumented-with-diag.sh
@@ -99,6 +111,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_7
+          disable-animations: ${{ inputs.anim == 'off' }}
           ram-size: 4096M
           heap-size: 512M
           emulator-options: -no-snapshot -no-window -gpu guest -noaudio -no-boot-anim -camera-back none
@@ -119,7 +132,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: android-test-report-api-${{ inputs.api_level }}-shard-${{ matrix.shard }}
+          name: android-test-report-api-${{ inputs.api_level }}-anim-${{ inputs.anim }}-shard-${{ matrix.shard }}
           path: |
             app/build/reports/androidTests/connected/
             diagnostics/

@@ -1,6 +1,7 @@
 package me.bubblespark.tidilo.data
 
 import android.accessibilityservice.AccessibilityService
+import android.view.inspector.WindowInspector
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
@@ -136,7 +137,16 @@ class LibraryNavigationEntryTest {
         click(back) { assertCleared() }
         click(await(description(R.string.navigation_open)))
         await(text(R.string.app_name))
+        // Back reaches the focused window: wait until the rail window itself holds focus. Between the
+        // activity losing focus and the rail gaining it, no window has focus and Back is dropped.
+        composeRule.waitUntil(5_000) {
+            composeRule.runOnUiThread {
+                WindowInspector.getGlobalWindowViews().any { it !== activity.window.decorView && it.hasWindowFocus() }
+            }
+        }
         pressSystemBack()
+        // The next Back must reach the activity, not the rail window that is still closing.
+        composeRule.waitUntil(5_000) { activity.hasWindowFocus() }
         composeRule.runOnIdle { selectGroup() }
         await(hasContentDescription(backLabel))
         pressSystemBack()

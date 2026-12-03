@@ -9,6 +9,8 @@ import org.junit.Test
 import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import me.bubblespark.tidilo.data.db.AppDatabase
@@ -34,7 +36,12 @@ class NotificationSystemTest {
                 dao.finish(runId)
             }
             coordinator.publishCompletedRssRuns()
-            val notices = manager.activeNotifications.filter { it.tag == runId }
+            // The system posts notify() calls asynchronously: wait until both notices are active.
+            val notices = withTimeoutOrNull(5_000) {
+                var active = manager.activeNotifications.filter { it.tag == runId }
+                while (active.size < 2) { delay(50); active = manager.activeNotifications.filter { it.tag == runId } }
+                active
+            } ?: manager.activeNotifications.filter { it.tag == runId }
             assertEquals(2, notices.size)
             val summary = notices.single { it.notification.channelId == NotificationCategory.RSS_UPDATES.channelId }
             assertFalse(summary.notification.extras.getCharSequence("android.text").toString().contains("Pending AI"))

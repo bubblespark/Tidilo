@@ -3,7 +3,7 @@ package me.bubblespark.tidilo.ui.screens.library
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -63,8 +63,9 @@ internal fun rememberClosingSheetController(
     val currentOnClosed by rememberUpdatedState(onClosed)
     val currentOnCancelWhileClosing by rememberUpdatedState(onCancelWhileClosing)
     var closeNotified by remember { mutableStateOf(false) }
-    val sheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true,
+    val sheetState = rememberBottomSheetState(
+        SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
         confirmValueChange = { target ->
             when {
                 isClosing -> target == SheetValue.Hidden

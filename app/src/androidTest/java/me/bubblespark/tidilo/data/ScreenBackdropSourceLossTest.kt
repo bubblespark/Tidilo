@@ -48,11 +48,14 @@ class ScreenBackdropSourceLossTest {
                 }
             }
         }
-        val full = composeRule.sampleScreen("full alpha backdrop") { frame ->
-            android.graphics.Color.red(frame.getPixel(frame.width / 2, frame.height / 2)).takeIf { it > 0 }
+        fun centerRed(frame: android.graphics.Bitmap) = android.graphics.Color.red(frame.getPixel(frame.width / 2, frame.height / 2))
+        // The first presented frame can precede the settled composite: accept two equal samples in a row.
+        var previous = -1
+        val full = composeRule.sampleScreen("settled full alpha backdrop", { "red=${centerRed(it)}" }) { frame ->
+            centerRed(frame).let { red -> red.takeIf { it > 0 && it == previous }.also { previous = red } }
         }
         composeRule.runOnUiThread { alpha = .5f }
-        val half = composeRule.sampleScreen("half alpha backdrop") { frame ->
+        val half = composeRule.sampleScreen("half alpha backdrop", { "red=${centerRed(it)}, full=$full" }) { frame ->
             val red = android.graphics.Color.red(frame.getPixel(frame.width / 2, frame.height / 2))
             red.takeIf { abs(full * .5f - it.toFloat()) <= 2f }
         }

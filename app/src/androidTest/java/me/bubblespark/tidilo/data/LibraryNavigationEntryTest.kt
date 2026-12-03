@@ -136,6 +136,8 @@ class LibraryNavigationEntryTest {
         click(back) { assertCleared() }
         click(await(description(R.string.navigation_open)))
         await(text(R.string.app_name))
+        // Back reaches the focused window: wait until the rail window, not the activity, holds focus.
+        composeRule.waitUntil(5_000) { !activity.hasWindowFocus() }
         pressSystemBack()
         // The next Back must reach the activity, not the rail window that is still closing.
         composeRule.waitUntil(5_000) { activity.hasWindowFocus() }

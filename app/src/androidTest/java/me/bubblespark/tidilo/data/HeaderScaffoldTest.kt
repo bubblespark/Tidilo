@@ -2,7 +2,9 @@ package me.bubblespark.tidilo.data
 
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -163,14 +166,19 @@ class HeaderScaffoldTest {
         assertEquals(expectedTop, bodyTop, 1.1f)
     }
 
-    @Test fun scrollAwayHeaderTracksShortLeadingItemAndControlsScrim() {
+    private fun assertScrollAwayTracksShortLeadingItem(
+        createScrollState: @Composable () -> ScrollableState,
+        firstVisibleIndex: (ScrollableState) -> Int,
+        firstLayoutItemIndex: (ScrollableState) -> Int,
+        body: @Composable (ScrollableState, PaddingValues) -> Unit
+    ) {
         val active = mutableStateOf(true)
         var header = Rect.Zero
         var density = 1f
-        lateinit var listState: androidx.compose.foundation.lazy.LazyListState
+        lateinit var scrollState: ScrollableState
         mount {
             density = LocalDensity.current.density
-            listState = rememberLazyListState()
+            scrollState = createScrollState()
             Box(Modifier.size(320.dp, 500.dp)) {
                 TidiloScreenScaffold(
                     header = {
@@ -179,17 +187,10 @@ class HeaderScaffoldTest {
                             modifier = Modifier.onGloballyPositioned { header = it.boundsInRoot() }
                         )
                     },
-                    headerScrollState = listState,
+                    headerScrollState = scrollState,
                     headerScrollActive = { active.value }
                 ) { padding ->
-                    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = padding) {
-                        item(key = "short_first") {
-                            Box(Modifier.fillMaxWidth().height(48.dp)) { Text("Short item") }
-                        }
-                        items(40, key = { "row_$it" }) { index ->
-                            Box(Modifier.fillMaxWidth().height(80.dp)) { Text("Row $index") }
-                        }
-                    }
+                    body(scrollState, padding)
                 }
             }
         }
@@ -215,88 +216,70 @@ class HeaderScaffoldTest {
         assertEquals(initialTop - 10f * density, header.top, 2f)
         assertTrue("Scrim must appear past 8dp", scrimNodes().isNotEmpty())
 
-        // Scroll to 64.dp (past the 48.dp leading item, within headerHeight) with no teleport.
+        // Scroll to 64.dp (past the 48.dp/56.dp leading item, within headerHeight) with no teleport.
         scrollByPx(54f * density)
-        assertTrue("Leading 48dp item should have passed contentPadding.top", listState.firstVisibleItemIndex > 0)
-        assertEquals(0, listState.layoutInfo.visibleItemsInfo.first().index)
+        assertTrue("Leading item should have passed contentPadding.top", firstVisibleIndex(scrollState) > 0)
+        assertEquals(0, firstLayoutItemIndex(scrollState))
         assertEquals(initialTop - 64f * density, header.top, 2f)
+        assertTrue("Scrim must stay visible past 8dp", scrimNodes().isNotEmpty())
 
-        // Scroll past header height without mid-list re-entry, then return smoothly through 64.dp.
+        // Scroll past header height without mid-list/mid-grid re-entry, then return smoothly to top.
         scrollByPx(156f * density)
         assertTrue("Header must scroll completely out of view", header.bottom <= 1f)
         scrollByPx(-20f * density)
         assertTrue("Slight upward scroll mid-list must not re-show header", header.bottom <= 1f)
         scrollByPx(-136f * density)
         assertEquals(initialTop - 64f * density, header.top, 2f)
+        scrollByPx(-64f * density)
+        assertEquals(initialTop, header.top, 2f)
+        assertTrue("Scrim must hide again at scroll 0", scrimNodes().isEmpty())
 
         // Inactive scroll state resets header offset to 0 and hides scrim.
+        scrollByPx(64f * density)
         composeRule.runOnUiThread { active.value = false }
         composeRule.waitForIdle()
         assertEquals(initialTop, header.top, 1.1f)
         assertTrue("Scrim must be hidden when headerScrollActive is false", scrimNodes().isEmpty())
     }
 
-    @Test fun scrollAwayHeaderTracksShortFullSpanLeadingGridItemInBothDirections() {
-        var header = Rect.Zero
-        var density = 1f
-        lateinit var gridState: LazyGridState
-        mount {
-            density = LocalDensity.current.density
-            gridState = rememberLazyGridState()
-            Box(Modifier.size(320.dp, 500.dp)) {
-                TidiloScreenScaffold(
-                    header = {
-                        TidiloHeaderRow(
-                            title = { Text("Search Grid Header") },
-                            modifier = Modifier.onGloballyPositioned { header = it.boundsInRoot() }
-                        )
-                    },
-                    headerScrollState = gridState
-                ) { padding ->
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(2),
-                        state = gridState,
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = padding
-                    ) {
-                        item(key = "short_full_span", span = { GridItemSpan(maxLineSpan) }) {
-                            Box(Modifier.fillMaxWidth().height(56.dp)) { Text("Search input") }
-                        }
-                        items(40, key = { "cell_$it" }) { index ->
-                            Box(Modifier.fillMaxWidth().height(100.dp)) { Text("Cell $index") }
-                        }
-                    }
+    @Test fun scrollAwayHeaderTracksShortLeadingItemAndControlsScrim() {
+        assertScrollAwayTracksShortLeadingItem(
+            createScrollState = { rememberLazyListState() },
+            firstVisibleIndex = { (it as LazyListState).firstVisibleItemIndex },
+            firstLayoutItemIndex = { (it as LazyListState).layoutInfo.visibleItemsInfo.first().index }
+        ) { state, padding ->
+            LazyColumn(Modifier.fillMaxSize(), state = state as LazyListState, contentPadding = padding) {
+                item(key = "short_first") {
+                    Box(Modifier.fillMaxWidth().height(48.dp)) { Text("Short item") }
+                }
+                // 8 rows (640dp) give >=270dp scroll range past the 500dp viewport for the 220dp check.
+                items(8, key = { "row_$it" }) { index ->
+                    Box(Modifier.fillMaxWidth().height(80.dp)) { Text("Row $index") }
                 }
             }
         }
-        composeRule.waitForIdle()
-        val initialTop = header.top
-        fun scrimNodes() = composeRule.onAllNodes(hasTestTag("header_status_bar_scrim"), useUnmergedTree = true)
-            .fetchSemanticsNodes()
-        fun scrollByPx(deltaY: Float) {
-            composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollBy))[0]
-                .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, deltaY) }
-            composeRule.waitForIdle()
+    }
+
+    @Test fun scrollAwayHeaderTracksShortFullSpanLeadingGridItemInBothDirections() {
+        assertScrollAwayTracksShortLeadingItem(
+            createScrollState = { rememberLazyGridState() },
+            firstVisibleIndex = { (it as LazyGridState).firstVisibleItemIndex },
+            firstLayoutItemIndex = { (it as LazyGridState).layoutInfo.visibleItemsInfo.first().index }
+        ) { state, padding ->
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                state = state as LazyGridState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = padding
+            ) {
+                item(key = "short_full_span", span = { GridItemSpan(maxLineSpan) }) {
+                    Box(Modifier.fillMaxWidth().height(56.dp)) { Text("Search input") }
+                }
+                // 6 two-column rows (12 cells, 600dp) are the minimum to reach the 220dp scroll range.
+                items(12, key = { "cell_$it" }) { index ->
+                    Box(Modifier.fillMaxWidth().height(100.dp)) { Text("Cell $index") }
+                }
+            }
         }
-
-        assertTrue("Scrim must be hidden at scroll 0", scrimNodes().isEmpty())
-
-        // Scroll 64.dp (past 56.dp full-span leading item, within header height) with no teleport.
-        scrollByPx(64f * density)
-        assertTrue("Full-span 56dp leading item should have passed contentPadding.top", gridState.firstVisibleItemIndex > 0)
-        assertEquals(0, gridState.layoutInfo.visibleItemsInfo.first().index)
-        assertEquals(initialTop - 64f * density, header.top, 2f)
-        assertTrue("Scrim must appear past 8dp", scrimNodes().isNotEmpty())
-
-        // Scroll past header height without mid-grid re-entry, then scroll smoothly back to top.
-        scrollByPx(156f * density)
-        assertTrue("Header must scroll completely out of view", header.bottom <= 1f)
-        scrollByPx(-20f * density)
-        assertTrue("Slight upward scroll mid-grid must not re-show header", header.bottom <= 1f)
-        scrollByPx(-136f * density)
-        assertEquals(initialTop - 64f * density, header.top, 2f)
-        scrollByPx(-64f * density)
-        assertEquals(initialTop, header.top, 2f)
-        assertTrue("Scrim must hide again at scroll 0", scrimNodes().isEmpty())
     }
 }

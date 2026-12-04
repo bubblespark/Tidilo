@@ -1,6 +1,9 @@
 package me.bubblespark.tidilo.ui.components
 
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalDensity
@@ -15,6 +18,9 @@ object HeaderDefaults {
     val DecayOverlap = 6.dp
     val ClearanceGap = 6.dp
     val HorizontalPadding = 20.dp
+    val ActionEdgePadding = 8.dp
+    val NavigationTrailingGap = 4.dp
+    val ScrimThreshold = 8.dp
     val FloatingNavigationHeight = 64.dp
     val FloatingNavigationOffset = 16.dp
     val FloatingNavigationClearance = FloatingNavigationHeight + FloatingNavigationOffset + 16.dp
@@ -37,6 +43,56 @@ object HeaderDefaults {
     }
 
     @Composable
-    fun bodyTopPadding(): Dp = screenSystemInsets().asPaddingValues().calculateTopPadding() +
-        rowHeight() + FadeHeight + ClearanceGap
+    fun inlineBodyTopPadding(extraHeight: Dp = 0.dp): Dp =
+        screenSystemInsets().asPaddingValues().calculateTopPadding() +
+            rowHeight() + ClearanceGap + extraHeight
+}
+
+/** Optically aligns 48dp icon buttons with the 20dp body margin, preserving 20dp when no button is shown. */
+internal fun headerRowStartPadding(hasNavigationIcon: Boolean): Dp =
+    if (hasNavigationIcon) HeaderDefaults.ActionEdgePadding else HeaderDefaults.HorizontalPadding
+
+internal fun headerRowEndPadding(hasActions: Boolean): Dp =
+    if (hasActions) HeaderDefaults.ActionEdgePadding else HeaderDefaults.HorizontalPadding
+
+internal fun calculateHeaderScrollOffsetPx(
+    firstLayoutItemIndex: Int?,
+    firstLayoutItemOffsetPx: Int,
+    maxOffsetPx: Float
+): Float {
+    val max = maxOffsetPx.coerceAtLeast(0f)
+    if (max == 0f || firstLayoutItemIndex == null) return 0f
+    if (firstLayoutItemIndex > 0) return max
+    return (-firstLayoutItemOffsetPx).toFloat().coerceIn(0f, max)
+}
+
+internal fun calculateIsScrolledPast(
+    firstLayoutItemIndex: Int?,
+    firstLayoutItemOffsetPx: Int,
+    thresholdPx: Float
+): Boolean {
+    if (firstLayoutItemIndex == null) return false
+    if (firstLayoutItemIndex > 0) return true
+    return -firstLayoutItemOffsetPx > thresholdPx
+}
+
+/**
+ * Reads `layoutInfo.visibleItemsInfo` rather than `firstVisibleItemIndex`: Compose keeps items
+ * intersecting `-beforeContentPadding` in `visibleItemsInfo`, so item 0 remains first across a
+ * `beforeContentPadding >= headerHeight` span even when item 0 is shorter than the header.
+ */
+private fun ScrollableState.firstLayoutItemIndexAndOffset(): Pair<Int?, Int> = when (this) {
+    is LazyListState -> layoutInfo.visibleItemsInfo.firstOrNull()?.let { it.index to it.offset } ?: (null to 0)
+    is LazyGridState -> layoutInfo.visibleItemsInfo.firstOrNull()?.let { it.index to it.offset.y } ?: (null to 0)
+    else -> null to 0
+}
+
+internal fun ScrollableState.headerScrollOffsetPx(maxOffsetPx: Float): Float {
+    val (index, offset) = firstLayoutItemIndexAndOffset()
+    return calculateHeaderScrollOffsetPx(index, offset, maxOffsetPx)
+}
+
+internal fun ScrollableState.isScrolledPast(thresholdPx: Float): Boolean {
+    val (index, offset) = firstLayoutItemIndexAndOffset()
+    return calculateIsScrolledPast(index, offset, thresholdPx)
 }

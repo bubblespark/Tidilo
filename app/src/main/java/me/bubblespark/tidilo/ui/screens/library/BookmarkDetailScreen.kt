@@ -586,7 +586,6 @@ internal fun BookmarkDetailScreen(
             bannerAspectRatio = ogBitmap?.let { calculateOgAspectRatio(it.width, it.height) },
             statusBarTopPadding = statusBarTopPadding
         ),
-        hideHeaderOnScroll = false,
         header = {
             DetailFloatingHeaderOverlay(
                 onBackClick = onNavigateBack,

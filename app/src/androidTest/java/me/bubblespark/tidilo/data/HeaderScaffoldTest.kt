@@ -2,10 +2,23 @@ package me.bubblespark.tidilo.data
 
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,16 +30,23 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.bubblespark.tidilo.ui.components.HeaderDefaults
 import me.bubblespark.tidilo.ui.components.TidiloFrostedHeader
+import me.bubblespark.tidilo.ui.components.TidiloHeaderRow
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
 import me.bubblespark.tidilo.ui.components.TidiloPageHeader
-import me.bubblespark.tidilo.ui.navigation.LocalBarsVisible
+import me.bubblespark.tidilo.ui.components.screenSystemInsets
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
 import org.junit.Assert.*
 import org.junit.Rule
@@ -35,6 +55,10 @@ import org.junit.Test
 /** Measures actual layouts rather than asserting on the geometry implementation. */
 class HeaderScaffoldTest {
     @get:Rule val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    @Composable
+    private fun expectedPinnedBodyTopPadding(): Dp = screenSystemInsets().asPaddingValues().calculateTopPadding() +
+        HeaderDefaults.rowHeight() + HeaderDefaults.FadeHeight + HeaderDefaults.ClearanceGap
 
     private fun mount(content: @Composable () -> Unit) {
         // MainActivity draws edge to edge; header clearance includes the status-bar inset.
@@ -69,7 +93,7 @@ class HeaderScaffoldTest {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale.value)) {
                 val d = LocalDensity.current
                 density = d.density
-                expectedTop = with(d) { HeaderDefaults.bodyTopPadding().toPx() }
+                expectedTop = with(d) { expectedPinnedBodyTopPadding().toPx() }
                 rowHeight = with(d) { HeaderDefaults.rowHeight().toPx() }
                 Box(Modifier.size(320.dp, 500.dp)) {
                     TidiloScreenScaffold(header = {
@@ -100,10 +124,10 @@ class HeaderScaffoldTest {
                 composeRule.runOnUiThread {
                     centers += action.center.y
                     assertEquals(expectedTop, body.top, 1.1f)
-                    assertEquals((if (size == 23) 72f else 20f) * density, titleLeft, 1.1f)
+                    assertEquals((if (size == 23) 60f else 20f) * density, titleLeft, 1.1f)
                     assertEquals(6f * density, body.top - header.bottom, 1.1f)
                     assertTrue(action.width >= 48f * density - 1f)
-                    assertTrue(action.right <= 320f * density)
+                    assertEquals(312f * density, action.right, 1.1f)
                     assertTrue(action.top >= header.top)
                     assertTrue(action.bottom <= header.bottom - 18f * density + 1f)
                     if (fontScale == 1f) assertEquals(80f * density, rowHeight, 1.1f)
@@ -113,36 +137,149 @@ class HeaderScaffoldTest {
         }
     }
 
-    @Test fun fixedHeaderIgnoresScrollVisibilityButPeekStillSuppressesIt() {
-        val autoHide = mutableStateOf(false)
+    @Test fun pinnedHeaderKeepsFadeClearanceAndRespectsHeaderVisible() {
         val visible = mutableStateOf(true)
-        val bars = mutableStateOf(false)
         var attached = false
         var bodyTop = 0f
+        var expectedTop = 0f
         mount {
-            CompositionLocalProvider(LocalBarsVisible provides bars.value) {
-                TidiloScreenScaffold(
-                    header = {
-                        TidiloFrostedHeader(title = { Text("Settings") })
-                        DisposableEffect(Unit) { attached = true; onDispose { attached = false } }
-                    }, hideHeaderOnScroll = autoHide.value, headerVisible = visible.value
-                ) { padding ->
-                    Box(Modifier.padding(padding).onGloballyPositioned { bodyTop = it.boundsInRoot().top })
+            val density = LocalDensity.current
+            expectedTop = with(density) { expectedPinnedBodyTopPadding().toPx() }
+            TidiloScreenScaffold(
+                header = {
+                    TidiloFrostedHeader(title = { Text("Settings") })
+                    DisposableEffect(Unit) { attached = true; onDispose { attached = false } }
+                },
+                headerVisible = visible.value
+            ) { padding ->
+                Box(Modifier.fillMaxSize().padding(padding)) {
+                    Box(Modifier.size(24.dp).onGloballyPositioned { bodyTop = it.boundsInRoot().top })
                 }
             }
         }
         composeRule.waitForIdle()
         assertTrue(attached)
-        val initialTop = bodyTop
-        composeRule.runOnUiThread { autoHide.value = true }
+        assertEquals(expectedTop, bodyTop, 1.1f)
+        composeRule.runOnUiThread { visible.value = false }
         composeRule.waitForIdle()
         assertFalse(attached)
-        composeRule.runOnUiThread { bars.value = true }
+        assertEquals(expectedTop, bodyTop, 1.1f)
+    }
+
+    private fun assertScrollAwayTracksShortLeadingItem(
+        createScrollState: @Composable () -> ScrollableState,
+        firstVisibleIndex: (ScrollableState) -> Int,
+        firstLayoutItemIndex: (ScrollableState) -> Int,
+        body: @Composable (ScrollableState, PaddingValues) -> Unit
+    ) {
+        val active = mutableStateOf(true)
+        var header = Rect.Zero
+        var density = 1f
+        lateinit var scrollState: ScrollableState
+        mount {
+            density = LocalDensity.current.density
+            scrollState = createScrollState()
+            Box(Modifier.size(320.dp, 500.dp)) {
+                TidiloScreenScaffold(
+                    header = {
+                        TidiloHeaderRow(
+                            title = { Text("Scroll Header") },
+                            modifier = Modifier.onGloballyPositioned { header = it.boundsInRoot() }
+                        )
+                    },
+                    headerScrollState = scrollState,
+                    headerScrollActive = { active.value }
+                ) { padding ->
+                    body(scrollState, padding)
+                }
+            }
+        }
         composeRule.waitForIdle()
-        assertTrue(attached)
-        composeRule.runOnUiThread { autoHide.value = false; visible.value = false }
+        val initialTop = header.top
+        fun scrimNodes() = composeRule.onAllNodes(hasTestTag("header_status_bar_scrim"), useUnmergedTree = true)
+            .fetchSemanticsNodes()
+        fun scrollByPx(deltaY: Float) {
+            composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollBy))[0]
+                .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, deltaY) }
+            composeRule.waitForIdle()
+        }
+
+        assertTrue("Scrim must be hidden at scroll 0", scrimNodes().isEmpty())
+
+        // Scroll <= 8.dp: header moves 1:1 and scrim stays hidden.
+        scrollByPx(5f * density)
+        assertEquals(initialTop - 5f * density, header.top, 2f)
+        assertTrue("Scrim must stay hidden at <= 8dp", scrimNodes().isEmpty())
+
+        // Scroll > 8.dp: scrim appears and header keeps tracking item 0.
+        scrollByPx(5f * density)
+        assertEquals(initialTop - 10f * density, header.top, 2f)
+        assertTrue("Scrim must appear past 8dp", scrimNodes().isNotEmpty())
+
+        // Scroll to 64.dp (past the 48.dp/56.dp leading item, within headerHeight) with no teleport.
+        scrollByPx(54f * density)
+        assertTrue("Leading item should have passed contentPadding.top", firstVisibleIndex(scrollState) > 0)
+        assertEquals(0, firstLayoutItemIndex(scrollState))
+        assertEquals(initialTop - 64f * density, header.top, 2f)
+        assertTrue("Scrim must stay visible past 8dp", scrimNodes().isNotEmpty())
+
+        // Scroll past header height without mid-list/mid-grid re-entry, then return smoothly to top.
+        scrollByPx(156f * density)
+        assertTrue("Header must scroll completely out of view", header.bottom <= 1f)
+        scrollByPx(-20f * density)
+        assertTrue("Slight upward scroll mid-list must not re-show header", header.bottom <= 1f)
+        scrollByPx(-136f * density)
+        assertEquals(initialTop - 64f * density, header.top, 2f)
+        scrollByPx(-64f * density)
+        assertEquals(initialTop, header.top, 2f)
+        assertTrue("Scrim must hide again at scroll 0", scrimNodes().isEmpty())
+
+        // Inactive scroll state resets header offset to 0 and hides scrim.
+        scrollByPx(64f * density)
+        composeRule.runOnUiThread { active.value = false }
         composeRule.waitForIdle()
-        assertFalse(attached)
-        assertEquals(initialTop, bodyTop, 1f)
+        assertEquals(initialTop, header.top, 1.1f)
+        assertTrue("Scrim must be hidden when headerScrollActive is false", scrimNodes().isEmpty())
+    }
+
+    @Test fun scrollAwayHeaderTracksShortLeadingItemAndControlsScrim() {
+        assertScrollAwayTracksShortLeadingItem(
+            createScrollState = { rememberLazyListState() },
+            firstVisibleIndex = { (it as LazyListState).firstVisibleItemIndex },
+            firstLayoutItemIndex = { (it as LazyListState).layoutInfo.visibleItemsInfo.first().index }
+        ) { state, padding ->
+            LazyColumn(Modifier.fillMaxSize(), state = state as LazyListState, contentPadding = padding) {
+                item(key = "short_first") {
+                    Box(Modifier.fillMaxWidth().height(48.dp)) { Text("Short item") }
+                }
+                // 8 rows (640dp) give >=270dp scroll range past the 500dp viewport for the 220dp check.
+                items(8, key = { "row_$it" }) { index ->
+                    Box(Modifier.fillMaxWidth().height(80.dp)) { Text("Row $index") }
+                }
+            }
+        }
+    }
+
+    @Test fun scrollAwayHeaderTracksShortFullSpanLeadingGridItemInBothDirections() {
+        assertScrollAwayTracksShortLeadingItem(
+            createScrollState = { rememberLazyGridState() },
+            firstVisibleIndex = { (it as LazyGridState).firstVisibleItemIndex },
+            firstLayoutItemIndex = { (it as LazyGridState).layoutInfo.visibleItemsInfo.first().index }
+        ) { state, padding ->
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                state = state as LazyGridState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = padding
+            ) {
+                item(key = "short_full_span", span = { GridItemSpan(maxLineSpan) }) {
+                    Box(Modifier.fillMaxWidth().height(56.dp)) { Text("Search input") }
+                }
+                // 6 two-column rows (12 cells, 600dp) are the minimum to reach the 220dp scroll range.
+                items(12, key = { "cell_$it" }) { index ->
+                    Box(Modifier.fillMaxWidth().height(100.dp)) { Text("Cell $index") }
+                }
+            }
+        }
     }
 }

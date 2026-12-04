@@ -25,11 +25,11 @@ import kotlinx.coroutines.launch
 import me.bubblespark.tidilo.ui.components.AmbientLightingEffect
 import me.bubblespark.tidilo.ui.screens.library.CollectionEditorBottomSheet
 import me.bubblespark.tidilo.ui.screens.library.CollectionMembershipBottomSheet
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -50,6 +50,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -62,6 +63,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -79,6 +81,8 @@ import me.bubblespark.tidilo.data.discover.DiscoverShelf
 import me.bubblespark.tidilo.ui.components.HeaderDefaults
 import me.bubblespark.tidilo.ui.components.ScreenBackdropScope
 import me.bubblespark.tidilo.ui.components.StatusBarScrim
+import me.bubblespark.tidilo.ui.components.TidiloHeaderRow
+import me.bubblespark.tidilo.ui.components.isScrolledPast
 import me.bubblespark.tidilo.ui.components.screenBackdropSource
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
 
@@ -104,6 +108,7 @@ fun DiscoverScreen(
     onSaveUrl: () -> Unit,
     onRetryImport: (taskId: String) -> Unit,
     modifier: Modifier = Modifier,
+    scrollToTopTrigger: Int = 0,
     viewModel: DiscoverViewModel = viewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -136,16 +141,21 @@ fun DiscoverScreen(
         )
     }
     val listState = rememberLazyListState()
+    var lastScrollTop by rememberSaveable { mutableIntStateOf(scrollToTopTrigger) }
+    LaunchedEffect(scrollToTopTrigger) {
+        if (scrollToTopTrigger > lastScrollTop) {
+            lastScrollTop = scrollToTopTrigger
+            listState.animateScrollToItem(0)
+        }
+    }
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
     val systemPadding = screenSystemInsets().asPaddingValues()
     val startInset = systemPadding.calculateStartPadding(layoutDirection)
     val endInset = systemPadding.calculateEndPadding(layoutDirection)
-    val scrimThresholdPx = with(density) { 8.dp.roundToPx() }
+    val scrimThresholdPx = with(density) { HeaderDefaults.ScrimThreshold.toPx() }
     val scrolled by remember(listState, scrimThresholdPx) {
-        derivedStateOf {
-            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > scrimThresholdPx
-        }
+        derivedStateOf { listState.isScrolledPast(scrimThresholdPx) }
     }
     val reducedMotion = rememberReducedMotion()
     val dateText = rememberDiscoverDateText()
@@ -156,11 +166,47 @@ fun DiscoverScreen(
     }
     val hero = state.hero
     val header: @Composable (Modifier) -> Unit = { headerModifier ->
-        DiscoverHeader(
-            dateText = dateText,
-            greeting = greeting,
-            onOpenNavigation = onOpenNavigation,
-            modifier = headerModifier.padding(start = startInset + 8.dp, end = endInset + 16.dp)
+        TidiloHeaderRow(
+            title = {
+                Text(
+                    text = dateText,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Clip,
+                    modifier = Modifier.basicMarquee(initialDelayMillis = 2000)
+                )
+            },
+            subtitle = if (greeting.isNotEmpty()) {
+                {
+                    Text(
+                        text = greeting,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Clip,
+                        modifier = Modifier.basicMarquee(initialDelayMillis = 2000)
+                    )
+                }
+            } else null,
+            navigationIcon = {
+                IconButton(
+                    onClick = onOpenNavigation,
+                    modifier = Modifier
+                        .padding(end = HeaderDefaults.NavigationTrailingGap)
+                        .size(48.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Menu,
+                        contentDescription = stringResource(R.string.navigation_open),
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            },
+            actions = null,
+            modifier = headerModifier
+                .testTag("discover_header")
+                .semantics { heading() }
         )
     }
 
@@ -260,7 +306,7 @@ fun DiscoverScreen(
                     .screenBackdropSource(backdrop)
                     .testTag("discover_list"),
                 contentPadding = PaddingValues(
-                    top = if (hero != null) 0.dp else systemPadding.calculateTopPadding() + 8.dp,
+                    top = 0.dp,
                     bottom = bottomClearance + 16.dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(ShelfSpacing)
@@ -270,9 +316,7 @@ fun DiscoverScreen(
                         ShelfMotion(if (reducedMotion) null else dealFlip, 0) {
                             HeroShelf(
                                 hero, actions,
-                                masthead = {
-                                    header(Modifier.padding(top = systemPadding.calculateTopPadding() + 8.dp, bottom = 12.dp))
-                                },
+                                masthead = { header(Modifier) },
                                 modifier = Modifier.entrance(playEntrance, 0),
                                 showNewCaption = state.newShelfCaption == DiscoverShelf.HERO,
                                 startInset = startInset,
@@ -436,51 +480,4 @@ private fun rememberDiscoverDateText(): String {
         }
     }
     return currentDate.format(dateFormatter)
-}
-
-@Composable
-fun DiscoverHeader(
-    dateText: String,
-    greeting: String,
-    onOpenNavigation: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .testTag("discover_header")
-            .semantics { heading() },
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        IconButton(
-            onClick = onOpenNavigation,
-            modifier = Modifier.size(48.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Default.Menu,
-                contentDescription = stringResource(R.string.navigation_open),
-                tint = MaterialTheme.colorScheme.onSurface
-            )
-        }
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(top = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(
-                text = dateText,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            if (greeting.isNotEmpty()) {
-                Text(
-                    text = greeting,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-        }
-    }
 }

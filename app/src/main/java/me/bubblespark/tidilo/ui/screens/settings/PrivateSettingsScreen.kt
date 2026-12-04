@@ -84,7 +84,6 @@ fun PrivateSettingsScreen(
 
     TidiloScreenScaffold(contentWindowInsets = screenSystemInsets(),
         modifier = modifier,
-        hideHeaderOnScroll = false,
         // Header with Back button
         header = {
             TidiloPageHeader(

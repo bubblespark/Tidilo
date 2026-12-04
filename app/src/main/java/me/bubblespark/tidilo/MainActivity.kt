@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -46,9 +47,7 @@ import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.data.ImportOutcome
 import me.bubblespark.tidilo.ui.components.AmbientLightingState
 import me.bubblespark.tidilo.ui.components.LocalAmbientLighting
-import me.bubblespark.tidilo.ui.components.StatusBarScrim
 import me.bubblespark.tidilo.ui.components.TidiloBackground
-import me.bubblespark.tidilo.ui.navigation.LocalBarsVisible
 import me.bubblespark.tidilo.ui.navigation.Screen
 import me.bubblespark.tidilo.ui.navigation.LibraryNavigationRail
 import me.bubblespark.tidilo.ui.navigation.TidiloFloatingNavigation
@@ -171,6 +170,8 @@ fun TidiloApp(
     val railState = rememberWideNavigationRailState()
     val navigationScope = rememberCoroutineScope()
     var showManualImport by rememberSaveable { mutableStateOf(false) }
+    var discoverScrollToTopTrigger by rememberSaveable { mutableIntStateOf(0) }
+    var libraryScrollToTopTrigger by rememberSaveable { mutableIntStateOf(0) }
     val manualImportState by importViewModel.manualImportState.collectAsStateWithLifecycle()
     var notificationDeferred by rememberSaveable { mutableStateOf(false) }
     var consumedSharedUrl by rememberSaveable { mutableStateOf<String?>(null) }
@@ -186,7 +187,6 @@ fun TidiloApp(
     val currentLanguage by AppConfig.currentLanguage.collectAsStateWithLifecycle()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
-    val isLibraryRoute = currentRoute == Screen.Library.route
     val topLevel = topLevelDestinationOf(currentRoute)
     val isTopLevelChromeRoute = topLevel != null
     val isRailRoute = currentRoute == null || topLevel == TopLevelDestination.DISCOVER || topLevel == TopLevelDestination.LIBRARY
@@ -229,7 +229,7 @@ fun TidiloApp(
     val selectedRssFeedFilter by libraryViewModel.selectedRssFeedFilter.collectAsStateWithLifecycle()
     val selectedCollectionId by libraryViewModel.selectedCollectionId.collectAsStateWithLifecycle()
 
-    // Scroll visibility belongs to the Library header and the floating toolbar.
+    // Scroll visibility drives the floating navigation only.
     var isBarsVisible by remember { mutableStateOf(true) }
     // Restore chrome on navigation and filter changes.
     LaunchedEffect(currentRoute, filterMode, selectedDomainFilter, selectedRssFeedFilter?.id) {
@@ -292,7 +292,6 @@ fun TidiloApp(
     }
 
     CompositionLocalProvider(
-        LocalBarsVisible provides isBarsVisible,
         LocalAmbientLighting provides ambientLightingState
     ) {
         Scaffold(
@@ -319,17 +318,13 @@ fun TidiloApp(
                     importViewModel = importViewModel,
                     libraryViewModel = libraryViewModel,
                     modifier = Modifier.fillMaxSize(),
+                    discoverScrollToTopTrigger = discoverScrollToTopTrigger,
+                    libraryScrollToTopTrigger = libraryScrollToTopTrigger,
                     onOpenNavigation = { navigationScope.launch {
                         androidx.compose.runtime.withFrameNanos { }
                         railState.expand()
                     } },
                     onOpenManualImport = { showManualImport = true }
-                )
-
-                // Status bar protection gradient scrim when header is hidden
-                StatusBarScrim(
-                    visible = isLibraryRoute && !isBarsVisible,
-                    modifier = Modifier.align(Alignment.TopCenter)
                 )
 
                 if (topLevel != null) {
@@ -340,7 +335,15 @@ fun TidiloApp(
                             if (destination == TopLevelDestination.SEARCH) {
                                 libraryViewModel.triggerSearchFocus()
                             }
-                            navController.navigateTopLevel(destination)
+                            if (destination == topLevel) {
+                                when (destination) {
+                                    TopLevelDestination.DISCOVER -> discoverScrollToTopTrigger++
+                                    TopLevelDestination.LIBRARY -> libraryScrollToTopTrigger++
+                                    TopLevelDestination.SEARCH -> Unit
+                                }
+                            } else {
+                                navController.navigateTopLevel(destination)
+                            }
                         },
                         onSave = { showManualImport = true },
                         modifier = Modifier.align(Alignment.BottomCenter)

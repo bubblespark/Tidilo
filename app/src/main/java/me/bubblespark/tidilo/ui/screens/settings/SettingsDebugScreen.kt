@@ -103,7 +103,6 @@ internal fun SettingsDebugScreen(
 
     TidiloScreenScaffold(contentWindowInsets = screenSystemInsets(), avoidIme = true,
         modifier = modifier,
-        hideHeaderOnScroll = false,
         // Top Header
         header = {
             TidiloPageHeader(

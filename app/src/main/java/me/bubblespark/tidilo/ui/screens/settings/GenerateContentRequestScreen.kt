@@ -75,7 +75,6 @@ fun GenerateContentRequestScreen(
 
     TidiloScreenScaffold(contentWindowInsets = screenSystemInsets(), avoidIme = true,
         modifier = modifier,
-        hideHeaderOnScroll = false,
         // Top Header: Back Button, Title, Default Button
         header = {
             TidiloPageHeader(

@@ -33,25 +33,27 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import me.bubblespark.tidilo.ui.theme.modernRaisedTextStyle
 
-/** A stable toolbar row; title-specific typography and transitions belong to its slots. */
+/** Single geometry source of truth for top-level and secondary screen header rows. */
 @Composable
-fun TidiloFrostedHeader(
+fun TidiloHeaderRow(
     title: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     subtitle: (@Composable () -> Unit)? = null,
     navigationIcon: (@Composable () -> Unit)? = null,
-    scrollState: ScrollableState? = null,
     onTitleClick: (() -> Unit)? = null,
     bottomContent: (@Composable () -> Unit)? = null,
-    actions: @Composable RowScope.() -> Unit = {}
+    actions: (@Composable RowScope.() -> Unit)? = null
 ) {
     val haptic = LocalHapticFeedback.current
-    FrostedHeaderContainer(modifier, scrollState = scrollState) {
-      Column {
+    Column(modifier = modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().windowInsetsPadding(screenSystemInsets().only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+            Modifier.fillMaxWidth()
+                .windowInsetsPadding(screenSystemInsets().only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
                 .height(HeaderDefaults.rowHeight())
-                .padding(horizontal = HeaderDefaults.HorizontalPadding),
+                .padding(
+                    start = headerRowStartPadding(navigationIcon != null),
+                    end = headerRowEndPadding(actions != null)
+                ),
             verticalAlignment = Alignment.CenterVertically
         ) {
             navigationIcon?.let { navigation ->
@@ -69,10 +71,35 @@ fun TidiloFrostedHeader(
                 title()
                 subtitle?.invoke()
             }
-            Row(verticalAlignment = Alignment.CenterVertically, content = actions)
+            actions?.let { actionContent ->
+                Row(verticalAlignment = Alignment.CenterVertically, content = actionContent)
+            }
         }
         bottomContent?.invoke()
-      }
+    }
+}
+
+/** A stable toolbar row wrapped in a frosted background; title-specific typography and transitions belong to its slots. */
+@Composable
+fun TidiloFrostedHeader(
+    title: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: (@Composable () -> Unit)? = null,
+    navigationIcon: (@Composable () -> Unit)? = null,
+    scrollState: ScrollableState? = null,
+    onTitleClick: (() -> Unit)? = null,
+    bottomContent: (@Composable () -> Unit)? = null,
+    actions: (@Composable RowScope.() -> Unit)? = null
+) {
+    FrostedHeaderContainer(modifier, scrollState = scrollState) {
+        TidiloHeaderRow(
+            title = title,
+            subtitle = subtitle,
+            navigationIcon = navigationIcon,
+            onTitleClick = onTitleClick,
+            bottomContent = bottomContent,
+            actions = actions
+        )
     }
 }
 
@@ -86,7 +113,7 @@ fun TidiloPageHeader(
     scrollState: ScrollableState? = null,
     onTitleClick: (() -> Unit)? = null,
     raisedTitle: Boolean = false,
-    actions: @Composable RowScope.() -> Unit = {}
+    actions: (@Composable RowScope.() -> Unit)? = null
 ) {
     TidiloFrostedHeader(
         title = {
@@ -98,7 +125,7 @@ fun TidiloPageHeader(
         scrollState = scrollState,
         onTitleClick = onTitleClick,
         navigationIcon = {
-            IconButton(onNavigateBack, Modifier.padding(end = 4.dp).size(48.dp)) {
+            IconButton(onNavigateBack, Modifier.padding(end = HeaderDefaults.NavigationTrailingGap).size(48.dp)) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back),
                     tint = MaterialTheme.colorScheme.onBackground)
             }

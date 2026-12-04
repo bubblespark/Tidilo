@@ -36,6 +36,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.material3.Icon
@@ -72,14 +73,13 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.sp
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.data.DomainPolicyManager
 import me.bubblespark.tidilo.ui.components.HeaderDefaults
 import me.bubblespark.tidilo.ui.components.LocalCacheVisualSource
 import me.bubblespark.tidilo.ui.components.RememberAmbientLighting
-import me.bubblespark.tidilo.ui.components.TidiloFrostedHeader
+import me.bubblespark.tidilo.ui.components.TidiloHeaderRow
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
 import me.bubblespark.tidilo.ui.components.rememberDomainVisual
@@ -105,6 +105,7 @@ fun LibraryScreen(
     onOpenManualImport: () -> Unit = {},
     onNavigateToDetail: (String) -> Unit = {},
     modifier: Modifier = Modifier,
+    scrollToTopTrigger: Int = 0,
     onOpenRssSettings: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -170,6 +171,9 @@ fun LibraryScreen(
         if (lastScrollFilterMode != filterMode.name) {
             newestFirstListState.requestScrollToItem(0)
             newestFirstGridState.requestScrollToItem(0)
+            domainGridState.requestScrollToItem(0)
+            rssFeedGridState.requestScrollToItem(0)
+            collectionListState.requestScrollToItem(0)
         }
         lastScrollFilterMode = filterMode.name
     }
@@ -231,6 +235,20 @@ fun LibraryScreen(
         is LibraryDisplayState.CollectionDrillDown -> if (viewMode == LibraryViewMode.LIST) collectionDetailListState else collectionDetailGridState
     }
     val headerScope = key(activeScrollState) { rememberCoroutineScope() }
+    var lastScrollTop by rememberSaveable { mutableIntStateOf(scrollToTopTrigger) }
+    LaunchedEffect(scrollToTopTrigger) {
+        if (scrollToTopTrigger > lastScrollTop) {
+            lastScrollTop = scrollToTopTrigger
+            when (val state = activeScrollState) {
+                is LazyListState -> if (state.firstVisibleItemIndex != 0 || state.firstVisibleItemScrollOffset != 0) {
+                    state.animateScrollToItem(0)
+                }
+                is LazyGridState -> if (state.firstVisibleItemIndex != 0 || state.firstVisibleItemScrollOffset != 0) {
+                    state.animateScrollToItem(0)
+                }
+            }
+        }
+    }
 
     val observedCount = key(displayState, isPrivateVisible, includeRss) {
         val initialCount = when (displayState) {
@@ -278,7 +296,8 @@ fun LibraryScreen(
     RememberAmbientLighting(activeDrillDownColor, ownerId = "library_drilldown")
     val showTabs = !isDrillDown
     val headerExtraHeight = if (showTabs) LibraryTabsHeight else 0.dp
-    val headerHeight = HeaderDefaults.bodyTopPadding() + headerExtraHeight
+    val headerHeight = HeaderDefaults.inlineBodyTopPadding(headerExtraHeight)
+    val activeListShown = remember { mutableStateOf(false) }
     fun clearCollectionFilter() {
         when (filterMode) {
             LibraryFilterMode.RSS -> viewModel.selectRssFeedFilter(null)
@@ -294,7 +313,8 @@ fun LibraryScreen(
 
     TidiloScreenScaffold(contentWindowInsets = screenSystemInsets(),
         modifier = modifier,
-        hideHeaderOnScroll = true,
+        headerScrollState = activeScrollState,
+        headerScrollActive = { initializationFailure == null && activeListShown.value },
         bottomContentPadding = HeaderDefaults.FloatingNavigationClearance,
         headerExtraHeight = headerExtraHeight,
         overlay = {
@@ -309,11 +329,8 @@ fun LibraryScreen(
                 )
             }
         },
-        // Expressive Header (slides out/in from top screen edge linked with scrolling, hidden during peek)
         header = {
-            Box {
-            TidiloFrostedHeader(
-                scrollState = activeScrollState,
+            TidiloHeaderRow(
                 onTitleClick = {
                     headerScope.launch {
                         when (val state = activeScrollState) {
@@ -343,7 +360,7 @@ fun LibraryScreen(
                             pluralStringResource(R.plurals.rss_subtitle_bookmarks, libraryCount, libraryCount)
                         filterMode == LibraryFilterMode.COLLECTION ->
                             pluralStringResource(R.plurals.collection_subtitle_count, collectionGroups.size, collectionGroups.size)
-            filterMode == LibraryFilterMode.RSS && selectedFeed != null ->
+                        filterMode == LibraryFilterMode.RSS && selectedFeed != null ->
                             pluralStringResource(R.plurals.rss_subtitle_bookmarks, libraryCount, libraryCount)
                         filterMode == LibraryFilterMode.RSS ->
                             pluralStringResource(R.plurals.rss_subtitle_feeds, rssFeedGroups.size, rssFeedGroups.size)
@@ -364,28 +381,15 @@ fun LibraryScreen(
                             fadeIn(animationSpec = headerFadeSpec) togetherWith fadeOut(animationSpec = headerFadeSpec)
                         },
                         label = "header_title"
-                    ) { (title, drillDown) ->
-                        val titleLength = title.codePointCount(0, title.length)
+                    ) { (title, _) ->
                         Text(
                             text = title,
-                            modifier = if (drillDown) Modifier.basicMarquee(initialDelayMillis = 2000)
-                                else Modifier,
-                            style = modernRaisedTextStyle(when {
-                                !drillDown || titleLength <= 6 -> MaterialTheme.typography.headlineMedium
-                                titleLength <= 9 -> MaterialTheme.typography.headlineSmall.copy(
-                                    fontSize = 23.sp, lineHeight = 28.sp
-                                )
-                                titleLength <= 13 -> MaterialTheme.typography.titleLarge.copy(
-                                    fontSize = 20.sp, lineHeight = 25.sp
-                                )
-                                else -> MaterialTheme.typography.titleMedium.copy(
-                                    fontSize = 17.sp, lineHeight = 22.sp
-                                )
-                            }),
+                            modifier = Modifier.basicMarquee(initialDelayMillis = 2000),
+                            style = modernRaisedTextStyle(MaterialTheme.typography.headlineMedium),
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onBackground,
                             maxLines = 1,
-                            overflow = if (drillDown) TextOverflow.Clip else TextOverflow.Ellipsis
+                            overflow = TextOverflow.Clip
                         )
                     }
                     val subtitlePresentation = LibrarySubtitle(
@@ -401,10 +405,11 @@ fun LibraryScreen(
                     ) { subtitle ->
                         Text(
                             text = subtitle.text,
+                            modifier = Modifier.basicMarquee(initialDelayMillis = 2000),
                             style = MaterialTheme.typography.labelMedium,
                             color = subtitle.color,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Clip
                         )
                     }
                 },
@@ -423,9 +428,8 @@ fun LibraryScreen(
                 bottomContent = if (showTabs) {
                     { LibraryTabs(filterMode, viewModel::setFilterMode) }
                 } else null,
-                actions = {
-                    // §9: one Grid/List toggle where bookmarks are listed; deck tabs have none.
-                    if (displayState == LibraryDisplayState.NewestFirst || isDrillDown) {
+                actions = if (displayState == LibraryDisplayState.NewestFirst || isDrillDown) {
+                    {
                         val toList = viewMode == LibraryViewMode.GRID
                         IconButton(
                             onClick = { viewModel.setViewMode(if (toList) LibraryViewMode.LIST else LibraryViewMode.GRID) },
@@ -438,9 +442,8 @@ fun LibraryScreen(
                             )
                         }
                     }
-                }
+                } else null
             )
-            }
         }
     ) { contentPadding ->
         if (initializationFailure != null) {
@@ -492,9 +495,6 @@ fun LibraryScreen(
                         session?.let(viewModel::retainLibraryPages)
                         onDispose { session?.let(viewModel::releaseLibraryPages) }
                     }
-                    SideEffect {
-                        if (state == displayState) session?.let(viewModel::activateLibraryPages)
-                    }
                     val pages = session?.flow ?: remember { flowOf(PagingData.empty<BookmarkItem>()) }
                     val bookmarks = pages.collectAsLazyPagingItems()
                     val refreshState = bookmarkLoadState(bookmarks.loadState.refresh, collectionGrid)
@@ -504,6 +504,22 @@ fun LibraryScreen(
                         // The two RSS empty states differ by subscription count; wait for it (PR #335 R-003).
                         (state == LibraryDisplayState.RssFeedGrid && rssFeedGroups.isEmpty() && rssSubscriptionCount == null) ||
                         (state == LibraryDisplayState.CollectionList && collectionLoading)
+                    val showsLazyLayout = !loading && !(state == LibraryDisplayState.CollectionList && collectionError != null) &&
+                        refreshState !is LoadState.Error && when (state) {
+                        is LibraryDisplayState.CollectionList -> collectionGroups.isNotEmpty()
+                        is LibraryDisplayState.DomainGrid -> domainGroups.isNotEmpty()
+                        is LibraryDisplayState.RssFeedGrid -> rssFeedGroups.isNotEmpty()
+                        is LibraryDisplayState.DomainDrillDown,
+                        is LibraryDisplayState.RssFeedDrillDown,
+                        is LibraryDisplayState.CollectionDrillDown,
+                        is LibraryDisplayState.NewestFirst -> bookmarks.itemCount > 0
+                    }
+                    SideEffect {
+                        if (state == displayState) {
+                            session?.let(viewModel::activateLibraryPages)
+                            activeListShown.value = showsLazyLayout
+                        }
+                    }
                     val scopeStatePadding = newestFirstStatePadding(statePadding, LocalLayoutDirection.current)
                     if (loading && isNewestFirst) {
                         // The scope stays adjustable while a new scope loads.

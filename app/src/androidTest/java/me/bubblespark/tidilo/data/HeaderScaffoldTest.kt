@@ -10,6 +10,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -229,5 +234,69 @@ class HeaderScaffoldTest {
         composeRule.waitForIdle()
         assertEquals(initialTop, header.top, 1.1f)
         assertTrue("Scrim must be hidden when headerScrollActive is false", scrimNodes().isEmpty())
+    }
+
+    @Test fun scrollAwayHeaderTracksShortFullSpanLeadingGridItemInBothDirections() {
+        var header = Rect.Zero
+        var density = 1f
+        lateinit var gridState: LazyGridState
+        mount {
+            density = LocalDensity.current.density
+            gridState = rememberLazyGridState()
+            Box(Modifier.size(320.dp, 500.dp)) {
+                TidiloScreenScaffold(
+                    header = {
+                        TidiloHeaderRow(
+                            title = { Text("Search Grid Header") },
+                            modifier = Modifier.onGloballyPositioned { header = it.boundsInRoot() }
+                        )
+                    },
+                    headerScrollState = gridState
+                ) { padding ->
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
+                        state = gridState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = padding
+                    ) {
+                        item(key = "short_full_span", span = { GridItemSpan(maxLineSpan) }) {
+                            Box(Modifier.fillMaxWidth().height(56.dp)) { Text("Search input") }
+                        }
+                        items(40, key = { "cell_$it" }) { index ->
+                            Box(Modifier.fillMaxWidth().height(100.dp)) { Text("Cell $index") }
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        val initialTop = header.top
+        fun scrimNodes() = composeRule.onAllNodes(hasTestTag("header_status_bar_scrim"), useUnmergedTree = true)
+            .fetchSemanticsNodes()
+        fun scrollByPx(deltaY: Float) {
+            composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollBy))[0]
+                .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, deltaY) }
+            composeRule.waitForIdle()
+        }
+
+        assertTrue("Scrim must be hidden at scroll 0", scrimNodes().isEmpty())
+
+        // Scroll 64.dp (past 56.dp full-span leading item, within header height) with no teleport.
+        scrollByPx(64f * density)
+        assertTrue("Full-span 56dp leading item should have passed contentPadding.top", gridState.firstVisibleItemIndex > 0)
+        assertEquals(0, gridState.layoutInfo.visibleItemsInfo.first().index)
+        assertEquals(initialTop - 64f * density, header.top, 2f)
+        assertTrue("Scrim must appear past 8dp", scrimNodes().isNotEmpty())
+
+        // Scroll past header height without mid-grid re-entry, then scroll smoothly back to top.
+        scrollByPx(156f * density)
+        assertTrue("Header must scroll completely out of view", header.bottom <= 1f)
+        scrollByPx(-20f * density)
+        assertTrue("Slight upward scroll mid-grid must not re-show header", header.bottom <= 1f)
+        scrollByPx(-136f * density)
+        assertEquals(initialTop - 64f * density, header.top, 2f)
+        scrollByPx(-64f * density)
+        assertEquals(initialTop, header.top, 2f)
+        assertTrue("Scrim must hide again at scroll 0", scrimNodes().isEmpty())
     }
 }

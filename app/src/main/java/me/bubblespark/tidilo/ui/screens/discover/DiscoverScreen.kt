@@ -82,6 +82,7 @@ import me.bubblespark.tidilo.ui.components.HeaderDefaults
 import me.bubblespark.tidilo.ui.components.ScreenBackdropScope
 import me.bubblespark.tidilo.ui.components.StatusBarScrim
 import me.bubblespark.tidilo.ui.components.TidiloHeaderRow
+import me.bubblespark.tidilo.ui.components.isScrolledPast
 import me.bubblespark.tidilo.ui.components.screenBackdropSource
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
 
@@ -152,11 +153,9 @@ fun DiscoverScreen(
     val systemPadding = screenSystemInsets().asPaddingValues()
     val startInset = systemPadding.calculateStartPadding(layoutDirection)
     val endInset = systemPadding.calculateEndPadding(layoutDirection)
-    val scrimThresholdPx = with(density) { 8.dp.roundToPx() }
+    val scrimThresholdPx = with(density) { HeaderDefaults.ScrimThreshold.toPx() }
     val scrolled by remember(listState, scrimThresholdPx) {
-        derivedStateOf {
-            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > scrimThresholdPx
-        }
+        derivedStateOf { listState.isScrolledPast(scrimThresholdPx) }
     }
     val reducedMotion = rememberReducedMotion()
     val dateText = rememberDiscoverDateText()

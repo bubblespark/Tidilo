@@ -3,6 +3,7 @@ package me.bubblespark.tidilo.data
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,6 +30,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.bubblespark.tidilo.ui.components.HeaderDefaults
@@ -36,6 +38,7 @@ import me.bubblespark.tidilo.ui.components.TidiloFrostedHeader
 import me.bubblespark.tidilo.ui.components.TidiloHeaderRow
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
 import me.bubblespark.tidilo.ui.components.TidiloPageHeader
+import me.bubblespark.tidilo.ui.components.screenSystemInsets
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
 import org.junit.Assert.*
 import org.junit.Rule
@@ -44,6 +47,10 @@ import org.junit.Test
 /** Measures actual layouts rather than asserting on the geometry implementation. */
 class HeaderScaffoldTest {
     @get:Rule val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    @Composable
+    private fun expectedPinnedBodyTopPadding(): Dp = screenSystemInsets().asPaddingValues().calculateTopPadding() +
+        HeaderDefaults.rowHeight() + HeaderDefaults.FadeHeight + HeaderDefaults.ClearanceGap
 
     private fun mount(content: @Composable () -> Unit) {
         // MainActivity draws edge to edge; header clearance includes the status-bar inset.
@@ -78,7 +85,7 @@ class HeaderScaffoldTest {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale.value)) {
                 val d = LocalDensity.current
                 density = d.density
-                expectedTop = with(d) { HeaderDefaults.bodyTopPadding().toPx() }
+                expectedTop = with(d) { expectedPinnedBodyTopPadding().toPx() }
                 rowHeight = with(d) { HeaderDefaults.rowHeight().toPx() }
                 Box(Modifier.size(320.dp, 500.dp)) {
                     TidiloScreenScaffold(header = {
@@ -129,7 +136,7 @@ class HeaderScaffoldTest {
         var expectedTop = 0f
         mount {
             val density = LocalDensity.current
-            expectedTop = with(density) { HeaderDefaults.bodyTopPadding().toPx() }
+            expectedTop = with(density) { expectedPinnedBodyTopPadding().toPx() }
             TidiloScreenScaffold(
                 header = {
                     TidiloFrostedHeader(title = { Text("Settings") })
@@ -203,11 +210,19 @@ class HeaderScaffoldTest {
         assertEquals(initialTop - 10f * density, header.top, 2f)
         assertTrue("Scrim must appear past 8dp", scrimNodes().isNotEmpty())
 
-        // Scroll past item 0 (48dp) and header height without mid-list re-entry.
-        scrollByPx(180f * density)
+        // Scroll to 64.dp (past the 48.dp leading item, within headerHeight) with no teleport.
+        scrollByPx(54f * density)
+        assertTrue("Leading 48dp item should have passed contentPadding.top", listState.firstVisibleItemIndex > 0)
+        assertEquals(0, listState.layoutInfo.visibleItemsInfo.first().index)
+        assertEquals(initialTop - 64f * density, header.top, 2f)
+
+        // Scroll past header height without mid-list re-entry, then return smoothly through 64.dp.
+        scrollByPx(156f * density)
         assertTrue("Header must scroll completely out of view", header.bottom <= 1f)
         scrollByPx(-20f * density)
         assertTrue("Slight upward scroll mid-list must not re-show header", header.bottom <= 1f)
+        scrollByPx(-136f * density)
+        assertEquals(initialTop - 64f * density, header.top, 2f)
 
         // Inactive scroll state resets header offset to 0 and hides scrim.
         composeRule.runOnUiThread { active.value = false }

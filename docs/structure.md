@@ -50,7 +50,7 @@ app/src/main/java/me/bubblespark/tidilo/
     │   └── CacheVisualSource.kt / DomainWatermark.kt / DomainIconState.kt / FeedIconState.kt / OgImageState.kt
     │
     ├── navigation/                      # Root navigation graph & Library rail shell
-    │   ├── BarsState.kt / LibraryNavigationRail.kt / Screen.kt / TidiloNavGraph.kt
+    │   ├── LibraryNavigationRail.kt / Screen.kt / TidiloNavGraph.kt
     │
     ├── screens/                         # Feature screens and ViewModels
     │   ├── debug/                       # DebugPromptTester.kt, WebParserTestSection.kt

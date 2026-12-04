@@ -16,19 +16,19 @@ class HeaderDefaultsTest {
 
     @Test fun scrollAwayOffsetTracksLeadingItemWithoutTeleporting() {
         val max = 300f
-        assertEquals(0f, calculateHeaderScrollOffsetPx(firstVisibleIndex = null, firstVisibleOffsetPx = 0, maxOffsetPx = max), 0f)
-        assertEquals(0f, calculateHeaderScrollOffsetPx(firstVisibleIndex = 0, firstVisibleOffsetPx = 120, maxOffsetPx = max), 0f)
-        assertEquals(85f, calculateHeaderScrollOffsetPx(firstVisibleIndex = 0, firstVisibleOffsetPx = -85, maxOffsetPx = max), 0f)
-        assertEquals(300f, calculateHeaderScrollOffsetPx(firstVisibleIndex = 0, firstVisibleOffsetPx = -450, maxOffsetPx = max), 0f)
-        assertEquals(300f, calculateHeaderScrollOffsetPx(firstVisibleIndex = 1, firstVisibleOffsetPx = -10, maxOffsetPx = max), 0f)
-        assertEquals(0f, calculateHeaderScrollOffsetPx(firstVisibleIndex = 0, firstVisibleOffsetPx = -85, maxOffsetPx = 0f), 0f)
+        assertEquals(0f, calculateHeaderScrollOffsetPx(firstLayoutItemIndex = null, firstLayoutItemOffsetPx = 0, maxOffsetPx = max), 0f)
+        assertEquals(0f, calculateHeaderScrollOffsetPx(firstLayoutItemIndex = 0, firstLayoutItemOffsetPx = 120, maxOffsetPx = max), 0f)
+        assertEquals(85f, calculateHeaderScrollOffsetPx(firstLayoutItemIndex = 0, firstLayoutItemOffsetPx = -85, maxOffsetPx = max), 0f)
+        assertEquals(300f, calculateHeaderScrollOffsetPx(firstLayoutItemIndex = 0, firstLayoutItemOffsetPx = -450, maxOffsetPx = max), 0f)
+        assertEquals(300f, calculateHeaderScrollOffsetPx(firstLayoutItemIndex = 1, firstLayoutItemOffsetPx = -10, maxOffsetPx = max), 0f)
+        assertEquals(0f, calculateHeaderScrollOffsetPx(firstLayoutItemIndex = 0, firstLayoutItemOffsetPx = -85, maxOffsetPx = 0f), 0f)
     }
 
     @Test fun scrimAppearsOnlyPastThreshold() {
         val threshold = 21f
-        assertFalse(calculateIsScrolledPast(firstVisibleIndex = null, firstVisibleOffsetPx = 0, thresholdPx = threshold))
-        assertFalse(calculateIsScrolledPast(firstVisibleIndex = 0, firstVisibleOffsetPx = -21, thresholdPx = threshold))
-        assertTrue(calculateIsScrolledPast(firstVisibleIndex = 0, firstVisibleOffsetPx = -22, thresholdPx = threshold))
-        assertTrue(calculateIsScrolledPast(firstVisibleIndex = 1, firstVisibleOffsetPx = 0, thresholdPx = threshold))
+        assertFalse(calculateIsScrolledPast(firstLayoutItemIndex = null, firstLayoutItemOffsetPx = 0, thresholdPx = threshold))
+        assertFalse(calculateIsScrolledPast(firstLayoutItemIndex = 0, firstLayoutItemOffsetPx = -21, thresholdPx = threshold))
+        assertTrue(calculateIsScrolledPast(firstLayoutItemIndex = 0, firstLayoutItemOffsetPx = -22, thresholdPx = threshold))
+        assertTrue(calculateIsScrolledPast(firstLayoutItemIndex = 1, firstLayoutItemOffsetPx = 0, thresholdPx = threshold))
     }
 }

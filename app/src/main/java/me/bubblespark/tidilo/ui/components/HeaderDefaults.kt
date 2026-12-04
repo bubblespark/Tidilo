@@ -43,10 +43,6 @@ object HeaderDefaults {
     }
 
     @Composable
-    fun bodyTopPadding(): Dp = screenSystemInsets().asPaddingValues().calculateTopPadding() +
-        rowHeight() + FadeHeight + ClearanceGap
-
-    @Composable
     fun inlineBodyTopPadding(extraHeight: Dp = 0.dp): Dp =
         screenSystemInsets().asPaddingValues().calculateTopPadding() +
             rowHeight() + ClearanceGap + extraHeight
@@ -60,38 +56,43 @@ internal fun headerRowEndPadding(hasActions: Boolean): Dp =
     if (hasActions) HeaderDefaults.ActionEdgePadding else HeaderDefaults.HorizontalPadding
 
 internal fun calculateHeaderScrollOffsetPx(
-    firstVisibleIndex: Int?,
-    firstVisibleOffsetPx: Int,
+    firstLayoutItemIndex: Int?,
+    firstLayoutItemOffsetPx: Int,
     maxOffsetPx: Float
 ): Float {
     val max = maxOffsetPx.coerceAtLeast(0f)
-    if (max == 0f || firstVisibleIndex == null) return 0f
-    if (firstVisibleIndex > 0) return max
-    return (-firstVisibleOffsetPx).toFloat().coerceIn(0f, max)
+    if (max == 0f || firstLayoutItemIndex == null) return 0f
+    if (firstLayoutItemIndex > 0) return max
+    return (-firstLayoutItemOffsetPx).toFloat().coerceIn(0f, max)
 }
 
 internal fun calculateIsScrolledPast(
-    firstVisibleIndex: Int?,
-    firstVisibleOffsetPx: Int,
+    firstLayoutItemIndex: Int?,
+    firstLayoutItemOffsetPx: Int,
     thresholdPx: Float
 ): Boolean {
-    if (firstVisibleIndex == null) return false
-    if (firstVisibleIndex > 0) return true
-    return -firstVisibleOffsetPx > thresholdPx
+    if (firstLayoutItemIndex == null) return false
+    if (firstLayoutItemIndex > 0) return true
+    return -firstLayoutItemOffsetPx > thresholdPx
 }
 
-private fun ScrollableState.firstVisibleIndexAndOffset(): Pair<Int?, Int> = when (this) {
+/**
+ * Reads `layoutInfo.visibleItemsInfo` rather than `firstVisibleItemIndex`: Compose keeps items
+ * intersecting `-beforeContentPadding` in `visibleItemsInfo`, so item 0 remains first across a
+ * `beforeContentPadding >= headerHeight` span even when item 0 is shorter than the header.
+ */
+private fun ScrollableState.firstLayoutItemIndexAndOffset(): Pair<Int?, Int> = when (this) {
     is LazyListState -> layoutInfo.visibleItemsInfo.firstOrNull()?.let { it.index to it.offset } ?: (null to 0)
     is LazyGridState -> layoutInfo.visibleItemsInfo.firstOrNull()?.let { it.index to it.offset.y } ?: (null to 0)
     else -> null to 0
 }
 
 internal fun ScrollableState.headerScrollOffsetPx(maxOffsetPx: Float): Float {
-    val (index, offset) = firstVisibleIndexAndOffset()
+    val (index, offset) = firstLayoutItemIndexAndOffset()
     return calculateHeaderScrollOffsetPx(index, offset, maxOffsetPx)
 }
 
 internal fun ScrollableState.isScrolledPast(thresholdPx: Float): Boolean {
-    val (index, offset) = firstVisibleIndexAndOffset()
+    val (index, offset) = firstLayoutItemIndexAndOffset()
     return calculateIsScrolledPast(index, offset, thresholdPx)
 }

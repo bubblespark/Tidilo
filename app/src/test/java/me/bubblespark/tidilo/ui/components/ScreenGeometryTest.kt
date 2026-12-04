@@ -16,7 +16,7 @@ class ScreenGeometryTest {
         assertTrue(HeaderDefaults.DetailPrimaryActionSize <= HeaderDefaults.FloatingNavigationHeight)
     }
 
-    @Test fun detailToolbarFitsNarrowSafeWidthCentered() {
+    @Test fun detailToolbarConstantsFitNarrowSafeWidth() {
         // Matches BookmarkDetailScreen's 4-action pill (4 buttons, 3 inner gaps) + 12.dp symmetric outer horizontal padding (24.dp).
         val pillWidth = HeaderDefaults.DetailToolbarPadding * 2 +
             HeaderDefaults.DetailActionSize * 4 +

@@ -4,7 +4,12 @@ import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -18,6 +23,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -37,6 +43,7 @@ import me.bubblespark.tidilo.data.db.BookmarkEntity
 import me.bubblespark.tidilo.data.engagement.EngagementSurface
 import me.bubblespark.tidilo.data.engagement.EngagementType
 import me.bubblespark.tidilo.ui.components.HeaderDefaults
+import me.bubblespark.tidilo.ui.screens.library.BookmarkDetailScreen
 import me.bubblespark.tidilo.ui.screens.library.LibraryFilterMode
 import me.bubblespark.tidilo.ui.screens.library.LibraryViewModel
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
@@ -291,20 +298,19 @@ class DiscoverNavigationShellTest {
         assertTrue("FloatingNavigationClearance must be >= 96dp", HeaderDefaults.FloatingNavigationClearance.value >= 96f)
     }
 
+    private fun clickableBounds(node: SemanticsNode): Rect {
+        var target = node
+        while (target.config.getOrNull(SemanticsActions.OnClick) == null) target = requireNotNull(target.parent)
+        return target.boundsInRoot
+    }
+
     @Test
     fun detailHidesToolbar() = shellTest { prefix ->
-        fun clickableBounds(node: SemanticsNode): Rect {
-            var target = node
-            while (target.config.getOrNull(SemanticsActions.OnClick) == null) target = requireNotNull(target.parent)
-            return target.boundsInRoot
-        }
-
         val id = "${prefix}toolbar"
         val title = "Detail Toolbar Fixture"
         seed(BookmarkEntity(id = id, title = title, url = "https://detail.invalid/$id", description = "Summary",
             createdAt = System.currentTimeMillis() + 50_000L, updatedAt = 1L))
         launchShell { it.setFilterMode(LibraryFilterMode.NEWEST_FIRST) }
-        await(tag("floating_nav"))
         composeRule.waitForIdle()
         val navBounds = await(tag("floating_nav")).boundsInRoot
         val navItemBounds = await(tag("floating_nav_discover")).boundsInRoot
@@ -339,6 +345,7 @@ class DiscoverNavigationShellTest {
             (detailBounds.left + detailBounds.right) / 2f,
             1f
         )
+        // M3 HorizontalFloatingToolbar wraps the 64dp pill in an 80dp container (+8dp top/bottom), so compare vertical centers and verify Detail's 64dp height and 24dp (FloatingNavigationPillOffset) bottom offset directly.
         assertEquals(
             "Detail toolbar vertical center matches floating_nav",
             (navBounds.top + navBounds.bottom) / 2f,
@@ -365,6 +372,56 @@ class DiscoverNavigationShellTest {
 
         click(await(description(R.string.common_back)))
         await(tag("floating_nav"))
+    }
+
+    @Test
+    fun detailToolbarFitsAndCentersAtNarrowSafeWidth(): Unit = runBlocking {
+        val library = withContext(Dispatchers.IO) { InMemoryLibrary(context).also { it.awaitReady() } }
+        try {
+            val id = "narrow-detail-toolbar"
+            withContext(Dispatchers.IO) {
+                library.db.bookmarkDao().insertOrUpdate(
+                    BookmarkEntity(
+                        id = id,
+                        title = "Narrow Toolbar Fixture",
+                        url = "https://detail.invalid/$id",
+                        description = "Summary",
+                        createdAt = 1L,
+                        updatedAt = 1L
+                    )
+                )
+            }
+            val model = library.viewModel()
+            composeRule.runOnUiThread { composeRule.activity.enableEdgeToEdge() }
+            composeRule.setContent {
+                TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) {
+                    Box(modifier = Modifier.width(320.dp).fillMaxHeight().testTag("narrow_root")) {
+                        BookmarkDetailScreen(bookmarkId = id, viewModel = model, onNavigateBack = {})
+                    }
+                }
+            }
+            await(tag("detail_toolbar"))
+            composeRule.waitForIdle()
+            val rootBounds = await(tag("narrow_root")).boundsInRoot
+            val detailBounds = await(tag("detail_toolbar")).boundsInRoot
+            val deleteBounds = clickableBounds(await(description(R.string.detail_action_delete)))
+            val browserBounds = clickableBounds(await(description(R.string.bookmark_open_in_browser)))
+            var density = 1f
+            composeRule.runOnIdle { density = composeRule.activity.resources.displayMetrics.density }
+
+            assertTrue("Detail toolbar left (${detailBounds.left}) must fit inside root (${rootBounds.left})", detailBounds.left >= rootBounds.left - 0.5f)
+            assertTrue("Detail toolbar right (${detailBounds.right}) must fit inside root (${rootBounds.right})", detailBounds.right <= rootBounds.right + 0.5f)
+            assertEquals(
+                "Detail toolbar horizontal center matches narrow root",
+                (rootBounds.left + rootBounds.right) / 2f,
+                (detailBounds.left + detailBounds.right) / 2f,
+                1f
+            )
+            assertEquals("Delete button keeps 48dp width", HeaderDefaults.DetailActionSize.value * density, deleteBounds.width, 1f)
+            assertEquals("Browser button keeps 56dp width", HeaderDefaults.DetailPrimaryActionSize.value * density, browserBounds.width, 1f)
+        } finally {
+            library.close()
+        }
     }
 
     @Test

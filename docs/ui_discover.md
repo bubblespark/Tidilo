@@ -17,7 +17,7 @@ A `LazyColumn` with one keyed item per non-empty shelf. Spacing is 40dp between 
 
 | Shelf | Layout |
 | :--- | :--- |
-| Today's pick | Matted cover. The masthead (menu, date, greeting) sits on the top mat; the full-bleed plate dissolves into mats from its own top and bottom edge colors (`rememberDetailHeroPalette`); the caption on the bottom mat has a reason chip, byline, `headlineMedium` title, and a two-line pull quote. The cover runs under the status bar. |
+| Today's pick | Matted cover. The masthead (`TidiloHeaderRow` with menu, date, greeting) sits on the top mat; the full-bleed plate dissolves into mats from its own top and bottom edge colors (`rememberDetailHeroPalette`); the caption on the bottom mat has a reason chip, byline, `headlineMedium` title, and a two-line pull quote. The cover runs under the status bar. |
 | On this day | Snapping row of M cards with a `titleLarge` period overline ("A year ago") |
 | Just saved | Snapping row of S cards. Running imports (manual only) come first as a skeleton plate with `ContainedLoadingIndicator`, then failed imports with Retry, then saved bookmarks |
 | Shuffle deck | A postcard (paper surface, postmark with the save month beside the byline, off the art) over two cards tilted ±3° (capped at 340dp and narrower windows), with Next card and Like buttons. After the last card, "Deal another" deals a new draw. The deck announces "Card N of M". Interactions in §5 |
@@ -29,7 +29,7 @@ A `LazyColumn` with one keyed item per non-empty shelf. Spacing is 40dp between 
 
 The snapping rows are `LazyRow`s with a fixed item width instead of `HorizontalUncontainedCarousel`. The carousel needs a fixed height, which clips captions at large font scales, while the row keeps the same 1.91:1 plates.
 
-Header: the date (`labelLarge`, local format, refreshed at midnight and on resume) and a one-line greeting: "Start with this one" when there is a Today's pick, "Your shelves fill in as you save" otherwise, and none for an empty library.
+Header (`TidiloHeaderRow`, aligned optically with Library and Search): the date (`labelLarge`, local format, refreshed at midnight and on resume) and a one-line greeting (`headlineSmall`): "Start with this one" when there is a Today's pick, "Your shelves fill in as you save" otherwise, and none for an empty library. Both date and greeting stay single-line with `basicMarquee(initialDelayMillis = 2000)` so header row height remains fixed at `HeaderDefaults.rowHeight()`.
 
 ## 3. Cold start
 

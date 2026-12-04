@@ -3,6 +3,7 @@ package me.bubblespark.tidilo.data
 import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -24,6 +25,7 @@ import me.bubblespark.tidilo.ui.screens.library.LibraryScreen
 import me.bubblespark.tidilo.ui.screens.library.LibraryViewMode
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -78,11 +80,12 @@ class LibraryScrollToTopTest {
                 }
             }
             val vm = library.viewModel()
+            val scrollTrigger = mutableIntStateOf(0)
 
             composeRule.setContent {
                 TidiloTheme(blurEnabled = false, dynamicColor = false) {
                     Box(Modifier.size(320.dp, 260.dp)) {
-                        LibraryScreen(vm)
+                        LibraryScreen(vm, scrollToTopTrigger = scrollTrigger.intValue)
                     }
                 }
             }
@@ -136,25 +139,41 @@ class LibraryScrollToTopTest {
                                 it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null
                             }
                     }
-                    composeRule.waitUntil(5000) {
-                        composeRule.onAllNodes(titleMatcher, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
-                    }
-                    val titleNode = composeRule.onNode(titleMatcher, useUnmergedTree = true).fetchSemanticsNode()
-                    composeRule.runOnUiThread {
-                        var clickable = titleNode
-                        while (clickable.config.getOrNull(SemanticsActions.OnClick) == null && clickable.parent != null) {
-                            clickable = requireNotNull(clickable.parent)
-                        }
-                        clickable.config[SemanticsActions.OnClick].action?.invoke()
-                    }
 
+                    // Active-tab re-tap trigger returns deeply scrolled layouts to 0 and restores the header.
+                    composeRule.runOnUiThread { scrollTrigger.intValue += 1 }
                     composeRule.waitUntil(8000) {
                         val nodes = composeRule.onAllNodes(scrollableMatcher, useUnmergedTree = true).fetchSemanticsNodes()
                         nodes.any { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value() == 0f }
                     }
                     val settledAxis = composeRule.onAllNodes(scrollableMatcher, useUnmergedTree = true)
                         .fetchSemanticsNodes().first().config[SemanticsProperties.VerticalScrollAxisRange]
-                    assertEquals("Active layout returns to the exact start: $filter/$detail/$view", 0f, settledAxis.value(), 0f)
+                    assertEquals("Active layout returns to the exact start via trigger: $filter/$detail/$view", 0f, settledAxis.value(), 0f)
+                    val restoredTitle = composeRule.onNode(titleMatcher, useUnmergedTree = true).fetchSemanticsNode()
+                    assertTrue("Header must be visible after returning to top: $filter/$detail/$view", restoredTitle.boundsInRoot.top >= 0f)
+
+                    // Partial scroll (header remains visible): title tap still returns to 0.
+                    if (filter == LibraryFilterMode.NEWEST_FIRST && view == LibraryViewMode.LIST) {
+                        composeRule.onAllNodes(scrollableMatcher, useUnmergedTree = true)[0]
+                            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 30f) }
+                        composeRule.waitUntil(5000) {
+                            val nodes = composeRule.onAllNodes(scrollableMatcher, useUnmergedTree = true).fetchSemanticsNodes()
+                            nodes.any { (it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value() ?: 0f) > 0f }
+                        }
+                        val titleNode = composeRule.onNode(titleMatcher, useUnmergedTree = true).fetchSemanticsNode()
+                        assertTrue("Header title must stay visible on partial scroll", titleNode.boundsInRoot.top >= 0f)
+                        composeRule.runOnUiThread {
+                            var clickable = titleNode
+                            while (clickable.config.getOrNull(SemanticsActions.OnClick) == null && clickable.parent != null) {
+                                clickable = requireNotNull(clickable.parent)
+                            }
+                            clickable.config[SemanticsActions.OnClick].action?.invoke()
+                        }
+                        composeRule.waitUntil(8000) {
+                            val nodes = composeRule.onAllNodes(scrollableMatcher, useUnmergedTree = true).fetchSemanticsNodes()
+                            nodes.any { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value() == 0f }
+                        }
+                    }
                 } catch (t: Throwable) {
                     throw AssertionError("Failed at layout $filter / detail=$detail / view=$view", t)
                 }

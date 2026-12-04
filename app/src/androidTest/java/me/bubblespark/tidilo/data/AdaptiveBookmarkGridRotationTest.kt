@@ -123,7 +123,7 @@ class AdaptiveBookmarkGridRotationTest {
             val topInset = activity.window.decorView.rootWindowInsets.getInsets(
                 WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
             ).top
-            val clearance = HeaderDefaults.ContentHeight + HeaderDefaults.FadeHeight + HeaderDefaults.ClearanceGap
+            val clearance = HeaderDefaults.ContentHeight + HeaderDefaults.ClearanceGap
             bodyTop = topInset + clearance.value * activity.resources.displayMetrics.density
         }
         return bodyTop

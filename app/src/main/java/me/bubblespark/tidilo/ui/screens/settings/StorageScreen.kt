@@ -108,7 +108,6 @@ internal fun StorageContent(
     var showClearCacheConfirmDialog by rememberSaveable { mutableStateOf(false) }
 
     TidiloScreenScaffold(contentWindowInsets = screenSystemInsets(), 
-        hideHeaderOnScroll = false,
         header = {
             TidiloPageHeader(
                 title = stringResource(R.string.summary_title),

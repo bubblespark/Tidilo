@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -86,7 +87,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.db.BookmarkMatchField
 import me.bubblespark.tidilo.config.AppConfig
-import me.bubblespark.tidilo.ui.components.TidiloFrostedHeader
+import me.bubblespark.tidilo.ui.components.HeaderDefaults
+import me.bubblespark.tidilo.ui.components.TidiloHeaderRow
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
 
@@ -310,30 +312,32 @@ fun SearchScreen(
     val screenModifier = if (peekOpen) modifier else modifier.clickable(
         interactionSource = remember { MutableInteractionSource() }, indication = null
     ) { focusManager.clearFocus() }
+    val activeSearchState = when {
+        searchQuery.isBlank() -> historyState
+        feedback != null -> feedbackState
+        viewMode == LibraryViewMode.GRID -> resultGridState
+        else -> resultListState
+    }
     TidiloScreenScaffold(contentWindowInsets = screenSystemInsets(), avoidIme = true,
         modifier = screenModifier,
         bodyModifier = backgroundSemantics,
-        hideHeaderOnScroll = true,
+        headerScrollState = activeSearchState,
         headerVisible = !peekOpen,
         bottomContentPadding = bottomContentPadding,
-        header = { TidiloFrostedHeader(modifier = backgroundSemantics, navigationIcon = {
-            IconButton(onClick = onNavigateBack, modifier = Modifier.padding(end = 4.dp).size(48.dp)) {
+        header = { TidiloHeaderRow(modifier = backgroundSemantics, navigationIcon = {
+            IconButton(onClick = onNavigateBack, modifier = Modifier.padding(end = HeaderDefaults.NavigationTrailingGap).size(48.dp)) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back),
                     tint = MaterialTheme.colorScheme.onBackground)
             }
-        }, scrollState = when {
-            searchQuery.isBlank() -> historyState
-            feedback != null -> feedbackState
-            viewMode == LibraryViewMode.GRID -> resultGridState
-            else -> resultListState
-        }, title = {
+        }, actions = null, title = {
             Text(
                 text = stringResource(R.string.search_header_title),
+                modifier = Modifier.basicMarquee(initialDelayMillis = 2000),
                 style = modernRaisedTextStyle(MaterialTheme.typography.headlineMedium),
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Clip
             )
             Text(
                 text = if (searchQuery.isBlank()) {
@@ -341,10 +345,11 @@ fun SearchScreen(
                 } else {
                     stringResource(R.string.search_header_subtitle_results, searchCount)
                 },
+                modifier = Modifier.basicMarquee(initialDelayMillis = 2000),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Clip
             )
         }) },
         overlay = { LibraryPeekSheets(peek, viewModel, EngagementSurface.SEARCH) }

@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -20,8 +22,10 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
@@ -35,6 +39,7 @@ import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.discover.DiscoverPick
 import me.bubblespark.tidilo.data.discover.DiscoverReason
 import me.bubblespark.tidilo.data.discover.DiscoverShelf
@@ -402,5 +407,63 @@ class DiscoverShelvesTest {
         until { source.calls.toList() == listOf("reDeal") }
         find(tag("discover_card_new"))
         assertEquals(listOf("reDeal"), source.calls.toList())
+    }
+
+    @Test fun headerButtonCoordinatesMatchWithAndWithoutHero() {
+        val withHero = mutableStateOf(true)
+        val source = FakeSource(fullSnapshot())
+        val noHeroSource = FakeSource(fullSnapshot().copy(hero = null))
+        composeRule.setContent {
+            TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) {
+                CompositionLocalProvider(LocalCacheVisualSource provides caches.source) {
+                    val model = remember(withHero.value) {
+                        DiscoverViewModel(if (withHero.value) source else noHeroSource)
+                    }
+                    DiscoverScreen({}, { _, _ -> }, {}, {}, {}, viewModel = model)
+                }
+            }
+        }
+        val menuMatcher = hasContentDescription(instrumentation.targetContext.getString(R.string.navigation_open))
+        val heroMenu = await(menuMatcher).boundsInRoot
+        withHero.value = false
+        composeRule.waitForIdle()
+        val noHeroMenu = await(menuMatcher).boundsInRoot
+        assertEquals(heroMenu.left, noHeroMenu.left, 1f)
+        assertEquals(heroMenu.top, noHeroMenu.top, 1f)
+        assertEquals(heroMenu.width, noHeroMenu.width, 1f)
+        assertEquals(heroMenu.height, noHeroMenu.height, 1f)
+    }
+
+    @Test fun recreationDoesNotTriggerSpuriousScrollToTop() {
+        val restoration = StateRestorationTester(composeRule)
+        val trigger = mutableIntStateOf(1)
+        val source = FakeSource(fullSnapshot())
+        val model = DiscoverViewModel(source)
+        restoration.setContent {
+            TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) {
+                CompositionLocalProvider(LocalCacheVisualSource provides caches.source) {
+                    DiscoverScreen({}, { _, _ -> }, {}, {}, {}, scrollToTopTrigger = trigger.intValue, viewModel = model)
+                }
+            }
+        }
+        await(tag("discover_list"))
+        composeRule.onNodeWithTag("discover_list", useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 600f) }
+        composeRule.waitForIdle()
+        val beforeRestore = composeRule.onNodeWithTag("discover_list", useUnmergedTree = true)
+            .fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        assertTrue("List must be scrolled before recreation", beforeRestore > 0f)
+
+        restoration.emulateSavedInstanceStateRestore()
+        composeRule.waitForIdle()
+        val afterRestore = composeRule.onNodeWithTag("discover_list", useUnmergedTree = true)
+            .fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        assertTrue("Recreation must not reset scroll position", afterRestore > 0f)
+
+        trigger.intValue = 2
+        composeRule.waitUntil(5_000) {
+            composeRule.onNodeWithTag("discover_list", useUnmergedTree = true)
+                .fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value() == 0f
+        }
     }
 }

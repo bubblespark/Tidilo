@@ -40,7 +40,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.ui.components.TidiloFrostedHeader
+import me.bubblespark.tidilo.ui.components.TidiloHeaderRow
 import me.bubblespark.tidilo.ui.components.TidiloPageHeader
+import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
 import org.junit.Assert.*
 import org.junit.Rule
@@ -141,6 +143,50 @@ class HeaderTouchTest {
             assertTrue("Header-origin drag must reach the underlying lazy list", after < before)
             assertEquals(0, clicks())
         }
+    }
+
+    @Test fun verticalDragStartingOnScrollAwayHeaderStillScrollsList() {
+        var header = Rect.Zero
+        var density = 1f
+        var clicks = 0
+        var titles = 0
+        lateinit var state: LazyListState
+        mount {
+            density = LocalDensity.current.density
+            state = rememberLazyListState()
+            Box(Modifier.fillMaxSize()) {
+                TidiloScreenScaffold(
+                    header = {
+                        TidiloHeaderRow(
+                            title = { Text("Header") },
+                            onTitleClick = { titles++ },
+                            modifier = Modifier.onGloballyPositioned { header = it.boundsInRoot() }
+                        )
+                    },
+                    headerScrollState = state
+                ) { padding ->
+                    LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = padding) {
+                        items(100) { index ->
+                            Box(Modifier.fillMaxWidth().height(64.dp).clickable { clicks++ }) { Text("Card $index") }
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.awaitNode(hasText("Header"))
+        composeRule.waitForIdle()
+        assertTrue(header.height > 0)
+        val y = header.center.y
+        composeRule.onRoot().performTouchInput {
+            down(Offset(header.center.x, y))
+            repeat(12) { moveBy(Offset(0f, -12f * density)) }
+            up()
+        }
+        composeRule.waitForIdle()
+        val after = state.firstVisibleItemIndex * 10000 + state.firstVisibleItemScrollOffset
+        assertTrue("Header-origin drag must scroll the list in scroll-away mode", after > 0)
+        assertEquals(0, clicks)
+        assertEquals("Dragging the title must not invoke its tap action", 0, titles)
     }
 
     private fun verifyHeader(titleAction: Boolean = false, block: (Rect, Float, LazyListState, () -> Int) -> Unit) {

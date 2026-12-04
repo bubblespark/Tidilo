@@ -20,6 +20,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.SavedStateHandle
 import androidx.paging.PagingData
@@ -374,5 +375,34 @@ class LibraryLayerTest {
         }
         store.feeds.value = 2
         await(tag("library_empty_RSS_IDLE"))
+    }
+
+    @Test fun switchingTabsResetsScrolledDeckTabToShowHeaderAndTabs() {
+        val store = FakeStore()
+        store.items.value = listOf(item("a"))
+        store.domains.value = (0 until 14).map { DomainGroupItem("site$it.example", "Site $it", it + 1) }
+        show(store)
+
+        click(await(tag("library_tab_DOMAIN")))
+        await(text("Site 0"))
+        val scrollable = SemanticsMatcher("scrollable domain grid") { node ->
+            node.config.getOrNull(SemanticsActions.ScrollBy) != null &&
+                (node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.maxValue?.invoke() ?: 0f) > 0f
+        }
+        composeRule.waitUntil(5_000) { nodes(scrollable).isNotEmpty() }
+        composeRule.onAllNodes(scrollable, useUnmergedTree = true)[0]
+            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 600f) }
+        until {
+            nodes(scrollable).firstOrNull()?.config?.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value()?.let { it > 0f } == true
+        }
+
+        click(await(tag("library_tab_NEWEST_FIRST")))
+        await(tag("library_card_a"))
+        click(await(tag("library_tab_DOMAIN")))
+        await(text("Site 0"))
+        until {
+            nodes(scrollable).firstOrNull()?.config?.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value() == 0f
+        }
+        assertTrue("Header tabs must be visible at top after tab switch", await(tag("library_tabs")).boundsInRoot.top >= 0f)
     }
 }

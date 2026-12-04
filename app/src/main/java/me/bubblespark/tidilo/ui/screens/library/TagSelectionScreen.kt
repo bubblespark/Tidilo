@@ -217,7 +217,6 @@ fun TagSelectionScreen(
 
     TidiloScreenScaffold(contentWindowInsets = screenSystemInsets(), avoidIme = true,
         modifier = modifier,
-        hideHeaderOnScroll = false,
         header = {
             TidiloFrostedHeader(
                 title = {

@@ -290,7 +290,7 @@ class AdaptiveBookmarkGridScreenTest {
     }
 
     private fun topRow(): List<Int> {
-        val clearance = HeaderDefaults.ContentHeight + HeaderDefaults.FadeHeight + HeaderDefaults.ClearanceGap
+        val clearance = HeaderDefaults.ContentHeight + HeaderDefaults.ClearanceGap
         val bodyTop = viewportBounds().top + clearance.value * viewportDensity()
         val visibleCards = nodes(GRID_TITLE).mapNotNull { title ->
             val index = title.config[SemanticsProperties.Text].firstNotNullOfOrNull {

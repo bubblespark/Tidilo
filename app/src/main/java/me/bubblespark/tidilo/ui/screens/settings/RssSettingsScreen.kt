@@ -293,7 +293,6 @@ internal fun RssSettingsContent(
     TidiloScreenScaffold(
         contentWindowInsets = screenSystemInsets(),
         bottomContentPadding = if (showAddFab) HeaderDefaults.RssActionClearance else 0.dp,
-        hideHeaderOnScroll = false,
         header = {
             TidiloPageHeader(
                 title = stringResource(R.string.rss_title),

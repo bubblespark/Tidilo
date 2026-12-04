@@ -73,7 +73,6 @@ fun FrostedHeaderContainer(
 ) {
     val headerStyle = currentThemeSurfaces().resolve(SurfaceRole.HEADER)
     val bgColor = headerStyle.containerColor
-    val headerScrollState = scrollState?.let { remember(it) { HeaderScrollState(it) } }
 
     Box(
         modifier = modifier.fillMaxWidth()
@@ -133,13 +132,7 @@ fun FrostedHeaderContainer(
             modifier = Modifier.fillMaxWidth()
         ) {
             // The overlay owns the hit path. Reuse the body's state for header-origin drags.
-            Box(modifier = Modifier.fillMaxWidth()
-                .then(if (headerScrollState != null) Modifier.scrollable(
-                    state = headerScrollState,
-                    orientation = Orientation.Vertical,
-                    reverseDirection = true
-                ) else Modifier)
-                .pointerInput(Unit) { detectTapGestures {} }) {
+            Box(modifier = Modifier.fillMaxWidth().forwardHeaderScroll(scrollState)) {
                 content()
             }
 
@@ -147,6 +140,19 @@ fun FrostedHeaderContainer(
             Spacer(modifier = Modifier.height(fadeHeight))
         }
     }
+}
+
+/** Forwards vertical drags starting on a header to [scrollState] while blocking taps to underlying content. */
+@Composable
+internal fun Modifier.forwardHeaderScroll(scrollState: ScrollableState?): Modifier {
+    val headerScrollState = scrollState?.let { remember(it) { HeaderScrollState(it) } }
+    return this
+        .then(if (headerScrollState != null) Modifier.scrollable(
+            state = headerScrollState,
+            orientation = Orientation.Vertical,
+            reverseDirection = true
+        ) else Modifier)
+        .pointerInput(Unit) { detectTapGestures {} }
 }
 
 @Composable

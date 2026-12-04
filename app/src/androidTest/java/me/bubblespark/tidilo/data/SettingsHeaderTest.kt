@@ -3,7 +3,6 @@ package me.bubblespark.tidilo.data
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -20,7 +19,6 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import me.bubblespark.tidilo.R
-import me.bubblespark.tidilo.ui.navigation.LocalBarsVisible
 import me.bubblespark.tidilo.ui.screens.settings.*
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
 import org.junit.Assert.assertEquals
@@ -66,9 +64,7 @@ class SettingsHeaderTest {
         val back = composeRule.onNode(hasContentDescription(context.getString(R.string.common_back)) and hasClickAction())
         composeRule.setContent {
             TidiloTheme(blurEnabled = false, dynamicColor = false) {
-                CompositionLocalProvider(LocalBarsVisible provides false) {
-                    Box(Modifier.size(360.dp, 350.dp)) { screens[index] { returned = true } }
-                }
+                Box(Modifier.size(360.dp, 350.dp)) { screens[index] { returned = true } }
             }
         }
         screens.indices.forEach { current ->

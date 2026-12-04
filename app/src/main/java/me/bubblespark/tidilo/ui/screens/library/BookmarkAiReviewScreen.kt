@@ -218,7 +218,6 @@ fun BookmarkAiReviewScreen(
     TidiloScreenScaffold(contentWindowInsets = screenSystemInsets(), 
         modifier = modifier,
         bottomContentPadding = if (uiState is AiReviewUiState.Success) HeaderDefaults.AiReviewActionClearance else 0.dp,
-        hideHeaderOnScroll = false,
         header = {
             TidiloFrostedHeader(
                 title = {

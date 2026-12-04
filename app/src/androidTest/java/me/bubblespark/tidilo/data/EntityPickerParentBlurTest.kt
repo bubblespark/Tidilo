@@ -52,7 +52,6 @@ import me.bubblespark.tidilo.ui.components.LocalOverlayBlurController
 import me.bubblespark.tidilo.ui.components.OverlayBlurController
 import me.bubblespark.tidilo.ui.components.TidiloAlertDialog
 import me.bubblespark.tidilo.ui.components.TidiloBackground
-import me.bubblespark.tidilo.ui.navigation.LocalBarsVisible
 import me.bubblespark.tidilo.ui.screens.library.BookmarkDetailScreen
 import me.bubblespark.tidilo.ui.screens.library.EntityTagPickerBottomSheet
 import me.bubblespark.tidilo.ui.screens.library.LibraryViewModel
@@ -425,7 +424,6 @@ internal fun EntityPickerDetailContent(detailId: String, viewModel: LibraryViewM
         val current = LocalOverlayBlurController.current
         SideEffect { onController(current) }
         CompositionLocalProvider(
-            LocalBarsVisible provides true,
             LocalAmbientLighting provides remember { AmbientLightingState() }
         ) {
             Box(Modifier.fillMaxSize()) {

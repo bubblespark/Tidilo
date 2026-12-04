@@ -15,13 +15,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 
 /** Four-stop gradient scrim protecting status-bar legibility behind scrolled content. */
 @Composable
 fun StatusBarScrim(
     visible: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    scrimTestTag: String? = null
 ) {
     val fadeSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     AnimatedVisibility(
@@ -35,6 +37,7 @@ fun StatusBarScrim(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 28.dp)
+                .then(if (scrimTestTag != null) Modifier.testTag(scrimTestTag) else Modifier)
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(

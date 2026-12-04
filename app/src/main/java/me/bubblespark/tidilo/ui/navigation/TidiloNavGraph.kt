@@ -53,6 +53,8 @@ fun TidiloNavGraph(
     importViewModel: ImportViewModel,
     libraryViewModel: LibraryViewModel = viewModel(),
     modifier: Modifier = Modifier,
+    discoverScrollToTopTrigger: Int = 0,
+    libraryScrollToTopTrigger: Int = 0,
     onOpenNavigation: () -> Unit = {},
     onOpenManualImport: () -> Unit = {}
 ) {
@@ -178,7 +180,8 @@ fun TidiloNavGraph(
                             navController.navigateTopLevel(TopLevelDestination.SEARCH)
                         },
                         onSaveUrl = onOpenManualImport,
-                        onRetryImport = importViewModel::retryError
+                        onRetryImport = importViewModel::retryError,
+                        scrollToTopTrigger = discoverScrollToTopTrigger
                     )
                 }
             }
@@ -193,6 +196,7 @@ fun TidiloNavGraph(
                                 launchSingleTop = true
                             }
                         },
+                        scrollToTopTrigger = libraryScrollToTopTrigger,
                         // Straight to RSS Settings; Back returns to Library (docs/library_navigation.md).
                         onOpenRssSettings = { navController.navigate(Screen.RssSettings.route) { launchSingleTop = true } }
                     )

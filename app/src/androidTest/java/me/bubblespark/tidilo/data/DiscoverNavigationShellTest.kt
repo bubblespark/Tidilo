@@ -4,18 +4,22 @@ import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
@@ -303,6 +307,110 @@ class DiscoverNavigationShellTest {
 
         click(await(description(R.string.common_back)))
         await(tag("floating_nav"))
+    }
+
+    @Test
+    fun leadingHeaderButtonCoordinatesMatchAcrossTopLevelLayers() = shellTest { prefix ->
+        val id = "${prefix}parity"
+        val domain = "parity.invalid"
+        seed(BookmarkEntity(id = id, title = "Parity Fixture", url = "https://$domain/$id", description = "Summary",
+            createdAt = System.currentTimeMillis(), updatedAt = 1L))
+        val model = launchShell()
+
+        fun buttonBounds(node: SemanticsNode): Rect {
+            var target = node
+            while (target.config.getOrNull(SemanticsActions.OnClick) == null) target = requireNotNull(target.parent)
+            return target.boundsInRoot
+        }
+
+        fun assertSameButtonBounds(expected: Rect, actual: Rect, label: String) {
+            assertEquals("$label left", expected.left, actual.left, 1f)
+            assertEquals("$label top", expected.top, actual.top, 1f)
+            assertEquals("$label width", expected.width, actual.width, 1f)
+            assertEquals("$label height", expected.height, actual.height, 1f)
+        }
+
+        val discoverMenu = buttonBounds(await(description(R.string.navigation_open)))
+
+        click(await(tag("floating_nav_library")))
+        await(text(R.string.library_header_title))
+        assertSameButtonBounds(discoverMenu, buttonBounds(await(description(R.string.navigation_open))), "Library root")
+
+        composeRule.runOnIdle {
+            model.setFilterMode(LibraryFilterMode.DOMAIN)
+            model.selectDomainFilter(domain)
+        }
+        await(hasText(domain))
+        assertSameButtonBounds(discoverMenu, buttonBounds(await(description(R.string.library_back_to_domains))), "Library drill-down")
+
+        click(await(tag("floating_nav_search")))
+        await(text(R.string.search_header_title))
+        assertSameButtonBounds(discoverMenu, buttonBounds(await(description(R.string.common_back))), "Search")
+    }
+
+    @Test
+    fun scrollAwayHeadersStayHiddenMidListAndActiveTabReTapScrollsToTop() = shellTest { prefix ->
+        val now = System.currentTimeMillis()
+        seed(*Array(20) { index ->
+            BookmarkEntity(id = "$prefix$index", title = "Shell Scroll $index", url = "https://shellscroll.invalid/$prefix$index",
+                description = "Summary $index", createdAt = now + index, updatedAt = 1L)
+        })
+        launchShell { it.setFilterMode(LibraryFilterMode.NEWEST_FIRST) }
+
+        // Library: scrolls away 1:1, does not re-appear mid-list, and active tab re-tap scrolls to top.
+        click(await(tag("floating_nav_library")))
+        awaitAbsent(tag("discover_list"))
+        await(text(R.string.library_header_title))
+        val libTitleInitialTop = await(text(R.string.library_header_title)).boundsInRoot.top
+        scroll(600f)
+        assertTrue("Library header must scroll off-screen", await(text(R.string.library_header_title)).boundsInRoot.bottom <= 1f)
+        scroll(-120f)
+        assertTrue("Library header must stay hidden on slight upward scroll", await(text(R.string.library_header_title)).boundsInRoot.bottom <= 1f)
+        await(tag("floating_nav"))
+        click(await(tag("floating_nav_library")))
+        composeRule.waitUntil(8_000) {
+            nodes(text(R.string.library_header_title)).firstOrNull()?.boundsInRoot?.top?.let { it >= libTitleInitialTop - 1f } == true
+        }
+
+        // Library -> Search: navigates to Search, focuses input, and header scrolls away 1:1.
+        click(await(tag("floating_nav_search")))
+        await(text(R.string.search_header_title))
+        await(hasSetTextAction() and SemanticsMatcher.expectValue(SemanticsProperties.Focused, true))
+        composeRule.onNode(hasSetTextAction(), useUnmergedTree = true).performTextReplacement("Shell Scroll")
+        await(hasText("Shell Scroll 19"))
+        composeRule.runOnIdle {
+            val window = composeRule.activity.window
+            window.decorView.clearFocus()
+            WindowCompat.getInsetsController(window, window.decorView).hide(WindowInsetsCompat.Type.ime())
+        }
+        await(tag("floating_nav"))
+        scroll(600f)
+        assertTrue("Search header must scroll off-screen", await(text(R.string.search_header_title)).boundsInRoot.bottom <= 1f)
+        scroll(-120f)
+        assertTrue("Search header must stay hidden on slight upward scroll", await(text(R.string.search_header_title)).boundsInRoot.bottom <= 1f)
+        await(tag("floating_nav"))
+
+        // Discover: navigating away and returning preserves scroll; active tab re-tap scrolls to top.
+        click(await(tag("floating_nav_discover")))
+        await(tag("discover_list"))
+        scroll(600f)
+        scroll(-120f)
+        val scrolledAxis = await(tag("discover_list")).config[SemanticsProperties.VerticalScrollAxisRange].value()
+        assertTrue("Discover should remain scrolled after restoring toolbar", scrolledAxis > 0f)
+        await(tag("floating_nav"))
+        click(await(tag("floating_nav_library")))
+        awaitAbsent(tag("discover_list"))
+        click(await(tag("floating_nav_discover")))
+        await(tag("discover_list"))
+        assertTrue(
+            "Returning to Discover must preserve scroll without spurious scroll-to-top",
+            await(tag("discover_list")).config[SemanticsProperties.VerticalScrollAxisRange].value() > 0f
+        )
+        await(tag("floating_nav"))
+        click(await(tag("floating_nav_discover")))
+        composeRule.waitUntil(8_000) {
+            nodes(tag("discover_list")).firstOrNull()?.config?.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value() == 0f
+        }
     }
 
     private companion object {

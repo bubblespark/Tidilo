@@ -23,12 +23,17 @@ object HeaderDefaults {
     val ScrimThreshold = 8.dp
     val FloatingNavigationHeight = 64.dp
     val FloatingNavigationOffset = 16.dp
+    // Material 3 HorizontalFloatingToolbar with a FAB wraps the 64.dp pill in an 80.dp container (+8.dp top/bottom).
+    val FloatingNavigationPillOffset = FloatingNavigationOffset + 8.dp
     val FloatingNavigationClearance = FloatingNavigationHeight + FloatingNavigationOffset + 16.dp
     val AiReviewActionSize = 86.dp
     val AiReviewActionClearance = AiReviewActionSize + 16.dp + 16.dp
-    val DetailActionSize = 54.dp
-    fun detailToolbarOffset(windowWidth: Dp, horizontalInsets: Dp): Dp = if (windowWidth - horizontalInsets >= 368.dp) 32.dp else 0.dp
-    val DetailActionClearance = DetailActionSize + 31.dp + 16.dp
+    val DetailActionSize = 48.dp
+    val DetailPrimaryActionSize = 56.dp
+    val DetailToolbarPadding = 8.dp
+    val DetailToolbarItemGap = 4.dp
+    val DetailToolbarFabGap = 8.dp
+    val DetailActionClearance = FloatingNavigationClearance
     val RssActionSize = 56.dp
     val RssActionClearance = RssActionSize + 16.dp + 16.dp
 

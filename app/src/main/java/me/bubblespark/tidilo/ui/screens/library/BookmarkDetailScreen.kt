@@ -28,7 +28,6 @@ import me.bubblespark.tidilo.data.DomainPolicyManager
 import me.bubblespark.tidilo.ui.util.TimeFormatter
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.drawBehind
@@ -51,7 +50,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.Brush
@@ -601,81 +599,80 @@ internal fun BookmarkDetailScreen(
         },
         overlay = {
             if (!isImeVisible) {
-            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                val safePadding = screenSystemInsets().asPaddingValues()
-                val layoutDirection = LocalLayoutDirection.current
-                val horizontalInsets = safePadding.calculateLeftPadding(layoutDirection) + safePadding.calculateRightPadding(layoutDirection)
-                val toolbarOffset = HeaderDefaults.detailToolbarOffset(maxWidth, horizontalInsets)
                 Row(
-                    modifier = Modifier.fillMaxSize().screenActionInsets()
-                        .padding(start = 12.dp, end = 12.dp, bottom = 31.dp)
-                        .offset(x = toolbarOffset),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.Bottom
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .screenActionInsets()
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = HeaderDefaults.FloatingNavigationPillOffset)
+                        .testTag("detail_toolbar"),
+                    horizontalArrangement = Arrangement.spacedBy(HeaderDefaults.DetailToolbarFabGap),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TidiloSurface(role = SurfaceRole.TOOLBAR, blurBackground = true) {
-                        Box {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                TidiloIconButton(role = SurfaceRole.TOOLBAR_ACTION, onClick = {
-                                    if (detailAiModel.state.value == DetailAiState.Idle) showDeleteConfirmDialog = true
-                                }, modifier = Modifier.size(HeaderDefaults.DetailActionSize)) {
-                                    Icon(ImageVector.vectorResource(R.drawable.ic_delete),
-                                        contentDescription = stringResource(R.string.detail_action_delete),
-                                        tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(22.dp))
-                                }
-                                DetailAiActionButton(
-                                    disabledInSettings = aiMode == AiAnalysisMode.DISABLE,
-                                    onClick = dropUnlessResumed {
-                                        if (collectionSheetState.phase == DetailCollectionSheetPhase.CLOSED &&
-                                            !showDeleteConfirmDialog) {
-                                            checkForAiReview()
-                                        }
+                    TidiloSurface(
+                        role = SurfaceRole.TOOLBAR,
+                        blurBackground = true,
+                        modifier = Modifier.height(HeaderDefaults.FloatingNavigationHeight)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(HeaderDefaults.DetailToolbarPadding),
+                            horizontalArrangement = Arrangement.spacedBy(HeaderDefaults.DetailToolbarItemGap),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            TidiloIconButton(role = SurfaceRole.TOOLBAR_ACTION, onClick = {
+                                if (detailAiModel.state.value == DetailAiState.Idle) showDeleteConfirmDialog = true
+                            }, modifier = Modifier.size(HeaderDefaults.DetailActionSize)) {
+                                Icon(ImageVector.vectorResource(R.drawable.ic_delete),
+                                    contentDescription = stringResource(R.string.detail_action_delete),
+                                    tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(22.dp))
+                            }
+                            DetailAiActionButton(
+                                disabledInSettings = aiMode == AiAnalysisMode.DISABLE,
+                                onClick = dropUnlessResumed {
+                                    if (collectionSheetState.phase == DetailCollectionSheetPhase.CLOSED &&
+                                        !showDeleteConfirmDialog) {
+                                        checkForAiReview()
                                     }
+                                }
+                            )
+                            TidiloIconButton(
+                                role = SurfaceRole.TOOLBAR_ACTION,
+                                onClick = {
+                                    if (detailAiModel.state.value == DetailAiState.Idle) collectionSheetState.openSelector()
+                                },
+                                modifier = Modifier.size(HeaderDefaults.DetailActionSize).semantics { selected = hasCollection }
+                            ) {
+                                Icon(if (hasCollection) Icons.Filled.Star else ImageVector.vectorResource(R.drawable.ic_star),
+                                    contentDescription = stringResource(R.string.bookmark_collection_action),
+                                    tint = if (hasCollection) collectionMembershipColor(MaterialTheme.colorScheme.surfaceContainerHighest)
+                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(22.dp))
+                            }
+                            TidiloIconToggleButton(role = SurfaceRole.LIKE_ACTION, checked = bookmark.isLiked, onCheckedChange = { viewModel.toggleLike(bookmark.id, EngagementSurface.DETAIL) }, modifier = Modifier.size(HeaderDefaults.DetailActionSize)) {
+                                Icon(
+                                    imageVector = if (bookmark.isLiked) Icons.Filled.Favorite else ImageVector.vectorResource(R.drawable.ic_favorite),
+                                    contentDescription = stringResource(if (bookmark.isLiked) R.string.bookmark_unlike else R.string.bookmark_like),
+                                    tint = if (bookmark.isLiked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(22.dp)
                                 )
-                                TidiloIconButton(
-                                    role = SurfaceRole.TOOLBAR_ACTION,
-                                    onClick = {
-                                        if (detailAiModel.state.value == DetailAiState.Idle) collectionSheetState.openSelector()
-                                    },
-                                    modifier = Modifier.size(HeaderDefaults.DetailActionSize).semantics { selected = hasCollection }
-                                ) {
-                                    Icon(if (hasCollection) Icons.Filled.Star else ImageVector.vectorResource(R.drawable.ic_star),
-                                        contentDescription = stringResource(R.string.bookmark_collection_action),
-                                        tint = if (hasCollection) collectionMembershipColor(MaterialTheme.colorScheme.surfaceContainerHighest)
-                                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(22.dp))
-                                }
-                                TidiloIconToggleButton(role = SurfaceRole.LIKE_ACTION, checked = bookmark.isLiked, onCheckedChange = { viewModel.toggleLike(bookmark.id, EngagementSurface.DETAIL) }, modifier = Modifier.size(HeaderDefaults.DetailActionSize)) {
-                                    Icon(
-                                        imageVector = if (bookmark.isLiked) Icons.Filled.Favorite else ImageVector.vectorResource(R.drawable.ic_favorite),
-                                        contentDescription = stringResource(if (bookmark.isLiked) R.string.bookmark_unlike else R.string.bookmark_like),
-                                        tint = if (bookmark.isLiked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
                             }
                         }
                     }
-                    Spacer(Modifier.width(10.dp))
                     TidiloSurface(
                         onClick = { openBookmarkInBrowser(context, bookmark.url) { viewModel.recordBrowserOpen(bookmark.id, EngagementSurface.DETAIL) } },
                         role = SurfaceRole.PRIMARY_ACTION,
                         blurBackground = true,
                         variant = SurfaceVariant.COMPACT,
-                        modifier = Modifier.size(HeaderDefaults.DetailActionSize)
+                        modifier = Modifier.size(HeaderDefaults.DetailPrimaryActionSize)
                     ) {
-                        Box(modifier = Modifier.fillMaxSize()) {
-                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Icon(ImageVector.vectorResource(R.drawable.ic_open_in_browser),
-                                    contentDescription = stringResource(R.string.bookmark_open_in_browser),
-                                    tint = LocalContentColor.current,
-                                    modifier = Modifier.size(22.dp))
-                            }
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Icon(ImageVector.vectorResource(R.drawable.ic_open_in_browser),
+                                contentDescription = stringResource(R.string.bookmark_open_in_browser),
+                                tint = LocalContentColor.current,
+                                modifier = Modifier.size(22.dp))
                         }
                     }
                 }
-            }
-
             }
 
             DetailAiStatusDialog(

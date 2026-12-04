@@ -293,17 +293,75 @@ class DiscoverNavigationShellTest {
 
     @Test
     fun detailHidesToolbar() = shellTest { prefix ->
+        fun clickableBounds(node: SemanticsNode): Rect {
+            var target = node
+            while (target.config.getOrNull(SemanticsActions.OnClick) == null) target = requireNotNull(target.parent)
+            return target.boundsInRoot
+        }
+
         val id = "${prefix}toolbar"
         val title = "Detail Toolbar Fixture"
         seed(BookmarkEntity(id = id, title = title, url = "https://detail.invalid/$id", description = "Summary",
             createdAt = System.currentTimeMillis() + 50_000L, updatedAt = 1L))
         launchShell { it.setFilterMode(LibraryFilterMode.NEWEST_FIRST) }
+        await(tag("floating_nav"))
+        composeRule.waitForIdle()
+        val navBounds = await(tag("floating_nav")).boundsInRoot
+        val navItemBounds = await(tag("floating_nav_discover")).boundsInRoot
+        val navFabBounds = await(tag("floating_nav_save")).boundsInRoot
+        var rootHeight = 0
+        var safeBottomInset = 0
+        var density = 1f
+        composeRule.runOnIdle {
+            val decor = composeRule.activity.window.decorView
+            rootHeight = decor.height
+            safeBottomInset = ViewCompat.getRootWindowInsets(decor)
+                ?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+                ?.bottom ?: 0
+            density = composeRule.activity.resources.displayMetrics.density
+        }
+
         click(await(tag("floating_nav_library")))
         // Discover's "Just saved" also lists the fixture, so wait until Discover has left first.
         awaitAbsent(tag("discover_list"))
         click(await(hasText(title)))
 
         awaitAbsent(tag("floating_nav"))
+        await(tag("detail_toolbar"))
+        composeRule.waitForIdle()
+        val detailBounds = await(tag("detail_toolbar")).boundsInRoot
+        val detailActionBounds = clickableBounds(await(description(R.string.detail_action_delete)))
+        val detailFabBounds = clickableBounds(await(description(R.string.bookmark_open_in_browser)))
+
+        assertEquals(
+            "Detail toolbar horizontal center matches floating_nav",
+            (navBounds.left + navBounds.right) / 2f,
+            (detailBounds.left + detailBounds.right) / 2f,
+            1f
+        )
+        assertEquals(
+            "Detail toolbar vertical center matches floating_nav",
+            (navBounds.top + navBounds.bottom) / 2f,
+            (detailBounds.top + detailBounds.bottom) / 2f,
+            1f
+        )
+        assertEquals("Detail 48dp action top matches floating_nav item", navItemBounds.top, detailActionBounds.top, 1f)
+        assertEquals("Detail 48dp action bottom matches floating_nav item", navItemBounds.bottom, detailActionBounds.bottom, 1f)
+        assertEquals("Detail 56dp FAB top matches floating_nav FAB", navFabBounds.top, detailFabBounds.top, 1f)
+        assertEquals("Detail 56dp FAB bottom matches floating_nav FAB", navFabBounds.bottom, detailFabBounds.bottom, 1f)
+        assertEquals("Detail 56dp FAB height matches floating_nav FAB", navFabBounds.height, detailFabBounds.height, 1f)
+        assertEquals(
+            "Detail toolbar height matches FloatingNavigationHeight",
+            HeaderDefaults.FloatingNavigationHeight.value * density,
+            detailBounds.height,
+            1f
+        )
+        assertEquals(
+            "Detail toolbar bottom clears safe bottom inset by FloatingNavigationPillOffset",
+            rootHeight - safeBottomInset - HeaderDefaults.FloatingNavigationPillOffset.value * density,
+            detailBounds.bottom,
+            2f
+        )
 
         click(await(description(R.string.common_back)))
         await(tag("floating_nav"))

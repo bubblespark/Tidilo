@@ -45,16 +45,20 @@ class SearchRouteTest {
     private fun nodes(matcher: SemanticsMatcher): List<SemanticsNode> =
         composeRule.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes()
 
-    /** During a route transition no Compose root may be reachable for a moment. */
-    private fun safeNodes(matcher: SemanticsMatcher) = runCatching { nodes(matcher) }.getOrDefault(emptyList())
+    /** During a route transition no Compose root may be reachable for a moment; that reads as null, not empty. */
+    private fun safeNodes(matcher: SemanticsMatcher) = runCatching { nodes(matcher) }.getOrNull()
 
     private fun await(matcher: SemanticsMatcher): SemanticsNode {
-        composeRule.waitUntil(8_000) { safeNodes(matcher).isNotEmpty() }
+        composeRule.waitUntil(8_000) { safeNodes(matcher)?.isNotEmpty() == true }
         return nodes(matcher).first()
     }
 
     private fun awaitAbsent(matcher: SemanticsMatcher) {
-        composeRule.waitUntil(8_000) { safeNodes(matcher).isEmpty() }
+        composeRule.waitUntil(8_000) { safeNodes(matcher)?.isEmpty() == true }
+    }
+
+    private fun imeVisible() = composeRule.runOnUiThread {
+        ViewCompat.getRootWindowInsets(activity.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) == true
     }
 
     private fun description(id: Int) = hasContentDescription(activity.getString(id))
@@ -138,6 +142,9 @@ class SearchRouteTest {
 
         click(reference)
         await(description(R.string.detail_edit_tags))
+        // Opening the result hides the IME the toolbar opened; let that hide finish before returning, so the check
+        // below sees whether Search reopens it rather than the end of this hide.
+        composeRule.waitUntil(10_000) { !imeVisible() }
         composeRule.runOnUiThread { activity.onBackPressedDispatcher.onBackPressed() }
         awaitAbsent(description(R.string.detail_edit_tags))
         composeRule.waitForIdle()
@@ -145,9 +152,6 @@ class SearchRouteTest {
         val restored = nodes(hasText(referenceTitle)).single()
         assertEquals("Back from Detail must keep the result position", referenceTop, restored.boundsInRoot.top, 2f)
         assertTrue("The search input must not be focused after Detail", nodes(focusedInput).isEmpty())
-        val imeVisible = composeRule.runOnIdle {
-            ViewCompat.getRootWindowInsets(activity.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) == true
-        }
-        assertFalse("The IME must stay hidden after Detail", imeVisible)
+        assertFalse("The IME must stay hidden after Detail", imeVisible())
     }
 }

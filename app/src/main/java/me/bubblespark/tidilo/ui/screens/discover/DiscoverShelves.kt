@@ -665,6 +665,12 @@ private fun postcardColor() =
 
 private fun Color.luminanceIsLight() = (0.2126f * red + 0.7152f * green + 0.0722f * blue) > 0.5f
 
+private fun Modifier.deckScrim(scrimAlpha: (Float) -> Float): Modifier = drawWithContent {
+    drawContent()
+    val scrim = scrimAlpha(size.width)
+    if (scrim > 0f) drawRect(Color.Black.copy(alpha = scrim))
+}
+
 @Composable
 private fun PostcardBack(
     scrimAlpha: (Float) -> Float = { 0f },
@@ -676,13 +682,7 @@ private fun PostcardBack(
         shadowElevation = 2.dp,
         modifier = modifier.clearAndSetSemantics {}
     ) {
-        Box(
-            Modifier.fillMaxSize().drawWithContent {
-                drawContent()
-                val scrim = scrimAlpha(size.width)
-                if (scrim > 0f) drawRect(Color.Black.copy(alpha = scrim))
-            }
-        )
+        Box(Modifier.fillMaxSize().deckScrim(scrimAlpha))
     }
 }
 
@@ -751,11 +751,7 @@ private fun EndOfDeckCard(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .drawWithContent {
-                    drawContent()
-                    val scrim = scrimAlpha(size.width)
-                    if (scrim > 0f) drawRect(Color.Black.copy(alpha = scrim))
-                },
+                .deckScrim(scrimAlpha),
             contentAlignment = Alignment.Center
         ) {
             Column(
@@ -809,13 +805,7 @@ private fun Postcard(
         shadowElevation = if (isTop) 3.dp else 2.dp,
         modifier = modifier.fillMaxWidth().then(cardInteraction)
     ) {
-        Box(
-            Modifier.drawWithContent {
-                drawContent()
-                val scrim = scrimAlpha(size.width)
-                if (scrim > 0f) drawRect(Color.Black.copy(alpha = scrim))
-            }
-        ) {
+        Box(Modifier.deckScrim(scrimAlpha)) {
             PostcardFrame(
                 modifier = Modifier.graphicsLayer { alpha = contentAlpha() },
                 plate = { DiscoverPlate(item, MaterialTheme.shapes.medium, plateInteraction) },

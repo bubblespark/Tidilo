@@ -90,10 +90,6 @@ class DiscoverMotionTest {
         assertEquals(2, deckDealCardCount(2))
         assertEquals(3, deckDealCardCount(5))
 
-        assertEquals(0f, deckDealSlotTargetRotation(0), 1e-4f)
-        assertEquals(-3f, deckDealSlotTargetRotation(1), 1e-4f)
-        assertEquals(3f, deckDealSlotTargetRotation(2), 1e-4f)
-
         assertEquals(0L, deckDealStaggerMs(2, 3))
         assertEquals(65L, deckDealStaggerMs(1, 3))
         assertEquals(130L, deckDealStaggerMs(0, 3))

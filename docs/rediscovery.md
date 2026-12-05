@@ -49,7 +49,7 @@ Live and weekly shelves:
 | :--- | :--- |
 | Just saved | Manual saves from the last 48 hours, newest first, ≤12 |
 | Fresh from RSS | RSS articles with no recorded interest (`lastInteractedAt` is null), newest first, ≤10. Unprotected articles at or past the 10-day unread deadline are left out even before maintenance deletes them. `RSS_EXPIRING(days)` when ≤3 days remain under the 10-day unread rule and the article is not liked or collected |
-| Shuffle deck | 30 cards per draw: 24 uniform random + 6 weighted by item affinity, excluding cards flicked in the last 7 days (falling back to all eligible cards when all have been flicked so `Deal another` always draws). A new draw on every call |
+| Shuffle deck | Up to 30 cards per draw: 24 uniform random + 6 weighted by item affinity, excluding cards flicked in the last 7 days (falling back to all eligible cards when all have been flicked so `Deal another` draws whenever at least one eligible card exists; empty only when no eligible bookmark exists). A new draw on every call |
 | Your map | Library has ≥30 visible items. Top 20 unmuted entities by affinity, computed once per week |
 
 ## 4. Private content

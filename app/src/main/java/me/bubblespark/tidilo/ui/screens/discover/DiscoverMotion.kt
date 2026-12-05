@@ -208,13 +208,6 @@ internal fun deckIncomingBackTransform(
 /** Number of visible paper layers animated during an explicit deck re-deal (at most 3). */
 internal fun deckDealCardCount(cardCount: Int): Int = cardCount.coerceIn(0, 3)
 
-/** Resting angle for re-deal stack slot [slotFromTop] (`0` = top, `1` = second, `2+` = third). */
-internal fun deckDealSlotTargetRotation(slotFromTop: Int): Float = when (slotFromTop) {
-    0 -> 0f
-    1 -> DECK_SECOND_CARD_REST_ROTATION
-    else -> DECK_THIRD_CARD_ROTATION
-}
-
 /** Bottom-to-top stagger delay in ms for re-deal slot [slotFromTop] out of [visibleCount] cards. */
 internal fun deckDealStaggerMs(slotFromTop: Int, visibleCount: Int): Long =
     (visibleCount - 1 - slotFromTop).coerceAtLeast(0) * DECK_DEAL_STAGGER_MS

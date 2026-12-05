@@ -58,9 +58,8 @@ class SearchInputNavigationTest {
         waitUntil(timeoutMillis = 5000) { hostView()?.hasWindowFocus() == true }
     }
 
-    /** The first IME show after the emulator has idled can take several seconds. */
     private fun ComposeUiTest.awaitIme(hostView: () -> View?, visible: Boolean) {
-        waitUntil(timeoutMillis = 10_000) {
+        waitUntil(timeoutMillis = 5000) {
             val view = hostView() ?: return@waitUntil false
             ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == visible
         }
@@ -133,7 +132,7 @@ class SearchInputNavigationTest {
     }
 
     @Test
-    fun focusRequestBringsScrolledBodyInputBackInListAndGrid() = runComposeUiTest {
+    fun focusRequestRestoresScrolledBodyInputAndKeyboardInListAndGrid() = runComposeUiTest {
         withInMemorySearch { library ->
             val token = "headersearch${UUID.randomUUID()}"
             val rows = (0 until 24).map {
@@ -192,43 +191,22 @@ class SearchInputNavigationTest {
                     2f
                 )
 
+                // Back hides the IME and leaves the input focused; a new focus request must show the IME again.
+                awaitIme({ hostView }, visible = true)
+                instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+                awaitIme({ hostView }, visible = false)
+                awaitWindowFocus { hostView }
+                runOnUiThread { vm.triggerSearchFocus() }
+                waitUntil(timeoutMillis = 5000) {
+                    onAllNodes(focusedEditableMatcher(), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+                }
+                awaitIme({ hostView }, visible = true)
                 // Reset for the next mode without system Back: a Back sent while the IME is still showing can
                 // reach the activity and finish it.
-                awaitIme({ hostView }, visible = true)
                 runOnUiThread { hostView?.clearFocus() }
                 awaitIme({ hostView }, visible = false)
                 waitForIdle()
             }
-        }
-    }
-
-    @Test
-    fun focusRequestReshowsKeyboardAfterBackHidesIt() = runComposeUiTest {
-        withInMemorySearch { library ->
-            var hostView: View? = null
-            val vm = withContext(Dispatchers.Main.immediate) { library.viewModel() }
-            setContent {
-                hostView = LocalView.current
-                TidiloTheme(blurEnabled = false, dynamicColor = false) {
-                    SearchScreen(vm)
-                }
-            }
-            waitUntil(timeoutMillis = 5000) {
-                onAllNodes(hasSetTextAction(), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
-            }
-            awaitWindowFocus { hostView }
-            runOnUiThread { vm.triggerSearchFocus() }
-            awaitIme({ hostView }, visible = true)
-
-            // Back hides the IME and leaves the input focused; a new focus request must show the IME again.
-            instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
-            awaitIme({ hostView }, visible = false)
-            awaitWindowFocus { hostView }
-            runOnUiThread { vm.triggerSearchFocus() }
-            awaitIme({ hostView }, visible = true)
-
-            runOnUiThread { hostView?.clearFocus() }
-            awaitIme({ hostView }, visible = false)
         }
     }
 }

@@ -113,7 +113,7 @@ class EdgeToEdgeOverlayTest {
         val current = nodes(editable).first { it.config.getOrNull(SemanticsProperties.Focused) == true }.boundsInWindow
         assertTrue("Field $current must fit above IME $imeTop", current.bottom <= imeTop + 1 && current.top >= 0)
         if (clickableAncestor(nodes(actionLabel).first()).fullWindowBounds().bottom > imeTop + 1) {
-            composeRule.onAllNodes(hasScrollAction()).onFirst().performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 100_000f) }
+            composeRule.onAllNodes(hasScrollAction()).onFirst().performSemanticsAction(SemanticsActions.ScrollBy) { assertTrue(it(0f, 100_000f)) }
             composeRule.waitForIdle()
         }
         val bounds = clickableAncestor(nodes(actionLabel).first()).fullWindowBounds()

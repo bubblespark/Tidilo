@@ -448,7 +448,7 @@ class DiscoverShelvesTest {
         }
         await(tag("discover_list"))
         composeRule.onNodeWithTag("discover_list", useUnmergedTree = true)
-            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 600f) }
+            .performSemanticsAction(SemanticsActions.ScrollBy) { assertTrue(it(0f, 600f)) }
         composeRule.waitForIdle()
         val beforeRestore = composeRule.onNodeWithTag("discover_list", useUnmergedTree = true)
             .fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()

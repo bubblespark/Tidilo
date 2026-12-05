@@ -106,7 +106,7 @@ class LibraryNavigationInteractionTest {
         }
         fun scrollBy(pixels: Float) {
             composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollBy))[0]
-                .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, pixels) }
+                .performSemanticsAction(SemanticsActions.ScrollBy) { assertTrue(it(0f, pixels)) }
             composeRule.waitForIdle()
         }
         try {

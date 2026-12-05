@@ -209,7 +209,7 @@ class SettingsRedesignTest {
     private fun scrollToBottom() {
         val scrollable = composeRule.onAllNodes(hasScrollAction())[0]
         val range = scrollable.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
-        scrollable.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, range.maxValue() - range.value()) }
+        scrollable.performSemanticsAction(SemanticsActions.ScrollBy) { assertTrue(it(0f, range.maxValue() - range.value())) }
         composeRule.waitForIdle()
         val settled = scrollable.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
         assertEquals("Scrolled to the bottom", settled.maxValue(), settled.value(), 1f)

@@ -101,7 +101,7 @@ private suspend fun <T> withManualAiCoreClient(
     try {
         return block(model)
     } finally {
-        runCatching { model.close() }
+        val _ = runCatching { model.close() }
     }
 }
 

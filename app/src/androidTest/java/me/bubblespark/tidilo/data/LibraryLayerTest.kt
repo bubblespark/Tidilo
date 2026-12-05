@@ -391,7 +391,7 @@ class LibraryLayerTest {
         }
         composeRule.waitUntil(5_000) { nodes(scrollable).isNotEmpty() }
         composeRule.onAllNodes(scrollable, useUnmergedTree = true)[0]
-            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 600f) }
+            .performSemanticsAction(SemanticsActions.ScrollBy) { assertTrue(it(0f, 600f)) }
         until {
             nodes(scrollable).firstOrNull()?.config?.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value()?.let { it > 0f } == true
         }

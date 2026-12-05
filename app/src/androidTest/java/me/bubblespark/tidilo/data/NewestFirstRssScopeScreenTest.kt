@@ -147,7 +147,7 @@ class NewestFirstRssScopeScreenTest {
                 composeRule.onAllNodes(scrollableMatcher, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
             }
             composeRule.onAllNodes(scrollableMatcher, useUnmergedTree = true)[0]
-                .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 1500f) }
+                .performSemanticsAction(SemanticsActions.ScrollBy) { assertTrue(it(0f, 1500f)) }
             composeRule.waitUntil(5000) {
                 composeRule.onAllNodes(scrollableMatcher, useUnmergedTree = true).fetchSemanticsNodes()
                     .any { (it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value() ?: 0f) > 0f }

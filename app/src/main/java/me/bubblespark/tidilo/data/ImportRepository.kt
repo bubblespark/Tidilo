@@ -915,7 +915,7 @@ class ImportRepository internal constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            runCatching { Log.w("ImportRepository", "Entity matching failed; saving without entities", e) }
+            val _ = runCatching { Log.w("ImportRepository", "Entity matching failed; saving without entities", e) }
             Tag.createEmpty()
         }
     }

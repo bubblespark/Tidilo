@@ -200,7 +200,7 @@ class HeaderScaffoldTest {
             .fetchSemanticsNodes()
         fun scrollByPx(deltaY: Float) {
             composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollBy))[0]
-                .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, deltaY) }
+                .performSemanticsAction(SemanticsActions.ScrollBy) { assertTrue(it(0f, deltaY)) }
             composeRule.waitForIdle()
         }
 

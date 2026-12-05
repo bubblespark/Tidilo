@@ -121,7 +121,7 @@ class RssFeedLibraryScreenTest {
             return bounds
         }
         var bounds = emptyMap<String, Rect>()
-        runCatching { composeRule.waitUntil(5_000) { deckBounds().also { bounds = it }.size == feeds.size } }
+        val _ = runCatching { composeRule.waitUntil(5_000) { deckBounds().also { bounds = it }.size == feeds.size } }
         val layout = "$order. Deck bounds: $bounds"
         assertEquals(layout, feeds.size, bounds.size)
         val (alpha, beta, gamma) = feeds.map { bounds.getValue(it.title) }

@@ -83,7 +83,7 @@ internal class RepositoryDiscoverSource(
         runCatching { prefs.getStringSet(SEEN_SHELVES_KEY, null) }.getOrNull()
             ?.mapNotNull { name -> DiscoverShelf.entries.firstOrNull { it.name == name } }?.toSet()
     override fun saveSeenShelves(shelves: Set<DiscoverShelf>) {
-        runCatching { prefs.edit().putStringSet(SEEN_SHELVES_KEY, shelves.mapTo(HashSet()) { it.name }).apply() }
+        val _ = runCatching { prefs.edit().putStringSet(SEEN_SHELVES_KEY, shelves.mapTo(HashSet()) { it.name }).apply() }
     }
     override suspend fun peek(bookmarkId: String) {
         bookmarks.recordSummaryPeek(bookmarkId, System.currentTimeMillis(), EngagementSurface.DISCOVER_PEEK)
@@ -97,7 +97,7 @@ internal class RepositoryDiscoverSource(
     override fun entranceDay(): Long? =
         runCatching { prefs.getLong(ENTRANCE_DAY_KEY, Long.MIN_VALUE) }.getOrNull()?.takeIf { it != Long.MIN_VALUE }
     override fun saveEntranceDay(day: Long) {
-        runCatching { prefs.edit().putLong(ENTRANCE_DAY_KEY, day).apply() }
+        val _ = runCatching { prefs.edit().putLong(ENTRANCE_DAY_KEY, day).apply() }
     }
 
     companion object {
@@ -485,7 +485,7 @@ class DiscoverViewModel internal constructor(
 
     // android.util.Log is a stub on the JVM; a logging failure must never change the outcome.
     private fun logError(action: String, error: Exception) {
-        runCatching { Log.e(TAG, "Failed to $action", error) }
+        val _ = runCatching { Log.e(TAG, "Failed to $action", error) }
     }
 
     private companion object {

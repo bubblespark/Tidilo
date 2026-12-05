@@ -72,7 +72,7 @@ flowchart TD
 
 ### 2.3 Optional On-Device GenAI (AICore & Gemini Nano)
 - Optional: all other features work with AI Analysis disabled. A future cloud AI option, if added, must be opt-in with a user-provided API key.
-- Powered by `com.google.mlkit:genai-prompt:1.0.0-beta2`.
+- Powered by `com.google.mlkit:genai-prompt:1.0.0-beta5`.
 - Direct communication with the Android OS AICore system service without cloud round-trips, ensuring zero bandwidth consumption, ultra-low latency, and total user privacy.
 - Strict token budgeting: requests configure `maxOutputTokens = 256` to ensure optimal throughput and instant inference.
 

@@ -269,7 +269,7 @@ fun DiscoverScreen(
     val sheetOpen = peekId != null || collectionFor != null || creatorFor != null
     LaunchedEffect(sheetOpen) {
         if (!sheetOpen && focusId != null) {
-            runCatching { peekRequester.requestFocus() }
+            val _ = runCatching { peekRequester.requestFocus() }
             focusId = null
         }
     }

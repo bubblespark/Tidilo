@@ -86,7 +86,7 @@ class PosterDomainIconTest {
         assertTrue(texts.isNotEmpty())
         texts.forEach { node ->
             val layouts = mutableListOf<TextLayoutResult>()
-            node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+            val _ = node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
             val layout = layouts.single()
             // Ellipsizing at maxLines is intended; drawing lines taller than the space given is the clip.
             val drawn = layout.multiParagraph.height

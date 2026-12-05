@@ -49,6 +49,7 @@ class DiscoverViewModelTest {
         val errors = MutableStateFlow<List<ImportTask>>(emptyList())
         var deck: List<BookmarkItem> = emptyList()
         var deals = 0
+        var dealGate: CompletableDeferred<Unit>? = null
         val flicks = mutableListOf<Pair<String, EngagementSurface>>()
         val impressions = mutableListOf<Pair<String, EngagementSurface>>()
         var likeResult: () -> Boolean? = { true }
@@ -59,7 +60,11 @@ class DiscoverViewModelTest {
         override fun freshRss() = freshRss
         override fun processingTasks() = processing
         override fun errorTasks() = errors
-        override suspend fun dealDeck(): List<BookmarkItem> { deals++; return deck }
+        override suspend fun dealDeck(): List<BookmarkItem> {
+            deals++
+            dealGate?.await()
+            return deck
+        }
         override suspend fun recordImpression(bookmarkId: String, surface: EngagementSurface) { impressions += bookmarkId to surface }
         override suspend fun recordDeckFlick(bookmarkId: String, surface: EngagementSurface) { flicks += bookmarkId to surface }
         override suspend fun toggleLike(bookmarkId: String, surface: EngagementSurface): Boolean? {
@@ -405,5 +410,31 @@ class DiscoverViewModelTest {
 
         lastVm!!.dealAnother()
         assertEquals(2, state.value.deck.dealGeneration)
+    }
+
+    @Test fun hidingPrivateContentMidDealStripsPrivateCardsFromPublishedDeck() = runTest(UnconfinedTestDispatcher()) {
+        val source = FakeSource()
+        source.snapshot.value = snapshot(10)
+        source.deck = listOf(item("a"))
+        val state = viewModel(source)
+
+        val gate = CompletableDeferred<Unit>()
+        source.deck = listOf(item("secret").copy(isPrivate = true), item("public"))
+        source.dealGate = gate
+        lastVm!!.dealAnother()
+
+        source.privateVisible.value = false
+        gate.complete(Unit)
+
+        assertEquals(listOf("public"), state.value.deck.cards.map { it.id })
+
+        // Hiding Private content with no deal in flight still strips Private cards.
+        source.dealGate = null
+        source.privateVisible.value = true
+        source.deck = listOf(item("secret2").copy(isPrivate = true), item("public2"))
+        lastVm!!.dealAnother()
+        assertEquals(listOf("secret2", "public2"), state.value.deck.cards.map { it.id })
+        source.privateVisible.value = false
+        assertEquals(listOf("public2"), state.value.deck.cards.map { it.id })
     }
 }

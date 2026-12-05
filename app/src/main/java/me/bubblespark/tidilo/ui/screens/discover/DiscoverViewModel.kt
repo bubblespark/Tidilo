@@ -338,11 +338,14 @@ class DiscoverViewModel internal constructor(
     private fun deal(explicit: Boolean) = launchLogged("deal the deck") {
         val cards = source.dealDeck()
         deck.update { current ->
-            DeckState(
+            val next = DeckState(
                 cards = cards,
                 dealGeneration = if (explicit) current.dealGeneration + 1 else current.dealGeneration
             )
+            if (source.privateVisible.value) next else next.withoutPrivate()
         }
+        // Re-check after publishing in case privateVisible flipped between the read above and deck.update.
+        if (!source.privateVisible.value) deck.update { it.withoutPrivate() }
     }
 
     /**

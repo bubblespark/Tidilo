@@ -2,6 +2,7 @@ package me.bubblespark.tidilo.data.cache
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import androidx.core.graphics.scale
 import androidx.collection.LruCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -108,7 +109,7 @@ internal object AndroidOgImageCodec : OgImageCodec {
                 )
                 val targetW = (srcWidth * ratio).toInt().coerceAtLeast(1)
                 val targetH = (srcHeight * ratio).toInt().coerceAtLeast(1)
-                val scaled = Bitmap.createScaledBitmap(decodedBitmap, targetW, targetH, true)
+                val scaled = decodedBitmap.scale(targetW, targetH)
                 if (scaled !== decodedBitmap) decodedBitmap.recycle()
                 scaled
             } else {
@@ -158,7 +159,7 @@ internal object AndroidOgImageCodec : OgImageCodec {
     fun extractDetailHeroPalette(bitmap: Bitmap, domain: String): DetailHeroPalette {
         return try {
             val sampleSize = 32
-            val scaled = Bitmap.createScaledBitmap(bitmap, sampleSize, sampleSize, true)
+            val scaled = bitmap.scale(sampleSize, sampleSize)
             val pixels = IntArray(sampleSize * sampleSize)
             scaled.getPixels(pixels, 0, sampleSize, 0, 0, sampleSize, sampleSize)
             if (scaled !== bitmap && !scaled.isRecycled) {

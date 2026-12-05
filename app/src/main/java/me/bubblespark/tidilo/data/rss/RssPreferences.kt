@@ -1,5 +1,6 @@
 package me.bubblespark.tidilo.data.rss
 
+import android.annotation.SuppressLint
 import android.content.Context
 import java.time.LocalTime
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +22,7 @@ internal class RssPreferences internal constructor(context: Context) {
     private val _state = MutableStateFlow(RssSettings())
     val state = _state.asStateFlow()
 
+    @SuppressLint("UseKtx") // KTX edit() returns Unit; this write needs the result of commit()
     suspend fun initialize() = withContext(Dispatchers.IO) {
         mutex.withLock {
             if (!loaded) {
@@ -38,6 +40,7 @@ internal class RssPreferences internal constructor(context: Context) {
         }
     }
 
+    @SuppressLint("UseKtx") // KTX edit() returns Unit; this write needs the result of commit()
     suspend fun save(settings: RssSettings) = withContext(Dispatchers.IO) {
         val saved = settings.copy(triggerTimes = settings.triggerTimes.sorted())
         val encoded = encodeRssTriggerTimes(saved.triggerTimes)

@@ -1,6 +1,7 @@
 package me.bubblespark.tidilo.data
 
 import android.content.Context
+import androidx.core.content.edit
 import androidx.room.withTransaction
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -420,7 +421,7 @@ class DomainPolicyStore internal constructor(
                 legacyJsonFile = File(appContext.filesDir, LEGACY_FILE_NAME),
                 isLegacyMigrationCompleted = { prefs.getBoolean(KEY_LEGACY_MIGRATED, false) },
                 markLegacyMigrationCompleted = {
-                    prefs.edit().putBoolean(KEY_LEGACY_MIGRATED, true).commit()
+                    prefs.edit(commit = true) { putBoolean(KEY_LEGACY_MIGRATED, true) }
                 }
             )
         }

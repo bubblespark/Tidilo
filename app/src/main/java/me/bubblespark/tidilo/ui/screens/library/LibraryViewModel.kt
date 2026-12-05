@@ -557,7 +557,6 @@ class LibraryViewModel internal constructor(
     )
 
     override fun onCleared() {
-        super.onCleared()
         currentLibrarySession?.cacheScope?.cancel()
         currentSearchScope?.cancel()
     }

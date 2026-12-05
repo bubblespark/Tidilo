@@ -3,6 +3,7 @@ package me.bubblespark.tidilo.data
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
+import androidx.core.content.edit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -1127,7 +1128,7 @@ class ImportRepository internal constructor(
         if (toInsert.isNotEmpty()) {
             taskDao.insertAll(toInsert)
         }
-        legacyPrefs.edit().clear().apply()
+        legacyPrefs.edit { clear() }
     }
 
     private fun parseLegacyItems(json: String?): List<ImportTask> {

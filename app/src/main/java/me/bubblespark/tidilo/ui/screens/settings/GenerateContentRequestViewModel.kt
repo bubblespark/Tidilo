@@ -1,6 +1,7 @@
 package me.bubblespark.tidilo.ui.screens.settings
 
 import android.content.Context
+import androidx.core.content.edit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import me.bubblespark.tidilo.TidiloApplication
@@ -76,22 +77,22 @@ class GenerateContentRequestViewModel : ViewModel() {
 
     private fun saveToPrefs(state: GenerateContentRequestState) {
         viewModelScope.launch(Dispatchers.IO) {
-            prefs.edit()
-                .putBoolean("cachedContextNameEnabled", state.cachedContextNameEnabled)
-                .putString("cachedContextName", state.cachedContextName)
-                .putBoolean("candidateCountEnabled", state.candidateCountEnabled)
-                .putInt("candidateCount", state.candidateCount)
-                .putBoolean("enableThinkingEnabled", state.enableThinkingEnabled)
-                .putBoolean("enableThinking", state.enableThinking)
-                .putBoolean("maxOutputTokensEnabled", state.maxOutputTokensEnabled)
-                .putInt("maxOutputTokens", state.maxOutputTokens)
-                .putBoolean("seedEnabled", state.seedEnabled)
-                .putInt("seed", state.seed)
-                .putBoolean("temperatureEnabled", state.temperatureEnabled)
-                .putFloat("temperature", state.temperature)
-                .putBoolean("topKEnabled", state.topKEnabled)
-                .putInt("topK", state.topK)
-                .apply()
+            prefs.edit {
+                putBoolean("cachedContextNameEnabled", state.cachedContextNameEnabled)
+                putString("cachedContextName", state.cachedContextName)
+                putBoolean("candidateCountEnabled", state.candidateCountEnabled)
+                putInt("candidateCount", state.candidateCount)
+                putBoolean("enableThinkingEnabled", state.enableThinkingEnabled)
+                putBoolean("enableThinking", state.enableThinking)
+                putBoolean("maxOutputTokensEnabled", state.maxOutputTokensEnabled)
+                putInt("maxOutputTokens", state.maxOutputTokens)
+                putBoolean("seedEnabled", state.seedEnabled)
+                putInt("seed", state.seed)
+                putBoolean("temperatureEnabled", state.temperatureEnabled)
+                putFloat("temperature", state.temperature)
+                putBoolean("topKEnabled", state.topKEnabled)
+                putInt("topK", state.topK)
+            }
         }
     }
 

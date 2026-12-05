@@ -2,6 +2,9 @@ package me.bubblespark.tidilo.data.cache
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.get
+import androidx.core.graphics.scale
 import androidx.collection.LruCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -175,7 +178,7 @@ internal object AndroidDomainIconCodec : DomainIconCodec {
     fun extractDominantColor(bitmap: Bitmap, domain: String): Color {
         return try {
             val sampleSize = 24
-            val scaled = Bitmap.createScaledBitmap(bitmap, sampleSize, sampleSize, true)
+            val scaled = bitmap.scale(sampleSize, sampleSize)
             val pixels = IntArray(sampleSize * sampleSize)
             scaled.getPixels(pixels, 0, sampleSize, 0, 0, sampleSize, sampleSize)
             if (scaled !== bitmap && !scaled.isRecycled) {
@@ -193,10 +196,10 @@ internal object AndroidDomainIconCodec : DomainIconCodec {
         if (w <= 1 || h <= 1) return source
 
         return try {
-            val cTL = source.getPixel(0, 0)
-            val cTR = source.getPixel(w - 1, 0)
-            val cBL = source.getPixel(0, h - 1)
-            val cBR = source.getPixel(w - 1, h - 1)
+            val cTL = source[0, 0]
+            val cTR = source[w - 1, 0]
+            val cBL = source[0, h - 1]
+            val cBR = source[w - 1, h - 1]
 
             val aTL = android.graphics.Color.alpha(cTL)
             val aTR = android.graphics.Color.alpha(cTR)
@@ -249,7 +252,7 @@ internal object AndroidDomainIconCodec : DomainIconCodec {
                 }
             }
 
-            val output = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val output = createBitmap(w, h)
             output.setPixels(pixels, 0, w, 0, 0, w, h)
             output
         } catch (_: Exception) {
@@ -265,7 +268,7 @@ internal object AndroidDomainIconCodec : DomainIconCodec {
         val ratio = kotlin.math.min(maxSize.toFloat() / w, maxSize.toFloat() / h)
         val targetW = (w * ratio).toInt().coerceAtLeast(1)
         val targetH = (h * ratio).toInt().coerceAtLeast(1)
-        return Bitmap.createScaledBitmap(bitmap, targetW, targetH, true)
+        return bitmap.scale(targetW, targetH)
     }
 }
 

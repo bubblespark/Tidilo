@@ -48,6 +48,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -90,7 +91,7 @@ internal fun SettingsDebugScreen(
     val coroutineScope = rememberCoroutineScope()
     val applicationInfo = context.applicationInfo
     var readiness by remember { mutableStateOf<AiCoreReadiness?>(null) }
-    var statusRequest by remember { mutableStateOf(0) }
+    var statusRequest by remember { mutableIntStateOf(0) }
     val currentCheck by rememberUpdatedState(checkAiCoreReadiness)
     LaunchedEffect(statusRequest) { readiness = currentCheck() }
     var genAiState by remember { mutableStateOf<GenAiTestState>(GenAiTestState.Idle) }

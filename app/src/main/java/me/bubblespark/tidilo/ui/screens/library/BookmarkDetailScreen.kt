@@ -123,6 +123,7 @@ import androidx.lifecycle.withResumed
 import androidx.lifecycle.viewmodel.compose.viewModel as composeViewModel
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -195,7 +196,7 @@ internal class DetailCollectionSheetState(
 ) {
     var phase by mutableStateOf(phase)
     var membershipSessionId by mutableStateOf(membershipSessionId)
-    var membershipSheetInstanceId by mutableStateOf(membershipSheetInstanceId)
+    var membershipSheetInstanceId by mutableIntStateOf(membershipSheetInstanceId)
     var creatorSessionId by mutableStateOf(creatorSessionId)
     var focusedCollectionId by mutableStateOf(focusedCollectionId)
     var cancelCreatorTransition by mutableStateOf(cancelCreatorTransition)
@@ -382,7 +383,7 @@ internal fun BookmarkDetailScreen(
     val clipboard = LocalClipboard.current
     val coroutineScope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
-    var detailRetry by remember(bookmarkId) { mutableStateOf(0) }
+    var detailRetry by remember(bookmarkId) { mutableIntStateOf(0) }
     val detailFlow = remember(viewModel, bookmarkId, detailRetry) { viewModel.bookmarkDetails(bookmarkId) }
     val detailState = detailFlow.collectAsStateWithLifecycle(initialValue = BookmarkDetailState()).value
     // Retain the last loaded bookmark across transient loading re-emissions on STARTED lifecycle restarts.
@@ -477,7 +478,7 @@ internal fun BookmarkDetailScreen(
     val checkForAiReview = {
         detailAiModel.check({ AppConfig.aiAnalysisMode.value }, checkAiCoreReadiness)
     }
-    var entityLibraryRetry by remember { mutableStateOf(0) }
+    var entityLibraryRetry by remember { mutableIntStateOf(0) }
     val libraryFlow = remember(viewModel, entityLibraryRetry) { viewModel.entityLibrary() }
     val libraryState = rememberEntityLibraryState(edit.showAddEntityDialog || edit.showEntityBottomSheet, libraryFlow)
 

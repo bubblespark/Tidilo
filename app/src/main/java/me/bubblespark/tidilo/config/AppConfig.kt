@@ -2,6 +2,7 @@ package me.bubblespark.tidilo.config
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import me.bubblespark.tidilo.TidiloApplication
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -55,7 +56,7 @@ object AppConfig {
     fun setLanguage(language: AppLanguage) {
         _currentLanguage.value = language
         val _ = runCatching {
-            prefs.edit().putString(KEY_LANGUAGE, language.code).apply()
+            prefs.edit { putString(KEY_LANGUAGE, language.code) }
         }
     }
 
@@ -71,7 +72,7 @@ object AppConfig {
     fun setTheme(theme: AppTheme) {
         _currentTheme.value = theme
         val _ = runCatching {
-            prefs.edit().putString(KEY_APP_THEME, theme.code).apply()
+            prefs.edit { putString(KEY_APP_THEME, theme.code) }
         }
     }
 
@@ -82,7 +83,7 @@ object AppConfig {
 
     fun setOverlayBlurEnabled(enabled: Boolean) {
         _overlayBlurEnabled.value = enabled
-        val _ = runCatching { prefs.edit().putBoolean(KEY_OVERLAY_BLUR_ENABLED, enabled).apply() }
+        val _ = runCatching { prefs.edit { putBoolean(KEY_OVERLAY_BLUR_ENABLED, enabled) } }
     }
 
     internal fun readOverlayBlurPreference(preferences: SharedPreferences): Boolean =
@@ -98,7 +99,7 @@ object AppConfig {
             preferences.contains(key) -> preferences.getBoolean(key, defaultValue)
             preferences.contains(legacyKey) -> {
                 val migrated = preferences.getBoolean(legacyKey, defaultValue)
-                preferences.edit().putBoolean(key, migrated).remove(legacyKey).apply()
+                preferences.edit { putBoolean(key, migrated); remove(legacyKey) }
                 migrated
             }
             else -> defaultValue
@@ -122,7 +123,7 @@ object AppConfig {
     fun setPrivateContentVisible(visible: Boolean) {
         _isPrivateContentVisible.value = visible
         val _ = runCatching {
-            prefs.edit().putBoolean(KEY_PRIVATE_CONTENT_VISIBLE, visible).apply()
+            prefs.edit { putBoolean(KEY_PRIVATE_CONTENT_VISIBLE, visible) }
         }
     }
 
@@ -143,13 +144,13 @@ object AppConfig {
     fun setPrivateContentBookmarkable(bookmarkable: Boolean) {
         _isPrivateContentBookmarkable.value = bookmarkable
         val _ = runCatching {
-            prefs.edit().putBoolean(KEY_PRIVATE_CONTENT_BOOKMARKABLE, bookmarkable).apply()
+            prefs.edit { putBoolean(KEY_PRIVATE_CONTENT_BOOKMARKABLE, bookmarkable) }
         }
     }
 
     private val aiAnalysisPreference = AiAnalysisPreference(
         runCatching { prefs.getString(KEY_AI_ANALYSIS_MODE, null) }.getOrNull()?.let(AiAnalysisMode::fromCode)
-    ) { mode -> val _ = runCatching { prefs.edit().putString(KEY_AI_ANALYSIS_MODE, mode.code).apply() } }
+    ) { mode -> val _ = runCatching { prefs.edit { putString(KEY_AI_ANALYSIS_MODE, mode.code) } } }
     val aiAnalysisMode: StateFlow<AiAnalysisMode> = aiAnalysisPreference.mode
 
     fun setAiAnalysisMode(mode: AiAnalysisMode) {

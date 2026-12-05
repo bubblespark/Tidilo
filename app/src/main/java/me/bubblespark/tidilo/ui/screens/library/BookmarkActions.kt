@@ -2,7 +2,7 @@ package me.bubblespark.tidilo.ui.screens.library
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import android.widget.Toast
 import me.bubblespark.tidilo.R
 import androidx.compose.foundation.layout.size
@@ -33,7 +33,7 @@ internal fun BookmarkLikeIndicator(liked: Boolean) {
 
 internal fun openBookmarkInBrowser(context: Context, url: String, onOpened: () -> Unit) {
     runCatching {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+        context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK
         })
     }.onSuccess { onOpened() }.onFailure {

@@ -14,7 +14,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
@@ -255,7 +254,10 @@ internal fun DeckShelf(deck: DeckState, actions: DiscoverActions, reducedMotion:
     var cardWidthPx by remember { mutableFloatStateOf(0f) }
     val controller = remember { DeckThrowController() }
     var dealAnimJob by remember { mutableStateOf<Job?>(null) }
-    var playedGeneration by rememberSaveable { mutableIntStateOf(deck.dealGeneration) }
+    // dealGeneration lives only in DiscoverViewModel and resets to 0 after process death;
+    // plain remember avoids a stale saved counter suppressing stack-in after restoration,
+    // while still preventing replays on scroll-off or Detail re-entry.
+    var playedGeneration by remember { mutableIntStateOf(deck.dealGeneration) }
     val needsStackIn = deck.dealGeneration > playedGeneration && !reducedMotion
     val slotOffsets = remember(deck.dealGeneration) { Array(3) { Animatable(if (needsStackIn) 1f else 0f) } }
     val contentReveal = remember(deck.dealGeneration) { Animatable(if (needsStackIn) 0f else 1f) }
@@ -307,6 +309,13 @@ internal fun DeckShelf(deck: DeckState, actions: DiscoverActions, reducedMotion:
     val drag = remember(cardId) { Animatable(0f) }
     val burst = remember(cardId) { Animatable(0f) }
 
+    LaunchedEffect(deck.dealGeneration) {
+        if (deck.dealGeneration > 0) {
+            controller.cancelAll()
+            if (drag.value != 0f) drag.snapTo(0f)
+        }
+    }
+
     fun startThrow(targetCardId: String) {
         controller.throwingCardId = targetCardId
         controller.committedSteps = 0
@@ -354,7 +363,9 @@ internal fun DeckShelf(deck: DeckState, actions: DiscoverActions, reducedMotion:
                 latestActions.onNextCard(activeId)
                 controller.pendingThrowForId = latestDeck.upcoming?.id
             } else {
-                val targetId = controller.pendingThrowForId ?: return
+                val targetId = controller.pendingThrowForId
+                    ?: latestDeck.cards.getOrNull(latestDeck.index + controller.committedSteps)?.id
+                    ?: return
                 latestActions.onNextCard(targetId)
                 controller.committedSteps++
                 controller.pendingThrowForId = latestDeck.cards.getOrNull(latestDeck.index + controller.committedSteps)?.id
@@ -510,9 +521,14 @@ internal fun DeckShelf(deck: DeckState, actions: DiscoverActions, reducedMotion:
                                 }
                                 detectHorizontalDragGestures(
                                     onDragStart = {
-                                        if (controller.throwingCardId == card.id && controller.committedSteps >= 1) return@detectHorizontalDragGestures
                                         settleDealAnimation()
-                                        if (controller.throwingCardId == card.id) controller.cancelAll()
+                                        if (controller.throwingCardId == card.id) {
+                                            val wasCompleted = controller.throwJob == null
+                                            controller.cancelAll()
+                                            if (wasCompleted) {
+                                                scope.launch { drag.snapTo(0f) }
+                                            }
+                                        }
                                         tracker.resetTracking()
                                     },
                                     onDragEnd = ::release,
@@ -538,7 +554,11 @@ internal fun DeckShelf(deck: DeckState, actions: DiscoverActions, reducedMotion:
                             .semantics {
                                 stateDescription = position
                                 customActions = listOf(
-                                    CustomAccessibilityAction(nextLabel) { latestActions.onNextCard(card.id); true },
+                                    CustomAccessibilityAction(nextLabel) {
+                                        settleDealAnimation()
+                                        latestActions.onNextCard(card.id)
+                                        true
+                                    },
                                     CustomAccessibilityAction(likeLabel) { latestActions.onToggleDeckLike(card); true }
                                 )
                             }

@@ -20,6 +20,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.UUID
@@ -88,6 +89,7 @@ class DeckShelfMotionTest {
         val deckState = mutableStateOf(initialDeck)
         val reducedMotionState = mutableStateOf(initialReducedMotion)
         val visibleState = mutableStateOf(true)
+        var onNextHook: ((String) -> Boolean)? = null
         val flicks = CopyOnWriteArrayList<String>()
         val impressions = CopyOnWriteArrayList<Pair<String, DiscoverShelf>>()
         val dealClicks = AtomicInteger()
@@ -99,10 +101,12 @@ class DeckShelfMotionTest {
             onRetryImport = {},
             onToggleDeckLike = {},
             onNextCard = { id ->
-                val current = deckState.value
-                if (current.current?.id == id) {
-                    flicks += id
-                    deckState.value = current.next()
+                if (onNextHook?.invoke(id) != false) {
+                    val current = deckState.value
+                    if (current.current?.id == id) {
+                        flicks += id
+                        deckState.value = current.next()
+                    }
                 }
             },
             onDealAnother = { dealClicks.incrementAndGet() },
@@ -341,5 +345,148 @@ class DeckShelfMotionTest {
         composeRule.mainClock.advanceTimeByFrame()
         composeRule.mainClock.advanceTimeByFrame()
         assertTrue("Re-entering composition must show content immediately without replay", hasRedPixels("discover_deck"))
+    }
+
+    @Test
+    fun newDragAfterCompletedThrowMovesCardAndAppliesRelease() {
+        composeRule.mainClock.autoAdvance = false
+        val harness = Harness(DeckState(listOf(item("d0"), item("d1"))))
+        var dropAdvance = true
+        harness.onNextHook = { !dropAdvance }
+        mount(harness)
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeByFrame()
+
+        val deckBounds = composeRule.onNodeWithTag("discover_deck", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        val initialBounds = composeRule.onNodeWithTag("discover_card_d0", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        val initialLeft = initialBounds.left
+        val cardCenterInDeck = Offset(
+            initialBounds.center.x - deckBounds.left,
+            initialBounds.center.y - deckBounds.top
+        )
+
+        // Let the button throw finish without changing the card (simulating pre-swap or deferred advance).
+        clickNextDirectly()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeBy(300)
+        composeRule.mainClock.advanceTimeByFrame()
+
+        // Starting a new drag in the deck area must cancel the completed throw and move the card normally.
+        composeRule.onNodeWithTag("discover_deck", useUnmergedTree = true).performTouchInput {
+            down(cardCenterInDeck)
+            moveBy(Offset(120f, 0f))
+        }
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeByFrame()
+
+        val movedLeft = composeRule.onNodeWithTag("discover_card_d0", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot.left
+        assertTrue("Drag after completed throw must move card right: $initialLeft -> $movedLeft", movedLeft > initialLeft + 50f)
+
+        // Sub-threshold release must spring the card back to rest instead of ignoring the release.
+        composeRule.onNodeWithTag("discover_deck", useUnmergedTree = true).performTouchInput { up() }
+        composeRule.mainClock.advanceTimeBy(400)
+        composeRule.mainClock.advanceTimeByFrame()
+        val settledLeft = composeRule.onNodeWithTag("discover_card_d0", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot.left
+        assertEquals(initialLeft, settledLeft, 2f)
+
+        // Re-enable advance and verify a full flick drag advances normally.
+        dropAdvance = false
+        composeRule.onNodeWithTag("discover_card_d0", useUnmergedTree = true).performTouchInput {
+            swipe(Offset(left + 40f, centerY), Offset(left + 40f + width * 0.5f, centerY), durationMillis = 72)
+        }
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeBy(300)
+        composeRule.mainClock.advanceTimeByFrame()
+        assertEquals(listOf("d0"), harness.flicks.toList())
+        assertTrue(composeRule.onAllNodes(hasTestTag("discover_card_d1"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test
+    fun tapAfterCompletedThrowBeforeRecompositionAdvancesNextCard() {
+        composeRule.mainClock.autoAdvance = false
+        val harness = Harness(DeckState(listOf(item("d0"), item("d1"))))
+        harness.onNextHook = { id ->
+            harness.flicks += id
+            false // Keep current deckState in place to inspect the pre-recomposition frame window.
+        }
+        mount(harness)
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeByFrame()
+
+        clickNextDirectly()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeBy(300)
+        composeRule.mainClock.advanceTimeByFrame()
+        assertEquals(listOf("d0"), harness.flicks.toList())
+
+        // Tap again after throw completion before recomposition delivers d1.
+        clickNextDirectly()
+        assertEquals(listOf("d0", "d1"), harness.flicks.toList())
+
+        // Extra tap past the end of the 2-card deck must be a no-op.
+        clickNextDirectly()
+        assertEquals(listOf("d0", "d1"), harness.flicks.toList())
+    }
+
+    @Test
+    fun explicitReDealWithSameTopCardCancelsInFlightThrow() {
+        composeRule.mainClock.autoAdvance = false
+        val harness = Harness(DeckState(listOf(item("d0"), item("d1")), dealGeneration = 0))
+        mount(harness)
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeByFrame()
+
+        val initialLeft = composeRule.onNodeWithTag("discover_card_d0", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot.left
+
+        clickNextDirectly()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeBy(80)
+        composeRule.mainClock.advanceTimeByFrame()
+
+        // Explicit re-deal returning the same top card ID must cancel the in-flight throw cleanly.
+        composeRule.runOnUiThread {
+            harness.deckState.value = DeckState(listOf(item("d0"), item("d2")), dealGeneration = 1)
+        }
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeBy(800)
+        composeRule.mainClock.advanceTimeByFrame()
+
+        assertTrue("Re-dealt top card must not be auto-flicked", harness.flicks.isEmpty())
+        val finalLeft = composeRule.onNodeWithTag("discover_card_d0", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot.left
+        assertEquals(initialLeft, finalLeft, 2f)
+    }
+
+    @Test
+    fun talkBackNextActionSettlesReDealStackIn() {
+        val harness = Harness(DeckState(listOf(item("d0"), item("d1")), dealGeneration = 0))
+        mount(harness)
+        composeRule.waitUntil(5_000) {
+            (ogLoads[imageUrl("d1")]?.get() ?: 0) == 1 && hasRedPixels("discover_deck")
+        }
+
+        // Trigger explicit re-deal with autoAdvance paused so Frame 1 content stays hidden.
+        composeRule.mainClock.autoAdvance = false
+        composeRule.runOnUiThread {
+            harness.deckState.value = DeckState(listOf(item("d0"), item("d1")), dealGeneration = 1)
+        }
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeByFrame()
+        assertFalse("Frame 1 of re-deal must hide card plate content", hasRedPixels("discover_deck"))
+
+        val cardNode = composeRule.onNodeWithTag("discover_card_d0", useUnmergedTree = true).fetchSemanticsNode()
+        val nextAction = cardNode.config[SemanticsActions.CustomActions].first { it.label == "Next card" }
+        composeRule.runOnUiThread { nextAction.action() }
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeByFrame()
+
+        assertEquals(listOf("d0"), harness.flicks.toList())
+        assertTrue(composeRule.onAllNodes(hasTestTag("discover_card_d1"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue("TalkBack Next card must settle stack-in and reveal promoted card immediately", hasRedPixels("discover_deck"))
     }
 }

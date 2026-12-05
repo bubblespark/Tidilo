@@ -131,7 +131,7 @@ class CollectionTitleTest {
             }
             composeRule.setContent {
                 TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) {
-                    Box(Modifier.width(320.dp)) { LibraryScreen(vm) }
+                    Box(Modifier.width(320.dp)) { LibraryScreen(viewModel = vm) }
                 }
             }
             // Overflowing titles start an infinite marquee, which never lets an auto-advancing clock go idle.

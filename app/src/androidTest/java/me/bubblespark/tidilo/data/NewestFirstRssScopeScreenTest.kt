@@ -96,7 +96,7 @@ class NewestFirstRssScopeScreenTest {
             composeRule.setContent {
                 TidiloTheme(blurEnabled = false, dynamicColor = false) {
                     Box(Modifier.size(360.dp, 360.dp)) {
-                        LibraryScreen(vm)
+                        LibraryScreen(viewModel = vm)
                     }
                 }
             }

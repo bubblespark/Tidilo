@@ -171,7 +171,7 @@ class RssFeedLibraryScreenTest {
             }
             composeRule.setContent {
                 TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) {
-                    CompositionLocalProvider(LocalCacheVisualSource provides caches.source) { LibraryScreen(model) }
+                    CompositionLocalProvider(LocalCacheVisualSource provides caches.source) { LibraryScreen(viewModel = model) }
                 }
             }
             val withLeading = assertDeckOrderAndLayout(model, decks, leading, hasLeadingFeed = true)

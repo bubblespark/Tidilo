@@ -44,7 +44,7 @@ class CollectionSheetAnimationTest {
             }
             composeRule.setContent {
                 TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) {
-                    if (shown.value) CollectionMembershipBottomSheet(id, { shown.value = false }, {})
+                    if (shown.value) CollectionMembershipBottomSheet(id, { shown.value = false }, onNewCollection = {})
                 }
             }
             composeRule.clickNode(composeRule.awaitNode(hasText(title)))

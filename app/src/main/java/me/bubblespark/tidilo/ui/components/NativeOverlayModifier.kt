@@ -1,5 +1,6 @@
 package me.bubblespark.tidilo.ui.components
 
+import android.annotation.SuppressLint
 import androidx.compose.ui.Modifier
 
 /**
@@ -22,6 +23,7 @@ private data class NativeOverlayModifier(val outer: Modifier, val background: Mo
     override fun any(predicate: (Modifier.Element) -> Boolean): Boolean = resolved.any(predicate)
     override fun all(predicate: (Modifier.Element) -> Boolean): Boolean = resolved.all(predicate)
 
+    @SuppressLint("ModifierFactoryExtensionFunction") // Overrides Modifier.then; an override cannot be an extension
     override infix fun then(other: Modifier): Modifier =
         if (other === Modifier) this else NativeOverlayModifier(outer.then(other), background)
 }

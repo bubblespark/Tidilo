@@ -34,7 +34,7 @@ class CollectionUiTest : CollectionComposeTestBase() {
         val state = CollectionMembershipState(loading = initiallyLoading, error = if (initiallyLoading) null else "load")
         val closes = AtomicInteger()
         composeRule.setContent { Themed {
-            if (shown.value) CollectionMembershipSheet("failed-load", state, {}, {}, { closes.incrementAndGet(); shown.value = false }, {})
+            if (shown.value) CollectionMembershipSheet("failed-load", state, {}, {}, { closes.incrementAndGet(); shown.value = false }, onNewCollection = {})
         } }
         await(text("Choose collections"))
         composeRule.waitForIdle()
@@ -135,7 +135,7 @@ class CollectionUiTest : CollectionComposeTestBase() {
                 db.collectionDao().insert(CollectionEntity(id, title, "", "folder", null, 0, System.currentTimeMillis(), 1))
                 db.bookmarkDao().insertOrUpdate(BookmarkEntity(id, "Auto assignment", "https://example.com/$id", "", createdAt = 1, updatedAt = 1, isLiked = true))
             }
-            composeRule.setContent { Themed { if (shown.value) CollectionMembershipBottomSheet(id, { shown.value = false }, {}) } }
+            composeRule.setContent { Themed { if (shown.value) CollectionMembershipBottomSheet(id, { shown.value = false }, onNewCollection = {}) } }
             click(text(title))
             awaitDb { db.collectionDao().observeMembershipIds(id).first() == listOf(id) }
             assertTrue("The toggle alone persists; the sheet stays open", shown.value)
@@ -164,7 +164,7 @@ class CollectionUiTest : CollectionComposeTestBase() {
             }
             composeRule.setContent { Themed {
                 if (shown.value) CollectionMembershipBottomSheet(
-                    id, { shown.value = false }, {}, modifier = Modifier.testTag("caller-membership-sheet"), sheetInstanceId = 7)
+                    id, { shown.value = false }, onNewCollection = {}, modifier = Modifier.testTag("caller-membership-sheet"), sheetInstanceId = 7)
             } }
             val sheet = await(SemanticsMatcher("sheet 7") { it.config.getOrNull(CollectionMembershipSheetInstanceId) == 7 })
             assertEquals("caller-membership-sheet", sheet.config.getOrNull(SemanticsProperties.TestTag))
@@ -187,7 +187,7 @@ class CollectionUiTest : CollectionComposeTestBase() {
         val dismissals = AtomicInteger()
         composeRule.setContent { Themed {
             CollectionMembershipContent(CollectionMembershipState(loading = false, error = "save"), {},
-                { retries.incrementAndGet() }, { dismissals.incrementAndGet() }, {}, onClosed = {})
+                { retries.incrementAndGet() }, { dismissals.incrementAndGet() }, onNewCollection = {}, onClosed = {})
         } }
         click(text("Retry"))
         assertEquals(1, retries.get())
@@ -258,7 +258,7 @@ class CollectionUiTest : CollectionComposeTestBase() {
                     key(variant.intValue) {
                         if (variant.intValue == 0) CollectionEditorContent(
                             CollectionEditorState(draft = CollectionDraft("Draft")), false, {}, {}, {}, {}, {})
-                        else CollectionMembershipContent(CollectionMembershipState(rows = rows, loading = false), {}, {}, {}, {}, onClosed = {})
+                        else CollectionMembershipContent(CollectionMembershipState(rows = rows, loading = false), {}, {}, {}, onNewCollection = {}, onClosed = {})
                     }
                 }
             }

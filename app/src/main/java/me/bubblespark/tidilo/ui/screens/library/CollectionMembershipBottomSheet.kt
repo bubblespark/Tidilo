@@ -46,8 +46,8 @@ internal val CollectionMembershipSheetInstanceId = SemanticsPropertyKey<Int>("Co
 fun CollectionMembershipBottomSheet(
     bookmarkId: String,
     onDismiss: () -> Unit,
-    onNewCollection: () -> Unit = {},
     modifier: Modifier = Modifier,
+    onNewCollection: () -> Unit = {},
     model: CollectionMembershipViewModel? = null,
     scrollState: ScrollState = rememberScrollState(),
     focusedCollectionId: String? = null,
@@ -90,7 +90,7 @@ internal fun CollectionRepository.asMembershipStore(): MembershipStore = object 
 internal fun CollectionMembershipSheet(
     saveKey: String, state: CollectionMembershipState, onToggle: (String) -> Unit,
     onRetry: () -> Unit, onDismiss: () -> Unit,
-    onNewCollection: () -> Unit = {}, modifier: Modifier = Modifier,
+    modifier: Modifier = Modifier, onNewCollection: () -> Unit = {},
     scrollState: ScrollState = rememberScrollState(),
     focusedCollectionId: String? = null,
     onFocusHandled: () -> Unit = {},
@@ -140,8 +140,8 @@ internal fun CollectionMembershipSheet(
 @Composable
 internal fun CollectionMembershipContent(
     state: CollectionMembershipState, onToggle: (String) -> Unit,
-    onRetry: () -> Unit, onDismiss: () -> Unit, onNewCollection: () -> Unit = {},
-    onClosed: () -> Unit, modifier: Modifier = Modifier, closing: Boolean = false,
+    onRetry: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier,
+    onNewCollection: () -> Unit = {}, onClosed: () -> Unit, closing: Boolean = false,
     scrollState: ScrollState = rememberScrollState(),
     focusedCollectionId: String? = null,
     onFocusHandled: () -> Unit = {},

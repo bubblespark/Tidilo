@@ -126,7 +126,7 @@ class LibraryChromeRegressionTest {
         composeRule.setContent {
             TidiloTheme(darkTheme = true, dynamicColor = false, theme = AppTheme.DEFAULT, blurEnabled = false) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                    LibraryScreen(model)
+                    LibraryScreen(viewModel = model)
                 }
             }
         }

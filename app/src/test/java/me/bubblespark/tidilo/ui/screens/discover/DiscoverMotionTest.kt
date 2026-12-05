@@ -42,14 +42,18 @@ class DiscoverMotionTest {
     }
 
     @Test fun deckPeekingTransformInterpolatesFromRestToActive() {
+        assertEquals(3f, deckCardRestRotation(0), 1e-4f)
+        assertEquals(-3f, deckCardRestRotation(1), 1e-4f)
+        assertEquals(3f, deckCardRestRotation(2), 1e-4f)
+
         val rest = deckPeekingTransform(0f)
         assertEquals(-3f, rest.rotationZ, 1e-4f)
-        assertEquals(0.96f, rest.scale, 1e-4f)
+        assertEquals(0.98f, rest.scale, 1e-4f)
         assertEquals(0.10f, rest.scrimAlpha, 1e-4f)
 
         val mid = deckPeekingTransform(0.5f)
         assertEquals(-1.5f, mid.rotationZ, 1e-4f)
-        assertEquals(0.98f, mid.scale, 1e-4f)
+        assertEquals(0.99f, mid.scale, 1e-4f)
         assertEquals(0.05f, mid.scrimAlpha, 1e-4f)
 
         val active = deckPeekingTransform(1f)
@@ -60,11 +64,24 @@ class DiscoverMotionTest {
         assertEquals(rest, deckPeekingTransform(-0.5f))
         assertEquals(active, deckPeekingTransform(2f))
 
-        assertEquals(3f, deckThirdCardRotation(0f), 1e-4f)
-        assertEquals(0f, deckThirdCardRotation(0.5f), 1e-4f)
-        assertEquals(-3f, deckThirdCardRotation(1f), 1e-4f)
-        assertEquals(3f, deckThirdCardRotation(-1f), 1e-4f)
-        assertEquals(-3f, deckThirdCardRotation(2f), 1e-4f)
+        val thirdStart = deckThirdCardTransform(0f, deckCardRestRotation(2))
+        assertEquals(3f, thirdStart.rotationZ, 1e-4f)
+        assertEquals(0.95f, thirdStart.scale, 1e-4f)
+        assertEquals(0.16f, thirdStart.scrimAlpha, 1e-4f)
+
+        // Handoff continuity: 3rd card at progress=1 matches 2nd card at progress=0.
+        assertEquals(deckPeekingTransform(0f, deckCardRestRotation(2)), deckThirdCardTransform(1f, deckCardRestRotation(2)))
+
+        // Handoff continuity: 4th incoming card at progress=1 matches 3rd card at progress=0.
+        val fourthStart = deckIncomingBackTransform(0f, deckCardRestRotation(3))
+        assertEquals(0f, fourthStart.alpha, 1e-4f)
+        assertEquals(0.92f, fourthStart.scale, 1e-4f)
+        val fourthEnd = deckIncomingBackTransform(1f, deckCardRestRotation(3))
+        val nextThirdRest = deckThirdCardTransform(0f, deckCardRestRotation(3))
+        assertEquals(nextThirdRest.rotationZ, fourthEnd.rotationZ, 1e-4f)
+        assertEquals(nextThirdRest.scale, fourthEnd.scale, 1e-4f)
+        assertEquals(nextThirdRest.scrimAlpha, fourthEnd.scrimAlpha, 1e-4f)
+        assertEquals(1f, fourthEnd.alpha, 1e-4f)
     }
 
     @Test fun deckDealStackHelpersMatchBottomToTopOrder() {

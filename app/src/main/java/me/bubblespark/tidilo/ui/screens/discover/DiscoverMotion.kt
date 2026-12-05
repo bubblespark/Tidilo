@@ -139,14 +139,25 @@ internal fun Modifier.entrance(play: Boolean, order: Int): Modifier {
 }
 
 internal const val DECK_LIFT_SPAN_FRACTION = 0.5f
-internal const val DECK_SECOND_CARD_REST_ROTATION = -3f
-internal const val DECK_SECOND_CARD_REST_SCALE = 0.96f
+internal const val DECK_CARD_REST_TILT_DEG = 3f
+internal const val DECK_SECOND_CARD_REST_ROTATION = -DECK_CARD_REST_TILT_DEG
+internal const val DECK_SECOND_CARD_REST_SCALE = 0.98f
 internal const val DECK_SECOND_CARD_REST_SCRIM = 0.10f
-internal const val DECK_THIRD_CARD_ROTATION = 3f
+internal const val DECK_THIRD_CARD_ROTATION = DECK_CARD_REST_TILT_DEG
+internal const val DECK_THIRD_CARD_REST_SCALE = 0.95f
+internal const val DECK_THIRD_CARD_REST_SCRIM = 0.16f
+internal const val DECK_FOURTH_CARD_REST_SCALE = 0.92f
 internal const val DECK_DEAL_STAGGER_MS = 65L
 
-/** Visual state of the peeking card behind the active top card in Shuffle deck. */
+/** Visual state of a deck card behind the active top card in Shuffle deck. */
 internal data class DeckPeekingTransform(val rotationZ: Float, val scale: Float, val scrimAlpha: Float)
+
+/** Visual state of the incoming 4th deck card fading in behind the 3rd card during a swipe. */
+internal data class DeckIncomingBackTransform(val rotationZ: Float, val scale: Float, val scrimAlpha: Float, val alpha: Float)
+
+/** Alternating resting angle for card at [cardIndex] (`-3°` for odd indices, `+3°` for even). */
+internal fun deckCardRestRotation(cardIndex: Int): Float =
+    if (cardIndex % 2 == 0) DECK_CARD_REST_TILT_DEG else -DECK_CARD_REST_TILT_DEG
 
 /** Normalizes horizontal drag distance against [DECK_LIFT_SPAN_FRACTION] of [cardWidthPx], clamped to `0f..1f`. */
 internal fun deckLiftProgress(dragPx: Float, cardWidthPx: Float): Float {
@@ -155,19 +166,43 @@ internal fun deckLiftProgress(dragPx: Float, cardWidthPx: Float): Float {
 }
 
 /** Interpolates the 2nd card's rotation, scale, and scrim from resting behind to active in front. */
-internal fun deckPeekingTransform(progress: Float): DeckPeekingTransform {
+internal fun deckPeekingTransform(
+    progress: Float,
+    restRotation: Float = DECK_SECOND_CARD_REST_ROTATION
+): DeckPeekingTransform {
     val p = progress.coerceIn(0f, 1f)
     return DeckPeekingTransform(
-        rotationZ = DECK_SECOND_CARD_REST_ROTATION * (1f - p),
+        rotationZ = restRotation * (1f - p),
         scale = DECK_SECOND_CARD_REST_SCALE + (1f - DECK_SECOND_CARD_REST_SCALE) * p,
         scrimAlpha = DECK_SECOND_CARD_REST_SCRIM * (1f - p)
     )
 }
 
-/** Interpolates the 3rd card's rotation smoothly from `+3°` toward `-3°` as the top card lifts away. */
-internal fun deckThirdCardRotation(progress: Float): Float {
+/** Interpolates the 3rd card's scale and scrim into the 2nd-card resting pose while holding [restRotation]. */
+internal fun deckThirdCardTransform(
+    progress: Float,
+    restRotation: Float = DECK_THIRD_CARD_ROTATION
+): DeckPeekingTransform {
     val p = progress.coerceIn(0f, 1f)
-    return DECK_THIRD_CARD_ROTATION + (DECK_SECOND_CARD_REST_ROTATION - DECK_THIRD_CARD_ROTATION) * p
+    return DeckPeekingTransform(
+        rotationZ = restRotation,
+        scale = DECK_THIRD_CARD_REST_SCALE + (DECK_SECOND_CARD_REST_SCALE - DECK_THIRD_CARD_REST_SCALE) * p,
+        scrimAlpha = DECK_THIRD_CARD_REST_SCRIM + (DECK_SECOND_CARD_REST_SCRIM - DECK_THIRD_CARD_REST_SCRIM) * p
+    )
+}
+
+/** Interpolates the incoming 4th card into the 3rd-card resting pose as the top card is swiped away. */
+internal fun deckIncomingBackTransform(
+    progress: Float,
+    restRotation: Float = DECK_SECOND_CARD_REST_ROTATION
+): DeckIncomingBackTransform {
+    val p = progress.coerceIn(0f, 1f)
+    return DeckIncomingBackTransform(
+        rotationZ = restRotation,
+        scale = DECK_FOURTH_CARD_REST_SCALE + (DECK_THIRD_CARD_REST_SCALE - DECK_FOURTH_CARD_REST_SCALE) * p,
+        scrimAlpha = DECK_THIRD_CARD_REST_SCRIM,
+        alpha = p
+    )
 }
 
 /** Number of visible paper layers animated during an explicit deck re-deal (at most 3). */

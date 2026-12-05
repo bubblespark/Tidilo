@@ -168,10 +168,11 @@ internal fun pickMap(ctx: ShelfContext): List<MapEntry> {
         }
 }
 
-/** 24 uniform + 6 affinity-weighted cards, excluding recently flicked ones, shuffled together. */
+/** 24 uniform + 6 affinity-weighted cards, excluding recently flicked ones (falling back to all eligible when exhausted), shuffled together. */
 internal fun drawDeckIds(ctx: ShelfContext, flicked: Set<String>): List<String> {
     val random = Random(ctx.seed)
-    val pool = ctx.eligible.filter { it.id !in flicked }.sortedBy { it.id }
+    val unflicked = ctx.eligible.filter { it.id !in flicked }
+    val pool = (if (unflicked.isNotEmpty()) unflicked else ctx.eligible).sortedBy { it.id }
     if (pool.size <= DECK_SIZE) return pool.map { it.id }.shuffled(random)
     val uniform = pool.shuffled(random).take(DECK_SIZE - DECK_WEIGHTED)
     val taken = uniform.mapTo(HashSet()) { it.id }

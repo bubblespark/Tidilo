@@ -390,34 +390,81 @@ internal fun DeckShelf(deck: DeckState, actions: DiscoverActions, reducedMotion:
             // Invisible sizer guarantees identical height across 1-line/2-line titles, 2x fonts, and EndOfDeckCard.
             PostcardSizer()
 
-            if (current != null && deck.index + 2 < deck.cards.size) {
+            if (current != null && deck.index + 3 < deck.cards.size) {
+                val fourthRestRotation = deckCardRestRotation(deck.index + 3)
                 PostcardBack(
-                    Modifier
+                    scrimAlpha = { width ->
+                        deckIncomingBackTransform(deckLiftProgress(drag.value, width), fourthRestRotation).scrimAlpha
+                    },
+                    modifier = Modifier
+                        .matchParentSize()
+                        .graphicsLayer {
+                            val t = deckIncomingBackTransform(deckLiftProgress(drag.value, size.width), fourthRestRotation)
+                            rotationZ = t.rotationZ
+                            scaleX = t.scale
+                            scaleY = t.scale
+                            alpha = t.alpha * contentReveal.value
+                        }
+                )
+            }
+
+            if (current != null && deck.index + 2 < deck.cards.size) {
+                val thirdRestRotation = deckCardRestRotation(deck.index + 2)
+                PostcardBack(
+                    scrimAlpha = { width ->
+                        deckThirdCardTransform(deckLiftProgress(drag.value, width), thirdRestRotation).scrimAlpha
+                    },
+                    modifier = Modifier
                         .matchParentSize()
                         .graphicsLayer {
                             val p = slotOffsets[2].value
-                            val progress = deckLiftProgress(drag.value, size.width)
+                            val t = deckThirdCardTransform(deckLiftProgress(drag.value, size.width), thirdRestRotation)
                             translationX = p * DealSlideX.toPx()
                             translationY = p * DealSlideY.toPx()
-                            rotationZ = deckThirdCardRotation(progress) + p * DealExtraTiltDeg
+                            rotationZ = t.rotationZ + p * DealExtraTiltDeg
+                            scaleX = t.scale
+                            scaleY = t.scale
                             alpha = (1f - p * 3f).coerceIn(0f, 1f)
+                        }
+                )
+            }
+
+            if (current != null && deck.index + 2 == deck.cards.size) {
+                val endRestRotation = deckCardRestRotation(deck.cards.size)
+                EndOfDeckCard(
+                    isTop = false,
+                    scrimAlpha = { width ->
+                        val progress = deckLiftProgress(drag.value, width)
+                        DECK_THIRD_CARD_REST_SCRIM + (DECK_SECOND_CARD_REST_SCRIM - DECK_THIRD_CARD_REST_SCRIM) * progress
+                    },
+                    contentAlpha = { contentReveal.value },
+                    modifier = Modifier
+                        .matchParentSize()
+                        .graphicsLayer {
+                            val progress = deckLiftProgress(drag.value, size.width)
+                            val scale = DECK_FOURTH_CARD_REST_SCALE + (DECK_SECOND_CARD_REST_SCALE - DECK_FOURTH_CARD_REST_SCALE) * progress
+                            rotationZ = endRestRotation
+                            scaleX = scale
+                            scaleY = scale
+                            alpha = progress * contentReveal.value
                         }
                 )
             }
 
             if ((current != null && upcoming == null) || (current == null && deck.exhausted)) {
                 val endIsTop = current == null
+                val endRestRotation = deckCardRestRotation(deck.cards.size)
                 EndOfDeckCard(
                     isTop = endIsTop,
                     scrimAlpha = { width ->
-                        if (endIsTop) 0f else deckPeekingTransform(deckLiftProgress(drag.value, width)).scrimAlpha
+                        if (endIsTop) 0f else deckPeekingTransform(deckLiftProgress(drag.value, width), endRestRotation).scrimAlpha
                     },
                     contentAlpha = { if (endIsTop) 1f else contentReveal.value },
                     modifier = Modifier
                         .matchParentSize()
                         .graphicsLayer {
                             if (endIsTop) return@graphicsLayer
-                            val t = deckPeekingTransform(deckLiftProgress(drag.value, size.width))
+                            val t = deckPeekingTransform(deckLiftProgress(drag.value, size.width), endRestRotation)
                             rotationZ = t.rotationZ
                             scaleX = t.scale
                             scaleY = t.scale
@@ -431,6 +478,7 @@ internal fun DeckShelf(deck: DeckState, actions: DiscoverActions, reducedMotion:
                 key(card.id) {
                     val isTop = card.id == cardId
                     val slot = if (isTop) 0 else 1
+                    val secondRestRotation = deckCardRestRotation(deck.index + 1)
                     val likeCurrent: () -> Unit = {
                         if (!liked && !currentReducedMotion) {
                             scope.launch { burst.snapTo(1f); burst.animateTo(0f, tween(500)) }
@@ -499,7 +547,7 @@ internal fun DeckShelf(deck: DeckState, actions: DiscoverActions, reducedMotion:
                             .matchParentSize()
                             .graphicsLayer {
                                 val p = slotOffsets[slot].value
-                                val t = deckPeekingTransform(deckLiftProgress(drag.value, size.width))
+                                val t = deckPeekingTransform(deckLiftProgress(drag.value, size.width), secondRestRotation)
                                 translationX = p * DealSlideX.toPx()
                                 translationY = p * DealSlideY.toPx()
                                 rotationZ = t.rotationZ + p * DealExtraTiltDeg
@@ -515,7 +563,7 @@ internal fun DeckShelf(deck: DeckState, actions: DiscoverActions, reducedMotion:
                         onDoubleClick = likeCurrent,
                         contentAlpha = { contentReveal.value },
                         scrimAlpha = { width ->
-                            if (isTop) 0f else deckPeekingTransform(deckLiftProgress(drag.value, width)).scrimAlpha
+                            if (isTop) 0f else deckPeekingTransform(deckLiftProgress(drag.value, width), secondRestRotation).scrimAlpha
                         },
                         modifier = layerModifier
                     )
@@ -598,9 +646,24 @@ private fun postcardColor() =
 private fun Color.luminanceIsLight() = (0.2126f * red + 0.7152f * green + 0.0722f * blue) > 0.5f
 
 @Composable
-private fun PostcardBack(modifier: Modifier) {
-    Surface(color = postcardColor(), shape = MaterialTheme.shapes.large, shadowElevation = 2.dp,
-        modifier = modifier.clearAndSetSemantics {}) {}
+private fun PostcardBack(
+    scrimAlpha: (Float) -> Float = { 0f },
+    modifier: Modifier
+) {
+    Surface(
+        color = postcardColor(),
+        shape = MaterialTheme.shapes.large,
+        shadowElevation = 2.dp,
+        modifier = modifier.clearAndSetSemantics {}
+    ) {
+        Box(
+            Modifier.fillMaxSize().drawWithContent {
+                drawContent()
+                val scrim = scrimAlpha(size.width)
+                if (scrim > 0f) drawRect(Color.Black.copy(alpha = scrim))
+            }
+        )
+    }
 }
 
 @Composable

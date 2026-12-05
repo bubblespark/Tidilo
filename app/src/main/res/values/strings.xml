@@ -524,6 +524,7 @@
     <string name="discover_empty_body">Save a page and it will hang here.</string>
     <string name="discover_save_url">Save URL</string>
     <string name="discover_deal_another">Deal another</string>
+    <string name="discover_deck_exhausted_title">That’s the whole deck</string>
     <string name="discover_deck_next">Next card</string>
     <string name="discover_deck_like">Like</string>
     <string name="discover_deck_unlike">Remove like</string>

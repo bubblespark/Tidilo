@@ -517,6 +517,7 @@
     <string name="discover_empty_body">ページを保存すると、ここに飾られます。</string>
     <string name="discover_save_url">URLを保存</string>
     <string name="discover_deal_another">もう一度配る</string>
+    <string name="discover_deck_exhausted_title">この山札はここまで</string>
     <string name="discover_deck_next">次のカード</string>
     <string name="discover_deck_like">いいね</string>
     <string name="discover_deck_unlike">いいねを外す</string>

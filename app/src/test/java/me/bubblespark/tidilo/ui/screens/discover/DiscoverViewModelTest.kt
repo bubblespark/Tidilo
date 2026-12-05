@@ -49,6 +49,7 @@ class DiscoverViewModelTest {
         val errors = MutableStateFlow<List<ImportTask>>(emptyList())
         var deck: List<BookmarkItem> = emptyList()
         var deals = 0
+        var dealGate: CompletableDeferred<Unit>? = null
         val flicks = mutableListOf<Pair<String, EngagementSurface>>()
         val impressions = mutableListOf<Pair<String, EngagementSurface>>()
         var likeResult: () -> Boolean? = { true }
@@ -59,7 +60,11 @@ class DiscoverViewModelTest {
         override fun freshRss() = freshRss
         override fun processingTasks() = processing
         override fun errorTasks() = errors
-        override suspend fun dealDeck(): List<BookmarkItem> { deals++; return deck }
+        override suspend fun dealDeck(): List<BookmarkItem> {
+            deals++
+            dealGate?.await()
+            return deck
+        }
         override suspend fun recordImpression(bookmarkId: String, surface: EngagementSurface) { impressions += bookmarkId to surface }
         override suspend fun recordDeckFlick(bookmarkId: String, surface: EngagementSurface) { flicks += bookmarkId to surface }
         override suspend fun toggleLike(bookmarkId: String, surface: EngagementSurface): Boolean? {
@@ -151,8 +156,10 @@ class DiscoverViewModelTest {
         val state = viewModel(source)
         assertEquals(1, source.deals)
         assertEquals("a", state.value.deck.current?.id)
+        assertEquals("b", state.value.deck.upcoming?.id)
         lastVm!!.nextCard("a")
         lastVm!!.nextCard("a") // a second tap for the same card (during the throw) is ignored
+        assertNull(state.value.deck.upcoming)
         lastVm!!.nextCard("b")
         assertTrue(state.value.deck.exhausted)
         assertEquals(listOf("a" to EngagementSurface.DISCOVER_DECK, "b" to EngagementSurface.DISCOVER_DECK), source.flicks)
@@ -380,5 +387,54 @@ class DiscoverViewModelTest {
         lastVm!!.entranceShown()
         source.snapshot.value = snapshot(10).copy(day = 2)
         assertTrue(state.value.playEntrance)
+    }
+
+    @Test fun dealGenerationStartsAtZeroAndIncrementsOnlyOnExplicitReDeal() = runTest(UnconfinedTestDispatcher()) {
+        val source = FakeSource()
+        val state = viewModel(source)
+        assertEquals(0, state.value.deck.dealGeneration)
+
+        // First save into an empty library deals without incrementing generation.
+        source.deck = listOf(item("a"), item("b"))
+        source.snapshot.value = snapshot(1)
+        assertEquals(0, state.value.deck.dealGeneration)
+
+        lastVm!!.dealAnother()
+        assertEquals(1, state.value.deck.dealGeneration)
+        lastVm!!.nextCard("a")
+        assertEquals(1, state.value.deck.dealGeneration)
+
+        val removed = state.value.deck.remove("b")
+        assertEquals(1, removed.dealGeneration)
+        assertEquals(1, removed.restore(item("b"), 1).dealGeneration)
+
+        lastVm!!.dealAnother()
+        assertEquals(2, state.value.deck.dealGeneration)
+    }
+
+    @Test fun hidingPrivateContentMidDealStripsPrivateCardsFromPublishedDeck() = runTest(UnconfinedTestDispatcher()) {
+        val source = FakeSource()
+        source.snapshot.value = snapshot(10)
+        source.deck = listOf(item("a"))
+        val state = viewModel(source)
+
+        val gate = CompletableDeferred<Unit>()
+        source.deck = listOf(item("secret").copy(isPrivate = true), item("public"))
+        source.dealGate = gate
+        lastVm!!.dealAnother()
+
+        source.privateVisible.value = false
+        gate.complete(Unit)
+
+        assertEquals(listOf("public"), state.value.deck.cards.map { it.id })
+
+        // Hiding Private content with no deal in flight still strips Private cards.
+        source.dealGate = null
+        source.privateVisible.value = true
+        source.deck = listOf(item("secret2").copy(isPrivate = true), item("public2"))
+        lastVm!!.dealAnother()
+        assertEquals(listOf("secret2", "public2"), state.value.deck.cards.map { it.id })
+        source.privateVisible.value = false
+        assertEquals(listOf("public2"), state.value.deck.cards.map { it.id })
     }
 }

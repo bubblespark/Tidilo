@@ -1,20 +1,35 @@
 package me.bubblespark.tidilo.ui.screens.discover
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.zIndex
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -30,6 +45,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -46,6 +63,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.Style
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -60,7 +78,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -213,113 +230,438 @@ internal fun JustSavedShelf(entries: List<JustSavedEntry>, actions: DiscoverActi
 }
 
 /**
- * Shuffle deck (§4.2a, §7.5): the top postcard over two cards tilted ±3°. A horizontal fling or a drag past
- * 40% of the width flicks it to the next card; anything else springs back. Next and Like buttons and
- * accessibility actions mean dragging is never the only way (WCAG 2.5.7). Double-tap likes.
+ * Shuffle deck (§4.2a, §7.5): the top postcard over a preloaded second card (`-3°`) and a third
+ * `PostcardBack` (`+3°`). Dragging or tapping Next lifts the peeking card into view and throws the
+ * top card off; the final card reveals [EndOfDeckCard] of identical height. Explicit re-deals stack
+ * blank paper surfaces bottom-to-top before revealing card content.
  */
 @Composable
 internal fun DeckShelf(deck: DeckState, actions: DiscoverActions, reducedMotion: Boolean) {
     val current = deck.current
-    Column(Modifier.fillMaxWidth().padding(horizontal = ShelfMargin).testTag("discover_deck"),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (current == null) {
-            if (deck.exhausted) {
+    val upcoming = deck.upcoming
+    if (current == null && !deck.exhausted) return
+
+    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    val springBack = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    val dealSpatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val dealEffectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val flickVelocity = with(LocalDensity.current) { FlickVelocity.toPx() }
+    val currentReducedMotion by rememberUpdatedState(reducedMotion)
+    val latestDeck by rememberUpdatedState(deck)
+    val latestActions by rememberUpdatedState(actions)
+
+    var cardWidthPx by remember { mutableFloatStateOf(0f) }
+    val controller = remember { DeckThrowController() }
+    var dealAnimJob by remember { mutableStateOf<Job?>(null) }
+    // dealGeneration lives only in DiscoverViewModel and resets to 0 after process death;
+    // plain remember avoids a stale saved counter suppressing stack-in after restoration,
+    // while still preventing replays on scroll-off or Detail re-entry.
+    var playedGeneration by remember { mutableIntStateOf(deck.dealGeneration) }
+    val needsStackIn = deck.dealGeneration > playedGeneration && !reducedMotion
+    val slotOffsets = remember(deck.dealGeneration) { Array(3) { Animatable(if (needsStackIn) 1f else 0f) } }
+    val contentReveal = remember(deck.dealGeneration) { Animatable(if (needsStackIn) 0f else 1f) }
+
+    fun settleDealAnimation() {
+        dealAnimJob?.cancel()
+        dealAnimJob = null
+        if (slotOffsets.any { it.value != 0f } || contentReveal.value != 1f) {
+            scope.launch {
+                slotOffsets.forEach { it.snapTo(0f) }
+                contentReveal.snapTo(1f)
+            }
+        }
+    }
+
+    LaunchedEffect(deck.dealGeneration) {
+        if (deck.dealGeneration <= playedGeneration) return@LaunchedEffect
+        playedGeneration = deck.dealGeneration
+        if (currentReducedMotion) {
+            slotOffsets.forEach { it.snapTo(0f) }
+            contentReveal.snapTo(1f)
+            return@LaunchedEffect
+        }
+        val visibleCount = deckDealCardCount(latestDeck.cards.size)
+        if (visibleCount == 0) {
+            slotOffsets.forEach { it.snapTo(0f) }
+            contentReveal.snapTo(1f)
+            return@LaunchedEffect
+        }
+        dealAnimJob?.cancel()
+        val job = launch {
+            coroutineScope {
+                for (slot in 0 until visibleCount) {
+                    launch {
+                        val stagger = deckDealStaggerMs(slot, visibleCount)
+                        if (stagger > 0L) delay(stagger)
+                        slotOffsets[slot].animateTo(0f, dealSpatialSpec)
+                    }
+                }
+            }
+            contentReveal.animateTo(1f, dealEffectsSpec)
+        }
+        dealAnimJob = job
+        job.join()
+        if (dealAnimJob === job) dealAnimJob = null
+    }
+
+    val cardId = current?.id
+    val drag = remember(cardId) { Animatable(0f) }
+    val burst = remember(cardId) { Animatable(0f) }
+
+    LaunchedEffect(deck.dealGeneration) {
+        if (deck.dealGeneration > 0) {
+            controller.cancelAll()
+            if (drag.value != 0f) drag.snapTo(0f)
+        }
+    }
+
+    fun startThrow(targetCardId: String) {
+        controller.throwingCardId = targetCardId
+        controller.committedSteps = 0
+        controller.throwJob = scope.launch {
+            dealAnimJob?.cancel()
+            dealAnimJob = null
+            slotOffsets.forEach { it.snapTo(0f) }
+            contentReveal.snapTo(1f)
+            val width = cardWidthPx
+            if (width > 0f && !currentReducedMotion) {
+                drag.animateTo(-width * 1.4f, tween(NEXT_THROW_DURATION_MS, easing = FastOutLinearInEasing))
+            }
+            controller.throwJob = null
+            controller.committedSteps = 1
+            latestActions.onNextCard(targetCardId)
+        }
+    }
+
+    LaunchedEffect(cardId) {
+        if (controller.throwingCardId != null && controller.throwingCardId != cardId) {
+            controller.throwJob?.cancel()
+            controller.throwJob = null
+            controller.throwingCardId = null
+            controller.committedSteps = 0
+        }
+        val pending = controller.pendingThrowForId
+        controller.pendingThrowForId = null
+        if (cardId != null && pending == cardId && !currentReducedMotion) {
+            startThrow(cardId)
+        }
+    }
+
+    fun triggerNextCard() {
+        val activeId = cardId ?: return
+        settleDealAnimation()
+        if (currentReducedMotion || cardWidthPx <= 0f) {
+            latestActions.onNextCard(activeId)
+            return
+        }
+        if (controller.throwingCardId == activeId) {
+            if (controller.committedSteps == 0) {
+                controller.throwJob?.cancel()
+                controller.throwJob = null
+                controller.committedSteps = 1
+                latestActions.onNextCard(activeId)
+                controller.pendingThrowForId = latestDeck.upcoming?.id
+            } else {
+                val targetId = controller.pendingThrowForId
+                if (targetId == null) {
+                    // Throw already finished (committedSteps == 1) and no throw is queued yet:
+                    // queue the promoted card's throw so this press produces exactly one card advance.
+                    if (controller.committedSteps == 1) {
+                        controller.pendingThrowForId = latestDeck.upcoming?.id
+                    }
+                    return
+                }
+                latestActions.onNextCard(targetId)
+                controller.committedSteps++
+                controller.pendingThrowForId = latestDeck.cards.getOrNull(latestDeck.index + controller.committedSteps)?.id
+            }
+            return
+        }
+        startThrow(activeId)
+    }
+
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = ShelfMargin).testTag("discover_deck"),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        val liked = current != null && deck.isLiked(current)
+        val position = if (current != null) stringResource(R.string.discover_deck_position, deck.index + 1, deck.cards.size) else ""
+        val nextLabel = stringResource(R.string.discover_deck_next)
+        val likeLabel = stringResource(if (liked) R.string.discover_deck_unlike else R.string.discover_deck_like)
+
+        Box(
+            Modifier
+                .widthIn(max = PostcardWidth)
+                .fillMaxWidth()
+                .onSizeChanged { cardWidthPx = it.width.toFloat() }
+                .pointerInput(deck.dealGeneration) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        settleDealAnimation()
+                    }
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            // Invisible sizer guarantees identical height across 1-line/2-line titles, 2x fonts, and EndOfDeckCard.
+            PostcardSizer()
+
+            if (current != null && deck.index + 3 < deck.cards.size) {
+                val fourthRestRotation = deckCardRestRotation(deck.index + 3)
+                PostcardBack(
+                    scrimAlpha = { width ->
+                        deckIncomingBackTransform(deckLiftProgress(drag.value, width), fourthRestRotation).scrimAlpha
+                    },
+                    modifier = Modifier
+                        .matchParentSize()
+                        .graphicsLayer {
+                            val t = deckIncomingBackTransform(deckLiftProgress(drag.value, size.width), fourthRestRotation)
+                            rotationZ = t.rotationZ
+                            scaleX = t.scale
+                            scaleY = t.scale
+                            alpha = t.alpha * contentReveal.value
+                        }
+                )
+            }
+
+            if (current != null && deck.index + 2 < deck.cards.size) {
+                val thirdRestRotation = deckCardRestRotation(deck.index + 2)
+                PostcardBack(
+                    scrimAlpha = { width ->
+                        deckThirdCardTransform(deckLiftProgress(drag.value, width), thirdRestRotation).scrimAlpha
+                    },
+                    modifier = Modifier
+                        .matchParentSize()
+                        .graphicsLayer {
+                            val p = slotOffsets[2].value
+                            val t = deckThirdCardTransform(deckLiftProgress(drag.value, size.width), thirdRestRotation)
+                            translationX = p * DealSlideX.toPx()
+                            translationY = p * DealSlideY.toPx()
+                            rotationZ = t.rotationZ + p * DealExtraTiltDeg
+                            scaleX = t.scale
+                            scaleY = t.scale
+                            alpha = (1f - p * 3f).coerceIn(0f, 1f)
+                        }
+                )
+            }
+
+            if (current != null && deck.index + 2 == deck.cards.size) {
+                val endRestRotation = deckCardRestRotation(deck.cards.size)
+                EndOfDeckCard(
+                    isTop = false,
+                    scrimAlpha = { width ->
+                        val progress = deckLiftProgress(drag.value, width)
+                        DECK_THIRD_CARD_REST_SCRIM + (DECK_SECOND_CARD_REST_SCRIM - DECK_THIRD_CARD_REST_SCRIM) * progress
+                    },
+                    contentAlpha = { contentReveal.value },
+                    modifier = Modifier
+                        .matchParentSize()
+                        .graphicsLayer {
+                            val progress = deckLiftProgress(drag.value, size.width)
+                            val scale = DECK_FOURTH_CARD_REST_SCALE + (DECK_SECOND_CARD_REST_SCALE - DECK_FOURTH_CARD_REST_SCALE) * progress
+                            rotationZ = endRestRotation
+                            scaleX = scale
+                            scaleY = scale
+                            alpha = progress * contentReveal.value
+                        }
+                )
+            }
+
+            if ((current != null && upcoming == null) || (current == null && deck.exhausted)) {
+                val endIsTop = current == null
+                val endRestRotation = deckCardRestRotation(deck.cards.size)
+                EndOfDeckCard(
+                    isTop = endIsTop,
+                    scrimAlpha = { width ->
+                        if (endIsTop) 0f else deckPeekingTransform(deckLiftProgress(drag.value, width), endRestRotation).scrimAlpha
+                    },
+                    contentAlpha = { if (endIsTop) 1f else contentReveal.value },
+                    modifier = Modifier
+                        .matchParentSize()
+                        .graphicsLayer {
+                            if (endIsTop) return@graphicsLayer
+                            val t = deckPeekingTransform(deckLiftProgress(drag.value, size.width), endRestRotation)
+                            rotationZ = t.rotationZ
+                            scaleX = t.scale
+                            scaleY = t.scale
+                            alpha = contentReveal.value
+                        }
+                )
+            }
+
+            val visibleCards = listOfNotNull(upcoming, current)
+            for (card in visibleCards) {
+                key(card.id) {
+                    val isTop = card.id == cardId
+                    val slot = if (isTop) 0 else 1
+                    val secondRestRotation = deckCardRestRotation(deck.index + 1)
+                    val likeCurrent: () -> Unit = {
+                        if (!liked && !currentReducedMotion) {
+                            scope.launch { burst.snapTo(1f); burst.animateTo(0f, tween(500)) }
+                        }
+                        latestActions.onToggleDeckLike(card)
+                    }
+                    val layerModifier = if (isTop) {
+                        Modifier
+                            .matchParentSize()
+                            // Pointer input sits before the layer so positions stay in the unmoved parent space;
+                            // otherwise the card follows the finger and the tracker measures no velocity.
+                            .pointerInput(card.id) {
+                                val tracker = VelocityTracker()
+                                fun release() {
+                                    if (controller.throwingCardId == card.id) return
+                                    val velocity = tracker.calculateVelocity().x
+                                    val flick = kotlin.math.abs(velocity) > flickVelocity || kotlin.math.abs(drag.value) > size.width * 0.4f
+                                    scope.launch {
+                                        if (!flick) {
+                                            drag.animateTo(0f, springBack)
+                                            return@launch
+                                        }
+                                        haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                                        val direction = if (kotlin.math.abs(velocity) > flickVelocity) kotlin.math.sign(velocity) else kotlin.math.sign(drag.value)
+                                        // Reduced motion: the flick still works, without inertia.
+                                        if (!currentReducedMotion) drag.animateTo(direction * size.width * 1.4f, tween(160))
+                                        latestActions.onNextCard(card.id)
+                                    }
+                                }
+                                detectHorizontalDragGestures(
+                                    onDragStart = {
+                                        // Once onNextCard has committed (committedSteps >= 1), this card has
+                                        // already left the deck; ignore touches during the 1-frame window
+                                        // before recomposition so we neither snap it back nor clear a queued throw.
+                                        if (controller.throwingCardId == card.id && controller.committedSteps >= 1) {
+                                            return@detectHorizontalDragGestures
+                                        }
+                                        settleDealAnimation()
+                                        if (controller.throwingCardId == card.id) controller.cancelAll()
+                                        tracker.resetTracking()
+                                    },
+                                    onDragEnd = ::release,
+                                    onDragCancel = {
+                                        if (controller.throwingCardId == card.id) return@detectHorizontalDragGestures
+                                        scope.launch { drag.animateTo(0f, springBack) }
+                                    },
+                                    onHorizontalDrag = { change, amount ->
+                                        if (controller.throwingCardId == card.id) return@detectHorizontalDragGestures
+                                        change.consume()
+                                        tracker.addPosition(change.uptimeMillis, change.position)
+                                        scope.launch { drag.snapTo(drag.value + amount) }
+                                    }
+                                )
+                            }
+                            .graphicsLayer {
+                                val p = slotOffsets[slot].value
+                                translationX = drag.value + p * DealSlideX.toPx()
+                                translationY = p * DealSlideY.toPx()
+                                rotationZ = drag.value * DragRotationPerPx + p * DealExtraTiltDeg
+                                alpha = (1f - p * 3f).coerceIn(0f, 1f)
+                            }
+                            .semantics {
+                                stateDescription = position
+                                customActions = listOf(
+                                    CustomAccessibilityAction(nextLabel) {
+                                        settleDealAnimation()
+                                        latestActions.onNextCard(card.id)
+                                        true
+                                    },
+                                    CustomAccessibilityAction(likeLabel) { latestActions.onToggleDeckLike(card); true }
+                                )
+                            }
+                    } else {
+                        Modifier
+                            .matchParentSize()
+                            .graphicsLayer {
+                                val p = slotOffsets[slot].value
+                                val t = deckPeekingTransform(deckLiftProgress(drag.value, size.width), secondRestRotation)
+                                translationX = p * DealSlideX.toPx()
+                                translationY = p * DealSlideY.toPx()
+                                rotationZ = t.rotationZ + p * DealExtraTiltDeg
+                                scaleX = t.scale
+                                scaleY = t.scale
+                                alpha = (1f - p * 3f).coerceIn(0f, 1f)
+                            }
+                    }
+                    Postcard(
+                        item = card,
+                        actions = actions,
+                        isTop = isTop,
+                        onDoubleClick = likeCurrent,
+                        contentAlpha = { contentReveal.value },
+                        scrimAlpha = { width ->
+                            if (isTop) 0f else deckPeekingTransform(deckLiftProgress(drag.value, width), secondRestRotation).scrimAlpha
+                        },
+                        modifier = layerModifier
+                    )
+                }
+            }
+
+            if (current != null) {
+                Icon(
+                    Icons.Filled.Favorite,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(72.dp).graphicsLayer {
+                        alpha = burst.value
+                        val scale = 1.4f - 0.4f * burst.value
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.heightIn(min = 48.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (current != null) {
+                FilledTonalButton(onClick = ::triggerNextCard, modifier = Modifier.testTag("discover_deck_next")) {
+                    Text(nextLabel)
+                }
+                IconToggleButton(
+                    checked = liked,
+                    onCheckedChange = { actions.onToggleDeckLike(current) },
+                    modifier = Modifier.size(48.dp).testTag("discover_deck_like")
+                ) {
+                    Icon(
+                        if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                        contentDescription = likeLabel,
+                        tint = if (liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
                 FilledTonalButton(onClick = actions.onDealAnother, modifier = Modifier.testTag("discover_deck_deal")) {
                     Text(stringResource(R.string.discover_deal_another))
                 }
             }
-            return@Column
         }
-        val position = stringResource(R.string.discover_deck_position, deck.index + 1, deck.cards.size)
-        val liked = deck.isLiked(current)
-        val nextLabel = stringResource(R.string.discover_deck_next)
-        val likeLabel = stringResource(if (liked) R.string.discover_deck_unlike else R.string.discover_deck_like)
-        val haptic = LocalHapticFeedback.current
-        val scope = rememberCoroutineScope()
-        val springBack = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
-        // A new top card starts centered; the flicked one leaves with its own Animatable.
-        val drag = remember(current.id) { Animatable(0f) }
-        val burst = remember(current.id) { Animatable(0f) }
-        val flickVelocity = with(LocalDensity.current) { FlickVelocity.toPx() }
-        val currentReducedMotion by rememberUpdatedState(reducedMotion)
-        val cardId = current.id
-        fun like() {
-            if (!liked && !reducedMotion) scope.launch { burst.snapTo(1f); burst.animateTo(0f, tween(500)) }
-            actions.onToggleDeckLike(current)
-        }
-        Box(Modifier.widthIn(max = PostcardWidth).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            if (deck.index + 2 < deck.cards.size) PostcardBack(Modifier.matchParentSize().rotate(3f))
-            if (deck.index + 1 < deck.cards.size) PostcardBack(Modifier.matchParentSize().rotate(-3f))
-            // Pointer input sits before the layer so positions stay in the unmoved parent space;
-            // otherwise the card follows the finger and the tracker measures no velocity.
-            Postcard(current, actions, onDoubleClick = ::like, modifier = Modifier
-                .pointerInput(cardId) {
-                    val tracker = VelocityTracker()
-                    fun release() {
-                        val velocity = tracker.calculateVelocity().x
-                        val flick = kotlin.math.abs(velocity) > flickVelocity || kotlin.math.abs(drag.value) > size.width * 0.4f
-                        scope.launch {
-                            if (!flick) {
-                                drag.animateTo(0f, springBack)
-                                return@launch
-                            }
-                            haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-                            val direction = if (kotlin.math.abs(velocity) > flickVelocity) kotlin.math.sign(velocity) else kotlin.math.sign(drag.value)
-                            // Reduced motion: the flick still works, without inertia.
-                            if (!currentReducedMotion) drag.animateTo(direction * size.width * 1.4f, tween(160))
-                            actions.onNextCard(cardId)
-                        }
-                    }
-                    detectHorizontalDragGestures(
-                        onDragStart = { tracker.resetTracking() },
-                        onDragEnd = ::release,
-                        onDragCancel = { scope.launch { drag.animateTo(0f, springBack) } },
-                        onHorizontalDrag = { change, amount ->
-                            change.consume()
-                            tracker.addPosition(change.uptimeMillis, change.position)
-                            scope.launch { drag.snapTo(drag.value + amount) }
-                        }
-                    )
-                }
-                .graphicsLayer {
-                    translationX = drag.value
-                    rotationZ = drag.value * DragRotationPerPx
-                }
-                .semantics {
-                    stateDescription = position
-                    customActions = listOf(
-                        CustomAccessibilityAction(nextLabel) { actions.onNextCard(cardId); true },
-                        CustomAccessibilityAction(likeLabel) { actions.onToggleDeckLike(current); true }
-                    )
-                })
-            Icon(Icons.Filled.Favorite, contentDescription = null, tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(72.dp).graphicsLayer {
-                    alpha = burst.value
-                    val scale = 1.4f - 0.4f * burst.value
-                    scaleX = scale
-                    scaleY = scale
-                })
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilledTonalButton(onClick = { actions.onNextCard(cardId) }, modifier = Modifier.testTag("discover_deck_next")) {
-                Text(nextLabel)
-            }
-            IconToggleButton(
-                checked = liked,
-                onCheckedChange = { actions.onToggleDeckLike(current) },
-                modifier = Modifier.size(48.dp).testTag("discover_deck_like")
-            ) {
-                Icon(if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                    contentDescription = likeLabel,
-                    tint = if (liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+    }
+}
+
+private class DeckThrowController {
+    var throwingCardId: String? = null
+    var committedSteps: Int = 0
+    var throwJob: Job? = null
+    var pendingThrowForId: String? = null
+
+    fun cancelAll() {
+        throwJob?.cancel()
+        throwJob = null
+        throwingCardId = null
+        committedSteps = 0
+        pendingThrowForId = null
     }
 }
 
 private val PostcardWidth = 340.dp
 private val FlickVelocity = 1_000.dp // per second
 private const val DragRotationPerPx = 0.06f
+private const val NEXT_THROW_DURATION_MS = 220
+private val DealSlideX = 24.dp
+private val DealSlideY = (-36).dp
+private const val DealExtraTiltDeg = 8f
 private val postmarkFormat = DateTimeFormatter.ofPattern("yyyy.MM")
 
 @Composable
@@ -329,36 +671,175 @@ private fun postcardColor() =
 
 private fun Color.luminanceIsLight() = (0.2126f * red + 0.7152f * green + 0.0722f * blue) > 0.5f
 
+private fun Modifier.deckScrim(scrimAlpha: (Float) -> Float): Modifier = drawWithContent {
+    drawContent()
+    val scrim = scrimAlpha(size.width)
+    if (scrim > 0f) drawRect(Color.Black.copy(alpha = scrim))
+}
+
 @Composable
-private fun PostcardBack(modifier: Modifier) {
-    Surface(color = postcardColor(), shape = MaterialTheme.shapes.large, shadowElevation = 2.dp,
-        modifier = modifier.clearAndSetSemantics {}) {}
+private fun PostcardBack(
+    scrimAlpha: (Float) -> Float = { 0f },
+    modifier: Modifier
+) {
+    Surface(
+        color = postcardColor(),
+        shape = MaterialTheme.shapes.large,
+        shadowElevation = 2.dp,
+        modifier = modifier.clearAndSetSemantics {}
+    ) {
+        Box(Modifier.fillMaxSize().deckScrim(scrimAlpha))
+    }
+}
+
+@Composable
+private fun PostcardFrame(
+    plate: @Composable () -> Unit,
+    title: @Composable () -> Unit,
+    footer: @Composable () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        plate()
+        title()
+        footer()
+    }
+}
+
+@Composable
+private fun PostcardSizer(modifier: Modifier = Modifier) {
+    Surface(
+        color = Color.Transparent,
+        shape = MaterialTheme.shapes.large,
+        modifier = modifier.fillMaxWidth().drawWithContent {}.clearAndSetSemantics {}
+    ) {
+        PostcardFrame(
+            plate = { Box(Modifier.fillMaxWidth().aspectRatio(PLATE_RATIO)) },
+            title = {
+                Text(
+                    text = "\n",
+                    style = MaterialTheme.typography.titleMedium,
+                    minLines = 2,
+                    maxLines = 2,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
+            },
+            footer = {
+                Row(Modifier.padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(" ", style = MaterialTheme.typography.labelMedium, maxLines = 1, modifier = Modifier.weight(1f))
+                    Text(
+                        "2026.01",
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier
+                            .border(BorderStroke(1.dp, Color.Transparent), CircleShape)
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun EndOfDeckCard(
+    isTop: Boolean,
+    scrimAlpha: (Float) -> Float,
+    contentAlpha: () -> Float,
+    modifier: Modifier = Modifier
+) {
+    val semanticsModifier = if (isTop) Modifier else Modifier.clearAndSetSemantics {}
+    Surface(
+        color = postcardColor(),
+        shape = MaterialTheme.shapes.large,
+        shadowElevation = 2.dp,
+        modifier = modifier.fillMaxWidth().then(semanticsModifier)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .deckScrim(scrimAlpha),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                modifier = Modifier.padding(24.dp).graphicsLayer { alpha = contentAlpha() },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Style,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(28.dp)
+                )
+                Text(
+                    text = stringResource(R.string.discover_deck_exhausted_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+    }
 }
 
 @Composable
 private fun Postcard(
     item: me.bubblespark.tidilo.ui.screens.library.BookmarkItem,
     actions: DiscoverActions,
+    isTop: Boolean,
     onDoubleClick: () -> Unit,
+    contentAlpha: () -> Float,
+    scrimAlpha: (Float) -> Float,
     modifier: Modifier
 ) {
     val postmark = remember(item.createdAt) {
         Instant.ofEpochMilli(item.createdAt).atZone(ZoneId.systemDefault()).format(postmarkFormat)
     }
-    Surface(color = postcardColor(), shape = MaterialTheme.shapes.large, shadowElevation = 3.dp,
-        modifier = modifier.fillMaxWidth().discoverCard(item, DiscoverShelf.DECK, null, actions, onDoubleClick)) {
-        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            DiscoverPlate(item, MaterialTheme.shapes.medium, Modifier.fillMaxWidth().discoverPlate(item, DiscoverShelf.DECK, actions))
-            Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 4.dp))
-            // The postmark sits on the paper, beside the byline, never on the art.
-            Row(Modifier.padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Byline(item, Modifier.weight(1f))
-                Text(postmark, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), CircleShape)
-                        .padding(horizontal = 8.dp, vertical = 4.dp))
-            }
+    val cardInteraction = if (isTop) {
+        Modifier.discoverCard(item, DiscoverShelf.DECK, null, actions, onDoubleClick)
+    } else {
+        Modifier.clearAndSetSemantics {}
+    }
+    val plateInteraction = if (isTop) {
+        Modifier.fillMaxWidth().discoverPlate(item, DiscoverShelf.DECK, actions)
+    } else {
+        Modifier.fillMaxWidth()
+    }
+    Surface(
+        color = postcardColor(),
+        shape = MaterialTheme.shapes.large,
+        shadowElevation = if (isTop) 3.dp else 2.dp,
+        modifier = modifier.fillMaxWidth().then(cardInteraction)
+    ) {
+        Box(Modifier.deckScrim(scrimAlpha)) {
+            PostcardFrame(
+                modifier = Modifier.graphicsLayer { alpha = contentAlpha() },
+                plate = { DiscoverPlate(item, MaterialTheme.shapes.medium, plateInteraction) },
+                title = {
+                    Text(
+                        item.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        minLines = 2,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                },
+                footer = {
+                    // The postmark sits on the paper, beside the byline, never on the art.
+                    Row(Modifier.padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Byline(item, Modifier.weight(1f))
+                        Text(
+                            postmark,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), CircleShape)
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            )
         }
     }
 }

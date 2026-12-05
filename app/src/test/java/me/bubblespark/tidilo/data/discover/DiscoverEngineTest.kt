@@ -160,6 +160,21 @@ class DiscoverEngineTest {
         assertEquals(setOf("a", "b"), drawDeck(input(listOf(candidate("a"), candidate("b"))), 1, true, emptySet()).toSet())
     }
 
+    @Test fun deckFallsBackToEligiblePoolWhenAllCardsWereRecentlyFlicked() {
+        val candidates = listOf(
+            candidate("a"),
+            candidate("b"),
+            candidate("secret", isPrivate = true),
+            candidate("suppressed")
+        )
+        val flicked = setOf("a", "b", "secret")
+        val data = input(candidates) { copy(suppressedIds = setOf("suppressed")) }
+
+        assertEquals(setOf("a", "b"), drawDeck(data, seed = 7, privateVisible = false, flicked = flicked).toSet())
+        assertEquals(setOf("a", "b", "secret"), drawDeck(data, seed = 7, privateVisible = true, flicked = flicked).toSet())
+        assertTrue(drawDeck(input(emptyList()), seed = 7, privateVisible = true, flicked = flicked).isEmpty())
+    }
+
     @Test fun twoThousandItemsComputeQuickly() {
         val library = randomLibrary(2_000, entityPool = 400)
         val events = randomEvents(library, count = 30_000)

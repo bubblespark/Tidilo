@@ -125,10 +125,16 @@ sealed interface JustSavedEntry {
 
 enum class Greeting { PICK, GROWING, NONE }
 
-/** The shuffle deck: [cards] in order, [index] of the top card, and like states changed while it was open. */
+/** The shuffle deck: [cards] in order, [index] of the top card, like states changed while it was open, and [dealGeneration] for explicit re-deals. */
 @Immutable
-data class DeckState(val cards: List<BookmarkItem> = emptyList(), val index: Int = 0, val likes: Map<String, Boolean> = emptyMap()) {
+data class DeckState(
+    val cards: List<BookmarkItem> = emptyList(),
+    val index: Int = 0,
+    val likes: Map<String, Boolean> = emptyMap(),
+    val dealGeneration: Int = 0
+) {
     val current: BookmarkItem? get() = cards.getOrNull(index)
+    val upcoming: BookmarkItem? get() = cards.getOrNull(index + 1)
     val exhausted: Boolean get() = cards.isNotEmpty() && index >= cards.size
     fun isLiked(item: BookmarkItem): Boolean = likes[item.id] ?: item.isLiked
 
@@ -255,7 +261,7 @@ class DiscoverViewModel internal constructor(
         val count = snapshot.libraryCount
         if (count > 0) noteEntrance(snapshot.day)
         // The first save into an empty library deals the deck that the empty open could not.
-        if (lastLibraryCount == 0 && count > 0 && deckState.cards.isEmpty()) dealAnother()
+        if (lastLibraryCount == 0 && count > 0 && deckState.cards.isEmpty()) deal(explicit = false)
         lastLibraryCount = count
         val connection = snapshot.connection?.let { (a, b) -> ConnectionPair(snapshot.connectionEntity.orEmpty(), a, b) }
         val state = if (count == 0) {
@@ -285,7 +291,7 @@ class DiscoverViewModel internal constructor(
     }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), DiscoverUiState())
 
     init {
-        dealAnother()
+        deal(explicit = false)
         // Hiding Private content removes Private cards already dealt; later draws exclude them at the source.
         scope.launch {
             source.privateVisible.collect { visible -> if (!visible) deck.update { it.withoutPrivate() } }
@@ -326,10 +332,17 @@ class DiscoverViewModel internal constructor(
     /** The UI played the entrance; returning to Discover in this visit does not replay it. */
     fun entranceShown() = extras.update { it.copy(playEntrance = false) }
 
-    /** Draws a fresh deck (on open and on "Deal another"). */
-    fun dealAnother() = launchLogged("deal the deck") {
+    /** Draws a fresh deck (on "Deal another"). */
+    fun dealAnother() = deal(explicit = true)
+
+    private fun deal(explicit: Boolean) = launchLogged("deal the deck") {
         val cards = source.dealDeck()
-        deck.value = DeckState(cards)
+        deck.update { current ->
+            DeckState(
+                cards = cards,
+                dealGeneration = if (explicit) current.dealGeneration + 1 else current.dealGeneration
+            )
+        }
     }
 
     /**

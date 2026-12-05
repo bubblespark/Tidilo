@@ -151,8 +151,10 @@ class DiscoverViewModelTest {
         val state = viewModel(source)
         assertEquals(1, source.deals)
         assertEquals("a", state.value.deck.current?.id)
+        assertEquals("b", state.value.deck.upcoming?.id)
         lastVm!!.nextCard("a")
         lastVm!!.nextCard("a") // a second tap for the same card (during the throw) is ignored
+        assertNull(state.value.deck.upcoming)
         lastVm!!.nextCard("b")
         assertTrue(state.value.deck.exhausted)
         assertEquals(listOf("a" to EngagementSurface.DISCOVER_DECK, "b" to EngagementSurface.DISCOVER_DECK), source.flicks)
@@ -380,5 +382,28 @@ class DiscoverViewModelTest {
         lastVm!!.entranceShown()
         source.snapshot.value = snapshot(10).copy(day = 2)
         assertTrue(state.value.playEntrance)
+    }
+
+    @Test fun dealGenerationStartsAtZeroAndIncrementsOnlyOnExplicitReDeal() = runTest(UnconfinedTestDispatcher()) {
+        val source = FakeSource()
+        val state = viewModel(source)
+        assertEquals(0, state.value.deck.dealGeneration)
+
+        // First save into an empty library deals without incrementing generation.
+        source.deck = listOf(item("a"), item("b"))
+        source.snapshot.value = snapshot(1)
+        assertEquals(0, state.value.deck.dealGeneration)
+
+        lastVm!!.dealAnother()
+        assertEquals(1, state.value.deck.dealGeneration)
+        lastVm!!.nextCard("a")
+        assertEquals(1, state.value.deck.dealGeneration)
+
+        val removed = state.value.deck.remove("b")
+        assertEquals(1, removed.dealGeneration)
+        assertEquals(1, removed.restore(item("b"), 1).dealGeneration)
+
+        lastVm!!.dealAnother()
+        assertEquals(2, state.value.deck.dealGeneration)
     }
 }

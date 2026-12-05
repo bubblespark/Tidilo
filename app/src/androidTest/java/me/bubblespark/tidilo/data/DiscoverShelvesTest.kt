@@ -466,4 +466,19 @@ class DiscoverShelvesTest {
                 .fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value() == 0f
         }
     }
+
+    @Test fun deckDealAnotherRestoresInteractiveCards() {
+        val source = FakeSource(fullSnapshot().copy(hero = null, onThisDay = emptyList()))
+        source.deck = listOf(item("d0"))
+        show(source)
+        click(find(tag("discover_deck_next")))
+        await(tag("discover_deck_deal"))
+        await(hasText("That’s the whole deck"))
+        source.deck = listOf(item("d2"))
+        click(await(tag("discover_deck_deal")))
+        await(tag("discover_card_d2"))
+        click(await(tag("discover_deck_next")))
+        await(tag("discover_deck_deal"))
+        assertEquals(listOf("d0", "d2"), source.flicks.toList())
+    }
 }

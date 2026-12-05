@@ -137,3 +137,49 @@ internal fun Modifier.entrance(play: Boolean, order: Int): Modifier {
         alpha = p.coerceIn(0f, 1f)
     }
 }
+
+internal const val DECK_LIFT_SPAN_FRACTION = 0.5f
+internal const val DECK_SECOND_CARD_REST_ROTATION = -3f
+internal const val DECK_SECOND_CARD_REST_SCALE = 0.96f
+internal const val DECK_SECOND_CARD_REST_SCRIM = 0.10f
+internal const val DECK_THIRD_CARD_ROTATION = 3f
+internal const val DECK_DEAL_STAGGER_MS = 65L
+
+/** Visual state of the peeking card behind the active top card in Shuffle deck. */
+internal data class DeckPeekingTransform(val rotationZ: Float, val scale: Float, val scrimAlpha: Float)
+
+/** Normalizes horizontal drag distance against [DECK_LIFT_SPAN_FRACTION] of [cardWidthPx], clamped to `0f..1f`. */
+internal fun deckLiftProgress(dragPx: Float, cardWidthPx: Float): Float {
+    if (cardWidthPx <= 0f) return 0f
+    return (kotlin.math.abs(dragPx) / (cardWidthPx * DECK_LIFT_SPAN_FRACTION)).coerceIn(0f, 1f)
+}
+
+/** Interpolates the 2nd card's rotation, scale, and scrim from resting behind to active in front. */
+internal fun deckPeekingTransform(progress: Float): DeckPeekingTransform {
+    val p = progress.coerceIn(0f, 1f)
+    return DeckPeekingTransform(
+        rotationZ = DECK_SECOND_CARD_REST_ROTATION * (1f - p),
+        scale = DECK_SECOND_CARD_REST_SCALE + (1f - DECK_SECOND_CARD_REST_SCALE) * p,
+        scrimAlpha = DECK_SECOND_CARD_REST_SCRIM * (1f - p)
+    )
+}
+
+/** Interpolates the 3rd card's rotation smoothly from `+3°` toward `-3°` as the top card lifts away. */
+internal fun deckThirdCardRotation(progress: Float): Float {
+    val p = progress.coerceIn(0f, 1f)
+    return DECK_THIRD_CARD_ROTATION + (DECK_SECOND_CARD_REST_ROTATION - DECK_THIRD_CARD_ROTATION) * p
+}
+
+/** Number of visible paper layers animated during an explicit deck re-deal (at most 3). */
+internal fun deckDealCardCount(cardCount: Int): Int = cardCount.coerceIn(0, 3)
+
+/** Resting angle for re-deal stack slot [slotFromTop] (`0` = top, `1` = second, `2+` = third). */
+internal fun deckDealSlotTargetRotation(slotFromTop: Int): Float = when (slotFromTop) {
+    0 -> 0f
+    1 -> DECK_SECOND_CARD_REST_ROTATION
+    else -> DECK_THIRD_CARD_ROTATION
+}
+
+/** Bottom-to-top stagger delay in ms for re-deal slot [slotFromTop] out of [visibleCount] cards. */
+internal fun deckDealStaggerMs(slotFromTop: Int, visibleCount: Int): Long =
+    (visibleCount - 1 - slotFromTop).coerceAtLeast(0) * DECK_DEAL_STAGGER_MS

@@ -61,6 +61,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import java.util.Locale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import android.content.ClipData
@@ -426,7 +427,7 @@ private fun QuickStatsBar(page: ParsedWebPage) {
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "HTML: ${(page.rawHtmlSizeBytes / 1024f).let { String.format("%.1f KB", it) }}",
+                    text = "HTML: ${(page.rawHtmlSizeBytes / 1024f).let { String.format(Locale.US, "%.1f KB", it) }}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.outline
                 )

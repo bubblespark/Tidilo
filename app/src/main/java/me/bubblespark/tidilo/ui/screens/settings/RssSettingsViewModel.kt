@@ -1,5 +1,6 @@
 package me.bubblespark.tidilo.ui.screens.settings
 
+import android.annotation.SuppressLint
 import android.app.Application
 import android.net.ConnectivityManager
 import android.net.Network
@@ -68,6 +69,7 @@ class RssSettingsViewModel internal constructor(
     private val repository: RssRepository,
     private val networkStateOverride: (() -> Pair<Boolean, Boolean>)? = null,
     private val permissionGrantedProvider: () -> Boolean = { hasPostNotificationsPermission(application) },
+    @SuppressLint("UseKtx") // KTX edit() returns Unit; this write needs the result of commit()
     private val persistPermissionRequested: suspend () -> Boolean = {
         application.getSharedPreferences(NOTIFICATION_PREFS_NAME, android.content.Context.MODE_PRIVATE)
             .edit()
@@ -397,5 +399,5 @@ class RssSettingsViewModel internal constructor(
         }
     }
 
-    override fun onCleared() { stopListening(); super.onCleared() }
+    override fun onCleared() { stopListening() }
 }

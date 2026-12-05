@@ -64,6 +64,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -178,7 +179,7 @@ fun BookmarkAiReviewScreen(
     val currentLanguage by AppConfig.currentLanguage.collectAsStateWithLifecycle()
     var isSaving by remember { mutableStateOf(false) }
     val persistenceScope = androidx.compose.runtime.rememberCoroutineScope()
-    var detailRetry by remember(bookmarkId) { mutableStateOf(0) }
+    var detailRetry by remember(bookmarkId) { mutableIntStateOf(0) }
     val detailFlow = remember(viewModel, bookmarkId, detailRetry) { viewModel.bookmarkDetails(bookmarkId) }
     val detailState by detailFlow.collectAsStateWithLifecycle(initialValue = BookmarkDetailState())
     val bookmark = detailState.bookmark

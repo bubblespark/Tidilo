@@ -100,7 +100,6 @@ class StorageViewModel(application: Application) : AndroidViewModel(application)
 
     override fun onCleared() {
         onHidden()
-        super.onCleared()
     }
 }
 

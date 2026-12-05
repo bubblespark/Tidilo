@@ -1,6 +1,5 @@
 package me.bubblespark.tidilo.ui.theme
 
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -82,7 +81,7 @@ fun TidiloTheme(
     val style = remember(theme) { AppThemeStyle.forTheme(theme) }
     val colorScheme = resolveMaterialColors(darkTheme, style) {
         when {
-            dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            dynamicColor -> {
                 if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
             }
             darkTheme -> DarkColorScheme

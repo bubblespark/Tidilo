@@ -6,6 +6,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.io.IOException
 import java.util.UUID
+import android.annotation.SuppressLint
 import android.content.Context
 import com.google.mlkit.genai.common.GenAiException
 import kotlinx.coroutines.CancellationException
@@ -186,6 +187,7 @@ internal class AiCoreUsageRepository(
                 val preferences = context.applicationContext.getSharedPreferences("tidilo_ai_usage", Context.MODE_PRIVATE)
                 AiCoreUsageRepository(object : AiUsageStorage {
                     override fun read() = preferences.getString("snapshot", null)
+                    @SuppressLint("UseKtx") // KTX edit() returns Unit; this write needs the result of commit()
                     override fun write(value: String) = preferences.edit().putString("snapshot", value).commit()
                 }).also { instance = it }
             }

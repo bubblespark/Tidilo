@@ -119,7 +119,7 @@ class LibraryScrollToTopTest {
                         composeRule.onAllNodes(scrollableMatcher, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
                     }
                     composeRule.onAllNodes(scrollableMatcher, useUnmergedTree = true)[0]
-                        .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 600f) }
+                        .performSemanticsAction(SemanticsActions.ScrollBy) { assertTrue(it(0f, 600f)) }
 
                     composeRule.waitUntil(5000) {
                         val nodes = composeRule.onAllNodes(scrollableMatcher, useUnmergedTree = true).fetchSemanticsNodes()
@@ -155,7 +155,7 @@ class LibraryScrollToTopTest {
                     // Partial scroll (header remains visible): title tap still returns to 0.
                     if (filter == LibraryFilterMode.NEWEST_FIRST && view == LibraryViewMode.LIST) {
                         composeRule.onAllNodes(scrollableMatcher, useUnmergedTree = true)[0]
-                            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 30f) }
+                            .performSemanticsAction(SemanticsActions.ScrollBy) { assertTrue(it(0f, 30f)) }
                         composeRule.waitUntil(5000) {
                             val nodes = composeRule.onAllNodes(scrollableMatcher, useUnmergedTree = true).fetchSemanticsNodes()
                             nodes.any { (it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value() ?: 0f) > 0f }

@@ -73,7 +73,7 @@ class CollectionRecreationTest {
         } finally {
             try {
                 // A destroyed Activity must not skip the global restores below.
-                runCatching { oldMode?.let { mode -> scenario?.onActivity { ViewModelProvider(it)[LibraryViewModel::class.java].setFilterMode(mode) } } }
+                val _ = runCatching { oldMode?.let { mode -> scenario?.onActivity { ViewModelProvider(it)[LibraryViewModel::class.java].setFilterMode(mode) } } }
                 scenario?.close()
             } finally {
                 AppConfig.setOverlayBlurEnabled(oldBlur)

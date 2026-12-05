@@ -182,7 +182,7 @@ class BookmarkGridGeometryTest {
 
     private fun textLayout(node: SemanticsNode): TextLayoutResult? {
         val layouts = mutableListOf<TextLayoutResult>()
-        node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+        val _ = node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
         return layouts.singleOrNull()
     }
 }

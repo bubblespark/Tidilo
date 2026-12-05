@@ -211,8 +211,8 @@ class ManualImportDialogTest {
         composeRule.runOnUiThread {
             val target = generateSequence(confirmNode) { it.parent }
                 .first { it.config.getOrNull(SemanticsActions.OnClick) != null }
-            target.config[SemanticsActions.OnClick].action?.invoke()
-            target.config[SemanticsActions.OnClick].action?.invoke()
+            val _ = target.config[SemanticsActions.OnClick].action?.invoke()
+            val _ = target.config[SemanticsActions.OnClick].action?.invoke()
         }
         composeRule.waitForIdle()
         assertEquals(listOf("https://submit.invalid/article"), submissions)

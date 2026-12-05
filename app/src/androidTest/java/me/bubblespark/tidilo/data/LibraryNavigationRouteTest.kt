@@ -104,7 +104,7 @@ class LibraryNavigationRouteTest {
             invokeOnAncestor(await("the Library toolbar item", hasTestTag("floating_nav_library")), SemanticsActions.OnClick, "Click")
             await("bookmark cards in the selected domain", hasTestTag("library_card_${prefix}19"))
             composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollBy))[0]
-                .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 500f) }
+                .performSemanticsAction(SemanticsActions.ScrollBy) { assertTrue(it(0f, 500f)) }
             composeRule.waitForIdle()
             val visible = nodes(SemanticsMatcher("group card") { node ->
                 cardTag(node)?.startsWith("library_card_$prefix") == true

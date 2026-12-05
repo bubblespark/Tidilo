@@ -111,7 +111,7 @@ class SettingsDialogLandscapeTest {
         if (dialog == R.string.settings_theme_title) {
             assertTrue("$rowLabel overflows, so this case exercises scrolling", range.maxValue() > 0f)
         }
-        body.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, range.maxValue() - range.value()) }
+        body.performSemanticsAction(SemanticsActions.ScrollBy) { assertTrue(it(0f, range.maxValue() - range.value())) }
         composeRule.waitForIdle()
 
         val viewport = body.fetchSemanticsNode().boundsInWindow

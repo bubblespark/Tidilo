@@ -185,7 +185,7 @@ class EdgeToEdgeInputTest {
         composeRule.awaitNode(hasSetTextAction())
         if (nodes(editable).isEmpty()) composeRule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasSetTextAction())
         if (lastField) {
-            composeRule.onAllNodes(hasScrollAction()).onFirst().performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 100_000f) }
+            composeRule.onAllNodes(hasScrollAction()).onFirst().performSemanticsAction(SemanticsActions.ScrollBy) { assertTrue(it(0f, 100_000f)) }
             composeRule.waitForIdle()
         }
         val candidates = nodes(editable).filter { it.config.getOrNull(SemanticsProperties.Disabled) == null }

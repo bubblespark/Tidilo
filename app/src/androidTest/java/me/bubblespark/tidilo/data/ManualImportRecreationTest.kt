@@ -186,7 +186,7 @@ class ManualImportRecreationTest {
                 withContext(NonCancellable + Dispatchers.IO) {
                     sendResponse.complete(Unit)
                     servePage.cancel()
-                    runCatching { server.close() }
+                    val _ = runCatching { server.close() }
                     bookmarks.getBookmarkByUrl(url)?.let { bookmarks.deleteById(it.id) }
                 }
             }

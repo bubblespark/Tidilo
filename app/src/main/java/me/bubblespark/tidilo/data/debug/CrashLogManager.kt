@@ -62,7 +62,7 @@ object CrashLogManager {
 
     fun recordCrash(context: Context, entry: CrashLogEntry) {
         synchronized(lock) {
-            runCatching {
+            val _ = runCatching {
                 val existing = readLogsInternal(context)
                 val updated = (listOf(entry) + existing).take(MAX_LOGS)
                 writeLogsInternal(context, updated)
@@ -72,7 +72,7 @@ object CrashLogManager {
 
     fun clearLogs(context: Context) {
         synchronized(lock) {
-            runCatching {
+            val _ = runCatching {
                 val file = getCrashLogFile(context)
                 if (file.exists()) {
                     file.delete()
@@ -169,7 +169,7 @@ object CrashLogManager {
             }
         } catch (_: Exception) {
             // Last resort: attempt direct write to ensure logs are never lost on crash
-            runCatching {
+            val _ = runCatching {
                 FileOutputStream(file).use { fos ->
                     fos.write(jsonBytes)
                     fos.flush()
@@ -184,7 +184,7 @@ object CrashLogManager {
         private val originalHandler: Thread.UncaughtExceptionHandler?
     ) : Thread.UncaughtExceptionHandler {
         override fun uncaughtException(thread: Thread, throwable: Throwable) {
-            runCatching {
+            val _ = runCatching {
                 recordCrash(context, thread, throwable)
             }
             originalHandler?.uncaughtException(thread, throwable)

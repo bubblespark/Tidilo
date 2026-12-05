@@ -57,7 +57,7 @@ internal suspend fun downloadAiCoreModel(
     } catch (_: Exception) {
         AiCoreDownloadResult.FAILED
     } finally {
-        model?.let { runCatching { it.close() } }
+        model?.let { val _ = runCatching { it.close() } }
     }
 }
 
@@ -77,7 +77,7 @@ internal object AiCoreAvailability {
             try {
                 model.checkStatus()
             } finally {
-                runCatching { model.close() }
+                val _ = runCatching { model.close() }
             }
         }
     }

@@ -45,7 +45,9 @@ class TidiloApplication : Application() {
             catch (error: Exception) { android.util.Log.w("LibraryMaintenance", "Could not reconcile daily maintenance", error) }
         }
         applicationScope.launch {
-            runCatching { me.bubblespark.tidilo.data.rss.RssScheduler.reschedule(this@TidiloApplication) }
+            try { me.bubblespark.tidilo.data.rss.RssScheduler.reschedule(this@TidiloApplication) }
+            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            catch (error: Exception) { android.util.Log.w("RssScheduler", "Could not reconcile RSS schedule", error) }
         }
         NotificationCoordinator.getInstance(this).apply {
             createChannels()
@@ -86,7 +88,7 @@ class TidiloApplication : Application() {
     private fun onAppBecameActive() {
         applicationScope.launch {
             NotificationCoordinator.getInstance(this@TidiloApplication).refresh()
-            if (isAppInForeground) runCatching { ImportRepository.getInstance(this@TidiloApplication).onAppBecameActive() }
+            if (isAppInForeground) { val _ = runCatching { ImportRepository.getInstance(this@TidiloApplication).onAppBecameActive() } }
         }
     }
 

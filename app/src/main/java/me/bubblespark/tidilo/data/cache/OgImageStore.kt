@@ -416,7 +416,7 @@ internal class OgImageStore(
                     return@withLock null
                 }
                 layout.writeAtomically("og-", layout.ogImageFile(imageKey), compressed.bytes)
-                runCatching {
+                val _ = runCatching {
                     layout.writeAtomically("og-", layout.domainLatestOgImageFile(domain), compressed.bytes)
                 }
                 invalidateDominantColors(MediaCacheLayout.ogCacheKey(domain, imageKey))

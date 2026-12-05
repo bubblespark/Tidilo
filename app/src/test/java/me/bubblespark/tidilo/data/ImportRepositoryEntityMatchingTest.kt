@@ -350,7 +350,7 @@ class ImportRepositoryEntityMatchingTest {
         val outcomeDeferred = CompletableDeferred<Result<ImportOutcome>>()
         repository.importUrl("https://example.com/learn") { outcomeDeferred.complete(it) }
 
-        withTimeout(5000) { outcomeDeferred.await() }.getOrThrow()
+        val _ = withTimeout(5000) { outcomeDeferred.await() }.getOrThrow()
 
         val persisted = bookmarks.getBookmarkByUrl("https://example.com/learn")!!
         assertTrue(persisted.entities.isEmpty())
@@ -383,7 +383,7 @@ class ImportRepositoryEntityMatchingTest {
         val outcomeDeferred = CompletableDeferred<Result<ImportOutcome>>()
         repository.importUrl("https://example.com/tags-test") { outcomeDeferred.complete(it) }
 
-        withTimeout(5000) { outcomeDeferred.await() }.getOrThrow()
+        val _ = withTimeout(5000) { outcomeDeferred.await() }.getOrThrow()
 
         val expected = (1..10).map { "Tag%02d".format(it) }
         val persisted = bookmarks.getBookmarkByUrl("https://example.com/tags-test")!!
@@ -414,7 +414,7 @@ class ImportRepositoryEntityMatchingTest {
         val outcomeDeferred = CompletableDeferred<Result<ImportOutcome>>()
         repository.importUrl("https://example.com/desc-test") { outcomeDeferred.complete(it) }
 
-        withTimeout(5000) { outcomeDeferred.await() }.getOrThrow()
+        val _ = withTimeout(5000) { outcomeDeferred.await() }.getOrThrow()
 
         val persisted = bookmarks.getBookmarkByUrl("https://example.com/desc-test")!!
         assertEquals(listOf("Kotlin"), persisted.entities)

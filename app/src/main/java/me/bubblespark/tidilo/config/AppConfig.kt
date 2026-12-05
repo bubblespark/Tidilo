@@ -54,7 +54,7 @@ object AppConfig {
 
     fun setLanguage(language: AppLanguage) {
         _currentLanguage.value = language
-        runCatching {
+        val _ = runCatching {
             prefs.edit().putString(KEY_LANGUAGE, language.code).apply()
         }
     }
@@ -70,7 +70,7 @@ object AppConfig {
 
     fun setTheme(theme: AppTheme) {
         _currentTheme.value = theme
-        runCatching {
+        val _ = runCatching {
             prefs.edit().putString(KEY_APP_THEME, theme.code).apply()
         }
     }
@@ -82,7 +82,7 @@ object AppConfig {
 
     fun setOverlayBlurEnabled(enabled: Boolean) {
         _overlayBlurEnabled.value = enabled
-        runCatching { prefs.edit().putBoolean(KEY_OVERLAY_BLUR_ENABLED, enabled).apply() }
+        val _ = runCatching { prefs.edit().putBoolean(KEY_OVERLAY_BLUR_ENABLED, enabled).apply() }
     }
 
     internal fun readOverlayBlurPreference(preferences: SharedPreferences): Boolean =
@@ -121,7 +121,7 @@ object AppConfig {
 
     fun setPrivateContentVisible(visible: Boolean) {
         _isPrivateContentVisible.value = visible
-        runCatching {
+        val _ = runCatching {
             prefs.edit().putBoolean(KEY_PRIVATE_CONTENT_VISIBLE, visible).apply()
         }
     }
@@ -142,14 +142,14 @@ object AppConfig {
 
     fun setPrivateContentBookmarkable(bookmarkable: Boolean) {
         _isPrivateContentBookmarkable.value = bookmarkable
-        runCatching {
+        val _ = runCatching {
             prefs.edit().putBoolean(KEY_PRIVATE_CONTENT_BOOKMARKABLE, bookmarkable).apply()
         }
     }
 
     private val aiAnalysisPreference = AiAnalysisPreference(
         runCatching { prefs.getString(KEY_AI_ANALYSIS_MODE, null) }.getOrNull()?.let(AiAnalysisMode::fromCode)
-    ) { mode -> runCatching { prefs.edit().putString(KEY_AI_ANALYSIS_MODE, mode.code).apply() } }
+    ) { mode -> val _ = runCatching { prefs.edit().putString(KEY_AI_ANALYSIS_MODE, mode.code).apply() } }
     val aiAnalysisMode: StateFlow<AiAnalysisMode> = aiAnalysisPreference.mode
 
     fun setAiAnalysisMode(mode: AiAnalysisMode) {

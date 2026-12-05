@@ -77,7 +77,7 @@ class SecondaryHeaderNavigationTest {
 
     private fun scroll(pixels: Float) {
         composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollBy))[0]
-            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, pixels) }
+            .performSemanticsAction(SemanticsActions.ScrollBy) { assertTrue(it(0f, pixels)) }
         composeRule.waitForIdle()
     }
 
@@ -91,7 +91,7 @@ class SecondaryHeaderNavigationTest {
         val node = await(hasText(context.getString(R.string.tag_selection_title)), unmerged = true)
         composeRule.runOnUiThread {
             val layouts = mutableListOf<TextLayoutResult>()
-            node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+            val _ = node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
             assertEquals("Header title stays one line at 200%", 1, layouts.single().lineCount)
         }
     }

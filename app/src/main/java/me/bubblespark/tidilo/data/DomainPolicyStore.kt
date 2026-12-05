@@ -149,7 +149,7 @@ class DomainPolicyStore internal constructor(
 
     private fun deleteLegacyFiles(file: File?) {
         if (file == null) return
-        runCatching {
+        val _ = runCatching {
             val pendingFile = file.parentFile?.let { File(it, file.name + ".pending") }
             if (pendingFile?.exists() == true) {
                 pendingFile.delete()

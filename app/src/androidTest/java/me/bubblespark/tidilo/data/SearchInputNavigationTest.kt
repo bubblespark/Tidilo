@@ -123,7 +123,7 @@ class SearchInputNavigationTest {
                 it.config.getOrNull(SemanticsActions.ScrollBy) != null
             }
             onAllNodes(scrollable, useUnmergedTree = true)[0]
-                .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 1200f) }
+                .performSemanticsAction(SemanticsActions.ScrollBy) { check(it(0f, 1200f)) }
             waitForIdle()
             runOnUiThread { vm.triggerSearchFocus() }
             waitUntil(timeoutMillis = 5000) {
@@ -170,7 +170,7 @@ class SearchInputNavigationTest {
                 }
                 val initialTop = onNode(hasSetTextAction(), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.top
                 onAllNodes(scrollable, useUnmergedTree = true)[0]
-                    .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 1600f) }
+                    .performSemanticsAction(SemanticsActions.ScrollBy) { check(it(0f, 1600f)) }
                 waitUntil(timeoutMillis = 5000) {
                     onAllNodes(scrollable, useUnmergedTree = true).fetchSemanticsNodes()
                         .any { (it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value() ?: 0f) > 0f }
@@ -245,7 +245,7 @@ class SearchInputNavigationTest {
             node.children.forEach(::visit)
         }
         roots.distinct().forEach { root ->
-            runCatching { visit(root.semanticsOwner.unmergedRootSemanticsNode) }
+            val _ = runCatching { visit(root.semanticsOwner.unmergedRootSemanticsNode) }
         }
         return out
     }
@@ -398,7 +398,7 @@ class SearchInputNavigationTest {
                                     }?.let { toolbar ->
                                         generateSequence(toolbar) { it.parent }
                                             .firstOrNull { it.config.getOrNull(SemanticsActions.OnClick) != null }
-                                            ?.let { owner -> runCatching { owner.config[SemanticsActions.OnClick].action?.invoke() } }
+                                            ?.let { owner -> val _ = runCatching { owner.config[SemanticsActions.OnClick].action?.invoke() } }
                                         lastClick = System.currentTimeMillis()
                                     }
                                 }

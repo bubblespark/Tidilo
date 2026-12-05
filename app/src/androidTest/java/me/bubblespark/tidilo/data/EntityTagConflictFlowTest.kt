@@ -118,7 +118,7 @@ class EntityTagConflictFlowTest {
         conflict(); click(R.string.entity_conflict_replace)
         val ok = await(hasText(string(R.string.common_ok)) and inTagDialog)
         val tap = generateSequence(ok) { it.parent }.firstNotNullOf { it.config.getOrNull(SemanticsActions.OnClick)?.action }
-        composeRule.runOnUiThread { tap(); tap() }
+        composeRule.runOnUiThread { val _ = tap(); val _ = tap() }
         awaitStored { spelling() == variant }
         composeRule.waitForIdle()
         assertEquals(0, navigations); assertEquals(variant, spelling(id))

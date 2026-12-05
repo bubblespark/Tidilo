@@ -179,7 +179,7 @@ internal fun CollectionMembershipContent(
                 }
                 // A request made before the dialog window gains focus is replaced by its initial focus.
                 snapshotFlow { sheetWindow.isWindowFocused }.first { it }
-                runCatching { focusRequester.requestFocus() }
+                val _ = runCatching { focusRequester.requestFocus() }
                 currentOnFocusHandled()
             }
         }

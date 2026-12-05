@@ -113,7 +113,7 @@ class CollectionTitleTest {
         assertTrue("Enlarged title must leave room for the count badge", domain.bottom <= count.top)
     }
 
-    @Test fun rssDrillDownScalesAtAllBoundariesWithoutChangingCollectionHeader(): Unit = runBlocking {
+    @Test fun drillDownKeepsHeadlineSizeAndMarqueesWithoutChangingCollectionHeader(): Unit = runBlocking {
         val library = InMemoryLibrary(context)
         try {
             library.awaitReady()
@@ -129,13 +129,12 @@ class CollectionTitleTest {
             }
             // Overflowing titles start an infinite marquee, which never lets an auto-advancing clock go idle.
             composeRule.mainClock.autoAdvance = false
-            for ((length, size) in listOf(6 to 28f, 7 to 23f, 9 to 23f, 10 to 20f, 13 to 20f, 14 to 17f, 40 to 17f)) {
-                val value = "あ".repeat(length)
+            for (value in listOf("あ".repeat(6), "あ".repeat(14))) {
                 composeRule.runOnUiThread {
                     vm.selectRssFeedFilter(RssFeedEntity("title-test", "https://title.invalid/rss", value, enabled = false))
                 }
                 val rendered = layout(value)
-                assertEquals(size, rendered.layoutInput.style.fontSize.value, 0.01f)
+                assertEquals(28f, rendered.layoutInput.style.fontSize.value, 0.01f)
                 assertEquals(1, rendered.lineCount)
                 assertFalse("Full title must be laid out for marquee", rendered.isLineEllipsized(0))
             }
@@ -153,7 +152,10 @@ class CollectionTitleTest {
                     if (rss) vm.selectRssFeedFilter(RssFeedEntity("title-test", "https://title.invalid/rss", value, enabled = false))
                     else vm.selectDomainFilter(value)
                 }
-                assertFalse(layout(value).isLineEllipsized(0))
+                val rendered = layout(value)
+                assertEquals(28f, rendered.layoutInput.style.fontSize.value, 0.01f)
+                assertEquals(1, rendered.lineCount)
+                assertFalse("Full title must be laid out for marquee", rendered.isLineEllipsized(0))
                 composeRule.mainClock.advanceTimeBy(450)
                 val bounds = titleBounds(value)
                 val initial = settledScreenshot(bounds)

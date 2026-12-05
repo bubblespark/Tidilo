@@ -364,8 +364,14 @@ internal fun DeckShelf(deck: DeckState, actions: DiscoverActions, reducedMotion:
                 controller.pendingThrowForId = latestDeck.upcoming?.id
             } else {
                 val targetId = controller.pendingThrowForId
-                    ?: latestDeck.cards.getOrNull(latestDeck.index + controller.committedSteps)?.id
-                    ?: return
+                if (targetId == null) {
+                    // Throw already finished (committedSteps == 1) and no throw is queued yet:
+                    // queue the promoted card's throw so this press produces exactly one card advance.
+                    if (controller.committedSteps == 1) {
+                        controller.pendingThrowForId = latestDeck.upcoming?.id
+                    }
+                    return
+                }
                 latestActions.onNextCard(targetId)
                 controller.committedSteps++
                 controller.pendingThrowForId = latestDeck.cards.getOrNull(latestDeck.index + controller.committedSteps)?.id
@@ -521,14 +527,14 @@ internal fun DeckShelf(deck: DeckState, actions: DiscoverActions, reducedMotion:
                                 }
                                 detectHorizontalDragGestures(
                                     onDragStart = {
-                                        settleDealAnimation()
-                                        if (controller.throwingCardId == card.id) {
-                                            val wasCompleted = controller.throwJob == null
-                                            controller.cancelAll()
-                                            if (wasCompleted) {
-                                                scope.launch { drag.snapTo(0f) }
-                                            }
+                                        // Once onNextCard has committed (committedSteps >= 1), this card has
+                                        // already left the deck; ignore touches during the 1-frame window
+                                        // before recomposition so we neither snap it back nor clear a queued throw.
+                                        if (controller.throwingCardId == card.id && controller.committedSteps >= 1) {
+                                            return@detectHorizontalDragGestures
                                         }
+                                        settleDealAnimation()
+                                        if (controller.throwingCardId == card.id) controller.cancelAll()
                                         tracker.resetTracking()
                                     },
                                     onDragEnd = ::release,

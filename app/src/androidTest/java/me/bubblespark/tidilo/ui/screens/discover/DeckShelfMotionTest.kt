@@ -348,11 +348,9 @@ class DeckShelfMotionTest {
     }
 
     @Test
-    fun newDragAfterCompletedThrowMovesCardAndAppliesRelease() {
+    fun newDragMidThrowCatchesCardAndAppliesRelease() {
         composeRule.mainClock.autoAdvance = false
         val harness = Harness(DeckState(listOf(item("d0"), item("d1"))))
-        var dropAdvance = true
-        harness.onNextHook = { !dropAdvance }
         mount(harness)
         composeRule.mainClock.advanceTimeByFrame()
         composeRule.mainClock.advanceTimeByFrame()
@@ -367,34 +365,42 @@ class DeckShelfMotionTest {
             initialBounds.center.y - deckBounds.top
         )
 
-        // Let the button throw finish without changing the card (simulating pre-swap or deferred advance).
+        // Start a Next card throw and catch it mid-flight before commit.
         clickNextDirectly()
         composeRule.mainClock.advanceTimeByFrame()
-        composeRule.mainClock.advanceTimeBy(300)
+        composeRule.mainClock.advanceTimeBy(80)
         composeRule.mainClock.advanceTimeByFrame()
+        assertTrue("d0 must still be in-flight at 80ms", harness.flicks.isEmpty())
 
-        // Starting a new drag in the deck area must cancel the completed throw and move the card normally.
         composeRule.onNodeWithTag("discover_deck", useUnmergedTree = true).performTouchInput {
             down(cardCenterInDeck)
-            moveBy(Offset(120f, 0f))
+            moveBy(Offset(40f, 0f)) // Exceed touch slop so onDragStart catches and cancels the throw.
+        }
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeByFrame()
+        val caughtLeft = composeRule.onNodeWithTag("discover_card_d0", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot.left
+
+        composeRule.onNodeWithTag("discover_deck", useUnmergedTree = true).performTouchInput {
+            moveBy(Offset(140f, 0f))
         }
         composeRule.mainClock.advanceTimeByFrame()
         composeRule.mainClock.advanceTimeByFrame()
 
         val movedLeft = composeRule.onNodeWithTag("discover_card_d0", useUnmergedTree = true)
             .fetchSemanticsNode().boundsInRoot.left
-        assertTrue("Drag after completed throw must move card right: $initialLeft -> $movedLeft", movedLeft > initialLeft + 50f)
+        assertTrue("Caught card must drag right cleanly: $caughtLeft -> $movedLeft", movedLeft > caughtLeft + 100f)
 
-        // Sub-threshold release must spring the card back to rest instead of ignoring the release.
+        // Sub-threshold release must spring the card back to rest and cancel the throw.
         composeRule.onNodeWithTag("discover_deck", useUnmergedTree = true).performTouchInput { up() }
         composeRule.mainClock.advanceTimeBy(400)
         composeRule.mainClock.advanceTimeByFrame()
+        assertTrue("Cancelled throw must not commit on release", harness.flicks.isEmpty())
         val settledLeft = composeRule.onNodeWithTag("discover_card_d0", useUnmergedTree = true)
             .fetchSemanticsNode().boundsInRoot.left
         assertEquals(initialLeft, settledLeft, 2f)
 
-        // Re-enable advance and verify a full flick drag advances normally.
-        dropAdvance = false
+        // Subsequent manual flick drag must advance normally.
         composeRule.onNodeWithTag("discover_card_d0", useUnmergedTree = true).performTouchInput {
             swipe(Offset(left + 40f, centerY), Offset(left + 40f + width * 0.5f, centerY), durationMillis = 72)
         }
@@ -406,12 +412,111 @@ class DeckShelfMotionTest {
     }
 
     @Test
-    fun tapAfterCompletedThrowBeforeRecompositionAdvancesNextCard() {
+    fun dragStartAfterCommittedThrowKeepsDepartedCardOffScreen() {
         composeRule.mainClock.autoAdvance = false
         val harness = Harness(DeckState(listOf(item("d0"), item("d1"))))
         harness.onNextHook = { id ->
             harness.flicks += id
-            false // Keep current deckState in place to inspect the pre-recomposition frame window.
+            false // Hold pre-recomposition frame after commit.
+        }
+        mount(harness)
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeByFrame()
+
+        val deckBounds = composeRule.onNodeWithTag("discover_deck", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        val initialBounds = composeRule.onNodeWithTag("discover_card_d0", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        val initialLeft = initialBounds.left
+        val cardCenterInDeck = Offset(
+            initialBounds.center.x - deckBounds.left,
+            initialBounds.center.y - deckBounds.top
+        )
+
+        clickNextDirectly()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeBy(300)
+        composeRule.mainClock.advanceTimeByFrame()
+
+        // Touch in the 1-frame window after throw commit must leave departed d0 off screen.
+        composeRule.onNodeWithTag("discover_deck", useUnmergedTree = true).performTouchInput {
+            down(cardCenterInDeck)
+            moveBy(Offset(120f, 0f))
+            up()
+        }
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeByFrame()
+
+        val postTouchLeft = composeRule.onNodeWithTag("discover_card_d0", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot.left
+        assertTrue("Departed card must stay off-screen after commit: $postTouchLeft vs $initialLeft", postTouchLeft < initialLeft - 200f)
+    }
+
+    @Test
+    fun dragStartAfterRapidTapPreservesQueuedThrow() {
+        composeRule.mainClock.autoAdvance = false
+        val harness = Harness(DeckState(listOf(item("d0"), item("d1"), item("d2"))))
+        var holdAdvance = true
+        harness.onNextHook = { id ->
+            if (holdAdvance) {
+                harness.flicks += id
+                false
+            } else {
+                true
+            }
+        }
+        mount(harness)
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeByFrame()
+
+        val deckBounds = composeRule.onNodeWithTag("discover_deck", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        val initialBounds = composeRule.onNodeWithTag("discover_card_d0", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        val cardCenterInDeck = Offset(
+            initialBounds.center.x - deckBounds.left,
+            initialBounds.center.y - deckBounds.top
+        )
+
+        // Tap twice: 1st starts d0 throw; 2nd commits d0 synchronously and queues d1 throw.
+        clickNextDirectly()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeBy(80)
+        composeRule.mainClock.advanceTimeByFrame()
+        clickNextDirectly()
+        assertEquals(listOf("d0"), harness.flicks.toList())
+
+        // Touch during the pre-recomposition window must not clear the queued throw for d1.
+        composeRule.onNodeWithTag("discover_deck", useUnmergedTree = true).performTouchInput {
+            down(cardCenterInDeck)
+            moveBy(Offset(120f, 0f))
+            up()
+        }
+        composeRule.mainClock.advanceTimeByFrame()
+
+        // Deliver d1 via recomposition and verify d1's queued throw still plays cleanly to d2.
+        holdAdvance = false
+        composeRule.runOnUiThread { harness.deckState.value = harness.deckState.value.next() }
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeBy(300)
+        composeRule.mainClock.advanceTimeByFrame()
+
+        assertEquals(listOf("d0", "d1"), harness.flicks.toList())
+        assertTrue(composeRule.onAllNodes(hasTestTag("discover_card_d2"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test
+    fun tapAfterCompletedThrowBeforeRecompositionQueuesSingleCardAdvance() {
+        composeRule.mainClock.autoAdvance = false
+        val harness = Harness(DeckState(listOf(item("d0"), item("d1"), item("d2"))))
+        var holdAdvance = true
+        harness.onNextHook = { id ->
+            if (holdAdvance) {
+                harness.flicks += id
+                false // Hold pre-recomposition frame after d0 throw completes.
+            } else {
+                true
+            }
         }
         mount(harness)
         composeRule.mainClock.advanceTimeByFrame()
@@ -423,13 +528,27 @@ class DeckShelfMotionTest {
         composeRule.mainClock.advanceTimeByFrame()
         assertEquals(listOf("d0"), harness.flicks.toList())
 
-        // Tap again after throw completion before recomposition delivers d1.
+        // Pressing Next card before recomposition delivers d1 must queue d1 (not commit synchronously + throw d2).
         clickNextDirectly()
-        assertEquals(listOf("d0", "d1"), harness.flicks.toList())
+        assertEquals(listOf("d0"), harness.flicks.toList())
 
-        // Extra tap past the end of the 2-card deck must be a no-op.
-        clickNextDirectly()
+        // Once recomposition delivers d1, d1 plays its throw and stops on d2 (1 card consumed, not 2).
+        holdAdvance = false
+        composeRule.runOnUiThread { harness.deckState.value = harness.deckState.value.next() }
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeBy(300)
+        composeRule.mainClock.advanceTimeByFrame()
+
         assertEquals(listOf("d0", "d1"), harness.flicks.toList())
+        assertTrue(composeRule.onAllNodes(hasTestTag("discover_card_d2"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+
+        // Exhaust d2, then verify tapping after deck exhaustion does not crash or emit extra flicks.
+        clickNextDirectly()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeBy(300)
+        composeRule.mainClock.advanceTimeByFrame()
+        assertEquals(listOf("d0", "d1", "d2"), harness.flicks.toList())
+        assertTrue(composeRule.onAllNodes(hasTestTag("discover_deck_deal"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
     }
 
     @Test

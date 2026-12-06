@@ -3,8 +3,10 @@ package me.bubblespark.tidilo.ui.screens.discover
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -57,7 +59,11 @@ class DiscoverViewModelTest {
         var seen: Set<DiscoverShelf>? = null
         override fun snapshot() = snapshot
         override fun justSaved() = justSaved
-        override fun freshRss() = freshRss
+        var freshRssRefreshes = 0
+        override fun freshRss(refreshes: Flow<Unit>): Flow<List<DiscoverPick>> = channelFlow {
+            launch { refreshes.collect { freshRssRefreshes++ } }
+            freshRss.collect { send(it) }
+        }
         override fun processingTasks() = processing
         override fun errorTasks() = errors
         override suspend fun dealDeck(): List<BookmarkItem> {
@@ -309,6 +315,30 @@ class DiscoverViewModelTest {
         gate.complete(Unit)
         assertFalse(state.value.reDealing)
         assertEquals(listOf("reDeal"), source.calls)
+        assertEquals(1, source.freshRssRefreshes)
+    }
+
+    @Test fun refreshLiveShelvesSignalsFreshRssEachTime() = runTest(UnconfinedTestDispatcher()) {
+        val source = FakeSource()
+        source.snapshot.value = snapshot(120)
+        viewModel(source)
+        assertEquals(0, source.freshRssRefreshes)
+        lastVm!!.refreshLiveShelves()
+        lastVm!!.refreshLiveShelves()
+        assertEquals(2, source.freshRssRefreshes)
+    }
+
+    @Test fun savesIntoALargeLibraryDoNotChangeTheState() = runTest(UnconfinedTestDispatcher()) {
+        val source = FakeSource()
+        source.snapshot.value = snapshot(120, hero = true)
+        val state = viewModel(source)
+        val before = state.value
+        assertEquals(LIBRARY_COUNT_CAP, before.libraryCount)
+        source.snapshot.value = snapshot(121, hero = true)
+        assertTrue(before === state.value)
+        source.snapshot.value = snapshot(HOW_TO_SAVE_MAX_LIBRARY, hero = true)
+        assertEquals(HOW_TO_SAVE_MAX_LIBRARY, state.value.libraryCount)
+        assertTrue(state.value.showHowToSave)
     }
 
     @Test fun entrancePlaysOnTheFirstOpenOfTheDayOnly() = runTest(UnconfinedTestDispatcher()) {

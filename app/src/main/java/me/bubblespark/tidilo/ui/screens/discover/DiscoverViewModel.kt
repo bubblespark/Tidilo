@@ -10,6 +10,8 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -38,7 +40,8 @@ internal interface DiscoverSource {
     val privateVisible: StateFlow<Boolean>
     fun snapshot(): Flow<DiscoverSnapshot>
     fun justSaved(): Flow<List<BookmarkItem>>
-    fun freshRss(): Flow<List<DiscoverPick>>
+    /** "Fresh from RSS"; [refreshes] marks the points where newly arrived articles may join the shelf. */
+    fun freshRss(refreshes: Flow<Unit>): Flow<List<DiscoverPick>>
     fun processingTasks(): Flow<List<ImportTask>>
     fun errorTasks(): Flow<List<ImportTask>>
     suspend fun dealDeck(): List<BookmarkItem>
@@ -72,7 +75,7 @@ internal class RepositoryDiscoverSource(
 ) : DiscoverSource {
     override fun snapshot() = discover.observeSnapshot()
     override fun justSaved() = discover.observeJustSaved()
-    override fun freshRss() = discover.observeFreshRss()
+    override fun freshRss(refreshes: Flow<Unit>) = discover.observeFreshRss(refreshes)
     override fun processingTasks(): Flow<List<ImportTask>> = imports.processingTasks
     override fun errorTasks(): Flow<List<ImportTask>> = imports.errorTasks
     override suspend fun dealDeck() = discover.dealDeck()
@@ -175,6 +178,7 @@ data class ConnectionPair(val entity: String, val first: DiscoverPick, val secon
 @Immutable
 data class DiscoverUiState(
     val loading: Boolean = true,
+    /** Library size capped at [LIBRARY_COUNT_CAP], so a save into a large library does not change the state. */
     val libraryCount: Int = 0,
     val greeting: Greeting = Greeting.NONE,
     val hero: DiscoverPick? = null,
@@ -223,6 +227,9 @@ data class DiscoverUiState(
 
 internal const val HOW_TO_SAVE_MAX_LIBRARY = 49
 
+/** [DiscoverUiState.libraryCount] stops here: only the empty and small-library checks read it. */
+internal const val LIBRARY_COUNT_CAP = HOW_TO_SAVE_MAX_LIBRARY + 1
+
 /**
  * Discover home state (§4). Combines the daily snapshot, live shelves, running imports, and the deck.
  * The deck is dealt once per ViewModel (one Discover visit) and again on [dealAnother].
@@ -239,6 +246,8 @@ class DiscoverViewModel internal constructor(
     private val caption = MutableStateFlow<DiscoverShelf?>(null)
     private var lastLibraryCount: Int? = null
     private val extras = MutableStateFlow(Extras())
+    /** Refresh points for live shelves; an emission with no collector is dropped, since resubscribing re-selects anyway. */
+    private val liveRefresh = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private var entranceCheckedDay: Long? = null
     /** Deck cards hidden from the Peek sheet, with their position, so Undo can put them back (even into a later deal). */
     private val removed = HashMap<String, Pair<BookmarkItem, Int>>()
@@ -255,7 +264,7 @@ class DiscoverViewModel internal constructor(
     val uiState: StateFlow<DiscoverUiState> = combine(
         source.snapshot(),
         source.justSaved(),
-        source.freshRss(),
+        source.freshRss(liveRefresh),
         tasks,
         combine(deck, caption, extras) { d, c, e -> Triple(d, c, e) }
     ) { snapshot, justSaved, freshRss, taskEntries, (deckState, captionShelf, extra) ->
@@ -270,7 +279,7 @@ class DiscoverViewModel internal constructor(
         } else {
             DiscoverUiState(
                 loading = false,
-                libraryCount = count,
+                libraryCount = count.coerceAtMost(LIBRARY_COUNT_CAP),
                 greeting = if (snapshot.hero != null) Greeting.PICK else Greeting.GROWING,
                 hero = snapshot.hero,
                 onThisDay = snapshot.onThisDay,
@@ -331,6 +340,15 @@ class DiscoverViewModel internal constructor(
     }
 
     /** The UI played the entrance; returning to Discover in this visit does not replay it. */
+    /**
+     * Lets RSS articles that arrived since the last refresh point join "Fresh from RSS". Called when
+     * Discover starts (opening, foreground, back from Detail) and on pull-to-refresh, so the shelf never
+     * grows while the reader is looking at it.
+     */
+    fun refreshLiveShelves() {
+        val _ = liveRefresh.tryEmit(Unit)
+    }
+
     fun entranceShown() = extras.update { it.copy(playEntrance = false) }
 
     /** Draws a fresh deck (on "Deal another"). */
@@ -427,6 +445,7 @@ class DiscoverViewModel internal constructor(
     /** Pull to re-deal (§4.4). A pull while a re-deal runs is ignored. */
     fun reDeal() {
         if (extras.value.reDealing) return
+        refreshLiveShelves()
         extras.update { it.copy(reDealing = true) }
         scope.launch {
             try {

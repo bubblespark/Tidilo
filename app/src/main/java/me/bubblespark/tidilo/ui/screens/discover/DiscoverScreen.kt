@@ -67,6 +67,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.time.Duration
 import java.time.LocalDate
@@ -112,6 +113,11 @@ fun DiscoverScreen(
     viewModel: DiscoverViewModel = viewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    // New RSS arrivals join "Fresh from RSS" only when Discover starts, never while it is on screen.
+    LifecycleStartEffect(viewModel) {
+        viewModel.refreshLiveShelves()
+        onStopOrDispose { }
+    }
     // Sheets survive rotation and process recreation; the peeked item is resolved from current state.
     var peekId by rememberSaveable { mutableStateOf<String?>(null) }
     var peekReason by rememberSaveable { mutableStateOf<String?>(null) }

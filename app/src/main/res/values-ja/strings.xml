@@ -26,7 +26,9 @@
     <string name="notification_action_failed">操作を完了できませんでした。もう一度お試しください。</string>
     <string name="settings_notification_title">通知</string>
     <string name="settings_notification_description">システム設定で通知を管理</string>
-    <string name="notification_rss_complete_body">RSSの取得が完了しました。\n直接保存: %1$d件</string>
+    <plurals name="notification_rss_complete_body">
+        <item quantity="other">RSSの取得が完了しました。\n直接保存: %1$d件</item>
+    </plurals>
     <string name="notification_rss_disabled_body">取得に失敗したため一部のRSSが無効化されました。\nタップして詳細を確認してください。</string>
     <string name="notification_rss_article_errors">%1$d件のRSS記事の取得に失敗しました。\n%2$s</string>
     <string name="settings_ai_analysis_title">AI解析</string>
@@ -52,7 +54,6 @@
     <!-- App & Navigation -->
     <string name="app_name">Tidilo</string>
     <string name="nav_library">Library</string>
-    <string name="nav_import">Import</string>
     <string name="nav_search">Search</string>
     <string name="nav_debug">Debug</string>
 
@@ -71,27 +72,10 @@
     <string name="common_clear">クリア</string>
     <string name="common_delete">削除</string>
     <string name="common_retry">再試行</string>
-    <string name="common_undo">戻す</string>
     <string name="common_back">戻る</string>
     <string name="common_remove">削除</string>
 
-    <!-- Bottom Navigation Bar & FAB -->
-    <string name="bottom_bar_close_filter_menu">フィルターメニューを閉じる</string>
-    <string name="bottom_bar_filter_menu">フィルターメニュー</string>
-    <string name="bottom_bar_search">Search</string>
-
     <!-- Import Screen -->
-    <string name="import_header_title">Import</string>
-    <string name="import_header_subtitle">Semantic AI Analysis &amp; Management</string>
-    <string name="import_button_content_desc">URLの登録</string>
-    <string name="import_group_error">エラー</string>
-    <string name="import_empty_error_title">エラーのタスクはありません</string>
-    <string name="import_empty_error_hint">HTTPエラーやAICoreエラーの場合、ここに表示されます</string>
-    <string name="import_show_less">表示を縮小</string>
-    <string name="import_more_items">表示を拡大 (%1$d件)</string>
-    <string name="import_item_deleted">\"%1$s\" 削除しました</string>
-    <string name="import_collapse_group">%1$sを折りたたむ</string>
-    <string name="import_expand_group">%1$sを展開</string>
     <string name="import_dialog_title">URLの登録</string>
     <string name="import_dialog_description">保存するページのウェブアドレスを入力してください。</string>
     <string name="import_dialog_error_invalid">有効なドメイン名、または HTTP・HTTPS のアドレスを入力してください</string>
@@ -132,8 +116,6 @@
     <string name="notification_status_feed_disabled">フィードが停止しました</string>
     <string name="notification_feed_retry_hint">再試行するとフィードが再開します。</string>
     <string name="notification_retrying">再試行中</string>
-    <string name="import_status_failed">失敗</string>
-    <string name="import_status_importing">インポート中…</string>
 
     <!-- AICore Dialogs -->
 
@@ -151,12 +133,15 @@
     <string name="library_back_to_domains">ドメインに戻る</string>
     <string name="library_summary_peek_open">要約を開く</string>
     <string name="time_just_now">たった今</string>
-    <string name="time_minute_ago">1分前</string>
-    <string name="time_minutes_ago">%1$d分前</string>
-    <string name="time_hour_ago">1時間前</string>
-    <string name="time_hours_ago">%1$d時間前</string>
-    <string name="time_day_ago">1日前</string>
-    <string name="time_days_ago">%1$d日前</string>
+    <plurals name="time_minutes_ago">
+        <item quantity="other">%1$d分前</item>
+    </plurals>
+    <plurals name="time_hours_ago">
+        <item quantity="other">%1$d時間前</item>
+    </plurals>
+    <plurals name="time_days_ago">
+        <item quantity="other">%1$d日前</item>
+    </plurals>
     <plurals name="domain_card_item_count">
         <item quantity="other">%1$d件</item>
     </plurals>
@@ -184,7 +169,9 @@
 
     <!-- Tag Selection Screen -->
     <string name="tag_selection_title">Tag Selection</string>
-    <string name="tag_selection_subtitle">%1$d件選択中</string>
+    <plurals name="tag_selection_subtitle">
+        <item quantity="other">%1$d件選択中</item>
+    </plurals>
     <string name="tag_selection_search_placeholder">タグを検索…</string>
     <string name="tag_selection_search_content_desc">タグを検索</string>
     <string name="tag_selection_back_and_apply">適用して戻る</string>
@@ -198,10 +185,7 @@
 
     <!-- Bookmark Detail Screen -->
     <string name="detail_item_not_found">アイテムが見つかりません</string>
-    <string name="detail_title">Details</string>
-    <string name="detail_open_url">URLを開く</string>
     <string name="detail_url_copied">URLをクリップボードにコピーしました</string>
-    <string name="detail_section_tags">分類 &amp; タグ</string>
     <string name="detail_section_summary">要約</string>
     <string name="detail_section_note">メモ</string>
     <string name="detail_note_placeholder">メモを入力…</string>
@@ -405,12 +389,13 @@
     <string name="summary_images">プレビュー画像</string>
     <string name="summary_other">その他のキャッシュ</string>
     <string name="summary_total">キャッシュ合計</string>
-    <string name="summary_files">%1$d個の画像ファイル</string>
+    <plurals name="summary_files">
+        <item quantity="other">%1$d個の画像ファイル</item>
+    </plurals>
     <string name="summary_loading">読み込み中…</string>
     <string name="summary_error">統計情報を読み込めませんでした。</string>
     <string name="summary_retry">再試行</string>
     <string name="rss_title">RSS</string>
-    <string name="rss_source">RSS · %1$s</string>
     <string name="rss_subtitle">フィード購読と定期取得</string>
     <string name="rss_schedule">定期取得時刻</string>
     <string name="rss_wifi_only">Wi-Fi接続時のみ取得</string>
@@ -457,7 +442,9 @@
     <string name="rss_cancel">キャンセル</string>
     <string name="rss_register">登録</string>
     <string name="rss_register_existing_title">フィードを再開しますか？</string>
-    <string name="rss_register_existing_count">保存済み記事が%1$d件あります。再登録すると同じフィードとして継続します。</string>
+    <plurals name="rss_register_existing_count">
+        <item quantity="other">保存済み記事が%1$d件あります。再登録すると同じフィードとして継続します。</item>
+    </plurals>
     <string name="rss_feed_url">フィードURL</string>
     <string name="rss_retention_note">未読のRSS記事は取り込みから10日、既読の記事は最終操作から30日後の定期整理で、ごみ箱を経由せず完全に削除されます。詳細表示・ブラウザ起動・要約プレビューで期限が延長されます。いいねまたはCollection登録済みの記事は自動削除されません。</string>
     <string name="rss_delete_note">取得を停止し未開始のタスクを削除します。保存済み記事はそのまま残ります。</string>

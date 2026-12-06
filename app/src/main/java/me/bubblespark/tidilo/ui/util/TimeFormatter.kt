@@ -78,25 +78,16 @@ object TimeFormatter {
                 context.getString(R.string.time_just_now)
             }
             is RelativeTimeResult.MinutesAgo -> {
-                if (result.minutes == 1L) {
-                    context.getString(R.string.time_minute_ago)
-                } else {
-                    context.getString(R.string.time_minutes_ago, result.minutes)
-                }
+                val minutes = result.minutes.toInt()
+                context.resources.getQuantityString(R.plurals.time_minutes_ago, minutes, minutes)
             }
             is RelativeTimeResult.HoursAgo -> {
-                if (result.hours == 1L) {
-                    context.getString(R.string.time_hour_ago)
-                } else {
-                    context.getString(R.string.time_hours_ago, result.hours)
-                }
+                val hours = result.hours.toInt()
+                context.resources.getQuantityString(R.plurals.time_hours_ago, hours, hours)
             }
             is RelativeTimeResult.DaysAgo -> {
-                if (result.days == 1L) {
-                    context.getString(R.string.time_day_ago)
-                } else {
-                    context.getString(R.string.time_days_ago, result.days)
-                }
+                val days = result.days.toInt()
+                context.resources.getQuantityString(R.plurals.time_days_ago, days, days)
             }
             is RelativeTimeResult.FormattedDate -> {
                 result.formatted

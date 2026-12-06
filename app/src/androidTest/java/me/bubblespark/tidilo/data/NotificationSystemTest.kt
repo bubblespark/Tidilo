@@ -44,7 +44,9 @@ class NotificationSystemTest {
             } ?: manager.activeNotifications.filter { it.tag == runId }
             assertEquals(2, notices.size)
             val summary = notices.single { it.notification.channelId == NotificationCategory.RSS_UPDATES.channelId }
-            assertFalse(summary.notification.extras.getCharSequence("android.text").toString().contains("Pending AI"))
+            val summaryText = summary.notification.extras.getCharSequence("android.text").toString()
+            assertFalse(summaryText.contains("Pending AI"))
+            assertTrue(summaryText.contains("Saved directly: 0 items."))
             val errors = notices.single { it.notification.channelId == NotificationCategory.IMPORT_ERROR.channelId }
             assertTrue(errors.notification.extras.getCharSequence("android.text").toString().contains("100 RSS articles"))
             assertTrue(notices.none { it.notification.channelId == NotificationCategory.RSS_ERROR.channelId })

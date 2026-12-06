@@ -30,7 +30,10 @@
     <string name="bookmark_not_liked">Not liked</string>
     <string name="settings_notification_title">Notification</string>
     <string name="settings_notification_description">Manage notifications in system settings</string>
-    <string name="notification_rss_complete_body">RSS import completed.\nSaved directly: %1$d items.</string>
+    <plurals name="notification_rss_complete_body">
+        <item quantity="one">RSS import completed.\nSaved directly: %1$d item.</item>
+        <item quantity="other">RSS import completed.\nSaved directly: %1$d items.</item>
+    </plurals>
     <string name="notification_rss_disabled_body">Some RSS feeds have been disabled because they failed to import.\nTap here to view details.</string>
     <string name="notification_rss_article_errors">Failed to import %1$d RSS articles.\n%2$s</string>
     <string name="settings_ai_analysis_title">AI Analysis</string>
@@ -56,7 +59,6 @@
     <!-- App & Navigation -->
     <string name="app_name">Tidilo</string>
     <string name="nav_library">Library</string>
-    <string name="nav_import">Import</string>
     <string name="nav_search">Search</string>
     <string name="nav_debug">Debug</string>
 
@@ -75,27 +77,10 @@
     <string name="common_clear">Clear</string>
     <string name="common_delete">Delete</string>
     <string name="common_retry">Retry</string>
-    <string name="common_undo">Undo</string>
     <string name="common_back">Back</string>
     <string name="common_remove">Remove</string>
 
-    <!-- Bottom Navigation Bar & FAB -->
-    <string name="bottom_bar_close_filter_menu">Close filter menu</string>
-    <string name="bottom_bar_filter_menu">Filter menu</string>
-    <string name="bottom_bar_search">Search</string>
-
     <!-- Import Screen -->
-    <string name="import_header_title">Import</string>
-    <string name="import_header_subtitle">Semantic AI Analysis &amp; Management</string>
-    <string name="import_button_content_desc">Import URL</string>
-    <string name="import_group_error">Error</string>
-    <string name="import_empty_error_title">No failed items</string>
-    <string name="import_empty_error_hint">Rate limits or non-200 HTTP responses will appear here</string>
-    <string name="import_show_less">Show Less</string>
-    <string name="import_more_items">More Items (%1$d more)</string>
-    <string name="import_item_deleted">\"%1$s\" deleted</string>
-    <string name="import_collapse_group">Collapse %1$s</string>
-    <string name="import_expand_group">Expand %1$s</string>
     <string name="import_dialog_title">Import URL</string>
     <string name="import_dialog_description">Enter the web address of the page you want to save.</string>
     <string name="import_dialog_error_invalid">Enter a valid domain or HTTP(S) address</string>
@@ -136,14 +121,12 @@
     <string name="notification_status_feed_disabled">Feed turned off</string>
     <string name="notification_feed_retry_hint">Retry turns the feed back on.</string>
     <string name="notification_retrying">Retrying</string>
-    <string name="import_status_failed">Failed</string>
-    <string name="import_status_importing">Importing...</string>
 
     <!-- AICore Dialogs -->
 
     <!-- Library Screen -->
     <string name="library_header_title">Library</string>
-    <string name="library_subtitle_loading">Loading bookmarks...</string>
+    <string name="library_subtitle_loading">Loading bookmarks…</string>
     <string name="library_subtitle_bookmarks">Bookmarks (%1$d)</string>
     <string name="library_subtitle_bookmarks_with_rss">Bookmarks &amp; RSS (%1$d)</string>
     <string name="library_include_rss_chip">Include RSS</string>
@@ -155,12 +138,18 @@
     <string name="library_back_to_domains">Back to Domains</string>
     <string name="library_summary_peek_open">Open summary</string>
     <string name="time_just_now">Just now</string>
-    <string name="time_minute_ago">1 minute ago</string>
-    <string name="time_minutes_ago">%1$d minutes ago</string>
-    <string name="time_hour_ago">1 hour ago</string>
-    <string name="time_hours_ago">%1$d hours ago</string>
-    <string name="time_day_ago">1 day ago</string>
-    <string name="time_days_ago">%1$d days ago</string>
+    <plurals name="time_minutes_ago">
+        <item quantity="one">%1$d minute ago</item>
+        <item quantity="other">%1$d minutes ago</item>
+    </plurals>
+    <plurals name="time_hours_ago">
+        <item quantity="one">%1$d hour ago</item>
+        <item quantity="other">%1$d hours ago</item>
+    </plurals>
+    <plurals name="time_days_ago">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
     <plurals name="domain_card_item_count">
         <item quantity="one">%1$d item</item>
         <item quantity="other">%1$d items</item>
@@ -172,7 +161,7 @@
     <string name="search_header_title">Search</string>
     <string name="search_header_subtitle_keywords">Keywords &amp; Semantic Tags</string>
     <string name="search_header_subtitle_results">Results (%1$d)</string>
-    <string name="search_placeholder">Search word or #Tag...</string>
+    <string name="search_placeholder">Search word or #Tag…</string>
     <string name="search_content_desc">Search</string>
     <string name="search_tag_selection_content_desc">Tag Selection</string>
     <string name="search_recent_title">Recent Searches</string>
@@ -182,8 +171,11 @@
 
     <!-- Tag Selection Screen -->
     <string name="tag_selection_title">Tag Selection</string>
-    <string name="tag_selection_subtitle">%1$d selected</string>
-    <string name="tag_selection_search_placeholder">Search tags...</string>
+    <plurals name="tag_selection_subtitle">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <string name="tag_selection_search_placeholder">Search tags…</string>
     <string name="tag_selection_search_content_desc">Search Tags</string>
     <string name="tag_selection_back_and_apply">Back and apply tags</string>
     <string name="tag_group_category">Category</string>
@@ -196,13 +188,10 @@
 
     <!-- Bookmark Detail Screen -->
     <string name="detail_item_not_found">Item not found</string>
-    <string name="detail_title">Details</string>
-    <string name="detail_open_url">Open URL</string>
     <string name="detail_url_copied">URL copied to clipboard</string>
-    <string name="detail_section_tags">Category &amp; Tags</string>
     <string name="detail_section_summary">Summary</string>
     <string name="detail_section_note">Note</string>
-    <string name="detail_note_placeholder">Add note...</string>
+    <string name="detail_note_placeholder">Add note…</string>
     <string name="detail_created_at">Created: %1$s</string>
     <string name="detail_updated_at">Updated: %1$s</string>
     <string name="detail_action_delete">Delete</string>
@@ -243,7 +232,7 @@
 
     <!-- AI Review Screen -->
     <string name="ai_review_title">AI Proposal Review</string>
-    <string name="ai_review_loading_title">Analyzing web page with AI...</string>
+    <string name="ai_review_loading_title">Analyzing web page with AI…</string>
     <string name="ai_review_loading_subtitle">Gemini Nano on-device inference in progress</string>
     <string name="ai_review_error_title">Failed to generate AI proposal</string>
     <string name="ai_review_section_summary">Summary</string>
@@ -365,12 +354,14 @@
     <string name="summary_images">Page images</string>
     <string name="summary_other">Other cache</string>
     <string name="summary_total">Total cache size</string>
-    <string name="summary_files">%1$d image files</string>
+    <plurals name="summary_files">
+        <item quantity="one">%1$d image file</item>
+        <item quantity="other">%1$d image files</item>
+    </plurals>
     <string name="summary_loading">Loading…</string>
     <string name="summary_error">Could not load these statistics.</string>
     <string name="summary_retry">Retry</string>
     <string name="rss_title">RSS</string>
-    <string name="rss_source">RSS · %1$s</string>
     <string name="rss_subtitle">Feed subscriptions and daily fetching</string>
     <string name="rss_schedule">Daily fetch time</string>
     <string name="rss_wifi_only">Fetch only over Wi-Fi</string>
@@ -417,7 +408,10 @@
     <string name="rss_cancel">Cancel</string>
     <string name="rss_register">Register</string>
     <string name="rss_register_existing_title">Resume this feed?</string>
-    <string name="rss_register_existing_count">This feed has %1$d saved articles. Re-registering resumes the same feed.</string>
+    <plurals name="rss_register_existing_count">
+        <item quantity="one">This feed has %1$d saved article. Re-registering resumes the same feed.</item>
+        <item quantity="other">This feed has %1$d saved articles. Re-registering resumes the same feed.</item>
+    </plurals>
     <string name="rss_feed_url">Feed URL</string>
     <string name="rss_retention_note">Unread RSS articles are permanently deleted during daily maintenance after 10 days from import. Read articles expire 30 days after the last detail view, browser open, or summary preview. Liked articles and articles in a Collection are kept until you remove that protection. Automatic deletion bypasses Trash.</string>
     <string name="rss_delete_note">Stop fetching and remove unstarted tasks. Saved articles remain in RSS and search.</string>

@@ -7,8 +7,10 @@ import java.time.ZoneId
 import kotlin.random.Random
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -156,14 +158,35 @@ class DiscoverRepositoryTest {
         db.collectionDao().insert(CollectionEntity("c", "C", "", "folder", null, 0, clock, clock))
         db.collectionDao().insertMembership(BookmarkCollectionCrossRef("collected", "c"))
         db.collectionDao().insertMembership(BookmarkCollectionCrossRef("collectedOld", "c"))
-        val picks = repo.observeFreshRss().first().associate { it.item.id to it.reason }
+        val picks = repo.observeFreshRss(emptyFlow()).first().associate { it.item.id to it.reason }
         // "overdue" is exactly at the 10-day cutoff and unprotected; "collectedOld" never expires.
-        assertEquals(listOf("fresh", "expiring", "liked", "collected", "collectedOld"), repo.observeFreshRss().first().map { it.item.id })
+        assertEquals(listOf("fresh", "expiring", "liked", "collected", "collectedOld"), repo.observeFreshRss(emptyFlow()).first().map { it.item.id })
         assertNull(picks["collectedOld"])
         assertEquals(DiscoverReason.RssExpiring(3), picks["expiring"])
         assertNull(picks["fresh"])
         assertNull(picks["liked"])
         assertNull(picks["collected"])
+    }
+
+    @Test fun freshRssHoldsNewArrivalsUntilARefresh(): Unit = runBlocking {
+        db.bookmarkDao().insertAll(listOf(
+            bookmark("older", createdAt = clock - 2 * day, rssFeedId = "feed"),
+            bookmark("read", createdAt = clock - 1 * day, rssFeedId = "feed")
+        ))
+        val refreshes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        val rss = MutableStateFlow<List<String>?>(null)
+        val job = launch { repo.observeFreshRss(refreshes).collect { picks -> rss.value = picks.map { it.item.id } } }
+        try {
+            withTimeout(5_000) { rss.first { it == listOf("read", "older") } }
+            db.bookmarkDao().insertOrUpdate(bookmark("arrived", createdAt = clock, rssFeedId = "feed"))
+            db.bookmarkDao().insertOrUpdate(bookmark("read", createdAt = clock - 1 * day, rssFeedId = "feed").copy(lastInteractedAt = clock))
+            // The read row leaves at once; the arrival is held back.
+            withTimeout(5_000) { rss.first { it == listOf("older") } }
+            refreshes.emit(Unit)
+            withTimeout(5_000) { rss.first { it == listOf("arrived", "older") } }
+        } finally {
+            job.cancel()
+        }
     }
 
     @Test fun justSavedIsManualAndRecent() = runBlocking {
@@ -220,7 +243,7 @@ class DiscoverRepositoryTest {
         val rss = MutableStateFlow<List<DiscoverPick>>(emptyList())
         val jobs = listOf(
             launch { repo.observeJustSaved().collect { items -> justSaved.value = items.map { it.id } } },
-            launch { repo.observeFreshRss().collect { rss.value = it } }
+            launch { repo.observeFreshRss(emptyFlow()).collect { rss.value = it } }
         )
         try {
             withTimeout(5_000) {

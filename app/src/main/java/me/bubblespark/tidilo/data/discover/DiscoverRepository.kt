@@ -18,7 +18,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -234,17 +236,26 @@ class DiscoverRepository internal constructor(
         }.distinctUntilChanged()
 
     /**
-     * Unread RSS articles, newest first (at most 10), labeled when ≤3 days remain before expiry. Each
-     * emission computes the label at emission time, and clock ticks re-run the query as time passes.
+     * Unread RSS articles, newest first (at most 10), labeled when ≤3 days remain before expiry.
+     *
+     * Members are selected on collection, on each [refreshes] emission, and on a Private visibility
+     * change. Between those points, articles that arrive later are held back so the shelf never grows
+     * under the reader, while the selected rows still update or drop out live (read, liked, snoozed,
+     * expired). Clock ticks re-run the query so labels and the unread deadline follow the time.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun observeFreshRss(): Flow<List<DiscoverPick>> =
-        combine(privateVisible, clockTicks) { visible, _ -> visible }.flatMapLatest { visible ->
+    fun observeFreshRss(refreshes: Flow<Unit>): Flow<List<DiscoverPick>> =
+        combine(privateVisible, refreshes.onStart { emit(Unit) }) { visible, _ -> visible }.flatMapLatest { visible ->
             // Unprotected articles at or past the unread deadline are excluded; maintenance deletes them.
-            val now = nowMillis()
-            dao.observeFreshRss(now, now - RSS_UNREAD_DAYS * RETENTION_DAY_MS, visible, FRESH_RSS_LIMIT).map { rows ->
+            val selectedAt = nowMillis()
+            val ids = dao.freshRssIds(selectedAt, selectedAt - RSS_UNREAD_DAYS * RETENTION_DAY_MS, visible, FRESH_RSS_LIMIT)
+            if (ids.isEmpty()) return@flatMapLatest flowOf(emptyList())
+            clockTicks.flatMapLatest {
                 val now = nowMillis()
-                rows.map { freshRssPick(it, now) }
+                dao.observeFreshRssIn(ids, now, now - RSS_UNREAD_DAYS * RETENTION_DAY_MS, visible).map { rows ->
+                    val now = nowMillis()
+                    rows.map { freshRssPick(it, now) }
+                }
             }
         }.distinctUntilChanged()
 

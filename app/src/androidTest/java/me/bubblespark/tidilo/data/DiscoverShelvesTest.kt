@@ -109,7 +109,7 @@ class DiscoverShelvesTest {
         val likes = java.util.concurrent.CopyOnWriteArrayList<Pair<String, EngagementSurface>>()
         override fun snapshot() = snapshot
         override fun justSaved() = justSaved
-        override fun freshRss() = freshRss
+        override fun freshRss(refreshes: kotlinx.coroutines.flow.Flow<Unit>) = freshRss
         override fun processingTasks() = processing
         override fun errorTasks() = errors
         override suspend fun dealDeck() = deck

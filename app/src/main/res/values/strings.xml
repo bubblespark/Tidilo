@@ -106,6 +106,7 @@
     <string name="notification_failure_http_other">The site returned an error. The status code is shown below.</string>
     <string name="notification_failure_secure_connection">A secure connection to the site could not be established. Try again later.</string>
     <string name="notification_failure_network">Could not reach the site. Check your connection and try again.</string>
+    <string name="notification_failure_local_network_permission">This feed or page is on your local network. Allow Tidilo to access nearby devices, then try again.</string>
     <string name="notification_failure_no_content">No saveable article content was found on this page. Retrying may not help.</string>
     <string name="notification_failure_save_failed">The page could not be saved on this device. Try again.</string>
     <string name="notification_failure_unknown">The cause could not be determined. Check the details below and try again.</string>

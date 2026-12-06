@@ -1,6 +1,8 @@
 package me.bubblespark.tidilo.ui.screens.notifications
 
 import me.bubblespark.tidilo.data.ImportTaskErrorMessages
+import me.bubblespark.tidilo.data.rss.LOCAL_NETWORK_PERMISSION_REQUIRED
+import me.bubblespark.tidilo.data.rss.RssLocalNetworkPermissionRequired
 import me.bubblespark.tidilo.parser.ArticleAccessBlocked
 import me.bubblespark.tidilo.parser.ArticleContentUnavailable
 import me.bubblespark.tidilo.ui.screens.notifications.FailureReason.*
@@ -69,6 +71,13 @@ class NotificationFailureExplanationTest {
         assertEquals(NETWORK, classifyFailure("connection pool has been closed"))
         // Stored rows already carry this exact prefix.
         assertEquals("Bookmark persistence failed", ImportTaskErrorMessages.SAVE_FAILURE_PREFIX)
+    }
+
+    @Test fun localNetworkPermissionInBothStoredForms() {
+        // Feeds store the sentinel; article tasks store the exception message.
+        listOf(LOCAL_NETWORK_PERMISSION_REQUIRED, RssLocalNetworkPermissionRequired().message).forEach {
+            assertEquals(it, LOCAL_NETWORK_PERMISSION, classifyFailure(it))
+        }
     }
 
     @Test fun blankAndNullAreUnknown() {

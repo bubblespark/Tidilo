@@ -1,5 +1,6 @@
 package me.bubblespark.tidilo.ui.screens.notifications
 
+import me.bubblespark.tidilo.data.rss.LOCAL_NETWORK_PERMISSION_REQUIRED
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -86,7 +87,10 @@ internal fun NeedsAttentionRow(row: NotificationListItem.NeedsAttention, busy: B
             Text(stringResource(R.string.notification_feed_retry_hint), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface)
         }
-        if (diagnostic.isNotBlank()) FailureDiagnostic(row.key, title, diagnostic)
+        // The sentinel is an internal code, not a diagnostic a user can act on.
+        if (diagnostic.isNotBlank() && diagnostic != LOCAL_NETWORK_PERMISSION_REQUIRED) {
+            FailureDiagnostic(row.key, title, diagnostic)
+        }
         NotificationMetadata(url, row.createdAt, zone)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             RetryButton(title, busy) { onRetry(row) }

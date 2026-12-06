@@ -101,6 +101,7 @@
     <string name="notification_failure_http_other">サイトがエラーを返しました。ステータスコードは下に表示されています。</string>
     <string name="notification_failure_secure_connection">サイトとの安全な接続を確立できませんでした。しばらくしてから再試行してください。</string>
     <string name="notification_failure_network">サイトに接続できませんでした。ネットワーク接続を確認して再試行してください。</string>
+    <string name="notification_failure_local_network_permission">このフィードまたはページはローカルネットワーク上にあります。Tidilo に付近のデバイスへのアクセスを許可してから再試行してください。</string>
     <string name="notification_failure_no_content">このページから保存できる本文が見つかりませんでした。再試行しても解決しない可能性があります。</string>
     <string name="notification_failure_save_failed">この端末にページを保存できませんでした。再試行してください。</string>
     <string name="notification_failure_unknown">原因を特定できませんでした。下の詳細を確認して再試行してください。</string>

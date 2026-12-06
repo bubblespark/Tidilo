@@ -105,9 +105,9 @@ private const val SearchInputKey = "search_input"
 @Composable
 fun SearchScreen(
     viewModel: LibraryViewModel,
+    modifier: Modifier = Modifier,
     onNavigateToTagSelection: () -> Unit = {},
     onNavigateToDetail: (String) -> Unit = {},
-    modifier: Modifier = Modifier,
     onNavigateBack: () -> Unit = {},
     bottomContentPadding: Dp = SearchTrailingPadding
 ) {
@@ -498,7 +498,7 @@ fun SearchScreen(
                 } else if (feedback != null) {
                     item(key = "search_feedback", span = { GridItemSpan(maxLineSpan) }, contentType = "search_feedback") {
                         if (centerFeedback) {
-                            SearchResultFeedback(maxHeight, contentPadding, searchInputHeight, itemSpacing) { feedback() }
+                            SearchResultFeedback(maxHeight, contentPadding, searchInputHeight = searchInputHeight, itemSpacing = itemSpacing) { feedback() }
                         } else {
                             feedback()
                         }
@@ -623,9 +623,9 @@ internal fun calculateRemainingFeedbackHeight(
 internal fun SearchResultFeedback(
     viewportHeight: Dp,
     contentPadding: PaddingValues,
+    modifier: Modifier = Modifier,
     searchInputHeight: Dp = SEARCH_INPUT_HEIGHT,
     itemSpacing: Dp,
-    modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
     val remainingHeight = calculateRemainingFeedbackHeight(

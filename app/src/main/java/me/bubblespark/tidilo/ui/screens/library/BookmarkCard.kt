@@ -245,11 +245,11 @@ fun BookmarkTagSection(
     tag: Tag,
     localizedCategory: String,
     localizedSubcategory: String,
+    modifier: Modifier = Modifier,
     isPrivate: Boolean = false,
     isCategoryMatched: Boolean = false,
     isSubcategoryMatched: Boolean = false,
-    tagKeywords: List<String> = emptyList(),
-    modifier: Modifier = Modifier
+    tagKeywords: List<String> = emptyList()
 ) {
     val themeStyle = currentThemeSurfaces().preset
 
@@ -451,7 +451,6 @@ fun BookmarkEntityChipsFlow(
  */
 @Composable
 fun CompactTagBadge(
-    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     text: String,
     isMatched: Boolean,
     containerColor: Color,
@@ -459,6 +458,7 @@ fun CompactTagBadge(
     matchedContainerColor: Color,
     matchedContentColor: Color,
     modifier: Modifier = Modifier,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     iconTint: Color? = null,
     role: SurfaceRole = SurfaceRole.CLASSIFICATION_CHIP,
     tone: SurfaceTone = SurfaceTone.NORMAL,

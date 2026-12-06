@@ -53,7 +53,7 @@ class CollectionLibraryTest {
                 vm.setFilterMode(LibraryFilterMode.COLLECTION)
                 vm.selectCollectionFilter(ids[0])
             }
-            composeRule.setContent { TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) { LibraryScreen(vm) } }
+            composeRule.setContent { TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) { LibraryScreen(viewModel = vm) } }
             composeRule.awaitNode(hasText("Only alpha"))
             assertTrue(absent("Only beta"))
             for (mode in listOf(LibraryViewMode.GRID, LibraryViewMode.LIST)) {

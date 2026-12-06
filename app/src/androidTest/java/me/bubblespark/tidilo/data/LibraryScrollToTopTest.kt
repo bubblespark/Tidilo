@@ -85,7 +85,7 @@ class LibraryScrollToTopTest {
             composeRule.setContent {
                 TidiloTheme(blurEnabled = false, dynamicColor = false) {
                     Box(Modifier.size(320.dp, 260.dp)) {
-                        LibraryScreen(vm, scrollToTopTrigger = scrollTrigger.intValue)
+                        LibraryScreen(viewModel = vm, scrollToTopTrigger = scrollTrigger.intValue)
                     }
                 }
             }

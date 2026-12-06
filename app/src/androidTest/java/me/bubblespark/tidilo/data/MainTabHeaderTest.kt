@@ -32,7 +32,7 @@ class MainTabHeaderTest {
             composeRule.setContent {
                 TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) {
                     expectedHeadlineSp = MaterialTheme.typography.headlineMedium.fontSize.value
-                    LibraryScreen(vm)
+                    LibraryScreen(viewModel = vm)
                 }
             }
             fun await(matcher: SemanticsMatcher) = composeRule.waitUntil(8_000) {

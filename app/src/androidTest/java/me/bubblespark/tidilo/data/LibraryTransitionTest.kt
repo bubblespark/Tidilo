@@ -67,7 +67,7 @@ class LibraryTransitionTest {
             composeRule.setContent {
                 TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) {
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface))
-                    LibraryScreen(vm)
+                    LibraryScreen(viewModel = vm)
                 }
             }
             val empty = context.getString(R.string.library_empty_title)

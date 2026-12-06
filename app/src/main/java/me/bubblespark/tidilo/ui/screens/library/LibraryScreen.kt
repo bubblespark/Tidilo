@@ -100,11 +100,11 @@ private sealed interface LibraryDisplayState {
 
 @Composable
 fun LibraryScreen(
+    modifier: Modifier = Modifier,
     viewModel: LibraryViewModel = androidx.lifecycle.viewmodel.compose.viewModel(),
     onOpenNavigation: () -> Unit = {},
     onOpenManualImport: () -> Unit = {},
     onNavigateToDetail: (String) -> Unit = {},
-    modifier: Modifier = Modifier,
     scrollToTopTrigger: Int = 0,
     onOpenRssSettings: () -> Unit = {}
 ) {

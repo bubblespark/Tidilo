@@ -51,8 +51,8 @@ internal fun NavHostController.navigateTopLevel(destination: TopLevelDestination
 fun TidiloNavGraph(
     navController: NavHostController,
     importViewModel: ImportViewModel,
-    libraryViewModel: LibraryViewModel = viewModel(),
     modifier: Modifier = Modifier,
+    libraryViewModel: LibraryViewModel = viewModel(),
     discoverScrollToTopTrigger: Int = 0,
     libraryScrollToTopTrigger: Int = 0,
     onOpenNavigation: () -> Unit = {},

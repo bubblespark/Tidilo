@@ -66,8 +66,8 @@ import kotlin.math.round
 @Composable
 fun GenerateContentRequestScreen(
     onNavigateBack: () -> Unit,
-    viewModel: GenerateContentRequestViewModel = viewModel(),
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    viewModel: GenerateContentRequestViewModel = viewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showResetConfirmDialog by remember { mutableStateOf(false) }

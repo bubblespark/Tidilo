@@ -372,9 +372,9 @@ internal fun BookmarkDetailScreen(
     bookmarkId: String,
     viewModel: LibraryViewModel,
     onNavigateBack: () -> Unit,
+    modifier: Modifier = Modifier,
     onNavigateToAiReview: (String) -> Unit = {},
     openSurface: EngagementSurface = EngagementSurface.DETAIL,
-    modifier: Modifier = Modifier,
     onNavigateToAiSettings: () -> Unit = {},
     checkAiCoreReadiness: suspend () -> AiCoreReadiness = { AiCoreAvailability.inspect() }
 ) {

@@ -159,8 +159,8 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TidiloApp(
-    sharedUrl: String? = null,
     modifier: Modifier = Modifier,
+    sharedUrl: String? = null,
     importViewModel: ImportViewModel = viewModel(),
     libraryViewModel: LibraryViewModel = viewModel(),
     notificationRoute: String? = null,

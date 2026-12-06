@@ -99,9 +99,9 @@ internal fun CollectionEditorSheet(
     onRetry: () -> Unit,
     onRetrySave: () -> Unit,
     onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
     onCreated: (String) -> Unit = { onDismiss() },
-    onClosing: (String?) -> Unit = {},
-    modifier: Modifier = Modifier
+    onClosing: (String?) -> Unit = {}
 ) {
     var closing by rememberSaveable(sessionId) { mutableStateOf(false) }
     var created by rememberSaveable(sessionId) { mutableStateOf(false) }

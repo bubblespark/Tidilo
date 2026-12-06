@@ -39,6 +39,7 @@ import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.discover.DiscoverPick
 import me.bubblespark.tidilo.data.discover.DiscoverReason
@@ -110,6 +111,7 @@ class DiscoverShelvesTest {
         override fun snapshot() = snapshot
         override fun justSaved() = justSaved
         override fun freshRss(refreshes: kotlinx.coroutines.flow.Flow<Unit>) = freshRss
+        override fun bookmark(id: String) = freshRss.map { picks -> picks.firstOrNull { it.item.id == id }?.item }
         override fun processingTasks() = processing
         override fun errorTasks() = errors
         override suspend fun dealDeck() = deck

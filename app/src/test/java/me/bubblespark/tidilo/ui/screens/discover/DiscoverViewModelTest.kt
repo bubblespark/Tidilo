@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -29,9 +30,11 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+private fun fixture(id: String) = BookmarkItem(id, id, "https://fixture.invalid/$id", "", Tag.createEmpty(), createdAt = 1)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class DiscoverViewModelTest {
-    private fun item(id: String) = BookmarkItem(id, id, "https://fixture.invalid/$id", "", Tag.createEmpty(), createdAt = 1)
+    private fun item(id: String) = fixture(id)
     private fun pick(id: String, reason: DiscoverReason? = null) = DiscoverPick(item(id), reason)
     private fun snapshot(count: Int, hero: Boolean = false, onThisDay: Boolean = false) = DiscoverSnapshot(
         day = 1, libraryCount = count, hero = if (hero) pick("hero") else null,
@@ -60,6 +63,9 @@ class DiscoverViewModelTest {
         override fun snapshot() = snapshot
         override fun justSaved() = justSaved
         var freshRssRefreshes = 0
+        /** Stored bookmarks by id; an id not listed is stored as the plain fixture item, null means gone. */
+        val stored = MutableStateFlow<Map<String, BookmarkItem?>>(emptyMap())
+        override fun bookmark(id: String): Flow<BookmarkItem?> = stored.map { if (id in it) it[id] else fixture(id) }
         override fun freshRss(refreshes: Flow<Unit>): Flow<List<DiscoverPick>> = channelFlow {
             launch { refreshes.collect { freshRssRefreshes++ } }
             freshRss.collect { send(it) }
@@ -362,6 +368,49 @@ class DiscoverViewModelTest {
         assertTrue(DiscoverShelf.FRESH_RSS in state.value.presentShelves)
         lastVm!!.releaseOpened()
         assertFalse(DiscoverShelf.FRESH_RSS in state.value.presentShelves)
+    }
+
+    @Test fun aHeldPrivateRowLeavesWhenPrivateContentIsHidden() = runTest(UnconfinedTestDispatcher()) {
+        val source = FakeSource()
+        source.snapshot.value = snapshot(120)
+        val secret = item("s").copy(isPrivate = true)
+        source.stored.value = mapOf("s" to secret)
+        source.freshRss.value = listOf(pick("a"), DiscoverPick(secret, null))
+        val state = viewModel(source)
+        lastVm!!.holdOpened("s", DiscoverShelf.FRESH_RSS)
+        source.freshRss.value = listOf(pick("a"))
+        assertEquals(listOf("a", "s"), state.value.freshRss.map { it.item.id })
+        source.privateVisible.value = false
+        assertEquals(listOf("a"), state.value.freshRss.map { it.item.id })
+        source.freshRss.value = emptyList()
+        assertFalse(DiscoverShelf.FRESH_RSS in state.value.presentShelves)
+    }
+
+    @Test fun aHeldRowMarkedPrivateInDetailLeavesWhilePrivateContentIsHidden() = runTest(UnconfinedTestDispatcher()) {
+        val source = FakeSource()
+        source.privateVisible.value = false
+        source.snapshot.value = snapshot(120)
+        source.freshRss.value = listOf(pick("a"), pick("b"))
+        val state = viewModel(source)
+        lastVm!!.holdOpened("b", DiscoverShelf.FRESH_RSS)
+        // Read: still public, so it stays held.
+        source.freshRss.value = listOf(pick("a"))
+        assertEquals(listOf("a", "b"), state.value.freshRss.map { it.item.id })
+        // Marked Private in Detail: the stored row is Private now, so it leaves before the release.
+        source.stored.value = mapOf("b" to item("b").copy(isPrivate = true))
+        assertEquals(listOf("a"), state.value.freshRss.map { it.item.id })
+    }
+
+    @Test fun aHeldRowThatIsDeletedLeaves() = runTest(UnconfinedTestDispatcher()) {
+        val source = FakeSource()
+        source.snapshot.value = snapshot(120)
+        source.freshRss.value = listOf(pick("a"))
+        val state = viewModel(source)
+        lastVm!!.holdOpened("a", DiscoverShelf.FRESH_RSS)
+        source.freshRss.value = emptyList()
+        assertEquals(listOf("a"), state.value.freshRss.map { it.item.id })
+        source.stored.value = mapOf("a" to null)
+        assertTrue(state.value.freshRss.isEmpty())
     }
 
     @Test fun savesIntoALargeLibraryDoNotChangeTheState() = runTest(UnconfinedTestDispatcher()) {

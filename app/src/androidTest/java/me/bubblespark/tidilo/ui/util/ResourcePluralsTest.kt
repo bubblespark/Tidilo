@@ -2,6 +2,10 @@ package me.bubblespark.tidilo.ui.util
 
 import android.content.Context
 import android.content.res.Configuration
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -114,15 +118,22 @@ class ResourcePluralsTest {
 
     @Test
     fun storageContentRendersSingularAndPluralFileCounts() = runComposeUiTest {
+        val en = localizedContext(Locale.US)
         setContent {
-            TidiloTheme(blurEnabled = false, dynamicColor = false) {
-                StorageContent(
-                    counts = StorageLoad.Ready(CollectionCounts(active = 1, trash = 0)),
-                    cache = StorageLoad.Ready(
-                        CacheStorageSnapshot(ogFiles = 1, ogBytes = 1024, iconFiles = 2, iconBytes = 512)
-                    ),
-                    onNavigateBack = {}
-                )
+            CompositionLocalProvider(
+                LocalContext provides en,
+                LocalConfiguration provides en.resources.configuration,
+                LocalResources provides en.resources
+            ) {
+                TidiloTheme(blurEnabled = false, dynamicColor = false) {
+                    StorageContent(
+                        counts = StorageLoad.Ready(CollectionCounts(active = 1, trash = 0)),
+                        cache = StorageLoad.Ready(
+                            CacheStorageSnapshot(ogFiles = 1, ogBytes = 1024, iconFiles = 2, iconBytes = 512)
+                        ),
+                        onNavigateBack = {}
+                    )
+                }
             }
         }
         onNode(hasText("1 image file"), useUnmergedTree = true).assertExists()

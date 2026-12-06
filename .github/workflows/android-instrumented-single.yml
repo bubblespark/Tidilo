@@ -237,7 +237,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}
-          target: google_apis
+          target: ${{ matrix.api == '37.1' && 'google_apis_ps16k' || 'google_apis' }}
           arch: x86_64
           profile: pixel_7
           ram-size: 4096M

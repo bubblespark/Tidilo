@@ -109,7 +109,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ inputs.api_level }}
-          target: google_apis
+          target: ${{ inputs.api_level == '37.1' && 'google_apis_ps16k' || 'google_apis' }}
           arch: x86_64
           profile: pixel_7
           disable-animations: ${{ inputs.anim == 'off' }}

@@ -132,7 +132,7 @@ class SearchInputNavigationTest {
     }
 
     @Test
-    fun focusRequestRestoresScrolledBodyInputAndKeyboardInListAndGrid() = runComposeUiTest {
+    fun focusRequestRestoresScrolledBodyInputAndKeyboardInEveryViewMode() = runComposeUiTest {
         withInMemorySearch { library ->
             val token = "headersearch${UUID.randomUUID()}"
             val rows = (0 until 24).map {

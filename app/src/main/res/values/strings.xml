@@ -137,7 +137,6 @@
     <string name="library_empty_hint">Save a URL here or share a page to Tidilo from your browser\'s share menu.</string>
     <string name="library_empty_save_url">Save URL</string>
     <string name="library_back_to_domains">Back to Domains</string>
-    <string name="library_summary_peek_open">Open summary</string>
     <string name="time_just_now">Just now</string>
     <plurals name="time_minutes_ago">
         <item quantity="one">%1$d minute ago</item>

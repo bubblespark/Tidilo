@@ -11,7 +11,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.layout.onPlaced
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 
@@ -32,10 +31,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -119,20 +117,15 @@ fun SearchScreen(
     val searchCount by viewModel.searchCount.collectAsStateWithLifecycle()
     val searchGeneration by viewModel.searchGeneration.collectAsStateWithLifecycle()
     val filteredBookmarks = searchGeneration.flow.collectAsLazyPagingItems()
-    val viewMode by viewModel.viewMode.collectAsStateWithLifecycle()
-    val historyState = rememberLazyGridState()
-    val feedbackState = rememberLazyGridState()
-    val resultListState = rememberLazyGridState()
-    val resultGridState = rememberLazyGridState()
-    val resultGridAnchor = rememberBookmarkGridAnchor()
+    val historyState = rememberLazyListState()
+    val feedbackState = rememberLazyListState()
+    val resultListState = rememberLazyListState()
     var lastScrollQuery by rememberSaveable { mutableStateOf(searchQuery) }
     val peek = rememberLibraryPeekState()
     LaunchedEffect(searchQuery) {
         if (lastScrollQuery != searchQuery) {
-            resultGridAnchor.clear()
             feedbackState.requestScrollToItem(0)
             resultListState.requestScrollToItem(0)
-            resultGridState.requestScrollToItem(0)
             lastScrollQuery = searchQuery
             peek.peekId = null
         }
@@ -287,7 +280,6 @@ fun SearchScreen(
     }
     val currentQuery by rememberUpdatedState(searchQuery)
     val currentFeedback by rememberUpdatedState(feedback)
-    val currentViewMode by rememberUpdatedState(viewMode)
     // Lazy input may be detached: bring its item back before requesting keyboard focus.
     LaunchedEffect(viewModel) {
         viewModel.searchFocusTrigger
@@ -297,7 +289,6 @@ fun SearchScreen(
                 when {
                     currentQuery.isBlank() -> historyState.scrollToItem(0)
                     currentFeedback != null -> feedbackState.scrollToItem(0)
-                    currentViewMode == LibraryViewMode.GRID -> resultGridState.scrollToItem(0)
                     else -> resultListState.scrollToItem(0)
                 }
                 snapshotFlow { inputAttachment }.first { it != null }
@@ -315,7 +306,6 @@ fun SearchScreen(
     val activeSearchState = when {
         searchQuery.isBlank() -> historyState
         feedback != null -> feedbackState
-        viewMode == LibraryViewMode.GRID -> resultGridState
         else -> resultListState
     }
     TidiloScreenScaffold(contentWindowInsets = screenSystemInsets(), avoidIme = true,
@@ -356,45 +346,21 @@ fun SearchScreen(
     ) { contentPadding ->
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val showingHistory = searchQuery.isBlank()
-            val showingGrid = !showingHistory && viewMode == LibraryViewMode.GRID
-            val itemSpacing = if (showingHistory) 4.dp else if (showingGrid) BookmarkGridVerticalGap else 16.dp
-            val gridLayout = if (showingGrid) {
-                val density = LocalDensity.current
-                bookmarkGridLayout(
-                    contentPadding = contentPadding,
-                    trailingPadding = bottomContentPadding,
-                    leadingContentHeightPx = with(density) {
-                        searchInputHeight.roundToPx() + itemSpacing.roundToPx()
-                    }
-                )
-            } else null
-            if (gridLayout != null && feedback == null) {
-                RestoreBookmarkGridAnchor(
-                    state = resultGridState,
-                    anchor = resultGridAnchor,
-                    generation = searchGeneration.key,
-                    layout = gridLayout,
-                    leadingItems = 1
-                ) { key ->
-                    filteredBookmarks.itemSnapshotList.items.indexOfFirst { "bookmark:${it.bookmark.id}" == key }
-                }
-            }
+            val itemSpacing = if (showingHistory) 4.dp else 16.dp
             // One lazy parent keeps the input node focused across blank/nonblank queries.
-            // Separate states retain history, list, and grid scroll windows independently.
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(gridLayout?.columns ?: 1),
+            // Separate states retain history, feedback, and result scroll windows independently.
+            // Results always use list cards, whatever the Library view mode, so match captions stay visible.
+            LazyColumn(
                 state = when {
                     showingHistory -> historyState
                     feedback != null -> feedbackState
-                    showingGrid -> resultGridState
                     else -> resultListState
                 },
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = contentPadding,
-                horizontalArrangement = Arrangement.spacedBy(BookmarkGridHorizontalGap),
                 verticalArrangement = Arrangement.spacedBy(itemSpacing)
             ) {
-                item(key = SearchInputKey, span = { GridItemSpan(maxLineSpan) }, contentType = "search_input") { searchInput() }
+                item(key = SearchInputKey, contentType = "search_input") { searchInput() }
                 if (showingHistory) {
                     item(key = "search_history_header", contentType = "history_header") {
                         Row(
@@ -496,7 +462,7 @@ fun SearchScreen(
                         }
                     }
                 } else if (feedback != null) {
-                    item(key = "search_feedback", span = { GridItemSpan(maxLineSpan) }, contentType = "search_feedback") {
+                    item(key = "search_feedback", contentType = "search_feedback") {
                         if (centerFeedback) {
                             SearchResultFeedback(maxHeight, contentPadding, searchInputHeight = searchInputHeight, itemSpacing = itemSpacing) { feedback() }
                         } else {
@@ -506,47 +472,32 @@ fun SearchScreen(
                 } else {
                     items(count = filteredBookmarks.itemCount,
                         key = filteredBookmarks.itemKey { "bookmark:${it.bookmark.id}" },
-                        contentType = { if (showingGrid) "bookmark_grid_card" else "bookmark_card" }
+                        contentType = { "bookmark_card" }
                     ) { index ->
                         val result = filteredBookmarks[index] ?: return@items
                         val item = result.bookmark
-                        if (gridLayout != null) {
-                            BookmarkGridCard(
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            SearchMatchCaption(result.matchedFields, matchFieldNames, matchFieldSeparator, captionStyle)
+                            BookmarkItemCard(
                                 bookmark = item,
+                                wordKeywords = wordKeywords,
+                                tagKeywords = tagKeywords,
+                                currentLanguage = currentLanguage,
                                 context = context,
-                                layout = gridLayout,
                                 onToggleLike = { viewModel.toggleLike(item.id, EngagementSurface.SEARCH) },
-                                onLongClick = {
-                                    focusManager.clearFocus()
-                                    keyboardController?.hide()
-                                    peek.peekId = item.id
-                                    viewModel.recordSummaryPeek(item.id, EngagementSurface.SEARCH)
-                                },
                                 onClick = {
                                     viewModel.addSearchHistory(searchQuery)
                                     focusManager.clearFocus()
                                     keyboardController?.hide()
                                     onNavigateToDetail(item.id)
+                                },
+                                onLongClick = {
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                    peek.peekId = item.id
+                                    viewModel.recordSummaryPeek(item.id, EngagementSurface.SEARCH)
                                 }
                             )
-                        } else {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                SearchMatchCaption(result.matchedFields, matchFieldNames, matchFieldSeparator, captionStyle)
-                                BookmarkItemCard(
-                                    bookmark = item,
-                                    wordKeywords = wordKeywords,
-                                    tagKeywords = tagKeywords,
-                                    currentLanguage = currentLanguage,
-                                    context = context,
-                                    onToggleLike = { viewModel.toggleLike(item.id, EngagementSurface.SEARCH) },
-                                    onClick = {
-                                        viewModel.addSearchHistory(searchQuery)
-                                        focusManager.clearFocus()
-                                        keyboardController?.hide()
-                                        onNavigateToDetail(item.id)
-                                    }
-                                )
-                            }
                         }
                     }
                 }

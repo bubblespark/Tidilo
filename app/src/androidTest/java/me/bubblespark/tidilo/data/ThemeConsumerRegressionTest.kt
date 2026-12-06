@@ -56,7 +56,7 @@ import java.util.concurrent.atomic.AtomicInteger
 class ThemeConsumerRegressionTest {
     @get:Rule val composeRule = createComposeRule()
 
-    private val bookmark = BookmarkItem("fixture", "Grid fixture", "", "Summary", Tag("Article", "Tech"), createdAt = 0L)
+    private val bookmark = BookmarkItem("fixture", "Card fixture", "", "Summary", Tag("Article", "Tech"), createdAt = 0L)
     private val density = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
 
     private fun scene(
@@ -191,44 +191,30 @@ class ThemeConsumerRegressionTest {
         }
     }
 
-    @Test fun thumbnailUsesOnlyResolvedTopCorners() {
-        val preset = AppThemeStyle.Modern.copy(surfaceOverrides = mapOf(
-            SurfaceRole.BOOKMARK_CARD to SurfaceStyleOverride(elevation = 0.dp)))
-        scene(preset, width = 200.dp, content = {
-            BookmarkGridCardFixture(bookmark, Modifier.testTag("grid"))
-        }) {
-            val bounds = tagged("grid").screenBounds()
-            val imageBottom = bounds.top + bounds.width * 9f / 16f
-            composeRule.sampleScreen("rounded top corner over a square image bottom") { frame ->
-                Unit.takeIf {
-                    frame.getPixel((bounds.left + 3f).toInt(), (bounds.top + 3f).toInt()) == Color.White.toArgb() &&
-                        frame.getPixel((bounds.left + 4f).toInt(), (imageBottom - 4f).toInt()) != Color.White.toArgb()
-                }
-            }
-        }
-    }
-
-    // The collection deck uses tonal Library-layer layers, so only the grid card consumes the elevation override.
-    @Test fun gridCardShadowExtendsOutsideItsInputClip() {
+    // The collection deck uses tonal Library-layer layers, so only the bookmark card consumes the elevation override.
+    @Test fun bookmarkCardShadowExtendsOutsideItsInputClip() {
         val clicks = AtomicInteger()
         val longs = AtomicInteger()
         val preset = AppThemeStyle.Modern.copy(surfaceOverrides = mapOf(
             SurfaceRole.BOOKMARK_CARD to SurfaceStyleOverride(elevation = 18.dp)))
         scene(preset, width = 220.dp, content = {
-            BookmarkGridCardFixture(bookmark, Modifier.testTag("card"), onClick = { clicks.incrementAndGet() },
-                onLongClick = { longs.incrementAndGet() })
+            Box(Modifier.testTag("card")) {
+                BookmarkItemCard(bookmark, onClick = { clicks.incrementAndGet() }, onLongClick = { longs.incrementAndGet() })
+            }
         }) {
-            composeRule.awaitNode(hasText("Grid fixture"))
+            composeRule.awaitNode(hasText("Card fixture"))
             val card = tagged("card")
             val clickable = composeRule.awaitNode(SemanticsMatcher("long-clickable over the card") {
                 it.config.getOrNull(SemanticsActions.OnLongClick) != null && it.boundsInRoot.overlaps(card.boundsInRoot)
             })
+            assertEquals(InstrumentationRegistry.getInstrumentation().targetContext.getString(me.bubblespark.tidilo.R.string.discover_peek),
+                clickable.config[SemanticsActions.OnLongClick].label)
             invoke(clickable, SemanticsActions.OnClick)
             invoke(clickable, SemanticsActions.OnLongClick)
             assertEquals(1, clicks.get())
             assertEquals(1, longs.get())
             val bounds = clickable.screenBounds()
-            composeRule.sampleScreen("Grid fixture shadow outside its input clip") { frame ->
+            composeRule.sampleScreen("Card fixture shadow outside its input clip") { frame ->
                 Unit.takeIf { (-5..-1).any { frame.getPixel((bounds.left + it).toInt(), bounds.center.y.toInt()) != Color.White.toArgb() } }
             }
         }

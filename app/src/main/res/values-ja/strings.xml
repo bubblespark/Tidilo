@@ -132,7 +132,6 @@
     <string name="library_empty_hint">ここからURLを保存するか、ブラウザの共有メニューからTidiloにページを共有できます。</string>
     <string name="library_empty_save_url">URLを保存</string>
     <string name="library_back_to_domains">ドメインに戻る</string>
-    <string name="library_summary_peek_open">要約を開く</string>
     <string name="time_just_now">たった今</string>
     <plurals name="time_minutes_ago">
         <item quantity="other">%1$d分前</item>

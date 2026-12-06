@@ -67,7 +67,7 @@ flowchart TD
 - Direct imports stage standard category and subcategory classification from Schema.org JSON-LD and Open Graph metadata via [`StandardBookmarkClassifier`](bookmark_classification.md); detail-owned manual AI review remains optional.
 - Room is the source of truth. Writes are awaited by ID/domain; Room invalidation refreshes Paging and aggregate observers. Active bookmarks are never cached as an unbounded application-wide list.
 - An automatic migration bridge on startup safely ingests legacy `SharedPreferences` JSON caches into Room on first launch with an empty database.
-- Disposable OG previews remain in `cacheDir/og_images`. Imports and grid cards share exact-image recovery with four concurrent workers, reference-counted cancellation, generation-safe clearing, and failure backoff. See [Bookmark Preview Cache](og_image_cache.md).
+- Disposable OG previews remain in `cacheDir/og_images`. Imports and bookmark plates share exact-image recovery with four concurrent workers, reference-counted cancellation, generation-safe clearing, and failure backoff. See [Bookmark Preview Cache](og_image_cache.md).
 - Domain icons recover on display through an independent four-worker pipeline shared with imports. Startup retains policy synchronization and disk preload without network backfill. Candidate resolution short-circuits by priority; permanent absence markers expire after 14 days and transient failures back off for 60 seconds. See [Domain Icon Recovery](domain_icon_cache.md).
 
 ### 2.3 Optional On-Device GenAI (AICore & Gemini Nano)

@@ -51,7 +51,9 @@ import me.bubblespark.tidilo.ui.theme.currentThemeSurfaces
 import me.bubblespark.tidilo.ui.components.TidiloBadgeSurface
 import me.bubblespark.tidilo.ui.theme.ChipResolvedColors
 import me.bubblespark.tidilo.ui.theme.resolveChipColors
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -66,6 +68,8 @@ import me.bubblespark.tidilo.data.Subcategory
 
 /**
  * Bookmark item card (supports keyword highlighting and tag icon matching).
+ *
+ * A non-null [onLongClick] adds a Peek long-press with haptic feedback, matching Library cards.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -76,7 +80,8 @@ fun BookmarkItemCard(
     currentLanguage: AppLanguage = AppLanguage.ENGLISH,
     context: Context = LocalContext.current,
     onClick: () -> Unit = {},
-    onToggleLike: () -> Unit = {}
+    onToggleLike: () -> Unit = {},
+    onLongClick: (() -> Unit)? = null
 ) {
     // Localized category and subcategory labels
     val localizedCategory = remember(bookmark.tag.category, context) {
@@ -102,11 +107,19 @@ fun BookmarkItemCard(
         }
     }
 
+    val haptic = LocalHapticFeedback.current
     TidiloSurface(
         onClick = onClick,
         role = SurfaceRole.BOOKMARK_CARD,
         accent = LocalCardAccentColor.current,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
+        onLongClick = onLongClick?.let { peek ->
+            {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                peek()
+            }
+        },
+        onLongClickLabel = if (onLongClick != null) stringResource(R.string.discover_peek) else null
     ) {
         val domain = bookmark.domain
 

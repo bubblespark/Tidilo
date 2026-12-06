@@ -53,16 +53,15 @@ class BookmarkCardLightingTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val density = instrumentation.targetContext.resources.displayMetrics.density
 
-    private data class CardState(val dark: Boolean, val grid: Boolean, val accent: Color = Color.Unspecified)
+    private data class CardState(val dark: Boolean, val accent: Color = Color.Unspecified)
 
     @Test fun cardsPaintWhiteOrDarkSurfacesWithPrimaryRims() = verifyCards(listOf(
-        CardState(dark = false, grid = false), CardState(dark = false, grid = true),
-        CardState(dark = true, grid = false), CardState(dark = true, grid = true)
+        CardState(dark = false), CardState(dark = true)
     ))
 
     @Test fun cardsFollowScopedBrandChanges() = verifyCards(listOf(
-        CardState(dark = false, grid = false, Color.Blue), CardState(dark = false, grid = true, Color.Green),
-        CardState(dark = true, grid = false, Color.Green), CardState(dark = true, grid = true, Color.Blue)
+        CardState(dark = false, Color.Blue), CardState(dark = false, Color.Green),
+        CardState(dark = true, Color.Green), CardState(dark = true, Color.Blue)
     ))
 
     private fun verifyCards(states: List<CardState>): Unit = runBlocking {
@@ -77,7 +76,7 @@ class BookmarkCardLightingTest {
                     Column(Modifier.fillMaxSize().background(scheme.background).padding(24.dp)) {
                         Box(Modifier.width(300.dp).testTag(CARD_TAG)) {
                             CompositionLocalProvider(LocalCardAccentColor provides current.accent) {
-                                if (current.grid) BookmarkGridCardFixture(bookmark) else BookmarkItemCard(bookmark)
+                                BookmarkItemCard(bookmark)
                             }
                         }
                     }
@@ -88,7 +87,7 @@ class BookmarkCardLightingTest {
             composeRule.runOnUiThread { state.value = current }
             composeRule.waitForIdle()
             val bounds = composeRule.awaitNode(androidx.compose.ui.test.hasTestTag(CARD_TAG)).screenRect()
-            val inset = ((if (current.grid) 20 else 28) * density).roundToInt()
+            val inset = (28 * density).roundToInt()
             fun accentStrength(pixel: Int) = when (current.accent) {
                 Color.Blue -> PixelColor.blue(pixel) - PixelColor.red(pixel)
                 Color.Green -> PixelColor.green(pixel) - PixelColor.red(pixel)

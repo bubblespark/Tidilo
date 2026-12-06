@@ -12,7 +12,7 @@ Place every assertion in the lowest tier that proves the behavior. Never duplica
 
 | Tier | Location | Owns | Must Not Own |
 | :--- | :--- | :--- | :--- |
-| **JVM Unit** *(default)* | `app/src/test/` | Pure logic, layout/geometry math (`calculateBookmarkGridLayout`), formatting, parsing, classification, ViewModel/Store/Flow state machines with fakes, AICore fallbacks, cache/producer lifecycle re-entry | Android Window/Canvas rendering or real SQLite migrations |
+| **JVM Unit** *(default)* | `app/src/test/` | Pure logic, layout/geometry math (`calculateRemainingFeedbackHeight`), formatting, parsing, classification, ViewModel/Store/Flow state machines with fakes, AICore fallbacks, cache/producer lifecycle re-entry | Android Window/Canvas rendering or real SQLite migrations |
 | **In-Memory Room** | `app/src/androidTest/.../db/` | DAO SQL, `@Transaction` atomicity, `instr()` bilingual search, Paging sources, Room schema migrations (`Room.inMemoryDatabaseBuilder`) | UI rendering, Activities, or shared on-disk app DB |
 | **UI Instrumentation** *(narrowest)* | `app/src/androidTest/` | Real Compose layout with `WindowInsets`, IME, Accessibility/Semantics, `NavHost` transitions, configuration-change recreation, hardware/blur/pixel rendering | Pure math, exhaustive theme/locale matrices, or live AICore/network calls |
 

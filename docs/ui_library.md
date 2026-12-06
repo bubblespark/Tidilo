@@ -82,7 +82,7 @@ Search places one localized caption above the card inside the same keyed paging 
 - **Directional Append/Prepend Feedback**: Supports retry after earlier or later pages evict; errors take precedence over another direction's spinner. Domain-card grids use domain aggregation state exclusively, keeping bookmark load/error feedback strictly on bookmark lists/grids.
 - **Scope Leases & Scroll Retention**:
   - Library collects destination-owned domain/feed/mode Pagers; outgoing flows stay leased until exit transitions dispose, `SideEffect` reactivates returning A→B→A transitions, and Private Content visibility changes discard visible destinations immediately. List and grid remember separate scroll states; domain positions reset only when the selected filter changes.
-  - Search retains its ViewModel-owned `PagingGeneration` flow, shares the Peek sheet (§9; closed by Back, a query change, or a search-focus request), and resets its history, feedback, and result positions non-suspendingly on query changes while preserving them when returning from Detail.
+  - Search retains its ViewModel-owned `PagingGeneration` flow, shares the Peek sheet (§9; closed by Back, a query change, or a search-focus request), and resets its feedback and result positions non-suspendingly on query changes while preserving them when returning from Detail.
 - **Detail & Tag Aggregates**: Detail and AI Review observe a single ID per ID/retry and navigate only after DB writes commit (preserving screen + retry on failure). Tag selection counts and Settings domain lists query all matching SQL rows independently of loaded pages.
 
 ---

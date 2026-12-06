@@ -54,6 +54,13 @@ class CollectionTitleTest {
         return layouts.first()
     }
 
+    private fun assertDrillDownHeadline(text: String) {
+        val rendered = layout(text)
+        assertEquals(28f, rendered.layoutInput.style.fontSize.value, 0.01f)
+        assertEquals(1, rendered.lineCount)
+        assertFalse("Full title must be laid out for marquee", rendered.isLineEllipsized(0))
+    }
+
     private fun titleBounds(text: String): Rect {
         val node = awaitText(text)
         // boundsInWindow is clipped to the visible title; shift it into screen coordinates.
@@ -133,10 +140,7 @@ class CollectionTitleTest {
                 composeRule.runOnUiThread {
                     vm.selectRssFeedFilter(RssFeedEntity("title-test", "https://title.invalid/rss", value, enabled = false))
                 }
-                val rendered = layout(value)
-                assertEquals(28f, rendered.layoutInput.style.fontSize.value, 0.01f)
-                assertEquals(1, rendered.lineCount)
-                assertFalse("Full title must be laid out for marquee", rendered.isLineEllipsized(0))
+                assertDrillDownHeadline(value)
             }
             composeRule.runOnUiThread { vm.selectRssFeedFilter(null) }
             // Tab roots keep the Library title; the RSS label belongs to the tab group.
@@ -152,10 +156,7 @@ class CollectionTitleTest {
                     if (rss) vm.selectRssFeedFilter(RssFeedEntity("title-test", "https://title.invalid/rss", value, enabled = false))
                     else vm.selectDomainFilter(value)
                 }
-                val rendered = layout(value)
-                assertEquals(28f, rendered.layoutInput.style.fontSize.value, 0.01f)
-                assertEquals(1, rendered.lineCount)
-                assertFalse("Full title must be laid out for marquee", rendered.isLineEllipsized(0))
+                assertDrillDownHeadline(value)
                 composeRule.mainClock.advanceTimeBy(450)
                 val bounds = titleBounds(value)
                 val initial = settledScreenshot(bounds)

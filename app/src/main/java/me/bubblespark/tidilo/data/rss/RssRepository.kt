@@ -1,5 +1,6 @@
 package me.bubblespark.tidilo.data.rss
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.util.Log
 import androidx.room.withTransaction
@@ -324,6 +325,8 @@ internal class RssRepository internal constructor(private val context: Context,
     }
 
     companion object {
+        // Holds applicationContext only; getInstance unwraps the caller context.
+        @SuppressLint("StaticFieldLeak")
         @Volatile private var instance: RssRepository? = null
         fun getInstance(context: Context): RssRepository = instance ?: synchronized(this) {
             instance ?: RssRepository(context.applicationContext).also { instance = it }

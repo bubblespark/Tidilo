@@ -117,7 +117,14 @@ This document defines the strict engineering standards, naming conventions, Comp
 
 ### 4.3 Release Build Shrinking & Local-First Backup Policy
 - **R8 Minification & Resource Shrinking**: Keep `isMinifyEnabled = true` and `isShrinkResources = true` enabled in `buildTypes.release` (`app/build.gradle.kts`). In `proguard-rules.pro`, avoid broad package-wide `-keep class org.jsoup.** { *; }` rules on non-reflective libraries so R8 tree-shaking can strip unused classes and `material-icons-extended` vectors.
-- **Strict Local-First Backup Hardening**: Keep `android:allowBackup="false"` in `AndroidManifest.xml` so private local SQLite databases (`bookmarks`, `import_tasks`, `rss_feeds`) and domain Private policies are never uploaded to unencrypted cloud backups.
+- **Strict Local-First Backup Hardening**: Keep both `android:allowBackup="false"` and `android:dataExtractionRules="@xml/data_extraction_rules"` on `<application>` in `AndroidManifest.xml` so private local SQLite databases (`bookmarks`, `import_tasks`, `rss_feeds`) and domain Private policies are never uploaded or transferred. On Android 12+ (API 31+), `android:allowBackup="false"` disables cloud backup only, while device-to-device transfer ignores it; `res/xml/data_extraction_rules.xml` is what excludes both cloud backup and device-to-device transfer.
+
+### 4.4 Lint Suppression Policy
+- **Fix First**: Resolve lint findings in code, manifests, or resources whenever feasible instead of suppressing them.
+- **Written Reason Required**: Place a one-line reason comment on the line immediately above every `@SuppressLint`, `tools:ignore`, or `app/lint.xml` suppression entry.
+- **Narrowest Scope**: Prefer the narrowest suppression scope (property, statement, or XML element before class or file; site-level annotation before `app/lint.xml`).
+- **Project-Wide Policy Only in `app/lint.xml`**: Reserve `app/lint.xml` strictly for project-wide policy decisions (such as APK-only distribution checks).
+- **No Lint Baselines**: Never introduce a `lint-baseline.xml` file.
 
 ---
 

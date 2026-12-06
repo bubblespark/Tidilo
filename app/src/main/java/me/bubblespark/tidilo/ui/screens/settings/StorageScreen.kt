@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -289,13 +290,13 @@ internal fun StorageContent(
                                         label = stringResource(R.string.summary_images),
                                         dotColor = MaterialTheme.colorScheme.primary,
                                         bytes = snapshot.ogBytes,
-                                        detailText = stringResource(R.string.summary_files, snapshot.ogFiles)
+                                        detailText = pluralStringResource(R.plurals.summary_files, snapshot.ogFiles, snapshot.ogFiles)
                                     )
                                     CacheBreakdownRow(
                                         label = stringResource(R.string.summary_icons),
                                         dotColor = MaterialTheme.colorScheme.tertiary,
                                         bytes = snapshot.iconBytes,
-                                        detailText = stringResource(R.string.summary_files, snapshot.iconFiles)
+                                        detailText = pluralStringResource(R.plurals.summary_files, snapshot.iconFiles, snapshot.iconFiles)
                                     )
                                     CacheBreakdownRow(
                                         label = stringResource(R.string.summary_other),

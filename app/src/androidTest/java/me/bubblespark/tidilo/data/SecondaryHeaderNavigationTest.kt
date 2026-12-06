@@ -89,6 +89,7 @@ class SecondaryHeaderNavigationTest {
             }
         }
         val node = await(hasText(context.getString(R.string.tag_selection_title)), unmerged = true)
+        await(hasText(context.resources.getQuantityString(R.plurals.tag_selection_subtitle, 0, 0)), unmerged = true)
         composeRule.runOnUiThread {
             val layouts = mutableListOf<TextLayoutResult>()
             val _ = node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)

@@ -508,7 +508,7 @@
     <string name="discover_shelf_deck">Shuffle deck</string>
     <string name="discover_shelf_sleeping_gems">Sleeping gems</string>
     <string name="discover_shelf_rising">Rising</string>
-    <string name="discover_shelf_fresh_rss">Fresh from RSS</string>
+    <string name="discover_shelf_fresh_rss">Unread from RSS</string>
     <string name="discover_shelf_connections">Connections</string>
     <string name="discover_shelf_map">Your map</string>
     <string name="discover_greeting_pick">Start with this one</string>

@@ -48,7 +48,7 @@ Live and weekly shelves:
 | Shelf | Rule |
 | :--- | :--- |
 | Just saved | Manual saves from the last 48 hours, newest first, ≤12 |
-| Fresh from RSS | RSS articles with no recorded interest (`lastInteractedAt` is null), newest first, ≤10. Unprotected articles at or past the 10-day unread deadline are left out even before maintenance deletes them. `RSS_EXPIRING(days)` when ≤3 days remain under the 10-day unread rule and the article is not liked or collected. Members are selected at refresh points (collection start, each UI refresh signal, Private visibility change); later arrivals are held until the next one, while selected rows keep following the rule live |
+| Unread from RSS | RSS articles with no recorded interest (`lastInteractedAt` is null), newest first, ≤10. Unprotected articles at or past the 10-day unread deadline are left out even before maintenance deletes them. `RSS_EXPIRING(days)` when ≤3 days remain under the 10-day unread rule and the article is not liked or collected. Members are selected at refresh points (collection start, each UI refresh signal, Private visibility change); later arrivals are held until the next one, while selected rows keep following the rule live. The UI holds a row opened into Detail until the return to Discover settles ([Discover UI §6](ui_discover.md#6-motion-and-reduced-motion)) |
 | Shuffle deck | Up to 30 cards per draw: 24 uniform random + 6 weighted by item affinity, excluding cards flicked in the last 7 days (falling back to all eligible cards when all have been flicked so `Deal another` draws whenever at least one eligible card exists; empty only when no eligible bookmark exists). A new draw on every call |
 | Your map | Library has ≥30 visible items. Top 20 unmuted entities by affinity, computed once per week |
 
@@ -75,7 +75,7 @@ None of these change `lastInteractedAt`, so they never extend RSS retention.
 - `discover_snapshot` stores the daily picks keyed by `(day, shelf, position)`. Rising rows use `position = group * 10 + index` and carry the entity in `topicKey`. `discover_map` stores the weekly map. `discover_snapshot_meta` records each snapshot's `dealCount`, the Private visibility it was computed for, and `computedAt`.
 - `ensureToday`, `reDeal`, and `resetHistory` are serialized by one mutex. Each loads its input, computes on `Dispatchers.Default`, and replaces the rows and meta in one transaction. A failure keeps the previous snapshot.
 - Reads join `bookmarks`, so Trash and purge take effect immediately. Suppressions, mutes, and Private visibility are also applied at read time, without recomputing.
-- Observed flows re-read the clock once a minute: a snapshot collector moves to the new Discover day after 04:00, expired snoozes reappear, the "Just saved" 48-hour window moves, and "Fresh from RSS" expiry labels count down (within its selected rows). All of this happens without restarting collection.
+- Observed flows re-read the clock once a minute: a snapshot collector moves to the new Discover day after 04:00, expired snoozes reappear, the "Just saved" 48-hour window moves, and "Unread from RSS" expiry labels count down (within its selected rows). All of this happens without restarting collection.
 - Maintenance keeps 30 days of snapshots and the current and previous map weeks (see [library_maintenance.md](library_maintenance.md)).
 
 ## 7. Verification

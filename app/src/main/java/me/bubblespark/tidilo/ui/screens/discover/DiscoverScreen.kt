@@ -2,6 +2,9 @@ package me.bubblespark.tidilo.ui.screens.discover
 
 import android.text.format.DateFormat
 import me.bubblespark.tidilo.ui.navigation.rememberPlateTransition
+import me.bubblespark.tidilo.ui.navigation.LocalNavAnimatedScope
+import androidx.compose.animation.EnterExitState
+import androidx.compose.ui.unit.IntOffset
 import android.os.SystemClock
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SnackbarDuration
@@ -113,10 +116,20 @@ fun DiscoverScreen(
     viewModel: DiscoverViewModel = viewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    // New RSS arrivals join "Fresh from RSS" only when Discover starts, never while it is on screen.
+    // New RSS arrivals join "Unread from RSS" only when Discover starts, never while it is on screen.
     LifecycleStartEffect(viewModel) {
         viewModel.refreshLiveShelves()
         onStopOrDispose { }
+    }
+    // A row held for the return morph leaves once Discover is back and its page transition has settled.
+    val navScope = LocalNavAnimatedScope.current
+    LaunchedEffect(viewModel, navScope) {
+        // Both states are snapshot state, so an exit reversed midway also counts once it turns back.
+        snapshotFlow {
+            navScope == null || navScope.transition.run {
+                currentState == EnterExitState.Visible && targetState == EnterExitState.Visible
+            }
+        }.collect { settled -> if (settled) viewModel.releaseOpened() }
     }
     // Sheets survive rotation and process recreation; the peeked item is resolved from current state.
     var peekId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -128,7 +141,10 @@ fun DiscoverScreen(
     val plateTransition = rememberPlateTransition()
     val actions = remember(viewModel, onOpenBookmark, onOpenEntity, onSaveUrl, onRetryImport, plateTransition) {
         DiscoverActions(
-            onOpen = onOpenBookmark,
+            onOpen = { id, shelf ->
+                viewModel.holdOpened(id, shelf)
+                onOpenBookmark(id, shelf)
+            },
             onImpression = viewModel::onImpression,
             onEntity = onOpenEntity,
             onSaveUrl = onSaveUrl,
@@ -164,6 +180,8 @@ fun DiscoverScreen(
         derivedStateOf { listState.isScrolledPast(scrimThresholdPx) }
     }
     val reducedMotion = rememberReducedMotion()
+    val shelfPlacement = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>().takeUnless { reducedMotion }
+    val shelfFadeOut = MaterialTheme.motionScheme.defaultEffectsSpec<Float>().takeUnless { reducedMotion }
     val dateText = rememberDiscoverDateText()
     val greeting = when (state.greeting) {
         Greeting.PICK -> stringResource(R.string.discover_greeting_pick)
@@ -346,6 +364,8 @@ fun DiscoverScreen(
                         ShelfMotion(dealFlip.takeIf { !reducedMotion && shelf in FLIPPING_SHELVES }, order) {
                             Column(
                                 Modifier
+                                    // A shelf that empties fades out while the shelves below move up.
+                                    .animateItem(fadeInSpec = null, placementSpec = shelfPlacement, fadeOutSpec = shelfFadeOut)
                                     .fillMaxWidth()
                                     .entrance(playEntrance, order)
                                     .padding(start = startInset, end = endInset)
@@ -450,7 +470,7 @@ private fun ShelfContent(shelf: DiscoverShelf, state: DiscoverUiState, actions: 
         DiscoverShelf.DECK -> DeckShelf(state.deck, actions, reducedMotion)
         DiscoverShelf.SLEEPING_GEMS -> SleepingGemsShelf(state.sleepingGems, actions)
         DiscoverShelf.RISING -> RisingShelf(state.rising, actions)
-        DiscoverShelf.FRESH_RSS -> FreshRssShelf(state.freshRss, actions)
+        DiscoverShelf.FRESH_RSS -> FreshRssShelf(state.freshRss, actions, reducedMotion)
         DiscoverShelf.CONNECTIONS -> state.connection?.let { ConnectionsShelf(it, actions) }
         DiscoverShelf.MAP -> MapShelf(state.map, actions)
     }

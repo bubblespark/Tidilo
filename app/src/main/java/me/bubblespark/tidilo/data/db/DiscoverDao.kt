@@ -104,14 +104,14 @@ interface DiscoverDao {
         ORDER BY createdAt DESC, id DESC LIMIT :limit""")
     fun observeJustSaved(since: Long, now: Long, showPrivate: Boolean, limit: Int): Flow<List<BookmarkEntity>>
 
-    /** "Fresh from RSS" members at this moment: unread RSS articles, newest first. */
+    /** "Unread from RSS" members at this moment: unread RSS articles, newest first. */
     @Query("""SELECT b.id FROM bookmarks b WHERE b.rssFeedId IS NOT NULL AND b.lastInteractedAt IS NULL AND (:showPrivate OR NOT b.isPrivate)
         AND (b.createdAt > :unreadCutoff OR b.isLiked OR EXISTS (SELECT 1 FROM bookmark_collection_cross_ref r WHERE r.bookmarkId = b.id))
         AND b.id NOT IN (SELECT bookmarkId FROM rediscovery_suppressions WHERE permanent OR until > :now)
         ORDER BY b.createdAt DESC, b.id DESC LIMIT :limit""")
     suspend fun freshRssIds(now: Long, unreadCutoff: Long, showPrivate: Boolean, limit: Int): List<String>
 
-    /** The selected [ids] that still satisfy the "Fresh from RSS" rule, newest first. */
+    /** The selected [ids] that still satisfy the "Unread from RSS" rule, newest first. */
     @Query("""SELECT b.*, (b.isLiked OR EXISTS (SELECT 1 FROM bookmark_collection_cross_ref r WHERE r.bookmarkId = b.id)) AS isProtected
         FROM bookmarks b WHERE b.id IN (:ids) AND b.rssFeedId IS NOT NULL AND b.lastInteractedAt IS NULL AND (:showPrivate OR NOT b.isPrivate)
         AND (b.createdAt > :unreadCutoff OR b.isLiked OR EXISTS (SELECT 1 FROM bookmark_collection_cross_ref r WHERE r.bookmarkId = b.id))

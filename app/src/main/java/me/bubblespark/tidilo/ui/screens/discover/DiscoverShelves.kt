@@ -893,9 +893,12 @@ internal fun RisingShelf(groups: List<RisingGroup>, actions: DiscoverActions) {
 }
 
 @Composable
-internal fun FreshRssShelf(picks: List<DiscoverPick>, actions: DiscoverActions) {
+internal fun FreshRssShelf(picks: List<DiscoverPick>, actions: DiscoverActions, reducedMotion: Boolean) {
+    // Rows leave live (read, liked, hidden, expired), so each one animates out instead of vanishing.
     Column(Modifier.padding(horizontal = ShelfMargin)) {
-        picks.forEach { PlateRow(it.item, it.reason, DiscoverShelf.FRESH_RSS, actions, reasonAsChip = true) }
+        LeavingRows(picks, keyOf = { it.item.id }, animate = !reducedMotion) {
+            PlateRow(it.item, it.reason, DiscoverShelf.FRESH_RSS, actions, reasonAsChip = true)
+        }
     }
 }
 

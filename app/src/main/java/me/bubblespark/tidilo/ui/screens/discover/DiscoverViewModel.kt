@@ -40,7 +40,7 @@ internal interface DiscoverSource {
     val privateVisible: StateFlow<Boolean>
     fun snapshot(): Flow<DiscoverSnapshot>
     fun justSaved(): Flow<List<BookmarkItem>>
-    /** "Fresh from RSS"; [refreshes] marks the points where newly arrived articles may join the shelf. */
+    /** "Unread from RSS"; [refreshes] marks the points where newly arrived articles may join the shelf. */
     fun freshRss(refreshes: Flow<Unit>): Flow<List<DiscoverPick>>
     fun processingTasks(): Flow<List<ImportTask>>
     fun errorTasks(): Flow<List<ImportTask>>
@@ -252,7 +252,15 @@ class DiscoverViewModel internal constructor(
     /** Deck cards hidden from the Peek sheet, with their position, so Undo can put them back (even into a later deal). */
     private val removed = HashMap<String, Pair<BookmarkItem, Int>>()
 
-    private data class Extras(val reDealing: Boolean = false, val notice: DiscoverNotice? = null, val playEntrance: Boolean = false)
+    private data class Extras(
+        val reDealing: Boolean = false,
+        val notice: DiscoverNotice? = null,
+        val playEntrance: Boolean = false,
+        val heldRss: HeldRow? = null
+    )
+
+    /** An "Unread from RSS" row opened into Detail and its position on the shelf. */
+    private data class HeldRow(val pick: DiscoverPick, val index: Int)
 
     private val tasks = combine(source.processingTasks(), source.errorTasks(), source.privateVisible) { running, failed, visible ->
         fun ImportTask.shown() = rssFeedId == null && (visible || !isPrivate)
@@ -287,7 +295,7 @@ class DiscoverViewModel internal constructor(
                 deck = deckState,
                 sleepingGems = snapshot.sleepingGems,
                 rising = snapshot.rising,
-                freshRss = freshRss,
+                freshRss = freshRss.withHeld(extra.heldRss),
                 connection = connection,
                 map = snapshot.map,
                 showHowToSave = count <= HOW_TO_SAVE_MAX_LIBRARY
@@ -340,13 +348,33 @@ class DiscoverViewModel internal constructor(
     }
 
     /**
-     * Lets RSS articles that arrived since the last refresh point join "Fresh from RSS". Called when
+     * Lets RSS articles that arrived since the last refresh point join "Unread from RSS". Called when
      * Discover starts (opening, foreground, back from Detail) and on pull-to-refresh, so the shelf never
      * grows while the reader is looking at it.
      */
     fun refreshLiveShelves() {
         val _ = liveRefresh.tryEmit(Unit)
     }
+
+    /**
+     * Keeps an "Unread from RSS" row opened into Detail at its position until [releaseOpened]. Opening it
+     * records interest, which drops it from the shelf, and the return morph needs its card (§7.2).
+     */
+    fun holdOpened(id: String, shelf: DiscoverShelf) {
+        if (shelf != DiscoverShelf.FRESH_RSS) return
+        val picks = uiState.value.freshRss
+        val index = picks.indexOfFirst { it.item.id == id }
+        if (index >= 0) extras.update { it.copy(heldRss = HeldRow(picks[index], index)) }
+    }
+
+    /** The return to Discover settled: a held row follows the shelf rule again and leaves if it no longer qualifies. */
+    fun releaseOpened() {
+        if (extras.value.heldRss != null) extras.update { it.copy(heldRss = null) }
+    }
+
+    private fun List<DiscoverPick>.withHeld(held: HeldRow?): List<DiscoverPick> =
+        if (held == null || any { it.item.id == held.pick.item.id }) this
+        else toMutableList().apply { add(held.index.coerceAtMost(size), held.pick) }
 
     /** The UI played the entrance; returning to Discover in this visit does not replay it. */
     fun entranceShown() = extras.update { it.copy(playEntrance = false) }

@@ -328,6 +328,42 @@ class DiscoverViewModelTest {
         assertEquals(2, source.freshRssRefreshes)
     }
 
+    @Test fun anOpenedFreshRssRowStaysInPlaceUntilReleased() = runTest(UnconfinedTestDispatcher()) {
+        val source = FakeSource()
+        source.snapshot.value = snapshot(120)
+        source.freshRss.value = listOf(pick("a"), pick("b"), pick("c"))
+        val state = viewModel(source)
+        lastVm!!.holdOpened("b", DiscoverShelf.FRESH_RSS)
+        // Detail records interest, so the shelf rule drops the row; a new arrival joins at the top.
+        source.freshRss.value = listOf(pick("n"), pick("a"), pick("c"))
+        assertEquals(listOf("n", "b", "a", "c"), state.value.freshRss.map { it.item.id })
+        lastVm!!.releaseOpened()
+        assertEquals(listOf("n", "a", "c"), state.value.freshRss.map { it.item.id })
+    }
+
+    @Test fun onlyFreshRssOpensAreHeld() = runTest(UnconfinedTestDispatcher()) {
+        val source = FakeSource()
+        source.snapshot.value = snapshot(120)
+        source.freshRss.value = listOf(pick("a"))
+        val state = viewModel(source)
+        lastVm!!.holdOpened("a", DiscoverShelf.JUST_SAVED)
+        source.freshRss.value = emptyList()
+        assertTrue(state.value.freshRss.isEmpty())
+        assertFalse(DiscoverShelf.FRESH_RSS in state.value.presentShelves)
+    }
+
+    @Test fun aHeldRowKeepsTheShelfUntilReleased() = runTest(UnconfinedTestDispatcher()) {
+        val source = FakeSource()
+        source.snapshot.value = snapshot(120)
+        source.freshRss.value = listOf(pick("a"))
+        val state = viewModel(source)
+        lastVm!!.holdOpened("a", DiscoverShelf.FRESH_RSS)
+        source.freshRss.value = emptyList()
+        assertTrue(DiscoverShelf.FRESH_RSS in state.value.presentShelves)
+        lastVm!!.releaseOpened()
+        assertFalse(DiscoverShelf.FRESH_RSS in state.value.presentShelves)
+    }
+
     @Test fun savesIntoALargeLibraryDoNotChangeTheState() = runTest(UnconfinedTestDispatcher()) {
         val source = FakeSource()
         source.snapshot.value = snapshot(120, hero = true)

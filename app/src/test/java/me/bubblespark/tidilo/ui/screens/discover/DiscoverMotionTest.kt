@@ -95,4 +95,14 @@ class DiscoverMotionTest {
         assertEquals(130L, deckDealStaggerMs(0, 3))
         assertEquals(0L, deckDealStaggerMs(0, 1))
     }
+
+    @Test fun leavingRowsStayAfterTheRowTheyFollowed() {
+        val id: (String) -> Any = { it }
+        assertEquals(listOf("a", "b", "c"), withLeavingRows(listOf("a", "b", "c"), listOf("a", "b", "c"), id))
+        assertEquals(listOf("a", "b", "c"), withLeavingRows(listOf("a", "b", "c"), listOf("a", "c"), id))
+        assertEquals(listOf("a", "b", "c"), withLeavingRows(listOf("a", "b", "c"), listOf("b", "c"), id))
+        assertEquals(listOf("a", "b", "c"), withLeavingRows(listOf("a", "b", "c"), emptyList(), id))
+        // A row that arrives while another leaves keeps its own place.
+        assertEquals(listOf("n", "a", "b", "c"), withLeavingRows(listOf("a", "b", "c"), listOf("n", "a", "c"), id))
+    }
 }

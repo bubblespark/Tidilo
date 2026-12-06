@@ -73,7 +73,7 @@ internal fun minuteTicks(): Flow<Unit> = flow {
 
 /**
  * Serves Discover (design spec §4–§5): one snapshot per Discover day for the daily shelves, one map per
- * week, live "Just saved" and "Fresh from RSS" shelves, the shuffle deck, and the rediscovery signals
+ * week, live "Just saved" and "Unread from RSS" shelves, the shuffle deck, and the rediscovery signals
  * (impressions, flicks, snooze, never again, topic mutes).
  *
  * Snapshot writers ([ensureToday], [reDeal], [resetHistory]) are serialized by one mutex; each replaces
@@ -98,7 +98,7 @@ class DiscoverRepository internal constructor(
     /** Computes today's snapshot (and this week's map) when missing or computed for another Private visibility. */
     suspend fun ensureToday() = mutex.withLock { refresh(reDeal = false) }
 
-    /** Re-deals today's daily shelves with the next seed. "Just saved", "Fresh from RSS", and the map are unchanged. */
+    /** Re-deals today's daily shelves with the next seed. "Just saved", "Unread from RSS", and the map are unchanged. */
     suspend fun reDeal() = mutex.withLock { refresh(reDeal = true) }
 
     private suspend fun refresh(reDeal: Boolean) {

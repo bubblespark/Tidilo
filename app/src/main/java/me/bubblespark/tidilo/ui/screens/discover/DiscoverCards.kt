@@ -203,7 +203,7 @@ internal fun PlateCard(
 @Composable
 internal fun plateShape(width: Dp) = if (width < 190.dp) MaterialTheme.shapes.medium else MaterialTheme.shapes.large
 
-/** A list row: XS plate, title, and a trailing reason (Sleeping gems, Fresh from RSS). */
+/** A list row: XS plate, title, and a trailing reason (Sleeping gems, Unread from RSS). */
 @Composable
 internal fun PlateRow(
     item: BookmarkItem,

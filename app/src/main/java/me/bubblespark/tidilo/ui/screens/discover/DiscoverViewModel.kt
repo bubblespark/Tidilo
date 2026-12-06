@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -16,6 +17,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -40,8 +44,10 @@ internal interface DiscoverSource {
     val privateVisible: StateFlow<Boolean>
     fun snapshot(): Flow<DiscoverSnapshot>
     fun justSaved(): Flow<List<BookmarkItem>>
-    /** "Fresh from RSS"; [refreshes] marks the points where newly arrived articles may join the shelf. */
+    /** "Unread from RSS"; [refreshes] marks the points where newly arrived articles may join the shelf. */
     fun freshRss(refreshes: Flow<Unit>): Flow<List<DiscoverPick>>
+    /** The stored bookmark [id], or null once it is gone (trashed or deleted). */
+    fun bookmark(id: String): Flow<BookmarkItem?>
     fun processingTasks(): Flow<List<ImportTask>>
     fun errorTasks(): Flow<List<ImportTask>>
     suspend fun dealDeck(): List<BookmarkItem>
@@ -76,6 +82,7 @@ internal class RepositoryDiscoverSource(
     override fun snapshot() = discover.observeSnapshot()
     override fun justSaved() = discover.observeJustSaved()
     override fun freshRss(refreshes: Flow<Unit>) = discover.observeFreshRss(refreshes)
+    override fun bookmark(id: String) = bookmarks.observeBookmark(id)
     override fun processingTasks(): Flow<List<ImportTask>> = imports.processingTasks
     override fun errorTasks(): Flow<List<ImportTask>> = imports.errorTasks
     override suspend fun dealDeck() = discover.dealDeck()
@@ -252,7 +259,31 @@ class DiscoverViewModel internal constructor(
     /** Deck cards hidden from the Peek sheet, with their position, so Undo can put them back (even into a later deal). */
     private val removed = HashMap<String, Pair<BookmarkItem, Int>>()
 
-    private data class Extras(val reDealing: Boolean = false, val notice: DiscoverNotice? = null, val playEntrance: Boolean = false)
+    private data class Extras(
+        val reDealing: Boolean = false,
+        val notice: DiscoverNotice? = null,
+        val playEntrance: Boolean = false
+    )
+
+    /** An "Unread from RSS" row opened into Detail and its position on the shelf. */
+    private data class HeldRow(val pick: DiscoverPick, val index: Int)
+
+    private val heldRss = MutableStateFlow<HeldRow?>(null)
+
+    /**
+     * [heldRss] with its stored bookmark, while it may still be shown: it still exists, and it is not Private
+     * while Private content is hidden. Privacy is read from storage, since Detail can mark the row Private.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val shownHeldRss: Flow<HeldRow?> = combine(
+        heldRss.flatMapLatest { held ->
+            if (held == null) flowOf(null)
+            else source.bookmark(held.pick.item.id).map { stored -> stored?.let { held.copy(pick = held.pick.copy(item = it)) } }
+        },
+        source.privateVisible
+    ) { held, visible -> held?.takeIf { visible || !it.pick.item.isPrivate } }
+
+    private data class Locals(val deck: DeckState, val caption: DiscoverShelf?, val extras: Extras, val heldRss: HeldRow?)
 
     private val tasks = combine(source.processingTasks(), source.errorTasks(), source.privateVisible) { running, failed, visible ->
         fun ImportTask.shown() = rssFeedId == null && (visible || !isPrivate)
@@ -266,8 +297,8 @@ class DiscoverViewModel internal constructor(
         source.justSaved(),
         source.freshRss(liveRefresh),
         tasks,
-        combine(deck, caption, extras) { d, c, e -> Triple(d, c, e) }
-    ) { snapshot, justSaved, freshRss, taskEntries, (deckState, captionShelf, extra) ->
+        combine(deck, caption, extras, shownHeldRss, ::Locals)
+    ) { snapshot, justSaved, freshRss, taskEntries, (deckState, captionShelf, extra, held) ->
         val count = snapshot.libraryCount
         if (count > 0) noteEntrance(snapshot.day)
         // The first save into an empty library deals the deck that the empty open could not.
@@ -287,7 +318,7 @@ class DiscoverViewModel internal constructor(
                 deck = deckState,
                 sleepingGems = snapshot.sleepingGems,
                 rising = snapshot.rising,
-                freshRss = freshRss,
+                freshRss = freshRss.withHeld(held),
                 connection = connection,
                 map = snapshot.map,
                 showHowToSave = count <= HOW_TO_SAVE_MAX_LIBRARY
@@ -340,13 +371,33 @@ class DiscoverViewModel internal constructor(
     }
 
     /**
-     * Lets RSS articles that arrived since the last refresh point join "Fresh from RSS". Called when
+     * Lets RSS articles that arrived since the last refresh point join "Unread from RSS". Called when
      * Discover starts (opening, foreground, back from Detail) and on pull-to-refresh, so the shelf never
      * grows while the reader is looking at it.
      */
     fun refreshLiveShelves() {
         val _ = liveRefresh.tryEmit(Unit)
     }
+
+    /**
+     * Keeps an "Unread from RSS" row opened into Detail at its position until [releaseOpened]. Opening it
+     * records interest, which drops it from the shelf, and the return morph needs its card (§7.2).
+     */
+    fun holdOpened(id: String, shelf: DiscoverShelf) {
+        if (shelf != DiscoverShelf.FRESH_RSS) return
+        val picks = uiState.value.freshRss
+        val index = picks.indexOfFirst { it.item.id == id }
+        if (index >= 0) heldRss.value = HeldRow(picks[index], index)
+    }
+
+    /** The return to Discover settled: a held row follows the shelf rule again and leaves if it no longer qualifies. */
+    fun releaseOpened() {
+        heldRss.value = null
+    }
+
+    private fun List<DiscoverPick>.withHeld(held: HeldRow?): List<DiscoverPick> =
+        if (held == null || any { it.item.id == held.pick.item.id }) this
+        else toMutableList().apply { add(held.index.coerceAtMost(size), held.pick) }
 
     /** The UI played the entrance; returning to Discover in this visit does not replay it. */
     fun entranceShown() = extras.update { it.copy(playEntrance = false) }

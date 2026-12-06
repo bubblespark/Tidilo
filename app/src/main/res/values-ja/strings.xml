@@ -493,7 +493,7 @@
     <string name="discover_shelf_deck">シャッフル</string>
     <string name="discover_shelf_sleeping_gems">眠っていた宝物</string>
     <string name="discover_shelf_rising">急上昇</string>
-    <string name="discover_shelf_fresh_rss">RSSの新着</string>
+    <string name="discover_shelf_fresh_rss">RSSの未読</string>
     <string name="discover_shelf_connections">つながり</string>
     <string name="discover_shelf_map">あなたの地図</string>
     <string name="discover_greeting_pick">まずはこの一枚から</string>

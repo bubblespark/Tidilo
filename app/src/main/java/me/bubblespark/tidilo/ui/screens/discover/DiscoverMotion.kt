@@ -2,6 +2,11 @@ package me.bubblespark.tidilo.ui.screens.discover
 
 import android.animation.ValueAnimator
 import android.os.SystemClock
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.MaterialTheme
@@ -9,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -18,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -136,6 +143,49 @@ internal fun Modifier.entrance(play: Boolean, order: Int): Modifier {
         translationY = (1f - p) * rise
         alpha = p.coerceIn(0f, 1f)
     }
+}
+
+/**
+ * Rows of [items] in order. Under [animate], a row that leaves [items] stays in place while it fades out
+ * and collapses, so the rows below slide up into its slot (§7); otherwise it goes at once.
+ */
+@Composable
+internal fun <T> LeavingRows(items: List<T>, keyOf: (T) -> Any, animate: Boolean, row: @Composable (T) -> Unit) {
+    var shown by remember { mutableStateOf(items) }
+    val rows = if (animate) withLeavingRows(shown, items, keyOf) else items
+    SideEffect { shown = rows }
+    val current = items.mapTo(HashSet(), keyOf)
+    val motion = MaterialTheme.motionScheme
+    val exit = fadeOut(motion.fastEffectsSpec()) + shrinkVertically(motion.defaultSpatialSpec(), shrinkTowards = Alignment.Top)
+    for (item in rows) {
+        val rowKey = keyOf(item)
+        key(rowKey) {
+            val visible = remember { MutableTransitionState(true) }
+            visible.targetState = rowKey in current
+            AnimatedVisibility(visible, enter = EnterTransition.None, exit = exit) { row(item) }
+            if (visible.isIdle && !visible.currentState) {
+                LaunchedEffect(Unit) { shown = shown.filterNot { keyOf(it) == rowKey } }
+            }
+        }
+    }
+}
+
+/** [current] in order, with each row of [previous] that it no longer holds kept right after the row it followed. */
+internal fun <T> withLeavingRows(previous: List<T>, current: List<T>, keyOf: (T) -> Any): List<T> {
+    val currentKeys = current.mapTo(HashSet(), keyOf)
+    if (previous.all { keyOf(it) in currentKeys }) return current
+    val rows = current.toMutableList()
+    var anchor = -1
+    for (item in previous) {
+        val rowKey = keyOf(item)
+        if (rowKey in currentKeys) {
+            anchor = rows.indexOfFirst { keyOf(it) == rowKey }
+        } else {
+            anchor++
+            rows.add(anchor, item)
+        }
+    }
+    return rows
 }
 
 internal const val DECK_LIFT_SPAN_FRACTION = 0.5f

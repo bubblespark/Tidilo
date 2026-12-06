@@ -1,13 +1,18 @@
 package me.bubblespark.tidilo.data.rss
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.os.Build
 import android.os.SystemClock
+import androidx.core.content.ContextCompat
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.InetAddress
 import java.net.URL
 import java.net.SocketTimeoutException
 import java.nio.charset.Charset
@@ -19,11 +24,19 @@ import me.bubblespark.tidilo.parser.RssFeedParser
 
 internal class RssWifiUnavailable : IOException("Waiting for Wi-Fi")
 
+/** Sentinel stored as a feed error; the UI maps it to a localized message and a grant action. */
+internal const val LOCAL_NETWORK_PERMISSION_REQUIRED = "LOCAL_NETWORK_PERMISSION_REQUIRED"
+
+/** Android 17+ blocks local-network traffic until ACCESS_LOCAL_NETWORK is granted. */
+internal class RssLocalNetworkPermissionRequired(cause: Throwable? = null) :
+    IOException("Local network access permission is required", cause)
+
 /** RSS connections are bound to a concrete network so Wi-Fi loss cannot fall back to cellular. */
 private val CHARSET_REGEX = Regex("charset=[\"']?([^;\\s\"']+)", RegexOption.IGNORE_CASE)
 private val ENCODING_REGEX = Regex("encoding=[\"']([^\"']+)")
 
 internal class RssHttpClient(context: Context, private val wifiOnly: () -> Boolean) {
+    private val appContext = context.applicationContext
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
 
     // Enumerate non-default routes too: prefer validated Wi-Fi and bind requests to it without cellular fallback.
@@ -49,11 +62,20 @@ internal class RssHttpClient(context: Context, private val wifiOnly: () -> Boole
             it.coerceAtMost(10_000L).toInt()
         }
         var currentUrl = url
+        // The OS fails blocked local traffic like any other connection error, so classify only after a failure.
+        fun localNetworkBlocked(error: IOException): IOException {
+            ensurePermittedNetwork()
+            if (error is RssWifiUnavailable || hasLocalNetworkAccess(appContext)) return error
+            val local = try {
+                network.getAllByName(URL(currentUrl).host).any(::isLocalNetworkAddress)
+            } catch (_: IOException) { false }
+            return if (local) RssLocalNetworkPermissionRequired(error) else error
+        }
         repeat(6) {
             currentCoroutineContext().ensureActive()
             ensurePermittedNetwork()
             val connection = try { network.openConnection(URL(currentUrl)) as HttpURLConnection }
-                catch (error: IOException) { ensurePermittedNetwork(); throw error }
+                catch (error: IOException) { throw localNetworkBlocked(error) }
             try {
                 connection.connectTimeout = remaining()
                 connection.readTimeout = remaining()
@@ -97,7 +119,7 @@ internal class RssHttpClient(context: Context, private val wifiOnly: () -> Boole
                     return@withContext RssHttpPage(status, currentUrl, String(bytes, charset),
                         connection.getHeaderField("ETag"), connection.getHeaderField("Last-Modified"), bytes, connection.contentType)
                 }
-            } catch (error: IOException) { ensurePermittedNetwork(); throw error }
+            } catch (error: IOException) { throw localNetworkBlocked(error) }
             finally { connection.disconnect() }
         }
         throw IOException("Too many feed redirects")
@@ -109,3 +131,16 @@ internal class RssHttpClient(context: Context, private val wifiOnly: () -> Boole
 /** Candidates have already passed Internet validation; Wi-Fi wins regardless of enumeration order. */
 internal fun <T> selectRssNetwork(candidates: List<Pair<T, Boolean>>, wifiOnly: Boolean): T? =
     candidates.firstOrNull { it.second }?.first ?: if (wifiOnly) null else candidates.firstOrNull()?.first
+
+internal fun hasLocalNetworkAccess(context: Context): Boolean =
+    Build.VERSION.SDK_INT < 37 ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
+
+/** Address ranges Android treats as local network; ULA (fc00::/7) is included although the docs do not list it. */
+internal fun isLocalNetworkAddress(address: InetAddress): Boolean {
+    val bytes = address.address
+    return address.isSiteLocalAddress || address.isLinkLocalAddress || address.isMulticastAddress ||
+        (bytes.size == 4 && bytes[0] == 100.toByte() && (bytes[1].toInt() and 0xC0) == 64) ||
+        (bytes.size == 4 && bytes.all { it == 0xFF.toByte() }) ||
+        (bytes.size == 16 && (bytes[0].toInt() and 0xFE) == 0xFC)
+}

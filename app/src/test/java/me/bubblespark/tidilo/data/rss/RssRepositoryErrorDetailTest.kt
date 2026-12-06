@@ -169,4 +169,15 @@ class RssRepositoryErrorDetailTest {
         assertEquals(3L, updated.revision)
         assertFalse(updated.acquisitionXmlDone)
     }
+
+    @Test
+    fun localNetworkPermissionBlockIsFatalAndRecordsSentinel() {
+        val blocked = RssLocalNetworkPermissionRequired(SocketTimeoutException("connect timed out"))
+        assertEquals(LOCAL_NETWORK_PERMISSION_REQUIRED, rssErrorDetail(blocked))
+        assertFalse(isTransientRssError(blocked))
+        val feed = RssFeedEntity("feed-1", "https://192.168.1.10/feed", "Local Feed", revision = 2, enabled = true)
+        val updated = applyRssFetchFailure(feed, blocked, 3000L)
+        assertFalse(updated.enabled)
+        assertEquals(LOCAL_NETWORK_PERMISSION_REQUIRED, updated.error)
+    }
 }

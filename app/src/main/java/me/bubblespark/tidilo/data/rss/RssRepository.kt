@@ -318,7 +318,8 @@ internal class RssRepository internal constructor(private val context: Context,
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (waiting: RssWifiUnavailable) { throw waiting }
         catch (error: Exception) {
-            val retryable = error is IOException && (error !is RssHttpFailure || error.retryable) &&
+            val retryable = error is IOException && error !is RssLocalNetworkPermissionRequired &&
+                (error !is RssHttpFailure || error.retryable) &&
                 (error !is me.bubblespark.tidilo.parser.ArticleHttpFailure || error.retryable)
             store.failArticle(feed, task, error, retryable, runId)
         }

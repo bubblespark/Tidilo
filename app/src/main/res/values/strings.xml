@@ -425,6 +425,8 @@
     <string name="rss_notification_permission_message">Allow notifications to receive alerts when scheduled RSS fetches complete or when feed or article imports fail.</string>
     <string name="rss_notification_permission_allow">Allow</string>
     <string name="rss_xml_fetch_failed">Could not fetch feed XML. This feed was automatically disabled.</string>
+    <string name="rss_local_network_permission_required">This feed is on your local network. Allow local network access to fetch it.</string>
+    <string name="rss_local_network_permission_allow">Allow</string>
 
     <string name="rss_back_to_feeds">Back to feeds</string>
     <plurals name="rss_subtitle_feeds">

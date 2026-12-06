@@ -17,6 +17,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.SharingStarted
@@ -37,11 +38,19 @@ import me.bubblespark.tidilo.data.rss.RssScheduler
 import me.bubblespark.tidilo.data.rss.RssSettings
 import me.bubblespark.tidilo.data.rss.RssRegistrationSnapshot
 import me.bubblespark.tidilo.data.rss.RssRegistrationConfirmationRequired
+import me.bubblespark.tidilo.data.rss.RssLocalNetworkPermissionRequired
+import me.bubblespark.tidilo.R
 
 internal data class RssRegistrationRequest(
     val original: RssFeedEntity?, val url: String,
     val snapshot: RssRegistrationSnapshot
 )
+
+/** The operation to repeat once ACCESS_LOCAL_NETWORK is granted. */
+internal sealed interface LocalNetworkRetry {
+    data class Register(val original: RssFeedEntity?, val url: String, val snapshot: RssRegistrationSnapshot?) : LocalNetworkRetry
+    data class Feed(val feedId: String) : LocalNetworkRetry
+}
 
 internal enum class ManualFetchStatus { Checking, Idle, Waiting, Running }
 
@@ -115,6 +124,10 @@ class RssSettingsViewModel internal constructor(
     val permissionLaunchPending = _permissionLaunchPending.asStateFlow()
     private val rationaleMutex = Mutex()
     private val _consumingNotificationRationale = MutableStateFlow(false)
+    private val _localNetworkLaunchPending = MutableStateFlow(false)
+    internal val localNetworkLaunchPending = _localNetworkLaunchPending.asStateFlow()
+    // In memory like the registration request: a pending prompt does not survive process death.
+    @Volatile private var localNetworkRetry: LocalNetworkRetry? = null
     private val _registration = MutableStateFlow<RssRegistrationRequest?>(null)
     internal val registration = _registration.asStateFlow()
     private val connectivity = application.getSystemService(ConnectivityManager::class.java)
@@ -213,6 +226,39 @@ class RssSettingsViewModel internal constructor(
             }
         } catch (required: RssRegistrationConfirmationRequired) {
             _registration.value = RssRegistrationRequest(original, url, required.snapshot)
+        } catch (_: RssLocalNetworkPermissionRequired) {
+            requestLocalNetworkPermission(LocalNetworkRetry.Register(original, url, confirmed))
+        }
+    }
+
+    internal fun requestLocalNetworkPermission(feedId: String) =
+        requestLocalNetworkPermission(LocalNetworkRetry.Feed(feedId))
+
+    private fun requestLocalNetworkPermission(retry: LocalNetworkRetry) {
+        localNetworkRetry = retry
+        _localNetworkLaunchPending.value = true
+    }
+
+    internal fun consumeLocalNetworkLaunchRequest(): Boolean {
+        if (!_localNetworkLaunchPending.value) return false
+        _localNetworkLaunchPending.value = false
+        return true
+    }
+
+    internal fun onLocalNetworkPermissionResult(granted: Boolean) {
+        val retry = localNetworkRetry ?: return
+        localNetworkRetry = null
+        if (!granted) {
+            _error.value = getApplication<Application>().getString(R.string.rss_local_network_permission_required)
+            return
+        }
+        // The prompt is requested from inside the failed action; wait for it to release the busy guard.
+        viewModelScope.launch {
+            _busy.first { !it }
+            when (retry) {
+                is LocalNetworkRetry.Register -> saveFeed(retry.original, retry.url, retry.snapshot)
+                is LocalNetworkRetry.Feed -> action { repository.retryXmlError(retry.feedId) }
+            }
         }
     }
 

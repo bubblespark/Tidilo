@@ -2,6 +2,7 @@ package me.bubblespark.tidilo.ui.screens.settings
 
 import android.Manifest
 import android.content.Context
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.SheetValue
@@ -67,6 +68,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import me.bubblespark.tidilo.data.notifications.hasPostNotificationsPermission
 import me.bubblespark.tidilo.data.rss.replaceRssTriggerTime
+import me.bubblespark.tidilo.data.rss.LOCAL_NETWORK_PERMISSION_REQUIRED
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.db.RssFeedEntity
 import me.bubblespark.tidilo.data.rss.RssSettings
@@ -101,6 +103,11 @@ fun RssSettingsScreen(
         ActivityResultContracts.RequestPermission(),
         model::onNotificationPermissionResult
     )
+    val localNetworkLaunchPending by model.localNetworkLaunchPending.collectAsStateWithLifecycle()
+    val localNetworkLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+        model::onLocalNetworkPermissionResult
+    )
     var isResumed by remember { mutableStateOf(false) }
     val currentLaunchOverride by rememberUpdatedState(onLaunchNotificationPermission)
     LaunchedEffect(permissionLaunchPending, isResumed, permissionLauncher) {
@@ -111,6 +118,13 @@ fun RssSettingsScreen(
             } else {
                 permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
+        }
+    }
+    LaunchedEffect(localNetworkLaunchPending, isResumed, localNetworkLauncher) {
+        if (localNetworkLaunchPending && isResumed && model.consumeLocalNetworkLaunchRequest()) {
+            // Below API 37 local network access is implied by INTERNET.
+            if (Build.VERSION.SDK_INT >= 37) localNetworkLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+            else model.onLocalNetworkPermissionResult(true)
         }
     }
     LifecycleResumeEffect(model) {
@@ -135,6 +149,7 @@ fun RssSettingsScreen(
         onFetch = model::fetchNow,
         onDismissError = model::clearError,
         onEnabled = model::setEnabled,
+        onAllowLocalNetwork = model::requestLocalNetworkPermission,
         manualFetch = manualFetch,
         settingsLoad = settingsLoad,
         onRetrySettings = model::retrySettings
@@ -274,7 +289,8 @@ internal fun RssSettingsContent(
     onFetch: () -> Unit, onDismissError: () -> Unit, onEnabled: (String, Boolean) -> Unit = { _, _ -> },
     manualFetch: ManualFetchStatus = ManualFetchStatus.Idle,
     settingsLoad: StorageLoad<Unit> = StorageLoad.Ready(Unit),
-    onRetrySettings: () -> Unit = {}
+    onRetrySettings: () -> Unit = {},
+    onAllowLocalNetwork: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     var showTime by rememberSaveable { mutableStateOf(false) }
@@ -359,6 +375,7 @@ internal fun RssSettingsContent(
                                 onEdit = { editingId = feed.id; showEditor = true },
                                 onDelete = { deletingId = feed.id },
                                 onEnabled = { onEnabled(feed.id, it) },
+                                onAllowLocalNetwork = { onAllowLocalNetwork(feed.id) },
                                 context = context
                             )
                     }
@@ -541,6 +558,7 @@ private fun RssFeedCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onEnabled: (Boolean) -> Unit,
+    onAllowLocalNetwork: () -> Unit,
     context: Context = LocalContext.current
 ) {
     val visualSource = LocalCacheVisualSource.current
@@ -572,8 +590,16 @@ private fun RssFeedCard(
                 }
             }
             feed.error?.let {
-                Text(if (it == "XML_FETCH_FAILED") stringResource(R.string.rss_xml_fetch_failed) else it,
-                    color = MaterialTheme.colorScheme.error)
+                Text(when (it) {
+                    "XML_FETCH_FAILED" -> stringResource(R.string.rss_xml_fetch_failed)
+                    LOCAL_NETWORK_PERMISSION_REQUIRED -> stringResource(R.string.rss_local_network_permission_required)
+                    else -> it
+                }, color = MaterialTheme.colorScheme.error)
+                if (it == LOCAL_NETWORK_PERMISSION_REQUIRED) {
+                    TextButton(onClick = onAllowLocalNetwork, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.rss_local_network_permission_allow))
+                    }
+                }
             }
 
         }

@@ -127,7 +127,8 @@ class BookmarkListPreviewTest {
         )
         try {
             runBlocking { db.bookmarkDao().insertOrUpdate(row) }
-            viewModel.setViewMode(LibraryViewMode.LIST)
+            // Search ignores the Library Grid mode and keeps list cards, so the caption stays visible.
+            viewModel.setViewMode(LibraryViewMode.GRID)
             viewModel.onSearchQueryChanged("title$token")
             composeRule.setContent {
                 val density = LocalDensity.current.density

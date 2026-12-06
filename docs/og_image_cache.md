@@ -1,14 +1,10 @@
 # Bookmark Preview Cache
 
-Grid cards in Library (timeline and domain drill-down) and Search use the following priority:
-
-1. The bookmark's exact OG image.
-2. Its cached domain icon.
-3. A bundled Material Rounded Link icon (24dp inside a 36dp rounded container).
+Bookmark plates (`DiscoverPlate`) in Discover and Library show the bookmark's exact OG image. Without one, they show a poster in the domain accent color that can carry the cached domain icon ([Discover UI §1](ui_discover.md#1-plates-and-posters)).
 
 Missing domain icons now recover through a separate four-worker pipeline after an OG miss; cached icons can display while OG loading is pending. See [Domain Icon Recovery](domain_icon_cache.md).
 
-The placeholder uses the existing domain-accent gradient, with the theme primary color when no domain is available. Initial letters and broken-image indicators are not used. A bookmark without an OG image URL never displays another bookmark's domain-latest OG image.
+The poster gradient falls back to the theme primary color when no domain color is available. Broken-image indicators are not used. A bookmark without an OG image URL never displays another bookmark's domain-latest OG image.
 
 ## Recovery and shared work
 

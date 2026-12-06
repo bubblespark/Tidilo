@@ -15,7 +15,7 @@
 ## 2. `BookmarkItemCard` (`BookmarkCard.kt`)
 
 - **Shape & Container**: `RoundedCornerShape(24.dp)`. Light mode uses pure white with zero tonal elevation as an intentional lighting exception; dark mode preserves `surfaceContainerHigh`.
-- **Shared Bookmark Lighting (`ThemeSurfaces.kt`, `TidiloSurface.kt`, `BookmarkCardStyle.kt`)**: `ThemeSurfaces.kt` (`SurfaceRole.BOOKMARK_CARD`) and `TidiloSurface.kt` (`rememberAccentBrush`) implement the 1dp accent rim and 4dp shadow shared across list and grid cards (including Search), sweeping top-right (`Offset(Float.POSITIVE_INFINITY, 0f)`) to bottom-left (`Offset(0f, Float.POSITIVE_INFINITY)`) without neutral outline blending:
+- **Shared Bookmark Lighting (`ThemeSurfaces.kt`, `TidiloSurface.kt`, `BookmarkCardStyle.kt`)**: `ThemeSurfaces.kt` (`SurfaceRole.BOOKMARK_CARD`) and `TidiloSurface.kt` (`rememberAccentBrush`) implement the 1dp accent rim and 4dp shadow of Search result cards, sweeping top-right (`Offset(Float.POSITIVE_INFINITY, 0f)`) to bottom-left (`Offset(0f, Float.POSITIVE_INFINITY)`) without neutral outline blending:
   - **Light (`Default`, non-decorated)**: rim alpha `0.38` → `0.04`, inner wash `0.045` → `0`, ambient shadow `0.25` (brand), spot shadow `0.10` (black).
   - **Dark (`Default`, non-decorated)**: rim alpha `0.65` → `0.05`, no inner wash, ambient shadow `0.25` (brand), spot shadow `0.50` (brand).
   - **`Modern` (`SurfaceTreatment.DECORATED`, `showAccentRim = false`)**: omits the rim, inner wash, and 4dp accent ambient shadow on unspecified cards; when a scoped `accent` is supplied (Domain/RSS drill-downs), draws the tactile rim (`0.45` → `0.04` Light / `0.70` → `0.08` Dark) without inner wash.
@@ -28,7 +28,7 @@
   4. Tag row: `FlowRow` of `[Category] > [Subcategory]` (+ `Icons.Default.Lock` `Private` badge when `bookmark.isPrivate == true`, `SurfaceTone.NORMAL`, `resolveChipColors` with `secondaryContainer`/`onSecondaryContainer` fallback), wrapping cleanly on narrow cards and `2f` font scales.
   5. Entity tags wrap in saved order into at most 3 rows. The localized remaining count fits inside those rows and counts omitted chips. Long labels can ellipsize within a visible chip. Open the card to see the full text and all tags in Detail.
 
-Search List places one localized caption above the card inside the same keyed paging item. It shows only the matching field names in the order Title, Summary, URL, Classification, and Entity tags. It reflects the query that loaded the row, including matches outside the preview. The caption wraps at narrow widths or large font sizes. A query with no effective terms leaves no caption.
+Search places one localized caption above the card inside the same keyed paging item. It shows only the matching field names in the order Title, Summary, URL, Classification, and Entity tags. It reflects the query that loaded the row, including matches outside the preview. The caption wraps at narrow widths or large font sizes. A query with no effective terms leaves no caption.
 
 ---
 
@@ -40,24 +40,16 @@ Search List places one localized caption above the card inside the same keyed pa
 
 ---
 
-## 4. `BookmarkGridCard` (Search Grid; `BookmarkGridCard.kt`, `TimeFormatter.kt`)
+## 4. Search Results (`SearchScreen.kt`)
 
-- **Adaptive Bookmark Grid**: Search Grid uses this sizing policy (Library uses the plate grid of §9) with `20.dp` screen horizontal padding, an `8.dp` inter-column gap, and `10.dp` row spacing. The preferred card width accounts for the scaled title font and text padding. Two columns are preferred when both cards fit, and narrow windows or larger text can reduce the Grid to one column. Short windows can add readable columns to fit the first card. The height budget includes system insets, header clearance, and the Search input height derived from the single-line text metrics and field padding. Search keeps separate List and Grid scroll states. When a resize changes the column count or shortens the media frame, or the text configuration changes, the grid uses the leading loaded bookmark's key to restore its row. A query change resets the scroll position.
-- **Card Container**: `TidiloSurface(role = SurfaceRole.BOOKMARK_CARD, variant = SurfaceVariant.COMPACT, accent = LocalCardAccentColor.current)` (`RoundedCornerShape(16.dp)`, white in Light / `surfaceContainer` in Dark in `Default`) with shared bookmark lighting (§2) and `combinedClickable(onClick, onLongClick)`.
-- **Top Preview**: Uses `16:9` framing when it fits. The grid caps the frame in a short viewport after trying additional readable columns. Artwork and fallbacks share that frame, and artwork uses `ContentScale.Crop` with the card's top corners. The upper-right Like target stays `48.dp` and can extend beside the domain when the preview is shorter. The preview stays at least `24.dp` high, and the card can scroll when the available viewport is shorter than its content.
-  - Cached OG image: decodes local WebP via `rememberOgImage`. Missing/corrupt previews with an OG URL recover on demand via shared 4-worker-limited background requests (see [OG Image Cache](og_image_cache.md)).
-  - Absent/pending preview: domain accent gradient with cached domain icon (`36.dp`) or fallback rounded link icon (`24.dp` inside `36.dp` container), defaulting to theme `primary` when no domain exists. Icon network recovery waits for a completed OG miss (or starts immediately if no OG URL exists).
-- **Bottom Info Area**: The active text styles and font scale determine the minimum heights of the domain, title, and relative-time slots. The area uses `12.dp` horizontal padding, `8.dp` top padding, `12.dp` bottom padding, and a `4.dp` gap above and below the title.
-  1. **Domain**: `labelSmall` (`11.sp`, `lineHeight = 15.sp`, `outline`, 1-line ellipsis). When Newest first includes RSS, an RSS article adds a `primary` `RssFeed` icon sized to the domain slot height at the row end; the domain ellipsizes to keep the icon and the Like clearance.
-  2. **Title**: Reserved 3 lines (`minLines = 3, maxLines = 3`, `titleSmall`, `SemiBold`, ellipsis).
-  3. **Relative Time** uses `labelSmall` with the `outline` color and can wrap at narrow widths. `TimeFormatter.kt` formats `< 1m` (`Just now`), `1–59m` (`1 minute ago` / `%d minutes ago`), `1–23h` (`1 hour ago` / `%d hours ago`), `1–29d` (`1 day ago` / `%d days ago`), and `>= 30d` (`yyyy/MM/dd`).
-- **Long-press**: A grid card with a saved description opens the Peek sheet (§9; `onLongClickLabel` **Open summary**). Opening records `PEEK` with `EngagementSurface.SEARCH`.
+- **List Only**: Search always renders results as `BookmarkItemCard` (§2) with the match caption, in one column with `16.dp` spacing. It ignores `LibraryViewModel.viewMode` (§5), so the caption stays visible when Library is set to Grid.
+- **Long-press**: Opens the Peek sheet like Library cards (§9): `LongPress` haptic, `onLongClickLabel` **Peek**, available whether or not the bookmark has a summary. Opening records `PEEK` with `EngagementSurface.SEARCH`, clears Search focus, and hides the IME.
 
 ---
 
 ## 5. `LibraryViewMode` (`LibraryViewMode.kt`)
 
-- `LIST` (`R.drawable.ic_list`) and `GRID` (`R.drawable.ic_grid_view`), persisted via `LibraryViewModel.viewMode` (`tidilo_library_prefs`) and shared by Library (Newest and drill-downs, switched by the §9 view toggle) and Search. Library crossfades between them (`defaultEffectsSpec`).
+- `LIST` (`R.drawable.ic_list`) and `GRID` (`R.drawable.ic_grid_view`), persisted via `LibraryViewModel.viewMode` (`tidilo_library_prefs`) and used by Library only (Newest and drill-downs, switched by the §9 view toggle); Search always lists (§4). Library crossfades between them (`defaultEffectsSpec`).
 
 ---
 
@@ -90,7 +82,7 @@ Search List places one localized caption above the card inside the same keyed pa
 - **Directional Append/Prepend Feedback**: Supports retry after earlier or later pages evict; errors take precedence over another direction's spinner. Domain-card grids use domain aggregation state exclusively, keeping bookmark load/error feedback strictly on bookmark lists/grids.
 - **Scope Leases & Scroll Retention**:
   - Library collects destination-owned domain/feed/mode Pagers; outgoing flows stay leased until exit transitions dispose, `SideEffect` reactivates returning A→B→A transitions, and Private Content visibility changes discard visible destinations immediately. List and grid remember separate scroll states; domain positions reset only when the selected filter changes.
-  - Search retains its ViewModel-owned `PagingGeneration` flow, shares the Peek sheet (§9; closed by Back, a query change, or a search-focus request), and resets both list/grid positions non-suspendingly on query changes while preserving them when returning from Detail.
+  - Search retains its ViewModel-owned `PagingGeneration` flow, shares the Peek sheet (§9; closed by Back, a query change, or a search-focus request), and resets its feedback and result positions non-suspendingly on query changes while preserving them when returning from Detail.
 - **Detail & Tag Aggregates**: Detail and AI Review observe a single ID per ID/retry and navigate only after DB writes commit (preserving screen + retry on failure). Tag selection counts and Settings domain lists query all matching SQL rows independently of loaded pages.
 
 ---

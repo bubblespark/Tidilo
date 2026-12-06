@@ -5,10 +5,14 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
@@ -31,6 +35,7 @@ import me.bubblespark.tidilo.data.db.RssFeedEntity
 import me.bubblespark.tidilo.data.db.RssFeedGroup
 import me.bubblespark.tidilo.ui.components.CacheVisualSource
 import me.bubblespark.tidilo.ui.components.LocalCacheVisualSource
+import me.bubblespark.tidilo.ui.screens.discover.DiscoverPlate
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItemCard
 import me.bubblespark.tidilo.ui.screens.library.DomainCard
@@ -85,7 +90,7 @@ class DomainIconCardTest {
     }
 
     @Test
-    fun gridWaitsForOgSuccessWithoutIconNetwork() = runBlocking {
+    fun plateWaitsForOgSuccessWithoutIconNetwork() = runBlocking {
         val iconRequests = ConcurrentLinkedQueue<String>()
         val ogStarted = CompletableDeferred<String>()
         val releaseOg = CompletableDeferred<Unit>()
@@ -99,7 +104,7 @@ class DomainIconCardTest {
                 releaseOg.await()
                 ogBytes
             },
-            content = { BookmarkGridCardFixture(bookmark) }
+            content = { Plate(bookmark) }
         ) { store ->
             assertEquals(ogUrl, withTimeout(5_000) { ogStarted.await() })
             frames()
@@ -113,7 +118,7 @@ class DomainIconCardTest {
     }
 
     @Test
-    fun gridRecoversIconOnlyAfterOgFailure() = runBlocking {
+    fun plateRecoversIconOnlyAfterOgFailure() = runBlocking {
         val iconRequests = ConcurrentLinkedQueue<String>()
         val ogStarted = CompletableDeferred<String>()
         val releaseOg = CompletableDeferred<Unit>()
@@ -125,7 +130,7 @@ class DomainIconCardTest {
                 releaseOg.await()
                 null
             },
-            content = { BookmarkGridCardFixture(item(image = true)) }
+            content = { Plate(item(image = true)) }
         ) { store ->
             assertEquals(ogUrl, withTimeout(5_000) { ogStarted.await() })
             frames()
@@ -239,4 +244,8 @@ class DomainIconCardTest {
             }
         }
     }
+
+    /** A Discover plate composes the same og:image and domain-visual loaders as other bookmark artwork. */
+    @Composable
+    private fun Plate(item: BookmarkItem) = DiscoverPlate(item, MaterialTheme.shapes.medium, Modifier.width(200.dp))
 }

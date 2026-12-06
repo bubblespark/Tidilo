@@ -7,7 +7,6 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -41,27 +40,22 @@ class BookmarkEngagementUiTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val clicks = AtomicInteger()
         val likes = AtomicInteger()
-        val grid = mutableStateOf(false)
         val item = BookmarkItem(id = "heart-test", title = "Card", url = "https://example.com",
             description = "Summary", tag = Tag.createEmpty())
         run {
             scenario.onActivity { activity ->
                 activity.setContent {
                     TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) {
-                        if (grid.value) BookmarkGridCardFixture(item, onClick = { clicks.incrementAndGet() }, onToggleLike = { likes.incrementAndGet() })
-                        else BookmarkItemCard(item, onClick = { clicks.incrementAndGet() }, onToggleLike = { likes.incrementAndGet() })
+                        BookmarkItemCard(item, onClick = { clicks.incrementAndGet() }, onToggleLike = { likes.incrementAndGet() })
                     }
                 }
             }
-            for (isGrid in listOf(false, true)) {
-                composeRule.runOnUiThread { grid.value = isGrid }
-                composeRule.waitForIdle()
-                composeRule.onNodeWithContentDescription(context.getString(me.bubblespark.tidilo.R.string.bookmark_not_liked))
-                    .performClick()
-                composeRule.waitForIdle()
-                assertTrue("A heart tap must not open its card", clicks.get() == 0)
-                assertTrue("A heart tap must toggle Like", likes.get() == if (isGrid) 2 else 1)
-            }
+            composeRule.waitForIdle()
+            composeRule.onNodeWithContentDescription(context.getString(me.bubblespark.tidilo.R.string.bookmark_not_liked))
+                .performClick()
+            composeRule.waitForIdle()
+            assertTrue("A heart tap must not open its card", clicks.get() == 0)
+            assertTrue("A heart tap must toggle Like", likes.get() == 1)
         }
     }
 

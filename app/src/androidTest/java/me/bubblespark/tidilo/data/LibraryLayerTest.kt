@@ -271,7 +271,7 @@ class LibraryLayerTest {
         }
         val peekSheet = tag("discover_peek_sheet")
         val searchCard = SemanticsMatcher("Search card with Peek") {
-            it.config.getOrNull(SemanticsActions.OnLongClick)?.label == context.getString(R.string.library_summary_peek_open)
+            it.config.getOrNull(SemanticsActions.OnLongClick)?.label == context.getString(R.string.discover_peek)
         }
         composeRule.runOnUiThread { model.onSearchQueryChanged("plate") }
         step("long-press opens Peek") {

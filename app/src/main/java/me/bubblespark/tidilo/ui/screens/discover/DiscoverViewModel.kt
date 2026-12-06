@@ -339,7 +339,6 @@ class DiscoverViewModel internal constructor(
         extras.update { it.copy(playEntrance = true) }
     }
 
-    /** The UI played the entrance; returning to Discover in this visit does not replay it. */
     /**
      * Lets RSS articles that arrived since the last refresh point join "Fresh from RSS". Called when
      * Discover starts (opening, foreground, back from Detail) and on pull-to-refresh, so the shelf never
@@ -349,6 +348,7 @@ class DiscoverViewModel internal constructor(
         val _ = liveRefresh.tryEmit(Unit)
     }
 
+    /** The UI played the entrance; returning to Discover in this visit does not replay it. */
     fun entranceShown() = extras.update { it.copy(playEntrance = false) }
 
     /** Draws a fresh deck (on "Deal another"). */

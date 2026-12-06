@@ -461,6 +461,7 @@
     <string name="rss_xml_fetch_failed">フィードの取得に失敗したため、自動的に無効化されました。</string>
     <string name="rss_local_network_permission_required">このフィードはローカルネットワーク上にあります。取得するにはローカルネットワークへのアクセスを許可してください。</string>
     <string name="rss_local_network_permission_allow">許可</string>
+    <string name="rss_local_network_permission_settings">ローカルネットワークへのアクセスがオフになっています。Tidilo のアプリ設定で［権限］を開き、［付近のデバイス］を許可してください。</string>
 
     <string name="rss_back_to_feeds">フィード一覧に戻る</string>
     <plurals name="rss_subtitle_feeds">

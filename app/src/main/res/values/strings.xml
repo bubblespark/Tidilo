@@ -428,6 +428,7 @@
     <string name="rss_xml_fetch_failed">Could not fetch feed XML. This feed was automatically disabled.</string>
     <string name="rss_local_network_permission_required">This feed is on your local network. Allow local network access to fetch it.</string>
     <string name="rss_local_network_permission_allow">Allow</string>
+    <string name="rss_local_network_permission_settings">Local network access is turned off. In Tidilo\'s app settings, open Permissions and allow Nearby devices.</string>
 
     <string name="rss_back_to_feeds">Back to feeds</string>
     <plurals name="rss_subtitle_feeds">

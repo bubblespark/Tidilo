@@ -245,11 +245,13 @@ class RssSettingsViewModel internal constructor(
         return true
     }
 
-    internal fun onLocalNetworkPermissionResult(granted: Boolean) {
+    internal fun onLocalNetworkPermissionResult(granted: Boolean, promptSuppressed: Boolean = false) {
         val retry = localNetworkRetry ?: return
         localNetworkRetry = null
         if (!granted) {
-            _error.value = getApplication<Application>().getString(R.string.rss_local_network_permission_required)
+            _error.value = getApplication<Application>().getString(
+                if (promptSuppressed) R.string.rss_local_network_permission_settings
+                else R.string.rss_local_network_permission_required)
             return
         }
         // The prompt is requested from inside the failed action; wait for it to release the busy guard.

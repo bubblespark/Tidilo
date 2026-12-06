@@ -24,9 +24,9 @@ import me.bubblespark.tidilo.data.rss.RssRepository
 import me.bubblespark.tidilo.ui.screens.settings.RssSettingsScreen
 import me.bubblespark.tidilo.ui.screens.settings.RssSettingsViewModel
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeout
 import org.junit.After
-import org.junit.Assume.assumeTrue
-import org.junit.Before
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -45,10 +45,9 @@ class RssLocalNetworkPermissionTest {
     private val launches = AtomicInteger()
     private val enqueued = CopyOnWriteArrayList<String>()
 
-    @After fun closeDb() = db.close()
+    private val settingsOpened = AtomicInteger()
 
-    // The runtime permission exists only on API 37+; below it access is implied and no prompt is launched.
-    @Before fun requireApi37() = assumeTrue(android.os.Build.VERSION.SDK_INT >= 37)
+    @After fun closeDb() = db.close()
 
     /** The first request is blocked by the OS; requests after the grant succeed. */
     private fun repository() = RssRepository(context, db, requestOverride = { url, _, _ ->
@@ -68,10 +67,14 @@ class RssLocalNetworkPermissionTest {
         }
     }
 
-    private fun show(model: RssSettingsViewModel, granted: Boolean) = composeRule.setContent {
+    /** [rationale] is what Android reports: true after an ordinary denial, false when it suppresses the prompt. */
+    private fun show(model: RssSettingsViewModel, granted: Boolean, rationale: Boolean = true) = composeRule.setContent {
         TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides registryOwner(granted)) {
-                RssSettingsScreen(onNavigateBack = {}, model = model, isNotificationPermissionGranted = { true })
+                // Forced on so the prompt path runs on every API level, including API 34.
+                RssSettingsScreen(onNavigateBack = {}, model = model, isNotificationPermissionGranted = { true },
+                    requiresLocalNetworkPermission = true, localNetworkRationale = { rationale },
+                    onOpenAppSettings = { settingsOpened.incrementAndGet() })
             }
         }
     }
@@ -83,7 +86,9 @@ class RssLocalNetworkPermissionTest {
         val model = model()
         show(model, granted = true)
         model.saveFeed(null, "http://192.168.1.10/feed")
-        composeRule.waitUntil(5_000) { runBlocking { db.rssDao().feedByUrl("http://192.168.1.10/feed") } != null }
+        // The prompt is launched from composition, so frames must advance before suspending on Room.
+        composeRule.waitUntil(5_000) { launches.get() == 1 }
+        withTimeout(5_000) { db.rssDao().observeFeeds().first { feeds -> feeds.any { it.url == "http://192.168.1.10/feed" } } }
         assertEquals(1, launches.get())
         assertEquals(2, requests.get())
     }
@@ -96,6 +101,17 @@ class RssLocalNetworkPermissionTest {
         composeRule.waitUntil(5_000) { model.error.value == message }
         assertEquals(1, launches.get())
         assertEquals(1, requests.get())
+        assertNull(db.rssDao().feedByUrl("http://192.168.1.10/feed"))
+        assertEquals(0, settingsOpened.get())
+    }
+
+    @Test fun suppressedPromptOpensAppSettings(): Unit = runBlocking {
+        val model = model()
+        show(model, granted = false, rationale = false)
+        model.saveFeed(null, "http://192.168.1.10/feed")
+        val message = activity.getString(R.string.rss_local_network_permission_settings)
+        composeRule.waitUntil(5_000) { model.error.value == message }
+        assertEquals(1, settingsOpened.get())
         assertNull(db.rssDao().feedByUrl("http://192.168.1.10/feed"))
     }
 

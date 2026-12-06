@@ -1,13 +1,20 @@
 package me.bubblespark.tidilo.ui.screens.settings
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
+import androidx.core.app.ActivityCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 
 import me.bubblespark.tidilo.ui.components.TidiloModalBottomSheet
 
@@ -78,14 +85,30 @@ import me.bubblespark.tidilo.ui.theme.DestructiveActionColors
 
 private val TRIGGER_TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm", Locale.US)
 
+@SuppressLint("InlinedApi") // Requested only when requiresLocalNetworkPermission, which defaults to API 37+.
+private const val ACCESS_LOCAL_NETWORK = Manifest.permission.ACCESS_LOCAL_NETWORK
+
+private fun openAppDetailsSettings(context: Context) {
+    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+    if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    context.startActivity(intent)
+}
+
 @Composable
 fun RssSettingsScreen(
     onNavigateBack: () -> Unit,
     model: RssSettingsViewModel = viewModel(),
     isNotificationPermissionGranted: (Context) -> Boolean = ::hasPostNotificationsPermission,
-    onLaunchNotificationPermission: (() -> Unit)? = null
+    onLaunchNotificationPermission: (() -> Unit)? = null,
+    requiresLocalNetworkPermission: Boolean = Build.VERSION.SDK_INT >= 37,
+    localNetworkRationale: (Activity) -> Boolean = {
+        ActivityCompat.shouldShowRequestPermissionRationale(it, ACCESS_LOCAL_NETWORK)
+    },
+    onOpenAppSettings: (Context) -> Unit = ::openAppDetailsSettings
 ) {
     val context = LocalContext.current
+    // LocalContext is the localized resource context, so take the Activity from the host view as SettingsScreen does.
+    val activity = LocalView.current.context as? Activity
     val feeds by model.feeds.collectAsStateWithLifecycle()
     val settings by model.settings.collectAsStateWithLifecycle()
     val busy by model.busy.collectAsStateWithLifecycle()
@@ -104,10 +127,14 @@ fun RssSettingsScreen(
         model::onNotificationPermissionResult
     )
     val localNetworkLaunchPending by model.localNetworkLaunchPending.collectAsStateWithLifecycle()
-    val localNetworkLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-        model::onLocalNetworkPermissionResult
-    )
+    var rationaleBeforeLaunch by remember { mutableStateOf(false) }
+    val localNetworkLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        // No rationale before or after a denial means Android suppressed the prompt; only Settings can grant it.
+        val suppressed = !granted && activity != null && !rationaleBeforeLaunch && !localNetworkRationale(activity)
+        // Launch from the Activity, not the localized resource context, so Back returns to Tidilo.
+        if (suppressed) onOpenAppSettings(activity ?: context)
+        model.onLocalNetworkPermissionResult(granted, suppressed)
+    }
     var isResumed by remember { mutableStateOf(false) }
     val currentLaunchOverride by rememberUpdatedState(onLaunchNotificationPermission)
     LaunchedEffect(permissionLaunchPending, isResumed, permissionLauncher) {
@@ -123,8 +150,10 @@ fun RssSettingsScreen(
     LaunchedEffect(localNetworkLaunchPending, isResumed, localNetworkLauncher) {
         if (localNetworkLaunchPending && isResumed && model.consumeLocalNetworkLaunchRequest()) {
             // Below API 37 local network access is implied by INTERNET.
-            if (Build.VERSION.SDK_INT >= 37) localNetworkLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
-            else model.onLocalNetworkPermissionResult(true)
+            if (requiresLocalNetworkPermission) {
+                rationaleBeforeLaunch = activity?.let(localNetworkRationale) == true
+                localNetworkLauncher.launch(ACCESS_LOCAL_NETWORK)
+            } else model.onLocalNetworkPermissionResult(true)
         }
     }
     LifecycleResumeEffect(model) {

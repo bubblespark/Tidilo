@@ -35,7 +35,7 @@ class RssManualFetchWorkTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     /** Runs [block] against a fresh test WorkManager so the app's own work is neither seen nor cancelled. */
-    @SuppressLint("RestrictedApi")
+    @SuppressLint("RestrictedApi") // Resets WorkManagerImpl.setDelegate(null) to restore the default WorkManager.
     private suspend fun withTestWorkManager(block: suspend (WorkManager) -> Unit) {
         val defaultManager = WorkManager.getInstance(context)
         WorkManagerTestInitHelper.initializeTestWorkManager(context)

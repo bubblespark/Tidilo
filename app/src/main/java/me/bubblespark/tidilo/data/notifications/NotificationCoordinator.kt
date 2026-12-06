@@ -1,6 +1,7 @@
 package me.bubblespark.tidilo.data.notifications
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Notification
 import androidx.room.withTransaction
 import android.app.NotificationChannel
@@ -122,6 +123,8 @@ class NotificationCoordinator private constructor(private val context: Context) 
 
     companion object {
         const val EXTRA_DESTINATION = "notification_destination"
+        // Holds applicationContext only; getInstance unwraps the caller context.
+        @SuppressLint("StaticFieldLeak")
         @Volatile private var instance: NotificationCoordinator? = null
         fun getInstance(context: Context): NotificationCoordinator = instance ?: synchronized(this) {
             instance ?: NotificationCoordinator(context.applicationContext).also { instance = it }

@@ -158,10 +158,14 @@ internal object RssScheduler {
         }.build()
 }
 
+internal fun isClockChangeAction(action: String?): Boolean =
+    action == Intent.ACTION_TIME_CHANGED || action == Intent.ACTION_TIMEZONE_CHANGED
+
 /** Manifest receiver corrects wall-clock schedules; it does not fetch or perform inference. */
 class RssScheduleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
-        val pending = goAsync()
+        if (!isClockChangeAction(intent?.action)) return
+        val pending: PendingResult? = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 for (reconcile in listOf<suspend () -> Unit>(
@@ -172,7 +176,7 @@ class RssScheduleReceiver : BroadcastReceiver() {
                     catch (cancelled: CancellationException) { throw cancelled }
                     catch (error: Exception) { Log.w("RssScheduleReceiver", "Schedule reconciliation failed", error) }
                 }
-            } finally { pending.finish() }
+            } finally { pending?.finish() }
         }
     }
 }

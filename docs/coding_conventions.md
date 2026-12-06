@@ -121,7 +121,7 @@ This document defines the strict engineering standards, naming conventions, Comp
 
 ### 4.4 Lint Suppression Policy
 - **Fix First**: Resolve lint findings in code, manifests, or resources whenever feasible instead of suppressing them.
-- **Written Reason Required**: Place a one-line reason comment on the line immediately above every `@SuppressLint`, `tools:ignore`, or `app/lint.xml` suppression entry.
+- **Written Reason Required**: Place a one-line reason comment on the same line or the line immediately above every `@SuppressLint`, `tools:ignore`, or `app/lint.xml` suppression entry.
 - **Narrowest Scope**: Prefer the narrowest suppression scope (property, statement, or XML element before class or file; site-level annotation before `app/lint.xml`).
 - **Project-Wide Policy Only in `app/lint.xml`**: Reserve `app/lint.xml` strictly for project-wide policy decisions (such as APK-only distribution checks).
 - **No Lint Baselines**: Never introduce a `lint-baseline.xml` file.

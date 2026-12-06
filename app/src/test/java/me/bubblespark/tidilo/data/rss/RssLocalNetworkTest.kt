@@ -25,4 +25,21 @@ class RssLocalNetworkTest {
             "2001:4860:4860::8888", "127.0.0.1", "::1"
         ).forEach { assertFalse(it, local(it)) }
     }
+
+    private val lan = listOf(InetAddress.getByName("2001:db8:1::") to 64)
+
+    @Test
+    fun globalIpv6IsLocalOnlyWithinAnOnLinkPrefix() {
+        assertTrue(isLocalNetworkAddress(InetAddress.getByName("2001:db8:1::10"), lan))
+        assertFalse(isLocalNetworkAddress(InetAddress.getByName("2001:db8:2::10"), lan))
+        assertFalse(isLocalNetworkAddress(InetAddress.getByName("2001:db8:1::10")))
+    }
+
+    @Test
+    fun cellularAndVpnFailuresAreNeverLocalNetworkBlocks() {
+        val private = listOf(InetAddress.getByName("192.168.1.10"))
+        assertTrue(isLocalNetworkBlock(private, excludedTransport = false))
+        assertFalse(isLocalNetworkBlock(private, excludedTransport = true))
+        assertFalse(isLocalNetworkBlock(listOf(InetAddress.getByName("8.8.8.8")), excludedTransport = false))
+    }
 }

@@ -26,10 +26,11 @@ internal class RssWifiUnavailable : IOException("Waiting for Wi-Fi")
 
 /** Sentinel stored as a feed error; the UI maps it to a localized message and a grant action. */
 internal const val LOCAL_NETWORK_PERMISSION_REQUIRED = "LOCAL_NETWORK_PERMISSION_REQUIRED"
+internal const val LOCAL_NETWORK_PERMISSION_MESSAGE = "Local network access permission is required"
 
 /** Android 17+ blocks local-network traffic until ACCESS_LOCAL_NETWORK is granted. */
 internal class RssLocalNetworkPermissionRequired(cause: Throwable? = null) :
-    IOException("Local network access permission is required", cause)
+    IOException(LOCAL_NETWORK_PERMISSION_MESSAGE, cause)
 
 /** RSS connections are bound to a concrete network so Wi-Fi loss cannot fall back to cellular. */
 private val CHARSET_REGEX = Regex("charset=[\"']?([^;\\s\"']+)", RegexOption.IGNORE_CASE)
@@ -50,11 +51,12 @@ internal class RssHttpClient(context: Context, private val wifiOnly: () -> Boole
 
     suspend fun request(url: String, headers: Map<String, String>, maxBytes: Int = MAX_BYTES): RssHttpPage = withContext(Dispatchers.IO) {
         val network = availableNetwork() ?: throw RssWifiUnavailable()
-        fun ensurePermittedNetwork() {
+        fun ensurePermittedNetwork(): NetworkCapabilities {
             val caps = connectivity.getNetworkCapabilities(network)
             if (caps == null || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) ||
                 !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) ||
                 (wifiOnly() && !caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI))) throw RssWifiUnavailable()
+            return caps
         }
         val deadline = SystemClock.elapsedRealtime() + 30_000L
         fun remaining(): Int = (deadline - SystemClock.elapsedRealtime()).let {
@@ -64,12 +66,15 @@ internal class RssHttpClient(context: Context, private val wifiOnly: () -> Boole
         var currentUrl = url
         // The OS fails blocked local traffic like any other connection error, so classify only after a failure.
         fun localNetworkBlocked(error: IOException): IOException {
-            ensurePermittedNetwork()
+            val caps = ensurePermittedNetwork()
             if (error is RssWifiUnavailable || hasLocalNetworkAccess(appContext)) return error
-            val local = try {
-                network.getAllByName(URL(currentUrl).host).any(::isLocalNetworkAddress)
-            } catch (_: IOException) { false }
-            return if (local) RssLocalNetworkPermissionRequired(error) else error
+            val addresses = try { network.getAllByName(URL(currentUrl).host).toList() } catch (_: IOException) { return error }
+            val onLink = connectivity.getLinkProperties(network)?.routes.orEmpty()
+                .filter { !it.hasGateway() && it.destination.prefixLength > 0 }
+                .map { it.destination.address to it.destination.prefixLength }
+            val excluded = caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+            return if (isLocalNetworkBlock(addresses, excluded, onLink)) RssLocalNetworkPermissionRequired(error) else error
         }
         repeat(6) {
             currentCoroutineContext().ensureActive()
@@ -136,11 +141,29 @@ internal fun hasLocalNetworkAccess(context: Context): Boolean =
     Build.VERSION.SDK_INT < 37 ||
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
 
-/** Address ranges Android treats as local network; ULA (fc00::/7) is included although the docs do not list it. */
-internal fun isLocalNetworkAddress(address: InetAddress): Boolean {
+/** Android exempts cellular and VPN networks from local-network protection. */
+internal fun isLocalNetworkBlock(addresses: List<InetAddress>, excludedTransport: Boolean,
+    onLinkPrefixes: List<Pair<InetAddress, Int>> = emptyList()): Boolean =
+    !excludedTransport && addresses.any { isLocalNetworkAddress(it, onLinkPrefixes) }
+
+/**
+ * Address ranges Android treats as local network; ULA (fc00::/7) is included although the docs do not list it.
+ * IPv6 directly connected routes count too, since a LAN host can use the delegated global prefix.
+ */
+internal fun isLocalNetworkAddress(address: InetAddress, onLinkPrefixes: List<Pair<InetAddress, Int>> = emptyList()): Boolean {
     val bytes = address.address
     return address.isSiteLocalAddress || address.isLinkLocalAddress || address.isMulticastAddress ||
         (bytes.size == 4 && bytes[0] == 100.toByte() && (bytes[1].toInt() and 0xC0) == 64) ||
         (bytes.size == 4 && bytes.all { it == 0xFF.toByte() }) ||
-        (bytes.size == 16 && (bytes[0].toInt() and 0xFE) == 0xFC)
+        (bytes.size == 16 && (bytes[0].toInt() and 0xFE) == 0xFC) ||
+        (bytes.size == 16 && onLinkPrefixes.any { (prefix, length) -> inPrefix(bytes, prefix.address, length) })
+}
+
+private fun inPrefix(address: ByteArray, prefix: ByteArray, length: Int): Boolean {
+    if (address.size != prefix.size || length > address.size * 8) return false
+    for (bit in 0 until length) {
+        val mask = 0x80 ushr (bit % 8)
+        if ((address[bit / 8].toInt() and mask) != (prefix[bit / 8].toInt() and mask)) return false
+    }
+    return true
 }

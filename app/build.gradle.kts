@@ -15,7 +15,7 @@ android {
     defaultConfig {
         applicationId = "me.bubblespark.tidilo"
         minSdk = 34
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 65
         versionName = "0.6.0"
 

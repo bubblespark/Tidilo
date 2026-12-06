@@ -16,7 +16,7 @@ This document provides the canonical catalog of all programming languages, SDKs,
 | **Java / JVM Target** | `21` | `app/build.gradle.kts` | Modern Java runtime bytecode target. |
 | **compileSdk** | `37.1` | `app/build.gradle.kts` | API 37.1 platform headers. |
 | **minSdk** | `34` | `app/build.gradle.kts` | Android 14 baseline for AICore support. |
-| **targetSdk** | `36` | `app/build.gradle.kts` | Target Android 15/16 platform behaviors. |
+| **targetSdk** | `37` | `app/build.gradle.kts` | Target Android 17 platform behaviors. |
 
 ---
 

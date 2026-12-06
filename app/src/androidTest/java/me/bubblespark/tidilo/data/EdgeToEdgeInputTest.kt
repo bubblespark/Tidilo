@@ -137,6 +137,18 @@ class EdgeToEdgeInputTest {
                 keyboard?.show()
             }
             composeRule.waitUntil(5_000) { imeVisible() }
+            // The IME reports visible when its show animation starts; wait for imePadding() to settle.
+            composeRule.waitUntil("Metadata filter must settle above IME", 5_000) {
+                var targetBottom = 0
+                var visible = false
+                composeRule.runOnUiThread {
+                    visible = imeVisible()
+                    targetBottom = activity.window.decorView.height - imeBottom()
+                }
+                val currentField = nodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText))
+                    .lastOrNull()?.boundsInWindow ?: return@waitUntil false
+                visible && currentField.height > 0 && currentField.bottom <= targetBottom + 1f
+            }
             composeRule.waitForIdle()
             val field = nodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).last().boundsInWindow
             composeRule.runOnUiThread {
@@ -197,6 +209,17 @@ class EdgeToEdgeInputTest {
             keyboard?.show()
         }
         composeRule.waitUntil(5_000) { imeVisible() }
+        // The IME reports visible when its show animation starts; wait for imePadding() to settle.
+        composeRule.waitUntil("Scroll viewport must end above IME top", 5_000) {
+            var targetBottom = 0
+            var visible = false
+            composeRule.runOnUiThread {
+                visible = imeVisible()
+                targetBottom = activity.window.decorView.height - imeBottom()
+            }
+            val currentViewport = nodes(viewport).firstOrNull()?.boundsInWindow ?: return@waitUntil false
+            visible && currentViewport.bottom <= targetBottom + 1f
+        }
         composeRule.waitForIdle()
         val viewportBounds = nodes(viewport).first().boundsInWindow
         val field = nodes(editable).first { it.config.getOrNull(SemanticsProperties.Focused) == true }.boundsInWindow

@@ -8,13 +8,14 @@ on:
         required: false
         default: ''
       api_level:
-        description: 'Emulator API level (minSdk=34 / targetSdk=36)'
+        description: 'Emulator API level (minSdk=34 / targetSdk=37)'
         type: choice
         options:
+          - '37.1'
           - '36'
           - '35'
           - '34'
-        default: '36'
+        default: '37.1'
       anim:
         description: 'System animations'
         type: choice

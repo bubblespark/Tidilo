@@ -1,12 +1,20 @@
 package me.bubblespark.tidilo.ui.screens.settings
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.core.app.ActivityCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 
 import me.bubblespark.tidilo.ui.components.TidiloModalBottomSheet
 
@@ -67,6 +75,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import me.bubblespark.tidilo.data.notifications.hasPostNotificationsPermission
 import me.bubblespark.tidilo.data.rss.replaceRssTriggerTime
+import me.bubblespark.tidilo.data.rss.LOCAL_NETWORK_PERMISSION_REQUIRED
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.db.RssFeedEntity
 import me.bubblespark.tidilo.data.rss.RssSettings
@@ -76,14 +85,30 @@ import me.bubblespark.tidilo.ui.theme.DestructiveActionColors
 
 private val TRIGGER_TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm", Locale.US)
 
+@SuppressLint("InlinedApi") // Requested only when requiresLocalNetworkPermission, which defaults to API 37+.
+private const val ACCESS_LOCAL_NETWORK = Manifest.permission.ACCESS_LOCAL_NETWORK
+
+private fun openAppDetailsSettings(context: Context) {
+    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+    if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    context.startActivity(intent)
+}
+
 @Composable
 fun RssSettingsScreen(
     onNavigateBack: () -> Unit,
     model: RssSettingsViewModel = viewModel(),
     isNotificationPermissionGranted: (Context) -> Boolean = ::hasPostNotificationsPermission,
-    onLaunchNotificationPermission: (() -> Unit)? = null
+    onLaunchNotificationPermission: (() -> Unit)? = null,
+    requiresLocalNetworkPermission: Boolean = Build.VERSION.SDK_INT >= 37,
+    localNetworkRationale: (Activity) -> Boolean = {
+        ActivityCompat.shouldShowRequestPermissionRationale(it, ACCESS_LOCAL_NETWORK)
+    },
+    onOpenAppSettings: (Context) -> Unit = ::openAppDetailsSettings
 ) {
     val context = LocalContext.current
+    // LocalContext is the localized resource context, so take the Activity from the host view as SettingsScreen does.
+    val activity = LocalView.current.context as? Activity
     val feeds by model.feeds.collectAsStateWithLifecycle()
     val settings by model.settings.collectAsStateWithLifecycle()
     val busy by model.busy.collectAsStateWithLifecycle()
@@ -101,6 +126,15 @@ fun RssSettingsScreen(
         ActivityResultContracts.RequestPermission(),
         model::onNotificationPermissionResult
     )
+    val localNetworkLaunchPending by model.localNetworkLaunchPending.collectAsStateWithLifecycle()
+    var rationaleBeforeLaunch by remember { mutableStateOf(false) }
+    val localNetworkLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        // No rationale before or after a denial means Android suppressed the prompt; only Settings can grant it.
+        val suppressed = !granted && activity != null && !rationaleBeforeLaunch && !localNetworkRationale(activity)
+        // Launch from the Activity, not the localized resource context, so Back returns to Tidilo.
+        if (suppressed) onOpenAppSettings(activity ?: context)
+        model.onLocalNetworkPermissionResult(granted, suppressed)
+    }
     var isResumed by remember { mutableStateOf(false) }
     val currentLaunchOverride by rememberUpdatedState(onLaunchNotificationPermission)
     LaunchedEffect(permissionLaunchPending, isResumed, permissionLauncher) {
@@ -111,6 +145,15 @@ fun RssSettingsScreen(
             } else {
                 permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
+        }
+    }
+    LaunchedEffect(localNetworkLaunchPending, isResumed, localNetworkLauncher) {
+        if (localNetworkLaunchPending && isResumed && model.consumeLocalNetworkLaunchRequest()) {
+            // Below API 37 local network access is implied by INTERNET.
+            if (requiresLocalNetworkPermission) {
+                rationaleBeforeLaunch = activity?.let(localNetworkRationale) == true
+                localNetworkLauncher.launch(ACCESS_LOCAL_NETWORK)
+            } else model.onLocalNetworkPermissionResult(true)
         }
     }
     LifecycleResumeEffect(model) {
@@ -135,6 +178,7 @@ fun RssSettingsScreen(
         onFetch = model::fetchNow,
         onDismissError = model::clearError,
         onEnabled = model::setEnabled,
+        onAllowLocalNetwork = model::requestLocalNetworkPermission,
         manualFetch = manualFetch,
         settingsLoad = settingsLoad,
         onRetrySettings = model::retrySettings
@@ -274,7 +318,8 @@ internal fun RssSettingsContent(
     onFetch: () -> Unit, onDismissError: () -> Unit, onEnabled: (String, Boolean) -> Unit = { _, _ -> },
     manualFetch: ManualFetchStatus = ManualFetchStatus.Idle,
     settingsLoad: StorageLoad<Unit> = StorageLoad.Ready(Unit),
-    onRetrySettings: () -> Unit = {}
+    onRetrySettings: () -> Unit = {},
+    onAllowLocalNetwork: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     var showTime by rememberSaveable { mutableStateOf(false) }
@@ -359,6 +404,7 @@ internal fun RssSettingsContent(
                                 onEdit = { editingId = feed.id; showEditor = true },
                                 onDelete = { deletingId = feed.id },
                                 onEnabled = { onEnabled(feed.id, it) },
+                                onAllowLocalNetwork = { onAllowLocalNetwork(feed.id) },
                                 context = context
                             )
                     }
@@ -541,6 +587,7 @@ private fun RssFeedCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onEnabled: (Boolean) -> Unit,
+    onAllowLocalNetwork: () -> Unit,
     context: Context = LocalContext.current
 ) {
     val visualSource = LocalCacheVisualSource.current
@@ -572,8 +619,16 @@ private fun RssFeedCard(
                 }
             }
             feed.error?.let {
-                Text(if (it == "XML_FETCH_FAILED") stringResource(R.string.rss_xml_fetch_failed) else it,
-                    color = MaterialTheme.colorScheme.error)
+                Text(when (it) {
+                    "XML_FETCH_FAILED" -> stringResource(R.string.rss_xml_fetch_failed)
+                    LOCAL_NETWORK_PERMISSION_REQUIRED -> stringResource(R.string.rss_local_network_permission_required)
+                    else -> it
+                }, color = MaterialTheme.colorScheme.error)
+                if (it == LOCAL_NETWORK_PERMISSION_REQUIRED) {
+                    TextButton(onClick = onAllowLocalNetwork, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.rss_local_network_permission_allow))
+                    }
+                }
             }
 
         }

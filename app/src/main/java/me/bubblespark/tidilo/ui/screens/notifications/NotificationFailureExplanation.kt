@@ -3,6 +3,8 @@ package me.bubblespark.tidilo.ui.screens.notifications
 import androidx.annotation.StringRes
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.ImportTaskErrorMessages
+import me.bubblespark.tidilo.data.rss.LOCAL_NETWORK_PERMISSION_MESSAGE
+import me.bubblespark.tidilo.data.rss.LOCAL_NETWORK_PERMISSION_REQUIRED
 import me.bubblespark.tidilo.parser.ArticleAccessBlocked
 import me.bubblespark.tidilo.parser.ArticleContentUnavailable
 
@@ -15,6 +17,7 @@ enum class FailureReason(@StringRes val explanationRes: Int) {
     HTTP_OTHER(R.string.notification_failure_http_other),
     SECURE_CONNECTION(R.string.notification_failure_secure_connection),
     NETWORK(R.string.notification_failure_network),
+    LOCAL_NETWORK_PERMISSION(R.string.notification_failure_local_network_permission),
     NO_CONTENT(R.string.notification_failure_no_content),
     SAVE_FAILED(R.string.notification_failure_save_failed),
     UNKNOWN(R.string.notification_failure_unknown)
@@ -31,6 +34,9 @@ fun classifyFailure(raw: String?): FailureReason {
     if (text.isEmpty()) return FailureReason.UNKNOWN
     // The repository prefixes local save failures; the wrapped message must not change the explanation.
     if (text.startsWith(ImportTaskErrorMessages.SAVE_FAILURE_PREFIX)) return FailureReason.SAVE_FAILED
+    if (text == LOCAL_NETWORK_PERMISSION_REQUIRED || text == LOCAL_NETWORK_PERMISSION_MESSAGE) {
+        return FailureReason.LOCAL_NETWORK_PERMISSION
+    }
     HTTP_STATUS.find(text)?.let { match ->
         return when (match.groupValues[1].toInt()) {
             500, 502, 503, 504 -> FailureReason.SERVER_UNAVAILABLE

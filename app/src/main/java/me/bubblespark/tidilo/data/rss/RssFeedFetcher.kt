@@ -32,6 +32,7 @@ internal class RssHttpFailure(val code: Int) : java.io.IOException("HTTP $code")
 
 internal fun rssErrorDetail(error: Throwable): String {
     val chain = generateSequence(error) { it.cause }
+    if (chain.any { it is RssLocalNetworkPermissionRequired }) return LOCAL_NETWORK_PERMISSION_REQUIRED
     val isInterrupted = chain.any { it is EOFException || it is java.net.SocketException || it is java.net.SocketTimeoutException }
     val certFailure = if (!isInterrupted) {
         chain.firstOrNull { it is SSLPeerUnverifiedException || it is SSLHandshakeException }
@@ -65,7 +66,8 @@ internal fun rssErrorDetail(error: Throwable): String {
 
 internal fun isTransientRssError(error: Throwable): Boolean {
     val chain = generateSequence(error) { it.cause }
-    if (chain.any { it is SSLPeerUnverifiedException }) {
+    // Retrying cannot succeed until the user grants the permission.
+    if (chain.any { it is SSLPeerUnverifiedException || it is RssLocalNetworkPermissionRequired }) {
         return false
     }
     if (chain.any { it is EOFException || it is java.net.SocketException || it is java.net.SocketTimeoutException }) {

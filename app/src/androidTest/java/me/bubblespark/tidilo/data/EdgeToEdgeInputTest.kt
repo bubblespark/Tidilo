@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.semantics.SemanticsActions
@@ -137,6 +138,10 @@ class EdgeToEdgeInputTest {
                 keyboard?.show()
             }
             composeRule.waitUntil(5_000) { imeVisible() }
+            waitForImeToSettle("Metadata filter must settle above IME") {
+                nodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText))
+                    .lastOrNull()?.boundsInWindow?.takeIf { it.height > 0 }
+            }
             composeRule.waitForIdle()
             val field = nodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).last().boundsInWindow
             composeRule.runOnUiThread {
@@ -173,6 +178,20 @@ class EdgeToEdgeInputTest {
     private fun imeBottom() =
         requireNotNull(ViewCompat.getRootWindowInsets(activity.window.decorView)).getInsets(WindowInsetsCompat.Type.ime()).bottom
 
+    private fun waitForImeToSettle(description: String, bounds: () -> Rect?) {
+        // The IME reports visible when its show animation starts; wait for imePadding() to settle.
+        composeRule.waitUntil(description, 5_000) {
+            var targetBottom = 0
+            var visible = false
+            composeRule.runOnUiThread {
+                visible = imeVisible()
+                targetBottom = activity.window.decorView.height - imeBottom()
+            }
+            val current = bounds() ?: return@waitUntil false
+            visible && current.bottom <= targetBottom + 1f
+        }
+    }
+
     private val editable = SemanticsMatcher("visible editable field") {
         it.config.getOrNull(SemanticsProperties.EditableText) != null && it.boundsInWindow.height > 0
     }
@@ -197,6 +216,9 @@ class EdgeToEdgeInputTest {
             keyboard?.show()
         }
         composeRule.waitUntil(5_000) { imeVisible() }
+        waitForImeToSettle("Scroll viewport must end above IME top") {
+            nodes(viewport).firstOrNull()?.boundsInWindow
+        }
         composeRule.waitForIdle()
         val viewportBounds = nodes(viewport).first().boundsInWindow
         val field = nodes(editable).first { it.config.getOrNull(SemanticsProperties.Focused) == true }.boundsInWindow

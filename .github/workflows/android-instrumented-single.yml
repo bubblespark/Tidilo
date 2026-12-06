@@ -6,7 +6,7 @@ name: Single Android Instrumented Tests
 # PR comment (owner only; the first line must start with the command):
 #   /androidtest [api=base|<level>[,<level>...]] [repeat=1..5] [anim=off|on] [<Test> ...]
 #   [<Test> ...]
-# api: base (default) = 34 and 36 (minSdk and targetSdk); levels are 34, 35, 36, 37.1, comma-separated.
+# api: base (default) = 34 and 37.1 (minSdk and targetSdk); levels are 34, 35, 36, 37.1, comma-separated.
 # Options and tests are separated by spaces or new lines, on the first line or any later line.
 # Write nothing else in the comment: every token is read as an option or a test.
 # <Test> is a class or Class#method. A name without a package gets me.bubblespark.tidilo.data.
@@ -29,7 +29,7 @@ on:
         description: 'Space-separated tests (Class or Class#method)'
         required: true
       api:
-        description: 'API levels: base (34 and 36) or a comma-separated list of 34, 35, 36, 37.1'
+        description: 'API levels: base (34 and 37.1) or a comma-separated list of 34, 35, 36, 37.1'
         default: 'base'
       repeat:
         description: 'Runs of the same selection (1-5)'
@@ -88,7 +88,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          usage='Usage: `/androidtest [api=base|34,35,36,37.1] [repeat=1..5] [anim=off|on] <Test> ...` (api defaults to base = 34 and 36; tests may also go on the following lines, one or more per line)'
+          usage='Usage: `/androidtest [api=base|34,35,36,37.1] [repeat=1..5] [anim=off|on] <Test> ...` (api defaults to base = 34 and 37.1; tests may also go on the following lines, one or more per line)'
           fail() {
             echo "::error::$1"
             if [ "$EVENT" = "issue_comment" ]; then
@@ -125,7 +125,7 @@ jobs:
                 classes+=("$token") ;;
             esac
           done
-          api="${api//base/34,36}"
+          api="${api//base/34,37.1}"
           apis=()
           IFS=',' read -r -a requested <<< "$api"
           for level in "${requested[@]}"; do
@@ -237,7 +237,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}
-          target: google_apis
+          target: ${{ matrix.api == '37.1' && 'google_apis_ps16k' || 'google_apis' }}
           arch: x86_64
           profile: pixel_7
           ram-size: 4096M

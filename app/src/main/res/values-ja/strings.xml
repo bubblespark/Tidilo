@@ -308,6 +308,13 @@
     <string name="debug_crash_logs_copied">クリップボードにコピーしました</string>
     <string name="debug_crash_logs_close">閉じる</string>
     <string name="debug_crash_logs_thread">スレッド: %1$s</string>
+    <string name="debug_vocabulary_health_title">語彙ヘルス</string>
+    <string name="debug_vocabulary_health_loading">集計中…</string>
+    <string name="debug_vocabulary_health_one_plus">エンティティ1個以上のブックマーク</string>
+    <string name="debug_vocabulary_health_two_plus">エンティティ2個以上のブックマーク</string>
+    <string name="debug_vocabulary_health_connections_pool">2〜5件に現れるエンティティ</string>
+    <string name="debug_vocabulary_health_singletons">1件のみに現れるエンティティ</string>
+    <string name="debug_vocabulary_health_merge_suggestions">マージ候補</string>
 
     <!-- Notifications -->
 

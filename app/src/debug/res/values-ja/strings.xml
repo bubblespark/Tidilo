@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="debug_verification_library_title">検証用ライブラリ</string>
+    <string name="debug_verification_library_description">ネットワーク通信なしで、相対日付を持つ約300件のオフラインブックマークを空のライブラリに読み込みます。</string>
+    <string name="debug_verification_library_load">検証用ライブラリを読み込む</string>
+    <string name="debug_verification_library_loading">検証用ライブラリを読み込み中…</string>
+    <string name="debug_verification_library_loaded">%1$d件のブックマーク・%2$d個のコレクション・%3$d件のイベントを読み込みました。</string>
+    <string name="debug_verification_library_not_empty">拒否されました：ライブラリが空ではありません。既存のブックマークを削除してから読み込んでください。</string>
+    <string name="debug_verification_library_failed">失敗: %1$s</string>
+</resources>

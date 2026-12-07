@@ -42,6 +42,8 @@
 
 - **Device & SDK**: Device model and Android runtime SDK come from the device. The app minimum, target, and compile SDK come from installed application metadata. Compile SDK is marked unspecified when the package provides no value. Diagnostic labels sit above full-width, wrapping values.
 - **Prompt API status**: Debug checks model readiness on entry with the same passive query used by AI Analysis. Check Status refreshes the displayed result. Debug includes the returned SDK status code and distinguishes a required download from one in progress. Run Test explicitly sends a sample prompt. Opening the screen or refreshing status does not start inference or a download.
+- **Vocabulary health**: Displays live metrics computed from `bookmarks` and `bookmark_entities`, respecting `AppConfig.isPrivateContentVisible`: share of active bookmarks with 1+ and 2+ entities, count of entities on 2–5 bookmarks (the Connections pool), share of entities on 1 bookmark, and merge suggestions (`—` until merge suggestions exist).
+- **Verification library (debug builds only)**: Loads the bundled ~300-bookmark relative-time JSON asset into an empty library without network calls and clears any stale Discover snapshot metadata. Refuses non-empty libraries; excluded entirely from release builds.
 
 ## 5. Debug Web Parser
 

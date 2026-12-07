@@ -166,6 +166,9 @@ internal class InMemoryEngagementDao : EngagementDao {
     override suspend fun insert(event: EngagementEventEntity) {
         events += event.copy(id = events.size + 1L)
     }
+    override suspend fun insertAll(events: List<EngagementEventEntity>) {
+        events.forEach { this.events += it.copy(id = this.events.size + 1L) }
+    }
     override suspend fun eventsFor(bookmarkId: String): List<EngagementEventEntity> =
         events.filter { it.bookmarkId == bookmarkId }.sortedWith(compareBy({ it.at }, { it.id }))
     override suspend fun deleteOlderThan(cutoff: Long): Int {

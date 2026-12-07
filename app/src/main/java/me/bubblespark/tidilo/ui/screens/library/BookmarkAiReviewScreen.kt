@@ -291,7 +291,8 @@ fun BookmarkAiReviewScreen(
                                     viewModel.applyAiProposal(
                                         id = bookmark.id,
                                         description = finalSummary,
-                                        tag = finalTag
+                                        tag = finalTag,
+                                        pageTags = proposal.pageTags
                                     )
 
                                     Toast.makeText(

@@ -24,6 +24,7 @@ import me.bubblespark.tidilo.data.db.ImportNotificationEntity
 import me.bubblespark.tidilo.data.db.ImportTaskDao
 import me.bubblespark.tidilo.data.db.ImportTaskEntity
 import me.bubblespark.tidilo.data.db.TagCount
+import me.bubblespark.tidilo.parser.PageTagSource
 import me.bubblespark.tidilo.parser.StandardClassification
 import me.bubblespark.tidilo.parser.WebArticle
 import me.bubblespark.tidilo.parser.preparedArticle
@@ -264,11 +265,89 @@ class ImportRepositoryEntityMatchingTest {
         url: String,
         title: String = "Test Page",
         description: String? = null,
-        classification: StandardClassification = StandardClassification()
+        classification: StandardClassification = StandardClassification(),
+        pageTagSources: List<PageTagSource> = emptyList()
     ) = WebArticle(
         preparedArticle(url, title, emptyMap(), emptyMap(),
-            description?.let { mapOf("description" to it) }.orEmpty(), "Body text", url, isPrivate = false),
-        classification, emptyList(), null, null, null)
+            description?.let { mapOf("description" to it) }.orEmpty(), "Body text. Second sentence. Third.", url, isPrivate = false),
+        classification, pageTagSources, null, null, null)
+
+    private class RecordingCollector {
+        val calls = CopyOnWriteArrayList<Pair<String, List<String>>>()
+        val collect: suspend (String, List<String>) -> Unit = { id, tags -> calls += id to tags }
+    }
+
+    private suspend fun ImportRepository.drainQueue(tasks: ImportTaskDao) {
+        onAppBecameActive()
+        withTimeout(5000) { while (tasks.getCount() != 0) kotlinx.coroutines.delay(10) }
+    }
+
+    @Test
+    fun directSaveCollectsSelectedPageTagsAndFillsTheBodyLead() = runBlocking {
+        val bookmarks = TestBookmarkDao()
+        val collector = RecordingCollector()
+        val repository = ImportRepository(
+            taskDao = TestImportTaskDao(),
+            bookmarkDao = bookmarks,
+            repositoryScope = CoroutineScope(Dispatchers.Unconfined),
+            articleAcquirer = { createFakeParsedPage(it, pageTagSources = listOf(PageTagSource("Kotlin, News, Rust", delimited = true))) },
+            collectPageTags = collector.collect
+        )
+        val outcome = CompletableDeferred<Result<ImportOutcome>>()
+        repository.importUrl("https://example.com/tags") { outcome.complete(it) }
+        val saved = withTimeout(5000) { outcome.await() }.getOrThrow() as ImportOutcome.BookmarkSaved
+
+        assertEquals(listOf(saved.bookmarkId to listOf("Kotlin", "Rust")), collector.calls.toList())
+        assertEquals("Body text. Second sentence.", bookmarks.getBookmarkById(saved.bookmarkId)!!.description)
+    }
+
+    @Test
+    fun pageDescriptionIsKeptAsIs() = runBlocking {
+        val bookmarks = TestBookmarkDao()
+        val repository = ImportRepository(
+            taskDao = TestImportTaskDao(),
+            bookmarkDao = bookmarks,
+            repositoryScope = CoroutineScope(Dispatchers.Unconfined),
+            articleAcquirer = { createFakeParsedPage(it, description = "Publisher summary") }
+        )
+        val outcome = CompletableDeferred<Result<ImportOutcome>>()
+        repository.importUrl("https://example.com/described") { outcome.complete(it) }
+        val saved = withTimeout(5000) { outcome.await() }.getOrThrow() as ImportOutcome.BookmarkSaved
+        assertEquals("Publisher summary", bookmarks.getBookmarkById(saved.bookmarkId)!!.description)
+    }
+
+    @Test
+    fun recoveredPreparedTaskCollectsStoredPageTagsButNeverLegacyAssignedTags() = runBlocking {
+        val bookmarks = TestBookmarkDao()
+        val tasks = TestImportTaskDao()
+        val collector = RecordingCollector()
+        tasks.insertOrUpdate(ImportTaskEntity.fromImportTask(ImportTask(
+            id = "direct-tags", url = "https://example.com/recovered", title = "Recovered", status = TaskStatus.QUEUED,
+            statusText = "Waiting", articlePrepared = true, assignedTags = listOf("Legacy"), pageTags = listOf("Kotlin")
+        )))
+        ImportRepository(taskDao = tasks, bookmarkDao = bookmarks, repositoryScope = CoroutineScope(Dispatchers.Unconfined),
+            collectPageTags = collector.collect).drainQueue(tasks)
+
+        assertEquals(listOf("direct-tags" to listOf("Kotlin")), collector.calls.toList())
+        assertEquals(emptyList<String>(), bookmarks.getBookmarkById("direct-tags")!!.entities)
+    }
+
+    @Test
+    fun preparedRssTaskCollectsNothingAndKeepsCategoriesAsEntities() = runBlocking {
+        val bookmarks = TestBookmarkDao()
+        val tasks = TestImportTaskDao()
+        val collector = RecordingCollector()
+        tasks.insertOrUpdate(ImportTaskEntity(id = "rss-tags", url = "https://example.com/rss-tags", title = "Feed item",
+            status = "QUEUED", statusText = "Ready", createdAt = 1000L, rssFeedId = "feed-1", articlePrepared = true,
+            assignedTags = listOf("Kotlin"), pageTags = listOf("Ignored")))
+        ImportRepository(taskDao = tasks, bookmarkDao = bookmarks, repositoryScope = CoroutineScope(Dispatchers.Unconfined),
+            collectPageTags = collector.collect).drainQueue(tasks)
+
+        assertTrue(collector.calls.isEmpty())
+        val saved = bookmarks.getBookmarkById("rss-tags")!!
+        assertEquals(listOf("Kotlin"), saved.entities)
+        assertEquals("", saved.description)
+    }
 
     @Test
     fun directSaveAttachesMatchingLibraryEntities() = runBlocking {

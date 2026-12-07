@@ -1,5 +1,6 @@
 package me.bubblespark.tidilo.data
 
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -582,9 +583,11 @@ class BookmarkRepositoryTest {
         transactionRunner: TransactionRunner = directTransactionRunner(),
         domainPolicyStore: DomainPolicyStore? = null,
         engagementDao: InMemoryEngagementDao = InMemoryEngagementDao(),
-        clock: () -> Long = System::currentTimeMillis
+        clock: () -> Long = System::currentTimeMillis,
+        candidateDao: InMemoryEntityCandidateDao = InMemoryEntityCandidateDao()
     ): BookmarkRepository = BookmarkRepository(
-        database = fakeAppDatabase(bookmarkDao = bookmarkDao, trashDao = trashDao, engagementDao = engagementDao),
+        database = fakeAppDatabase(bookmarkDao = bookmarkDao, trashDao = trashDao, engagementDao = engagementDao,
+            entityCandidateDao = candidateDao),
         clock = clock,
         transactionRunner = transactionRunner,
         repositoryScope = scope,
@@ -829,6 +832,34 @@ class BookmarkRepositoryTest {
             val summaryOnly = bookmarkDao.rows.getValue("b1")
             assertEquals("New summary", summaryOnly.description)
             assertEquals(listOf("Gemini"), summaryOnly.entities)
+        } finally {
+            scope.coroutineContext[Job]?.cancelAndJoin()
+        }
+    }
+
+    @Test
+    fun applyAiProposalWritesPageTagCandidatesOnlyWhenGiven() = runBlocking {
+        val bookmarkDao = InMemoryBookmarkDao()
+        val candidates = InMemoryEntityCandidateDao()
+        val scope = CoroutineScope(coroutineContext + SupervisorJob())
+        var transactions = 0
+        val counting = object : TransactionRunner {
+            override suspend fun <R> run(block: suspend () -> R): R { transactions++; return block() }
+        }
+        try {
+            val repository = testRepository(bookmarkDao, InMemoryTrashDao(), scope, transactionRunner = counting, candidateDao = candidates)
+            bookmarkDao.insertAll(listOf(BookmarkEntity(id = "b1", title = "One", url = "https://example.com/1",
+                description = "", entities = listOf("Kotlin"), createdAt = 1L, updatedAt = 1L)))
+
+            repository.applyAiProposal("b1", description = "Summary", tag = null, pageTags = listOf("kotlin", "Rust", "Go"))
+            assertEquals(1, transactions)
+            assertEquals(listOf("Rust", "Go"), candidates.forBookmark("b1").map { it.value })
+
+            repository.applyAiProposal("b1", description = "Again", tag = null)
+            assertEquals(listOf("Rust", "Go"), candidates.forBookmark("b1").map { it.value })
+
+            repository.updateBookmarkTags("b1", Tag("Tool", "Tech", listOf("Kotlin", "rust")), isPrivate = false, updatedAt = 5L)
+            assertEquals(listOf("Go"), repository.entityCandidates("b1").first())
         } finally {
             scope.coroutineContext[Job]?.cancelAndJoin()
         }

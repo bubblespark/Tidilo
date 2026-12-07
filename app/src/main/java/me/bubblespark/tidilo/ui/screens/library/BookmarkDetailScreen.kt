@@ -458,6 +458,8 @@ internal fun BookmarkDetailScreen(
     }
     // The commit runs on the shared ViewModel, so its saving state and result survive rotation.
     val tagSaves by viewModel.tagSaves.collectAsStateWithLifecycle()
+    val pageTagCandidates by remember(viewModel, bookmarkId) { viewModel.entityCandidates(bookmarkId) }
+        .collectAsStateWithLifecycle(initialValue = emptyList())
     val tagSave = tagSaves[bookmark.id]
     // Saved still blocks the dialog until the effect below closes it, so no frame re-enables OK/Cancel.
     val isTagSaving = tagSave == TagSaveStatus.Saving || (edit.showTagEditDialog && tagSave == TagSaveStatus.Saved)
@@ -765,7 +767,9 @@ internal fun BookmarkDetailScreen(
                     onConfirm = { confirmTagEditor() },
                     onDismiss = { cancelTagEditor() },
                     saving = isTagSaving,
-                    saveFailed = edit.tagSaveFailed
+                    saveFailed = edit.tagSaveFailed,
+                    pageTagCandidates = pageTagCandidates,
+                    onPageTagClick = edit::adoptPageTag
                 )
             }
 
@@ -1103,72 +1107,74 @@ internal fun BookmarkDetailScreen(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                // 5. Section: Summary (Note-like document icon + Editorial Summary Callout)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = ImageVector.vectorResource(R.drawable.ic_summarize),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.detail_section_summary),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                val defaultSummaryAccent = MaterialTheme.colorScheme.primary
-                val summaryWashStart = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
-                val summaryWashEnd = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.16f)
-                val summaryEndCorner = surfaces.preset.shapeScale.field
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min)
-                        .clip(
-                            RoundedCornerShape(
-                                topStart = 4.dp,
-                                bottomStart = 4.dp,
-                                topEnd = summaryEndCorner,
-                                bottomEnd = summaryEndCorner
-                            )
+                // 5. Section: Summary, hidden with its heading when there is no description
+                if (bookmark.description.isNotBlank()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = ImageVector.vectorResource(R.drawable.ic_summarize),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
                         )
-                        .drawWithCache {
-                            val washBrush = Brush.horizontalGradient(
-                                colors = listOf(summaryWashStart, summaryWashEnd)
-                            )
-                            onDrawBehind {
-                                drawRect(brush = washBrush)
-                            }
-                        }
-                ) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.detail_section_summary),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    val defaultSummaryAccent = MaterialTheme.colorScheme.primary
+                    val summaryWashStart = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
+                    val summaryWashEnd = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.16f)
+                    val summaryEndCorner = surfaces.preset.shapeScale.field
                     Box(
                         modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .width(3.dp)
-                            .fillMaxHeight()
-                            .drawBehind {
-                                val accent = detailAccent.value
-                                drawRect(color = if (accent != Color.Transparent) accent else defaultSummaryAccent)
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min)
+                            .clip(
+                                RoundedCornerShape(
+                                    topStart = 4.dp,
+                                    bottomStart = 4.dp,
+                                    topEnd = summaryEndCorner,
+                                    bottomEnd = summaryEndCorner
+                                )
+                            )
+                            .drawWithCache {
+                                val washBrush = Brush.horizontalGradient(
+                                    colors = listOf(summaryWashStart, summaryWashEnd)
+                                )
+                                onDrawBehind {
+                                    drawRect(brush = washBrush)
+                                }
                             }
-                    )
-                    Text(
-                        text = bookmark.description,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        lineHeight = MaterialTheme.typography.bodyMedium.lineHeight * 1.3f,
-                        modifier = Modifier.padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 14.dp)
-                    )
-                }
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.CenterStart)
+                                .width(3.dp)
+                                .fillMaxHeight()
+                                .drawBehind {
+                                    val accent = detailAccent.value
+                                    drawRect(color = if (accent != Color.Transparent) accent else defaultSummaryAccent)
+                                }
+                        )
+                        Text(
+                            text = bookmark.description,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            lineHeight = MaterialTheme.typography.bodyMedium.lineHeight * 1.3f,
+                            modifier = Modifier.padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 14.dp)
+                        )
+                    }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(24.dp))
+                }
 
                 // 6. Section: Note (Note label + character count counter)
                 Column(

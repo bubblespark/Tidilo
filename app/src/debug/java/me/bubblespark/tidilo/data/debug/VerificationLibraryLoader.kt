@@ -6,7 +6,10 @@ import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import me.bubblespark.tidilo.data.EntityCandidateStore
 import me.bubblespark.tidilo.data.db.AppDatabase
+import me.bubblespark.tidilo.data.selectPageTags
+import me.bubblespark.tidilo.parser.PageTagSource
 import me.bubblespark.tidilo.data.db.DomainPolicyEntity
 
 sealed interface VerificationLibraryLoadResult {
@@ -59,6 +62,11 @@ object VerificationLibraryLoader {
                     return@withTransaction VerificationLibraryLoadResult.LibraryNotEmpty
                 }
                 bookmarkDao.insertAll(parsed.bookmarks)
+                // Page tags take the Direct save pipeline: each listed tag is one whole source.
+                val candidates = EntityCandidateStore(database, clock = { nowMillis })
+                for ((id, tags) in parsed.pageTagsByBookmarkId) {
+                    candidates.collect(id, selectPageTags(tags.map { PageTagSource(it, delimited = false) }))
+                }
                 if (parsed.collections.isNotEmpty()) {
                     collectionDao.insertAll(parsed.collections)
                 }

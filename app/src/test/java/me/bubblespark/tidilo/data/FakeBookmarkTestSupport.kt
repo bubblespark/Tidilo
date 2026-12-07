@@ -7,7 +7,9 @@ import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.SupportSQLiteQuery
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
 import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.db.BookmarkCollectionCrossRef
 import me.bubblespark.tidilo.data.db.DiscoverDao
@@ -21,6 +23,9 @@ import me.bubblespark.tidilo.data.db.CollectionDao
 import me.bubblespark.tidilo.data.db.DomainCount
 import me.bubblespark.tidilo.data.db.DomainPolicyDao
 import me.bubblespark.tidilo.data.db.EngagementDao
+import me.bubblespark.tidilo.data.db.CandidateHolder
+import me.bubblespark.tidilo.data.db.EntityCandidateDao
+import me.bubblespark.tidilo.data.db.EntityCandidateEntity
 import me.bubblespark.tidilo.data.db.EngagementEventEntity
 import me.bubblespark.tidilo.data.db.DomainPolicyEntity
 import me.bubblespark.tidilo.data.db.ImportNotificationDao
@@ -140,8 +145,10 @@ internal fun fakeAppDatabase(
     bookmarkDao: BookmarkDao = StubBookmarkDao(),
     trashDao: TrashDao = StubTrashDao(),
     domainPolicyDao: DomainPolicyDao = StubDomainPolicyDao(),
-    engagementDao: EngagementDao = InMemoryEngagementDao()
+    engagementDao: EngagementDao = InMemoryEngagementDao(),
+    entityCandidateDao: EntityCandidateDao = InMemoryEntityCandidateDao()
 ): AppDatabase = object : AppDatabase() {
+    override fun entityCandidateDao(): EntityCandidateDao = entityCandidateDao
     override fun engagementDao(): EngagementDao = engagementDao
     override fun collectionDao(): CollectionDao = unusedDaoProxy()
     override fun rssDao(): RssDao = unusedDaoProxy()
@@ -158,6 +165,22 @@ internal fun fakeAppDatabase(
     override fun createOpenHelper(config: DatabaseConfiguration): SupportSQLiteOpenHelper = error("unused")
     @Deprecated("Deprecated in Java")
     override fun clearAllTables() = Unit
+}
+
+/** In-memory [EntityCandidateDao] for row bookkeeping; promotion queries need real tables (instrumentation). */
+internal class InMemoryEntityCandidateDao : EntityCandidateDao {
+    val rows = MutableStateFlow<List<EntityCandidateEntity>>(emptyList())
+    override fun observeForBookmark(bookmarkId: String): Flow<List<EntityCandidateEntity>> =
+        rows.map { all -> all.filter { it.bookmarkId == bookmarkId }.sortedBy { it.position } }
+    override suspend fun forBookmark(bookmarkId: String) = rows.value.filter { it.bookmarkId == bookmarkId }.sortedBy { it.position }
+    override suspend fun insertAll(rows: List<EntityCandidateEntity>) { this.rows.value += rows }
+    override suspend fun deleteForBookmark(bookmarkId: String) { rows.value = rows.value.filterNot { it.bookmarkId == bookmarkId } }
+    override suspend fun deleteKeys(bookmarkId: String, keys: List<String>) {
+        rows.value = rows.value.filterNot { it.bookmarkId == bookmarkId && it.skeletonKey in keys }
+    }
+    override suspend fun holders(key: String): List<CandidateHolder> = emptyList()
+    override suspend fun entityPrivacy(key: String): List<Boolean> = emptyList()
+    override suspend fun keysMatchingEntities(): List<String> = emptyList()
 }
 
 /** In-memory [EngagementDao]; orphan pruning needs real tables and is covered by instrumentation tests. */

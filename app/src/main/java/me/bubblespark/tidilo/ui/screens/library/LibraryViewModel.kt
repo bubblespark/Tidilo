@@ -424,6 +424,10 @@ class LibraryViewModel internal constructor(
             store.observeTagCounts(selected, visible, kind)
         }.map { rows -> rows.associate { it.value to it.count } }
 
+    /** Page tag candidates of [bookmarkId]; a failed read offers none. */
+    fun entityCandidates(bookmarkId: String): Flow<List<String>> =
+        store.entityCandidates(bookmarkId).catch { emit(emptyList()) }
+
     fun entityLibrary(): Flow<EntityLibraryState> = store.observeEntityLibrary()
         .map { EntityLibraryState(it, loading = false) }
         .catch { emit(EntityLibraryState(loading = false, error = it)) }
@@ -463,8 +467,8 @@ class LibraryViewModel internal constructor(
         mutableTagSaves.update { it - id }
     }
 
-    suspend fun applyAiProposal(id: String, description: String? = null, tag: Tag? = null) =
-        store.applyAiProposal(id, description, tag)
+    suspend fun applyAiProposal(id: String, description: String? = null, tag: Tag? = null, pageTags: List<String> = emptyList()) =
+        store.applyAiProposal(id, description, tag, pageTags)
 
 
     suspend fun deleteBookmark(id: String): Boolean = store.moveToTrash(id)

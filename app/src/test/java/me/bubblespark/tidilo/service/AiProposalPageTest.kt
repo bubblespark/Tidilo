@@ -113,6 +113,12 @@ class AiProposalPageTest {
         assertEquals("Meta", GeminiTaggingService.parseAiResponse("{\"summary\":\"\"}", "Title", page).summary)
     }
 
+    @Test fun proposalCarriesSelectedPageTagsIndependentOfTheModel() {
+        val page = WebArticleExtractor.extractHtml(url, """<html><head><title>T</title>
+            <meta name="keywords" content="Kotlin, News, Compose"></head><body><p>Body</p></body></html>""")
+        assertEquals(listOf("Kotlin", "Compose"), GeminiTaggingService.proposalResult(page, "Invalid JSON", null).pageTags)
+    }
+
     @Test fun aiEntitiesPassTheAutomaticNoisePolicy() {
         val raw = """{"summary":"S","entities":["Kotlin","2026","News","Guidepost","pagetype:stream","Cyberpunk 2077"]}"""
         assertEquals(listOf("Kotlin", "Guidepost", "Cyberpunk 2077"),

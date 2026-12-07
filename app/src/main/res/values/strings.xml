@@ -217,6 +217,7 @@
     <string name="detail_tag_private_label">Private</string>
     <string name="detail_tag_private_hidden_warning">If you save while “ON” is selected, that bookmark will be hidden. (See “Private Content” in Settings.)</string>
     <string name="detail_tag_entity_label">Entity</string>
+    <string name="detail_tag_page_tags_label">Tags from this page</string>
     <string name="detail_tag_add_entity">Add new entity</string>
     <string name="detail_tag_select_entities">Select from existing entity tags</string>
     <string name="detail_add_entity_title">Add Entity</string>

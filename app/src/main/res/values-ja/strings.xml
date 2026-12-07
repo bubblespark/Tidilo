@@ -214,6 +214,7 @@
     <string name="detail_tag_private_label">Private</string>
     <string name="detail_tag_private_hidden_warning">「ON」で保存すると、そのブックマークは非表示になります（設定の「Private Content」を参照）。</string>
     <string name="detail_tag_entity_label">固有タグ</string>
+    <string name="detail_tag_page_tags_label">このページのタグ</string>
     <string name="detail_tag_add_entity">タグを追加</string>
     <string name="detail_tag_select_entities">既存タグから選択</string>
     <string name="detail_add_entity_title">タグの追加</string>

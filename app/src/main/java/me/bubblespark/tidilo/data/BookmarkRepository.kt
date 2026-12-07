@@ -78,6 +78,7 @@ class BookmarkRepository internal constructor(
     private val bookmarkDao = database.bookmarkDao()
     private val trashDao = database.trashDao()
     private val engagementDao = database.engagementDao()
+    private val entityCandidateDao = database.entityCandidateDao()
 
     private val _isInitialized = MutableStateFlow(false)
     val isInitialized: StateFlow<Boolean> = _isInitialized.asStateFlow()
@@ -234,11 +235,20 @@ class BookmarkRepository internal constructor(
     /**
      * Applies a chosen AI proposal atomically. A null [description] or [tag] keeps the stored value,
      * so fields the user did not take from the proposal are never rewritten from a stale snapshot.
+     * Non-empty [pageTags] from the reviewed page replace the bookmark's entity candidates in the same transaction.
      */
-    suspend fun applyAiProposal(id: String, description: String? = null, tag: Tag? = null) =
+    suspend fun applyAiProposal(id: String, description: String? = null, tag: Tag? = null, pageTags: List<String> = emptyList()) =
         withContext(NonCancellable + Dispatchers.IO) {
-            transactionRunner.run { bookmarkDao.updateDescriptionAndTag(id, description, tag, clock()) }
+            transactionRunner.run {
+                bookmarkDao.updateDescriptionAndTag(id, description, tag, clock()).also { updated ->
+                    if (updated) EntityCandidateStore(entityCandidateDao, bookmarkDao, clock).collect(id, pageTags)
+                }
+            }
         }
+
+    /** Page tag candidates of one bookmark that have not become entities, in page order. */
+    fun entityCandidates(bookmarkId: String): Flow<List<String>> =
+        entityCandidateDao.observeForBookmark(bookmarkId).map { rows -> rows.map { it.value } }
 
     /**
      * Commits a tag-dialog edit: classification, Private status, and staged cross-bookmark spelling
@@ -257,6 +267,8 @@ class BookmarkRepository internal constructor(
             bookmarkDao.replaceEntitySpellings(replacements, updatedAt)
             val entities = tag.entities.map { replacements[entitySkeletonKey(it)] ?: it }
             bookmarkDao.updateTagAndPrivate(id, tag.category, tag.subcategory, entities, isPrivate, updatedAt)
+            // An entity matching a page tag adopts that candidate; removing the entity later never restores it.
+            entityCandidateDao.deleteKeys(id, entities.map(::entitySkeletonKey))
         }
     }
 

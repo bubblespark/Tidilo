@@ -56,6 +56,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import me.bubblespark.tidilo.data.entitySkeletonKey
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -94,9 +96,15 @@ fun BookmarkTagEditDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     saving: Boolean = false,
-    saveFailed: Boolean = false
+    saveFailed: Boolean = false,
+    pageTagCandidates: List<String> = emptyList(),
+    onPageTagClick: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val remainingPageTags = remember(pageTagCandidates, selectedEntities) {
+        val selectedKeys = selectedEntities.mapTo(mutableSetOf(), ::entitySkeletonKey)
+        pageTagCandidates.filterNot { entitySkeletonKey(it) in selectedKeys }
+    }
     var isCategoryDropdownExpanded by remember { mutableStateOf(false) }
     var isSubcategoryDropdownExpanded by remember { mutableStateOf(false) }
     val categoryScrollState = rememberScrollState()
@@ -481,6 +489,56 @@ fun BookmarkTagEditDialog(
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text(
                                             text = entity,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (remainingPageTags.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = stringResource(R.string.detail_tag_page_tags_label),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            itemVerticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val chipShape = themeCorner(ThemeCorner.CHIP)
+                            remainingPageTags.forEach { tag ->
+                                Surface(
+                                    shape = chipShape,
+                                    color = Color.Transparent,
+                                    contentColor = MaterialTheme.colorScheme.primary,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(chipShape)
+                                        .clickable(enabled = !saving, role = Role.Button) {
+                                            showInlineLimitError = selectedEntities.size >= Tag.MAX_ENTITIES
+                                            onPageTagClick(tag)
+                                        }
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Add,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = tag,
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.Medium
                                         )

@@ -35,6 +35,21 @@ class LibraryMaintenanceTest {
         } finally { db.close() }
     }
 
+    @Test fun dailyPromotionAdoptsCandidatesMatchingLaterEntities() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+        try {
+            fun row(id: String, vararg entities: String, isPrivate: Boolean = false) = BookmarkEntity(id, id,
+                "https://fixture.invalid/$id", "", entities = entities.toList(), createdAt = day, updatedAt = day, isPrivate = isPrivate)
+            db.bookmarkDao().insertAll(listOf(row("a"), row("b", "Kotlin"), row("hidden", "Swift", isPrivate = true)))
+            db.entityCandidateDao().insertAll(listOf(EntityCandidateEntity("a", 0, "kotlin"), EntityCandidateEntity("a", 1, "Swift")))
+            LibraryMaintenanceRepository(context, db, nowMillis = { 9 * day }).promoteEntityCandidates()
+            val a = db.bookmarkDao().getBookmarkById("a")!!
+            assertEquals(listOf("Kotlin"), a.entities)
+            assertEquals(9 * day, a.updatedAt)
+            assertEquals(listOf("Swift"), db.entityCandidateDao().forBookmark("a").map { it.value })
+        } finally { db.close() }
+    }
+
     @Test fun pruneEngagementDropsOldAndOrphanedEvents() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
         try {

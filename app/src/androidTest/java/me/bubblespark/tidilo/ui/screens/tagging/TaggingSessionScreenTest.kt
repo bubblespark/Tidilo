@@ -1,5 +1,17 @@
 package me.bubblespark.tidilo.ui.screens.tagging
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotSelected
@@ -103,6 +115,50 @@ class TaggingSessionScreenTest {
         composeRule.onNodeWithText("An excerpt from the page.").assertExists()
         composeRule.onNodeWithText(context.getString(R.string.bookmark_open_in_browser)).performClick()
         assertEquals(listOf("open:https://fixture.invalid/b1"), calls.log)
+    }
+
+    @Test fun savedTodaySaysToday() {
+        show(state(ready.copy(bookmark = row.copy(createdAt = System.currentTimeMillis()))))
+        composeRule.onNodeWithText(context.getString(R.string.tagging_saved_today_never_opened), substring = true).assertExists()
+    }
+
+    @Test fun chipsAreDisabledWhileCommitting() {
+        show(state(ready).copy(committing = true))
+        composeRule.onNodeWithText("Kotlin").assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription(
+            context.getString(R.string.tagging_axis_change, context.getString(R.string.subcategory_tech), context.getString(R.string.tagging_axis_not_set))
+        ).assertIsNotEnabled()
+    }
+
+    @Test fun axisChipStaysOnScreenAtDoubleFontOnANarrowPhone() {
+        val card = ready.copy(
+            bookmark = row.copy(subcategory = "Education"),
+            subcategory = AxisChoice("Entertainment", selected = false)
+        )
+        composeRule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
+                TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) {
+                    Box(Modifier.width(320.dp).testTag("narrow")) {
+                        TaggingSessionContent(state(card), Calls().actions, reducedMotion = true)
+                    }
+                }
+            }
+        }
+        val description = context.getString(R.string.tagging_axis_change,
+            context.getString(R.string.subcategory_entertainment), context.getString(R.string.subcategory_education))
+        composeRule.onNodeWithTag(TAGGING_PAGE_TAG).performScrollToNode(hasContentDescription(description))
+        val chip = composeRule.onNodeWithContentDescription(description).fetchSemanticsNode().boundsInRoot
+        val box = composeRule.onNodeWithTag("narrow").fetchSemanticsNode().boundsInRoot
+        assertTrue("$chip must stay inside $box", chip.left >= box.left && chip.right <= box.right + 0.5f)
+        // A squeezed chip stays in bounds but clips or wraps its label; the label must lay out on one unclipped line.
+        val label = composeRule.onNodeWithText(context.getString(R.string.subcategory_entertainment), useUnmergedTree = true)
+            .fetchSemanticsNode()
+        val layouts = mutableListOf<TextLayoutResult>()
+        label.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        val layout = layouts.single()
+        val fits = layout.lineCount == 1 && layout.getLineRight(0) <= layout.size.width + 1f
+        assertTrue("label must lay out on one unclipped line: lines=${layout.lineCount} lineRight=${layout.getLineRight(0)} box=${layout.size}", fits)
     }
 
     @Test fun failedCardShowsReasonAndNext() {

@@ -158,7 +158,7 @@ internal fun TaggingSessionContent(
                             ArticleSection(card.bookmark, (card as? SessionCard.Ready)?.excerpt, actions)
                             when (card) {
                                 is SessionCard.Loading -> Progress(stringResource(R.string.tagging_loading))
-                                is SessionCard.Ready -> Suggestions(card, actions)
+                                is SessionCard.Ready -> Suggestions(card, actions, enabled = !shown.committing)
                                 is SessionCard.Failed -> FailedBody(card.reason)
                                 is SessionCard.Paused -> Message(stringResource(R.string.tagging_paused))
                             }
@@ -213,7 +213,8 @@ private fun savedLabel(bookmark: SessionBookmarkRow): String {
     val context = LocalContext.current
     return if (bookmark.lastInteractedAt == null) {
         val days = TimeUnit.MILLISECONDS.toDays(System.currentTimeMillis() - bookmark.createdAt).toInt().coerceAtLeast(0)
-        pluralStringResource(R.plurals.discover_reason_dormant, days, days)
+        if (days == 0) stringResource(R.string.tagging_saved_today_never_opened)
+        else pluralStringResource(R.plurals.discover_reason_dormant, days, days)
     } else {
         TimeFormatter.formatRelativeTime(bookmark.createdAt, context)
     }
@@ -245,7 +246,7 @@ private fun SectionLabel(text: String) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Suggestions(card: SessionCard.Ready, actions: TaggingSessionActions) {
+private fun Suggestions(card: SessionCard.Ready, actions: TaggingSessionActions, enabled: Boolean) {
     if (card.chips.isEmpty() && card.category == null && card.subcategory == null) {
         Message(stringResource(R.string.tagging_no_suggestions))
         return
@@ -259,6 +260,7 @@ private fun Suggestions(card: SessionCard.Ready, actions: TaggingSessionActions)
                     FilterChip(
                         selected = chip.selected,
                         onClick = { actions.onToggleChip(chip.value) },
+                        enabled = enabled,
                         label = { Text(chip.value) },
                         leadingIcon = when {
                             chip.selected -> { { Icon(Icons.Filled.Check, null, Modifier.size(FilterChipDefaults.IconSize)) } }
@@ -283,11 +285,11 @@ private fun Suggestions(card: SessionCard.Ready, actions: TaggingSessionActions)
             SectionLabel(stringResource(R.string.tagging_classification_label))
             card.category?.let { axis ->
                 AxisRow(stringResource(R.string.tagging_category_label), card.bookmark.category, axis,
-                    { Category.fromId(it)?.labelRes }, actions.onToggleCategory)
+                    { Category.fromId(it)?.labelRes }, enabled, actions.onToggleCategory)
             }
             card.subcategory?.let { axis ->
                 AxisRow(stringResource(R.string.tagging_subcategory_label), card.bookmark.subcategory, axis,
-                    { Subcategory.fromId(it)?.labelRes }, actions.onToggleSubcategory)
+                    { Subcategory.fromId(it)?.labelRes }, enabled, actions.onToggleSubcategory)
             }
         }
     }
@@ -295,19 +297,22 @@ private fun Suggestions(card: SessionCard.Ready, actions: TaggingSessionActions)
 
 /** One classification axis: the stored value, then the proposal the user can take. */
 @Composable
-private fun AxisRow(label: String, stored: String?, axis: AxisChoice, labelOf: (String) -> Int?, onToggle: () -> Unit) {
+@OptIn(ExperimentalLayoutApi::class)
+private fun AxisRow(label: String, stored: String?, axis: AxisChoice, labelOf: (String) -> Int?, enabled: Boolean, onToggle: () -> Unit) {
     val resources = LocalResources.current
     fun display(value: String) = labelOf(value)?.let(resources::getString) ?: value
     val current = if (isEmptyAxis(stored)) stringResource(R.string.tagging_axis_not_set) else display(stored.orEmpty())
     val proposed = display(axis.value)
     val description = stringResource(R.string.tagging_axis_change, proposed, current)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Wraps so the proposal chip stays on screen with long labels and large font scales.
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(current, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
         Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         FilterChip(
             selected = axis.selected,
             onClick = onToggle,
+            enabled = enabled,
             label = { Text(proposed) },
             leadingIcon = if (axis.selected) { { Icon(Icons.Filled.Check, null, Modifier.size(FilterChipDefaults.IconSize)) } } else null,
             modifier = Modifier.semantics { contentDescription = description }
@@ -353,7 +358,9 @@ private fun EndBody(end: SessionEnd) {
     }
     reviewed?.let { Text(pluralStringResource(R.plurals.tagging_end_reviewed, it, it), style = MaterialTheme.typography.bodyLarge) }
     when (end) {
-        is SessionEnd.NothingLeft -> Message(stringResource(R.string.tagging_end_nothing_left))
+        is SessionEnd.NothingLeft -> Message(stringResource(
+            if (end.hadFailures) R.string.tagging_end_queue_done else R.string.tagging_end_nothing_left
+        ))
         is SessionEnd.TooManyFailures -> Message(stringResource(R.string.tagging_end_failures))
         is SessionEnd.Quota -> {
             val context = LocalContext.current

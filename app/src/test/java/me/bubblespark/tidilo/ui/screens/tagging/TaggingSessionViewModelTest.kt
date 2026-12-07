@@ -250,6 +250,29 @@ class TaggingSessionViewModelTest {
     }
 
     @Test
+    fun selectionFrozenWhileCommittingAndEditableAfterAFailedSave() = runTest {
+        val source = FakeSource(rows(2)).apply { acceptGate = CompletableDeferred(); pageTags = listOf("Android") }
+        val vm = session(source)
+        vm.accept(); runCurrent()
+        vm.toggleChip("Android"); vm.toggleCategory()
+        assertFalse(vm.ready().chips.last().selected)
+        assertEquals(true, vm.ready().category?.selected)
+        source.acceptGate!!.completeExceptionally(IllegalStateException("disk full")); runCurrent()
+        assertFalse(vm.state.value.committing)
+        vm.toggleChip("Android")
+        assertTrue(vm.ready().chips.last().selected)
+    }
+
+    @Test
+    fun queueEndAfterAFailureSaysSo() = runTest {
+        val source = FakeSource(rows(2)).apply { fetchError = { if (it == "b1") ArticleHttpFailure(500) else null } }
+        val vm = session(source)
+        vm.next(); runCurrent()
+        vm.skip(); runCurrent()
+        assertEquals(SessionEnd.NothingLeft(1, hadFailures = true), vm.state.value.finished)
+    }
+
+    @Test
     fun acceptOnMissingBookmarkAdvancesWithoutCounting() = runTest {
         val source = FakeSource(rows(2)).apply { missing = setOf("b1") }
         val vm = session(source)

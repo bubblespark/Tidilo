@@ -1,5 +1,6 @@
 package me.bubblespark.tidilo.data
 
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -911,6 +912,28 @@ class BookmarkRepositoryTest {
         } finally {
             scope.coroutineContext[Job]?.cancelAndJoin()
         }
+    }
+
+    @Test
+    fun entityLessAcceptRecordsTheSkipEvenWhenCancelled() = runBlocking {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val entered = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val dao = InMemoryBookmarkDao()
+        dao.insertAll(listOf(me.bubblespark.tidilo.data.db.BookmarkEntity(id = "b1", title = "t", url = "https://e.invalid/1",
+            description = "", createdAt = 1L, updatedAt = 1L)))
+        val gated = object : TransactionRunner {
+            override suspend fun <R> run(block: suspend () -> R): R { entered.complete(Unit); gate.await(); return block() }
+        }
+        val bookmarks = BookmarkRepository(fakeAppDatabase(bookmarkDao = dao), transactionRunner = gated, autoInitialize = false)
+        val skips = TaggingSkipStore(emptyMap(), null)
+        val repo = TaggingSessionRepository(unusedDaoProxy(), skips, bookmarks, clock = { 5L }, clockTicks = kotlinx.coroutines.flow.flowOf(Unit))
+        val job = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch { repo.accept("b1", emptyList(), "Reference", null) }
+        entered.await()
+        job.cancel()
+        gate.complete(Unit)
+        job.join()
+        assertTrue("b1" in skips.changes.value)
+        assertEquals("Reference", dao.rows.getValue("b1").category)
     }
 
     @Test

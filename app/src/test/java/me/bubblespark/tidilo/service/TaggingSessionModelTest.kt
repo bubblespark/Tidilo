@@ -6,6 +6,9 @@ import com.google.mlkit.genai.common.GenAiException.ErrorCode
 import com.google.mlkit.genai.prompt.GenerateContentRequest
 import com.google.mlkit.genai.prompt.GenerateTypedContentRequest
 import com.google.mlkit.genai.prompt.GenerativeModel
+import com.google.mlkit.genai.prompt.TextPart
+import java.util.concurrent.Executors
+import kotlinx.coroutines.asCoroutineDispatcher
 import java.lang.reflect.Proxy
 import java.time.Clock
 import java.time.Duration
@@ -54,6 +57,8 @@ class TaggingSessionModelTest {
         log = {}
     )
 
+    private fun GenerateContentRequest.promptText(): String = (contents.single().parts.single() as TextPart).textString
+
     private fun genAi(code: Int, retry: Duration? = null) =
         if (retry == null) GenAiException("e", null, code) else GenAiException("e", null, code, retry)
 
@@ -87,7 +92,7 @@ class TaggingSessionModelTest {
         model(prefixCaching = true).propose(prompt)
         val request = textRequests.single()
         assertEquals("PREFIX ", request.promptPrefix?.textString)
-        assertEquals("SUFFIX", request.text?.textString)
+        assertEquals("SUFFIX", request.promptText())
     }
 
     @Test
@@ -96,8 +101,33 @@ class TaggingSessionModelTest {
         model(prefixCaching = true, usePrefix = false).propose(prompt)
         textRequests.forEach {
             assertNull(it.promptPrefix)
-            assertEquals("PREFIX SUFFIX", it.text?.textString)
+            assertEquals("PREFIX SUFFIX", it.promptText())
         }
+    }
+
+    @Test
+    fun proposeRunsOnItsDispatcher() = runBlocking {
+        val executor = Executors.newSingleThreadExecutor { Thread(it, "session-io") }
+        try {
+            var thread = ""
+            val model = GeminiSessionModel(
+                features = TaggingFeatures(structuredOutput = false, prefixCaching = false), usage = usage,
+                readMode = { AiAnalysisMode.AICORE }, generateText = { thread = Thread.currentThread().name; json },
+                generateTyped = { null }, closeModel = {}, log = {}, dispatcher = executor.asCoroutineDispatcher()
+            )
+            model.propose(prompt)
+            assertTrue(thread, thread.startsWith("session-io"))
+        } finally {
+            executor.shutdown()
+        }
+    }
+
+    @Test
+    fun openRunsOffTheCallerThread() = runBlocking {
+        val caller = Thread.currentThread()
+        var thread: Thread? = null
+        openSessionModel({ AiAnalysisMode.AICORE }, usage, true) { thread = Thread.currentThread(); fakeModel() }
+        assertTrue(thread != null && thread != caller)
     }
 
     @Test

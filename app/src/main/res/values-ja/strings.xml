@@ -599,6 +599,8 @@
         <item quantity="other">%1$d件のブックマークを確認しました。</item>
     </plurals>
     <string name="tagging_end_nothing_left">いまキーワードが必要なブックマークはありません。</string>
+    <string name="tagging_saved_today_never_opened">今日保存・まだ開いていません</string>
+    <string name="tagging_end_queue_done">このセッションで確認できるブックマークは以上です。読み込めなかったページはまだキーワードがないので、後でもう一度お試しください。</string>
     <string name="tagging_end_failures">3件続けてページを読み込めなかったため終了しました。</string>
     <string name="tagging_end_quota">端末内AIの使用上限に達しました。%1$s以降にもう一度始められます。</string>
     <string name="tagging_end_quota_tomorrow">端末内AIの使用上限に達しました。明日の%1$s以降にもう一度始められます。</string>

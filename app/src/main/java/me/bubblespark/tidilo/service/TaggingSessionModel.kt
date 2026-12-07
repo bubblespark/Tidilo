@@ -16,7 +16,10 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import me.bubblespark.tidilo.config.AiAnalysisMode
 import me.bubblespark.tidilo.data.AiCoreAvailability
 import me.bubblespark.tidilo.data.AiCoreUsageRepository
@@ -62,10 +65,14 @@ internal class GeminiSessionModel(
     private val clock: Clock = Clock.systemUTC(),
     private val sleep: suspend (Long) -> Unit = { delay(it) },
     private val usePrefix: Boolean = true,
-    private val log: (String) -> Unit = { message -> runCatching { Log.i(LOG_TAG, message) } }
+    private val log: (String) -> Unit = { message -> runCatching { Log.i(LOG_TAG, message) } },
+    private val dispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : SessionModel {
 
-    override suspend fun propose(prompt: TaggingPrompt): InferenceOutcome {
+    // Request building, SDK calls, and parsing stay off the main thread, like the rest of the AICore code.
+    override suspend fun propose(prompt: TaggingPrompt): InferenceOutcome = withContext(dispatcher) { proposeHere(prompt) }
+
+    private suspend fun proposeHere(prompt: TaggingPrompt): InferenceOutcome {
         val prefixed = usePrefix && features.prefixCaching
         val request = generateContentRequest(TextPart(if (prefixed) prompt.suffix else prompt.full)) {
             maxOutputTokens = SESSION_MAX_OUTPUT_TOKENS
@@ -137,6 +144,13 @@ internal suspend fun openSessionModel(
     usage: AiCoreUsageRepository,
     usePrefix: Boolean,
     openModel: () -> GenerativeModel = { Generation.getClient() }
+): SessionModel? = withContext(Dispatchers.IO) { openOnCaller(readMode, usage, usePrefix, openModel) }
+
+private suspend fun openOnCaller(
+    readMode: () -> AiAnalysisMode,
+    usage: AiCoreUsageRepository,
+    usePrefix: Boolean,
+    openModel: () -> GenerativeModel
 ): SessionModel? {
     if (readMode() == AiAnalysisMode.DISABLE) return null
     val model = try {

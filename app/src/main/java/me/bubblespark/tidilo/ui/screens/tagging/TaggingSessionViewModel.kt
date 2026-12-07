@@ -92,7 +92,8 @@ sealed interface SessionCard {
 @Immutable
 sealed interface SessionEnd {
     data class Completed(val reviewed: Int) : SessionEnd
-    data class NothingLeft(val reviewed: Int) : SessionEnd
+    /** The queue ran out; [hadFailures] when some bookmarks could not be read and still need keywords. */
+    data class NothingLeft(val reviewed: Int, val hadFailures: Boolean = false) : SessionEnd
     data class TooManyFailures(val reviewed: Int) : SessionEnd
     data class Quota(val reviewed: Int, val resumeAt: Instant) : SessionEnd
     data object Unavailable : SessionEnd
@@ -133,6 +134,7 @@ class TaggingSessionViewModel internal constructor(
     private var prefetch: Pair<String, Deferred<Result<WebArticle>>>? = null
     private var position = 0
     private var consecutiveFailures = 0
+    private var anyFailure = false
 
     fun setForeground(value: Boolean) {
         foreground = value
@@ -229,7 +231,7 @@ class TaggingSessionViewModel internal constructor(
         val reviewed = _state.value.reviewed
         when {
             reviewed >= SESSION_LIMIT -> return finish(SessionEnd.Completed(reviewed))
-            index >= queue.size -> return finish(SessionEnd.NothingLeft(reviewed))
+            index >= queue.size -> return finish(SessionEnd.NothingLeft(reviewed, anyFailure))
         }
         position = index
         _state.update { it.copy(total = minOf(SESSION_LIMIT, reviewed + queue.size - index)) }
@@ -278,6 +280,7 @@ class TaggingSessionViewModel internal constructor(
     }
 
     private fun fail(bookmark: SessionBookmarkRow, reason: CardFailure) {
+        anyFailure = true
         consecutiveFailures++
         if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) finish(SessionEnd.TooManyFailures(_state.value.reviewed))
         else _state.update { it.copy(card = SessionCard.Failed(bookmark, reason)) }
@@ -322,8 +325,12 @@ class TaggingSessionViewModel internal constructor(
         _state.update { it.copy(starting = false, card = null, committing = false, finished = end) }
     }
 
+    /** Selection is frozen while Accept writes the snapshot it took; it unfreezes if the write fails. */
     private fun updateReady(transform: (SessionCard.Ready) -> SessionCard.Ready) =
-        _state.update { state -> (state.card as? SessionCard.Ready)?.let { state.copy(card = transform(it)) } ?: state }
+        _state.update { state ->
+            if (state.committing) state
+            else (state.card as? SessionCard.Ready)?.let { state.copy(card = transform(it)) } ?: state
+        }
 
     override fun onCleared() {
         session?.model?.close()
@@ -359,9 +366,11 @@ private class ProductionTaggingSessionSource(private val context: Context) : Tag
     private val repository = TaggingSessionRepository.getInstance(context)
 
     override suspend fun start(): SessionStart? {
-        val usePrefix = runCatching {
-            context.getSharedPreferences(TAGGING_PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_USE_PREFIX_CACHING, true)
-        }.getOrDefault(true)
+        val usePrefix = withContext(Dispatchers.IO) {
+            runCatching {
+                context.getSharedPreferences(TAGGING_PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_USE_PREFIX_CACHING, true)
+            }.getOrDefault(true)
+        }
         val model = openSessionModel({ AppConfig.aiAnalysisMode.value }, AiCoreUsageRepository.getInstance(context), usePrefix)
             ?: return null
         try {

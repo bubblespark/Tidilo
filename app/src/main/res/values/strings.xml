@@ -617,6 +617,8 @@
         <item quantity="other">You reviewed %1$d bookmarks.</item>
     </plurals>
     <string name="tagging_end_nothing_left">No more bookmarks need keywords right now.</string>
+    <string name="tagging_saved_today_never_opened">Saved today · never opened</string>
+    <string name="tagging_end_queue_done">That was every bookmark in this session. Pages that could not be read still need keywords; try them again later.</string>
     <string name="tagging_end_failures">Stopped after three pages in a row could not be read.</string>
     <string name="tagging_end_quota">On-device AI reached its usage limit. You can start again after %1$s.</string>
     <string name="tagging_end_quota_tomorrow">On-device AI reached its usage limit. You can start again tomorrow after %1$s.</string>

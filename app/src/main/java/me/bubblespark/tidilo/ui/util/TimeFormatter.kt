@@ -94,4 +94,12 @@ object TimeFormatter {
             }
         }
     }
+
+    /** A future wall-clock time; [tomorrow] when it falls on a later local date than [now]. */
+    data class ResumeTime(val time: String, val tomorrow: Boolean)
+
+    fun formatResumeTime(resumeAt: Instant, now: Instant, zone: ZoneId, timeFormat: DateTimeFormatter): ResumeTime {
+        val at = resumeAt.atZone(zone)
+        return ResumeTime(timeFormat.format(at), at.toLocalDate().isAfter(now.atZone(zone).toLocalDate()))
+    }
 }

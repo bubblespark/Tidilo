@@ -79,4 +79,19 @@ class TimeFormatterTest {
         val res100d = TimeFormatter.calculateRelativeTime(createdAt = baseNow - 100 * 86400_000L, now = baseNow)
         assertTrue(res100d is TimeFormatter.RelativeTimeResult.FormattedDate)
     }
+
+    @Test
+    fun resumeTimeSameDayAndTomorrow() {
+        val zone = java.time.ZoneId.of("Asia/Tokyo")
+        val format = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
+        val now = java.time.Instant.parse("2026-12-07T10:00:00Z") // 19:00 in Tokyo
+        assertEquals(
+            TimeFormatter.ResumeTime("19:20", tomorrow = false),
+            TimeFormatter.formatResumeTime(now.plusSeconds(20 * 60), now, zone, format)
+        )
+        assertEquals(
+            TimeFormatter.ResumeTime("02:00", tomorrow = true),
+            TimeFormatter.formatResumeTime(now.plusSeconds(7 * 3600), now, zone, format)
+        )
+    }
 }

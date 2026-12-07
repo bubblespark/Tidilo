@@ -11,6 +11,8 @@ import me.bubblespark.tidilo.data.VocabularyHealth
 import me.bubblespark.tidilo.data.debug.VerificationLibraryLoadResult
 import me.bubblespark.tidilo.data.debug.VerificationLibraryLoader
 import me.bubblespark.tidilo.data.discover.DiscoverRepository
+import me.bubblespark.tidilo.data.discover.discoverDay
+import me.bubblespark.tidilo.data.discover.weekStartDay
 import me.bubblespark.tidilo.data.observeVocabularyHealth
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -147,6 +149,36 @@ class VocabularyHealthAndVerificationLoaderTest {
             val second = VerificationLibraryLoader.loadFromAssets(context, db, now, tokyo)
             assertEquals(VerificationLibraryLoadResult.LibraryNotEmpty, second)
             assertEquals(300, db.bookmarkDao().getCount())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun recomputeTodayOverridesStaleMetaFromOverlappingDiscoverRefresh() = runBlocking {
+        val db = memory()
+        try {
+            val privateVisible = MutableStateFlow(true)
+            val repo = DiscoverRepository(db, nowMillis = { now }, zone = { tokyo }, privateVisible = privateVisible)
+
+            val result = VerificationLibraryLoader.loadFromAssets(context, db, now, tokyo)
+            assertTrue(result is VerificationLibraryLoadResult.Loaded)
+
+            // Simulate an in-flight ensureToday() that read empty before load and wrote empty meta afterwards
+            val day = discoverDay(now, tokyo)
+            val week = weekStartDay(day)
+            db.discoverDao().upsertMeta(DiscoverSnapshotMetaEntity(DiscoverSnapshotMetaEntity.SCOPE_DAILY, day, 0, true, now))
+            db.discoverDao().upsertMeta(DiscoverSnapshotMetaEntity(DiscoverSnapshotMetaEntity.SCOPE_WEEKLY_MAP, week, 0, true, now))
+
+            repo.recomputeToday()
+            val snapshot = repo.observeSnapshot().first()
+            assertEquals(300, snapshot.libraryCount)
+            assertNotNull(snapshot.hero)
+            assertEquals(3, snapshot.onThisDay.size)
+            assertEquals(5, snapshot.sleepingGems.size)
+            assertTrue(snapshot.rising.isNotEmpty())
+            assertNotNull(snapshot.connection)
+            assertTrue(snapshot.map.isNotEmpty())
         } finally {
             db.close()
         }

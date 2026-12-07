@@ -96,7 +96,7 @@ internal fun VerificationLibraryDebugSection(modifier: Modifier = Modifier) {
                             )
                             if (result is VerificationLibraryLoadResult.Loaded) {
                                 try {
-                                    DiscoverRepository.getInstance(appContext).ensureToday()
+                                    DiscoverRepository.getInstance(appContext).recomputeToday()
                                 } catch (cancelled: CancellationException) {
                                     throw cancelled
                                 } catch (_: Exception) {

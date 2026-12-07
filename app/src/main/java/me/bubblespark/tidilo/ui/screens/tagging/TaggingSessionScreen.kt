@@ -182,7 +182,8 @@ private fun ArticleSection(bookmark: SessionBookmarkRow, excerpt: String?, actio
         )
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        DiscoverPlate(item, MaterialTheme.shapes.large, Modifier.fillMaxWidth())
+        // compact: the title is set right below, so a poster without og:image shows only the domain mark.
+        DiscoverPlate(item, MaterialTheme.shapes.large, Modifier.fillMaxWidth(), compact = true)
         Text(
             bookmark.title,
             style = MaterialTheme.typography.titleLarge,

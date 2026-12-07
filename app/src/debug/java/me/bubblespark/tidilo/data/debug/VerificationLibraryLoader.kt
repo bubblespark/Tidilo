@@ -6,8 +6,8 @@ import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import me.bubblespark.tidilo.data.DomainPolicyStore
 import me.bubblespark.tidilo.data.db.AppDatabase
+import me.bubblespark.tidilo.data.db.DomainPolicyEntity
 
 sealed interface VerificationLibraryLoadResult {
     data class Loaded(
@@ -32,8 +32,7 @@ object VerificationLibraryLoader {
         context: Context,
         database: AppDatabase,
         nowMillis: Long = System.currentTimeMillis(),
-        zone: ZoneId = ZoneId.systemDefault(),
-        domainPolicyStore: DomainPolicyStore? = DomainPolicyStore.getInstance(context)
+        zone: ZoneId = ZoneId.systemDefault()
     ): VerificationLibraryLoadResult = withContext(Dispatchers.IO) {
         val json = try {
             context.assets.open(ASSET_NAME).bufferedReader().use { it.readText() }
@@ -42,19 +41,18 @@ object VerificationLibraryLoader {
         } catch (error: Exception) {
             return@withContext VerificationLibraryLoadResult.Failed(error.message ?: "Failed to read asset")
         }
-        loadJson(json, database, nowMillis, zone, domainPolicyStore)
+        loadJson(json, database, nowMillis, zone)
     }
 
     suspend fun loadJson(
         json: String,
         database: AppDatabase,
         nowMillis: Long = System.currentTimeMillis(),
-        zone: ZoneId = ZoneId.systemDefault(),
-        domainPolicyStore: DomainPolicyStore? = null
+        zone: ZoneId = ZoneId.systemDefault()
     ): VerificationLibraryLoadResult = withContext(Dispatchers.IO) {
         try {
             val parsed = VerificationLibraryParser.parse(json, nowMillis, zone)
-            val result = database.withTransaction {
+            database.withTransaction {
                 val bookmarkDao = database.bookmarkDao()
                 val collectionDao = database.collectionDao()
                 if (bookmarkDao.getCount() > 0 || collectionDao.getCount() > 0) {
@@ -75,6 +73,21 @@ object VerificationLibraryLoader {
                         engagementDao.insertAll(chunk)
                     }
                 }
+                if (parsed.domains.isNotEmpty()) {
+                    val domainPolicyDao = database.domainPolicyDao()
+                    val existingByDomain = domainPolicyDao.getAll().associateBy { it.domain }
+                    val entities = parsed.domains.map { entry ->
+                        val existing = existingByDomain[entry.domain]
+                        if (existing == null) {
+                            DomainPolicyEntity(entry.domain, entry.isPrivate, entry.siteName)
+                        } else {
+                            existing.copy(displayName = existing.displayName.ifBlank { entry.siteName })
+                        }
+                    }
+                    entities.chunked(CHUNK_SIZE).forEach { chunk ->
+                        domainPolicyDao.upsertAll(chunk)
+                    }
+                }
                 val discoverDao = database.discoverDao()
                 discoverDao.clearSnapshot()
                 discoverDao.clearMap()
@@ -85,12 +98,6 @@ object VerificationLibraryLoader {
                     eventCount = parsed.events.size
                 )
             }
-            if (result is VerificationLibraryLoadResult.Loaded && domainPolicyStore != null) {
-                for (entry in parsed.domains) {
-                    domainPolicyStore.registerDomainAndAwait(entry.domain, entry.isPrivate, entry.siteName)
-                }
-            }
-            result
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {

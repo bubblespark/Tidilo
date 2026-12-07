@@ -70,6 +70,12 @@ class DomainPolicyStore internal constructor(
         ensureReady()
     }
 
+    /** Merges any newly persisted Room domain policies into the in-memory cache. */
+    internal suspend fun syncFromDatabase() {
+        ensureReady()
+        mergeLoadedEntitiesIntoCache(withContext(Dispatchers.IO) { domainPolicyDao.getAll() })
+    }
+
     private suspend fun ensureReady() {
         if (isReady) return
         withContext(Dispatchers.IO) {

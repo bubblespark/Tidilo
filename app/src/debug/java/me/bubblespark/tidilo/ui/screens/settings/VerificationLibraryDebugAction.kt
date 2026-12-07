@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import me.bubblespark.tidilo.R
+import me.bubblespark.tidilo.data.DomainPolicyStore
 import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.debug.VerificationLibraryLoadResult
 import me.bubblespark.tidilo.data.debug.VerificationLibraryLoader
@@ -95,6 +96,13 @@ internal fun VerificationLibraryDebugSection(modifier: Modifier = Modifier) {
                                 database = AppDatabase.getInstance(appContext)
                             )
                             if (result is VerificationLibraryLoadResult.Loaded) {
+                                try {
+                                    DomainPolicyStore.getInstance(appContext).syncFromDatabase()
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    // Site names are already persisted in Room; next launch loads them.
+                                }
                                 try {
                                     DiscoverRepository.getInstance(appContext).recomputeToday()
                                 } catch (cancelled: CancellationException) {

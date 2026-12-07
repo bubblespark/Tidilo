@@ -124,8 +124,10 @@ class VocabularyHealthAndVerificationLoaderTest {
             val emptySnapshot = repo.observeSnapshot().first()
             assertEquals(0, emptySnapshot.libraryCount)
 
-            val domainStore = DomainPolicyStore(db)
-            val result = VerificationLibraryLoader.loadFromAssets(context, db, now, tokyo, domainPolicyStore = domainStore)
+            val appDomainDao = AppDatabase.getInstance(context).domainPolicyDao()
+            val appDomainsBefore = appDomainDao.getAll()
+
+            val result = VerificationLibraryLoader.loadFromAssets(context, db, now, tokyo)
             assertTrue("Expected Loaded, got $result", result is VerificationLibraryLoadResult.Loaded)
             val loaded = result as VerificationLibraryLoadResult.Loaded
             assertEquals(300, loaded.bookmarkCount)
@@ -133,6 +135,10 @@ class VocabularyHealthAndVerificationLoaderTest {
             assertTrue(loaded.collectionCount >= 5)
             assertTrue(loaded.eventCount >= 100)
 
+            assertEquals(appDomainsBefore, appDomainDao.getAll())
+
+            val domainStore = DomainPolicyStore(db)
+            domainStore.awaitReady()
             val assetJson = context.assets.open(VerificationLibraryLoader.ASSET_NAME).bufferedReader().use { it.readText() }
             val parsedDomains = VerificationLibraryParser.parse(assetJson, now, tokyo).domains
             assertEquals(28, parsedDomains.size)

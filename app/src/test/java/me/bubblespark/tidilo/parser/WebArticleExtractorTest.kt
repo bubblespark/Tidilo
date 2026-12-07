@@ -123,6 +123,19 @@ class WebArticleExtractorTest {
         assertEquals(1, calls)
     }
 
+    @Test fun jsoupFallbackRunsOnlyWhenReadabilityHasNoText() {
+        val html = "<html><head><title>T</title></head><body><nav>Menu</nav><p>Body text.</p></body></html>"
+        val url = "https://example.com/post"
+        val readable = Jsoup.parse(html, url)
+        WebArticleExtractor.extractDocument(url, readable) { _, _ -> ExtractedArticle(title = "T", byline = null, excerpt = null, textContent = "Readable text.", charCount = 14) }
+        assertNotNull(readable.selectFirst("nav"))
+
+        val fallback = Jsoup.parse(html, url)
+        val result = WebArticleExtractor.extractDocument(url, fallback) { _, _ -> null }
+        assertEquals(null, fallback.selectFirst("nav"))
+        assertTrue(result.article.bodySnippet.contains("Body text."))
+    }
+
     @Test fun privateSignalComesFromPageOnly() {
         val adult = "<html><head><title>R-18 作品</title></head><body><p>Body</p></body></html>"
         assertTrue(WebArticleExtractor.extractHtml("https://example.com/post", adult).article.isPrivate)

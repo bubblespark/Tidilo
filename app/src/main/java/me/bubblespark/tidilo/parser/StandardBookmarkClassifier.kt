@@ -6,7 +6,6 @@ import me.bubblespark.tidilo.data.Category
 import me.bubblespark.tidilo.data.Subcategory
 import org.json.JSONArray
 import org.json.JSONObject
-import org.json.JSONTokener
 
 internal data class StandardClassification(
     val category: Category? = null,

@@ -45,8 +45,7 @@ internal object WebArticleExtractor {
         val page = WebPageParser.readPageMetadata(doc, finalUrl)
         WebPageParser.removeAdBlocks(doc)
         val article = if (doc.body().text().isBlank()) null else readability(finalUrl, doc)
-        val jsoupText = WebPageParser.extractJsoupCleanText(doc)
-        val body = article?.textContent?.takeIf { it.isNotBlank() } ?: jsoupText
+        val body = article?.textContent?.takeIf { it.isNotBlank() } ?: WebPageParser.extractJsoupCleanText(doc)
 
         val resolvedUrl = page.resolvedUrl(requestedUrl, finalUrl)
         val meta = page.meta

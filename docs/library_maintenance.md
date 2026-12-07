@@ -19,6 +19,10 @@ The former per-feed count/unlimited setting is no longer available. Its persiste
 
 Each run deletes `engagement_events` rows older than **90 days** (`ENGAGEMENT_RETENTION_MS`), except each bookmark's latest `DETAIL` or `BROWSER_OPEN` event, which is kept at any age so Discover can tell "never opened" apart from "opened long ago". It also deletes rows whose bookmark is neither active nor in Trash, such as purged, permanently deleted, or expired RSS articles. Events of trashed bookmarks are kept so restoring a bookmark keeps its history. Pruning runs after RSS expiration in one transaction and does not change `lastInteractedAt`.
 
+## Entity candidate promotion
+
+Right after RSS expiration, each run promotes [entity candidates](bookmark_classification.md#page-tags-and-entity-candidates) whose skeleton key has since become an entity on an active bookmark (manual tags, AI review, a Tagging Session, RSS categories). It applies the same Private evidence and 10-entity limit rules as promotion at write time, in one transaction, and deletes each promoted row.
+
 ## Discover history retention
 
 Each run then deletes Discover snapshots older than **30 Discover days** (the history the "not a recent hero" and "pair not shown recently" rules read), "Your map" weeks before the previous week, their meta rows, expired snoozes, and suppressions whose bookmark is neither active nor in Trash. Permanent suppressions of trashed bookmarks are kept so a restored bookmark stays hidden from rediscovery. See [rediscovery.md](rediscovery.md).
@@ -46,6 +50,6 @@ Cancellation propagates. File removal failures remain recoverable through the du
 
 ## Implementation and verification
 
-`data/maintenance/RetentionPolicy.kt` defines age predicates. `LibraryMaintenanceRepository` runs article expiration, image outbox draining, and image aging in order. `LibraryMaintenanceScheduler` and `LibraryMaintenanceWorker` own scheduling and retries. The worker class is retained for WorkManager's persisted class-name lookup.
+`data/maintenance/RetentionPolicy.kt` defines age predicates. `LibraryMaintenanceRepository` runs article expiration, entity candidate promotion, engagement and Discover pruning, image outbox draining, and image aging in order. `LibraryMaintenanceScheduler` and `LibraryMaintenanceWorker` own scheduling and retries. The worker class is retained for WorkManager's persisted class-name lookup.
 
 JVM policy tests cover exact boundaries, repeated interest, and future timestamps. Android tests exercise real Room/files, Like/Collection protection, deletion rollback, shared references, Trash/task protection, failed removal retry, stale-file snapshots, in-flight download rejection/recovery, unique work, timezone changes, overdue work, and cancellation. Live AICore inference is not required.

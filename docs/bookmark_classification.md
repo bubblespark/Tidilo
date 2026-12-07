@@ -35,4 +35,18 @@ A primary `Recipe` paired with `og:type=article` yields `Article / Food`. A reci
 - Prepared tasks store the two nullable IDs and an evaluation marker so later saves can reuse the result. Room migration 16 to 17 preserves existing queued data and marks older rows as unevaluated. Normal HTML acquisition or refresh supplies new evidence.
 - Successful AI analysis uses its own output. Existing bookmarks are not reclassified in bulk.
 
+## Page tags and entity candidates
+
+Publisher keywords never become entities directly. They seed **entity candidates** that become entities only when the library corroborates them.
+
+- **Sources**: `article:tag`, `parsely-tags`, `news_keywords`, `keywords`, then JSON-LD `keywords`, in that order. Values of `keywords`, `news_keywords`, `parsely-tags`, and a string-valued JSON-LD `keywords` are split on `,`, `、`, and `，`. An `article:tag` value and each element of a JSON-LD `keywords` array is one tag and is never split.
+- **Selection (`selectPageTags`)**: The split tags pass `EntityTagPolicy.filterAutomatic` (see [AICore](aicore.md)), are deduplicated by skeleton key, and the first `MAX_PAGE_TAGS = 5` are kept.
+- **When collected**: on a new Direct save (the prepared task carries them in `import_tasks.pageTags` until the save commits), and when the user applies a Detail AI review. Closing the review without Apply writes nothing. RSS articles keep their feed categories as their entity source and collect no page tags. Existing bookmarks are never refetched. Collecting replaces the bookmark's earlier candidates and skips tags it already holds as entities.
+- **Promotion**: A candidate becomes an entity of its bookmark when its skeleton key is a candidate on at least two active bookmarks (itself included) or is already an entity of an active bookmark. For a non-Private bookmark only non-Private bookmarks count as evidence; a Private bookmark may use any. Every holder under the 10-entity limit is promoted in the same transaction through `BookmarkDao.updateTagAndPrivate`, which resolves the library's canonical spelling. Promotion runs when candidates are written and again in the daily maintenance run for candidates whose key has since become an entity elsewhere (see [library maintenance](library_maintenance.md)).
+- **Lifecycle**: A promoted candidate, or one the user adopts in the tag editor, is deleted, so removing that entity later never brings it back. A candidate skipped at the 10-entity limit stays and remains available for manual adoption. A candidate that is never corroborated appears only in its bookmark's tag editor, never in Library, Search, or Discover.
+
+## Body lead for pages without a description
+
+When a Direct save finds no page description, it stores a body lead as the description: whole sentences from the start of the ad-filtered body (`java.text.BreakIterator` sentence instance), at most two, while they fit in 200 characters. A first sentence longer than 200 characters is cut at a word boundary and ends with `…`. The lead is computed only when the save is persisted, so AI review prompts never send the same text twice. RSS articles keep their feed description.
+
 See also [Import task and Room models](data_models.md), [RSS imports](rss.md), and [AICore fallback](aicore.md).

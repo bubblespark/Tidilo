@@ -1,6 +1,6 @@
 # Data Models, State Flows, & Persistence Interfaces
 
-This document specifies Tidilo's core domain models, entity-tag normalization, import state machine, taxonomy, domain policies, reactive streams, and Room (`AppDatabase` v24) persistence contracts.
+This document specifies Tidilo's core domain models, entity-tag normalization, import state machine, taxonomy, domain policies, reactive streams, and Room (`AppDatabase` v25) persistence contracts.
 
 ## Related Specifications
 | Domain / Feature | Specification |
@@ -72,6 +72,7 @@ data class Tag(
 - **Canonical Write Contract (`BookmarkDao`)**: All active bookmarks (including hidden Private rows) share one canonical display spelling per `skeletonKey`. `BookmarkDao` canonicalizes single writes, URL replacements (resolved before deleting the previous owner), 500-row bulk chunks (transaction-local key map), AI review, RSS ingestion, initial import, and Trash restoration, refreshing JSON and ordered `bookmark_entities` rows in one transaction. Note-only, Private-only, and RSS-ownership writes keep existing entities intact.
 - **Tag Dialog Commit & Conflict Lookup**: The tag dialog's OK (`updateBookmarkTags`) applies staged skeleton replacements across all matching active bookmarks (bounded batches updating only entity JSON and `updatedAt`), overlays explicit draft choices (even if the last occurrence vanished), and commits this bookmark's tags and Private state atomically with full rollback on failure. It writes only classification, Private, derived search, and occurrence data; the note autosaves separately through a note-only update, and AI Apply updates only the description and/or classification it takes from the proposal. Substring search/counts continue using literal `searchValue`; conflict lookup queries all active entities regardless of Library source, query, or Private visibility.
 - **Non-AI Auto-Matching (`EntityCandidateExtractor` + `TextSegmenter`)**: Extracts word tokens via ICU `BreakIterator` (`ULocale.ROOT`, Java fallback in JVM tests), slides `1..6` token windows (`MAX_DESCRIPTION_CHARS = 1000`, `MAX_TOKENS_PER_SECTION = 300`, `MAX_CANDIDATE_KEYS = 500`), queries `BookmarkDao.findCanonicalEntitySpellings` in 500-key chunks (`title` before `description`, longer windows first, earliest `bookmarkId, position` wins), and falls back to `Tag.createEmpty()` on error. Symbol-bearing tags (`C++`, `C#`, `.NET`) cannot match in full because `BreakIterator` discards non-alphanumeric tokens.
+- **Entity Candidates (`data/EntityCandidateStore.kt`)**: Filtered publisher page tags stored per bookmark in `entity_candidates` until the library corroborates them; `promotionTargets` decides which holders become entities (Private evidence and the 10-entity limit). See [Page tags and entity candidates](bookmark_classification.md#page-tags-and-entity-candidates).
 - **Detail Entity Suggestions (`extractSuggestionTokens`)**: Uses the same `TextSegmenter` bounds to emit deduplicated 1-token chips (`title` first). `appendEntitySuggestion` inserts a space only between two ASCII alphanumeric characters (`code < 128 && isLetterOrDigit()`).
 
 ### 1.3 `TrashedBookmarkItem` & Trash Lifecycle
@@ -96,8 +97,8 @@ data class TrashedBookmarkItem(
 
 ## 3. Import Task State Machine, Web Analysis & AI Config
 
-- **Import Tasks (`import_tasks`)**: Manual URL entry, Share intent, and RSS ingestion save bookmarks directly. Tasks transition across `QUEUED`, `PROCESSING`, and `ERROR`. Successful saves delete the task; retryable failures retain URL, `articlePrepared`, `intendedMode`, `rssItemKey`, `acquisitionAttempts`, `acquisitionRetryAt`, and standard classification (`standardCategory`, `standardSubcategory`, `standardClassificationEvaluated`). Startup resumes prepared and interrupted direct saves; manual AI review runs from Bookmark Detail.
-- **Article Extraction (`parser/WebArticleExtractor.kt`)**: `WebArticle` (transient result for Direct save and RSS: `PreparedArticle` with the resolved URL and the page-only Private signal, `StandardClassification`, `pageTagSources` — raw, unsplit values of `article:tag`, `parsely-tags`, `news_keywords`, `keywords`, then JSON-LD `keywords` strings and array items — and icon fields).
+- **Import Tasks (`import_tasks`)**: Manual URL entry, Share intent, and RSS ingestion save bookmarks directly. Tasks transition across `QUEUED`, `PROCESSING`, and `ERROR`. Successful saves delete the task; retryable failures retain URL, `pageTags` (selected page tags of a prepared Direct save; `assignedTags` holds only RSS categories, and legacy values on manual tasks are never page tags), `articlePrepared`, `intendedMode`, `rssItemKey`, `acquisitionAttempts`, `acquisitionRetryAt`, and standard classification (`standardCategory`, `standardSubcategory`, `standardClassificationEvaluated`). Startup resumes prepared and interrupted direct saves; manual AI review runs from Bookmark Detail.
+- **Article Extraction (`parser/WebArticleExtractor.kt`)**: `WebArticle` (transient result for Direct save and RSS: `PreparedArticle` with the resolved URL and the page-only Private signal, `StandardClassification`, `pageTagSources` — raw, unsplit `PageTagSource` values of `article:tag`, `parsely-tags`, `news_keywords`, `keywords`, then JSON-LD `keywords` strings and array items, each marked `delimited` unless it is an `article:tag` value or a JSON-LD array item — and icon fields).
 - **Web Page Inspection (`parser/WebPageInspector.kt`)**: internal, Debug Web Parser only. `ParsedWebPage` (transient snapshot holding `finalUrl`, `statusCode`, `htmlLang`, `title`, `canonicalUrl`, meta/OGP/Twitter/JSON-LD lists, `h1List`/`h2List`, unfiltered `readabilityArticle`, `jsoupBodyText`, full ad-filtered `promptBodyText`, and fetch/parse latency and HTML size) and `JsonLdItem`. Ingestion never reads it.
 - **Shared Page Types (`parser/WebPageData.kt`)**: `WebMetaTag`, `ExtractedArticle` (Readability result).
 - **Gemini Configuration (`ui/screens/settings/GenerateContentRequestViewModel.kt`)**: Runtime overrides for `generateContentRequest`—`cachedContextName` (`""`), `candidateCount` (`1`), `enableThinking` (`false`), `maxOutputTokens` (`4096`, overridden to `256` in tagging), `seed` (`0`), `temperature` (`0.0f` in `0.0f..1.0f`), `topK` (`3`).
@@ -135,10 +136,10 @@ sequenceDiagram
 
 ---
 
-## 6. Persistence & Room Schema (`AppDatabase` v24)
+## 6. Persistence & Room Schema (`AppDatabase` v25)
 
-- **Room Tables (19 entities in `AppDatabase` v24)**:
-  - Core & derived: `bookmarks`, `bookmark_entities` (`bookmarkId, position, value, searchValue, skeletonKey`), `trashed_bookmarks`, `domain_policies` (`domain, isPrivate, displayName`), `import_tasks`.
+- **Room Tables (20 entities in `AppDatabase` v25)**:
+  - Core & derived: `bookmarks`, `bookmark_entities` (`bookmarkId, position, value, searchValue, skeletonKey`), `entity_candidates` (`bookmarkId, position` key; `value`, `skeletonKey`; foreign key to `bookmarks(id)` `ON DELETE CASCADE`, so Trash, purge, and RSS expiry remove candidates and restore does not recreate them), `trashed_bookmarks`, `domain_policies` (`domain, isPrivate, displayName`), `import_tasks` (including `pageTags`, default `[]`).
   - Collections & RSS: `collections`, `bookmark_collection_cross_ref`, `rss_feeds` (including `iconUrl`, `siteUrl`), `rss_seen_items`, `rss_image_cleanup`.
   - Engagement: `engagement_events` (autoincrement `id`, `bookmarkId`, `type`, `surface`, `at`; indexed by `bookmarkId` and `at`).
   - Discover: `discover_snapshot` (`day, shelf, position` key; `bookmarkId`, `reasonCode`, `reasonArg`, `topicKey`), `discover_map` (`week, position` key; `skeletonKey`, `value`, `weight`), `discover_snapshot_meta` (`scope, day` key; `dealCount`, `privateVisible`, `computedAt`), `rediscovery_suppressions` (`bookmarkId` key; `until`, `permanent`), `rediscovery_topic_mutes` (`axis, key`). None has a foreign key; see [rediscovery.md](rediscovery.md).
@@ -152,4 +153,5 @@ sequenceDiagram
   - `MIGRATION_13_14` & `MIGRATION_14_15`: `13→14` elects one canonical display spelling per `skeletonKey` once (distinct bookmark frequency → earliest `createdAt` → SQLite binary order, aggregated in bounded batches via temp SQLite vote table; never re-elected on open). `14→15` backfills `13→14` if `skeletonKey` is absent before adding engagement defaults (`0` / `null`).
   - `MIGRATION_22_23`: Converts the former `summaryPeekCount`, `detailViewCount`, and `browserOpenCount` of active and trashed rows into at most 5 `PEEK` / `DETAIL` / `BROWSER_OPEN` events each, plus one `LIKE` per liked row, all with `surface = MIGRATED` and `at = COALESCE(lastInteractedAt, createdAt)`, then drops the three counter columns (SQLite `DROP COLUMN`, available from minSdk 34).
   - `MIGRATION_23_24`: Creates the five empty Discover tables. It reads and changes no existing row.
+  - `MIGRATION_24_25`: Creates the empty `entity_candidates` table and adds `import_tasks.pageTags` (`'[]'`). It changes no stored entity.
   - `MIGRATION_17_18`: Maps legacy `READY`, `WAITING_AI`, `PROCESSING_AI`, and awaiting-acquisition `ERROR` tasks to `QUEUED` and resets modes to `DIRECT`.

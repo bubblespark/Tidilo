@@ -29,6 +29,7 @@ import me.bubblespark.tidilo.data.EntityTagPolicy
 import me.bubblespark.tidilo.data.KEY_USE_PREFIX_CACHING
 import me.bubblespark.tidilo.data.TAGGING_PREFS_NAME
 import me.bubblespark.tidilo.data.TaggingSessionRepository
+import me.bubblespark.tidilo.data.bodyLead
 import me.bubblespark.tidilo.data.db.SessionBookmarkRow
 import me.bubblespark.tidilo.data.entitySkeletonKey
 import me.bubblespark.tidilo.data.isEmptyAxis
@@ -73,6 +74,8 @@ sealed interface SessionCard {
     data class Loading(override val bookmark: SessionBookmarkRow) : SessionCard
     data class Ready(
         override val bookmark: SessionBookmarkRow,
+        /** The page's description, else a lead from its body; shown so the user can judge the proposal. */
+        val excerpt: String,
         val chips: List<TagChip>,
         val category: AxisChoice?,
         val subcategory: AxisChoice?,
@@ -334,7 +337,8 @@ internal fun readyCard(bookmark: SessionBookmarkRow, page: WebArticle, outcome: 
     val chips = proposal.entities.map { TagChip(it, fromPage = false, selected = true) } +
         selectPageTags(page.pageTagSources).filter { keys.add(entitySkeletonKey(it)) }
             .map { TagChip(it, fromPage = true, selected = false) }
-    return SessionCard.Ready(bookmark, chips, axisChoice(proposal.category, bookmark.category),
+    val excerpt = page.article.description.ifBlank { bodyLead(page.article.bodySnippet) }
+    return SessionCard.Ready(bookmark, excerpt, chips, axisChoice(proposal.category, bookmark.category),
         axisChoice(proposal.subcategory, bookmark.subcategory), outcome.parsed)
 }
 

@@ -16,7 +16,9 @@ data class SessionBookmarkRow(
     val domain: String?,
     val ogImageUrl: String?,
     val category: String?,
-    val subcategory: String?
+    val subcategory: String?,
+    val createdAt: Long,
+    val lastInteractedAt: Long?
 )
 
 /**
@@ -29,7 +31,7 @@ interface TaggingSessionDao {
         WHERE $ELIGIBLE""")
     fun observeEligibleIds(showPrivate: Boolean, now: Long): Flow<List<String>>
 
-    @Query("""SELECT b.id, b.url, b.title, b.domain, b.ogImageUrl, b.category, b.subcategory FROM bookmarks b
+    @Query("""SELECT b.id, b.url, b.title, b.domain, b.ogImageUrl, b.category, b.subcategory, b.createdAt, b.lastInteractedAt FROM bookmarks b
         WHERE $ELIGIBLE
         ORDER BY b.lastInteractedAt IS NOT NULL, b.createdAt, b.id""")
     suspend fun eligible(showPrivate: Boolean, now: Long): List<SessionBookmarkRow>

@@ -578,7 +578,11 @@
     <string name="tagging_starting">端末内AIを準備しています…</string>
     <string name="tagging_loading">ページを読み込んでキーワードを提案しています…</string>
     <string name="tagging_paused">Tidiloがバックグラウンドにある間、一時停止しました。</string>
-    <string name="tagging_keywords_label">キーワード</string>
+    <string name="tagging_keywords_label">キーワードの提案</string>
+    <string name="tagging_category_label">カテゴリ</string>
+    <string name="tagging_subcategory_label">サブカテゴリ</string>
+    <string name="tagging_axis_not_set">未設定</string>
+    <string name="tagging_axis_change">%1$s（現在: %2$s）</string>
     <string name="tagging_classification_label">分類</string>
     <string name="tagging_from_page">このページのタグ</string>
     <string name="tagging_from_page_legend">このアイコンのタグはページ自身が付けたものです。</string>

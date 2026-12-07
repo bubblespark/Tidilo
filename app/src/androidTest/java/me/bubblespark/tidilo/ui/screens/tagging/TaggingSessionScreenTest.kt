@@ -1,6 +1,5 @@
 package me.bubblespark.tidilo.ui.screens.tagging
 
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotSelected
@@ -33,11 +32,11 @@ class TaggingSessionScreenTest {
     @get:Rule val composeRule = createComposeRule()
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
-    private val row = SessionBookmarkRow("b1", "https://fixture.invalid/b1", "Card", "fixture.invalid", null, null, null)
+    private val row = SessionBookmarkRow("b1", "https://fixture.invalid/b1", "Card", "fixture.invalid", null, "Reference", null, 1L, null)
     private val ready = SessionCard.Ready(
-        row,
+        row, "An excerpt from the page.",
         listOf(TagChip("Kotlin", fromPage = false, selected = true), TagChip("Android", fromPage = true, selected = false)),
-        AxisChoice("Reference", selected = true), null, parsed = true
+        AxisChoice("Tool", selected = false), AxisChoice("Tech", selected = true), parsed = true
     )
 
     private class Calls {
@@ -45,7 +44,7 @@ class TaggingSessionScreenTest {
         val actions = TaggingSessionActions(
             onBack = { log += "back" }, onToggleChip = { log += "chip:$it" }, onToggleCategory = { log += "category" },
             onToggleSubcategory = { log += "subcategory" }, onAccept = { log += "accept" }, onSkip = { log += "skip" },
-            onNext = { log += "next" }, onResume = { log += "resume" }
+            onNext = { log += "next" }, onResume = { log += "resume" }, onOpenPage = { log += "open:$it" }
         )
     }
 
@@ -69,29 +68,41 @@ class TaggingSessionScreenTest {
     }
 
     @Test fun acceptDisabledWithNothingSelected() {
-        show(state(ready.copy(chips = ready.chips.map { it.copy(selected = false) }, category = ready.category?.copy(selected = false))))
+        show(state(ready.copy(chips = ready.chips.map { it.copy(selected = false) }, subcategory = ready.subcategory?.copy(selected = false))))
         composeRule.onNodeWithTag(TAGGING_ACCEPT_TAG).assertIsNotEnabled()
     }
 
-    @Test fun swipeSkipsOnlyReadyCards() {
-        val card = mutableStateOf<SessionCard>(SessionCard.Loading(row))
-        val calls = Calls()
-        composeRule.setContent {
-            TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) {
-                TaggingSessionContent(state(card.value), calls.actions, reducedMotion = true)
-            }
-        }
-        listOf(SessionCard.Loading(row), SessionCard.Failed(row, CardFailure.HTTP), SessionCard.Paused(row)).forEach {
-            card.value = it
-            composeRule.onNodeWithTag(TAGGING_CARD_TAG).performTouchInput { swipeLeft() }
-        }
-        assertTrue(calls.log.isEmpty())
-        card.value = ready
-        composeRule.onNodeWithTag(TAGGING_CARD_TAG).performTouchInput { swipeLeft() }
-        composeRule.waitForIdle()
-        assertEquals(listOf("skip"), calls.log)
+    @Test fun buttonsSkipAndAccept() {
+        val calls = show(state(ready))
+        composeRule.onNodeWithTag(TAGGING_SKIP_TAG).performClick()
         composeRule.onNodeWithTag(TAGGING_ACCEPT_TAG).performClick()
         assertEquals(listOf("skip", "accept"), calls.log)
+    }
+
+    @Test fun swipeDoesNothing() {
+        val calls = show(state(ready))
+        composeRule.onNodeWithTag(TAGGING_PAGE_TAG).performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+        assertTrue(calls.log.isEmpty())
+    }
+
+    @Test fun classificationShowsStoredAndProposed() {
+        val calls = show(state(ready))
+        composeRule.onNodeWithText(context.getString(R.string.category_reference)).assertExists()
+        composeRule.onNodeWithContentDescription(
+            context.getString(R.string.tagging_axis_change, context.getString(R.string.category_tool), context.getString(R.string.category_reference))
+        ).assertIsNotSelected().performClick()
+        composeRule.onNodeWithContentDescription(
+            context.getString(R.string.tagging_axis_change, context.getString(R.string.subcategory_tech), context.getString(R.string.tagging_axis_not_set))
+        ).assertIsSelected()
+        assertEquals(listOf("category"), calls.log)
+    }
+
+    @Test fun articleSectionShowsExcerptAndOpenAction() {
+        val calls = show(state(ready))
+        composeRule.onNodeWithText("An excerpt from the page.").assertExists()
+        composeRule.onNodeWithText(context.getString(R.string.bookmark_open_in_browser)).performClick()
+        assertEquals(listOf("open:https://fixture.invalid/b1"), calls.log)
     }
 
     @Test fun failedCardShowsReasonAndNext() {
@@ -123,7 +134,7 @@ class TaggingSessionScreenTest {
 
     /** One bookmark whose model proposes `Kotlin`; nothing touches the network or AICore. */
     private class OneCardSource : TaggingSessionSource {
-        private val row = SessionBookmarkRow("b1", "https://fixture.invalid/b1", "Card", "fixture.invalid", null, null, null)
+        private val row = SessionBookmarkRow("b1", "https://fixture.invalid/b1", "Card", "fixture.invalid", null, null, null, 1L, null)
         override suspend fun start() = SessionStart(object : SessionModel {
             override val features = TaggingFeatures(structuredOutput = false, prefixCaching = false)
             override suspend fun propose(prompt: TaggingPrompt) =

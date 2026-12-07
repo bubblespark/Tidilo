@@ -657,9 +657,9 @@ private class DeckThrowController {
     }
 }
 
-internal val PostcardWidth = 340.dp
+private val PostcardWidth = 340.dp
 private val FlickVelocity = 1_000.dp // per second
-internal const val DragRotationPerPx = 0.06f
+private const val DragRotationPerPx = 0.06f
 private const val NEXT_THROW_DURATION_MS = 220
 private val DealSlideX = 24.dp
 private val DealSlideY = (-36).dp
@@ -667,7 +667,7 @@ private const val DealExtraTiltDeg = 8f
 private val postmarkFormat = DateTimeFormatter.ofPattern("yyyy.MM")
 
 @Composable
-internal fun postcardColor() =
+private fun postcardColor() =
     if (MaterialTheme.colorScheme.surface.luminanceIsLight()) MaterialTheme.colorScheme.surfaceContainerLowest
     else MaterialTheme.colorScheme.surfaceContainerHigh
 
@@ -680,7 +680,7 @@ private fun Modifier.deckScrim(scrimAlpha: (Float) -> Float): Modifier = drawWit
 }
 
 @Composable
-internal fun PostcardBack(
+private fun PostcardBack(
     scrimAlpha: (Float) -> Float = { 0f },
     modifier: Modifier
 ) {

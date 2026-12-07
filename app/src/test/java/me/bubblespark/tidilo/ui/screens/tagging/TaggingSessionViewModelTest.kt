@@ -30,10 +30,10 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class TaggingSessionViewModelTest {
     private fun row(id: String, category: String? = null, subcategory: String? = null) =
-        SessionBookmarkRow(id, "https://fixture.invalid/$id", id, "fixture.invalid", null, category, subcategory)
+        SessionBookmarkRow(id, "https://fixture.invalid/$id", id, "fixture.invalid", null, category, subcategory, 1L, null)
 
-    private fun page(url: String, tags: List<String> = emptyList()) = WebArticle(
-        PreparedArticle(url, "Title", "Site", "", "Body", null, false), StandardClassification(),
+    private fun page(url: String, tags: List<String> = emptyList(), description: String = "") = WebArticle(
+        PreparedArticle(url, "Title", "Site", description, "Body text. Second sentence.", null, false), StandardClassification(),
         tags.map { PageTagSource(it, delimited = false) }, null, null, null
     )
 
@@ -327,6 +327,14 @@ class TaggingSessionViewModelTest {
         val source = FakeSource(rows(2))
         source.model.outcome = { InferenceOutcome.Failed(ErrorCode.BUSY) }
         assertEquals(SessionCard.Failed(row("b1"), CardFailure.AI_BUSY), session(source).state.value.card)
+    }
+
+    @Test
+    fun readyCardCarriesExcerpt() {
+        val row = row("b1")
+        val proposed = InferenceOutcome.Proposed(TaggingProposal.EMPTY, parsed = true)
+        assertEquals("About Kotlin", readyCard(row, page(row.url, description = "About Kotlin"), proposed).excerpt)
+        assertEquals("Body text. Second sentence.", readyCard(row, page(row.url), proposed).excerpt)
     }
 
     @Test

@@ -595,7 +595,11 @@
     <string name="tagging_starting">Preparing on-device AI…</string>
     <string name="tagging_loading">Reading the page and suggesting keywords…</string>
     <string name="tagging_paused">Paused while Tidilo was in the background.</string>
-    <string name="tagging_keywords_label">Keywords</string>
+    <string name="tagging_keywords_label">Suggested keywords</string>
+    <string name="tagging_category_label">Category</string>
+    <string name="tagging_subcategory_label">Subcategory</string>
+    <string name="tagging_axis_not_set">Not set</string>
+    <string name="tagging_axis_change">%1$s, now %2$s</string>
     <string name="tagging_classification_label">Classification</string>
     <string name="tagging_from_page">From this page</string>
     <string name="tagging_from_page_legend">Tags with this icon come from the page itself.</string>

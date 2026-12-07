@@ -50,6 +50,7 @@ Overlay backdrop blur uses `dev.chrisbanes.haze:haze-blur:2.2.0` with explicit s
 | Library | Exact Artifact Coordinates | Purpose & Justification |
 | :--- | :--- | :--- |
 | **Google ML Kit GenAI Prompt SDK** | `com.google.mlkit:genai-prompt:1.0.0-beta5` | Directly binds to Android AICore system service to run **Gemini Nano** on-device. Zero network traffic, zero API keys required, instant response. |
+| **ML Kit GenAI Schema Compiler** | `com.google.mlkit:genai-schema-compiler:1.0.0-alpha2` (KSP) | Generates the schemas for `@Generable` Structured Output classes used by the Tagging Session. |
 | **Jsoup** | `org.jsoup:jsoup:1.24.1` | High-performance HTML parsing, DOM traversal, meta tag extraction, OGP detection, and HTML sanitization. |
 | **Readability4J** | `net.dankito.readability4j:readability4j:1.0.8` | Kotlin port of Mozilla Firefox's Readability algorithm. Strips navigation bars, footers, and ads to extract clean article text. |
 

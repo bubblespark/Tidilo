@@ -9,6 +9,9 @@ interface EngagementDao {
     @Insert
     suspend fun insert(event: EngagementEventEntity)
 
+    @Insert
+    suspend fun insertAll(events: List<EngagementEventEntity>)
+
     @Query("SELECT * FROM engagement_events WHERE bookmarkId = :bookmarkId ORDER BY at, id")
     suspend fun eventsFor(bookmarkId: String): List<EngagementEventEntity>
 

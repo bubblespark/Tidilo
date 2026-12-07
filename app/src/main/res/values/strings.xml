@@ -311,6 +311,13 @@
     <string name="debug_crash_logs_copied">Copied to clipboard</string>
     <string name="debug_crash_logs_close">Close</string>
     <string name="debug_crash_logs_thread">Thread: %1$s</string>
+    <string name="debug_vocabulary_health_title">Vocabulary Health</string>
+    <string name="debug_vocabulary_health_loading">Calculating…</string>
+    <string name="debug_vocabulary_health_one_plus">Bookmarks with 1+ entities</string>
+    <string name="debug_vocabulary_health_two_plus">Bookmarks with 2+ entities</string>
+    <string name="debug_vocabulary_health_connections_pool">Entities on 2–5 bookmarks</string>
+    <string name="debug_vocabulary_health_singletons">Entities on 1 bookmark</string>
+    <string name="debug_vocabulary_health_merge_suggestions">Merge suggestions</string>
 
     <!-- Notifications -->
 

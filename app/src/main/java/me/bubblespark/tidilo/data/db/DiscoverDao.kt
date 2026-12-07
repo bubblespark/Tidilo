@@ -157,4 +157,42 @@ interface DiscoverDao {
 
     @Query("DELETE FROM engagement_events")
     suspend fun clearEvents()
+
+    // ---- Vocabulary health ----
+
+    @Query("""
+        WITH visible_bookmarks AS (
+            SELECT id FROM bookmarks WHERE (:showPrivate OR NOT isPrivate)
+        ),
+        bookmark_entity_counts AS (
+            SELECT vb.id, COUNT(DISTINCT be.skeletonKey) AS entityCount
+            FROM visible_bookmarks vb
+            LEFT JOIN bookmark_entities be ON be.bookmarkId = vb.id
+            GROUP BY vb.id
+        ),
+        entity_df AS (
+            SELECT be.skeletonKey, COUNT(DISTINCT be.bookmarkId) AS df
+            FROM bookmark_entities be
+            INNER JOIN visible_bookmarks vb ON vb.id = be.bookmarkId
+            GROUP BY be.skeletonKey
+        )
+        SELECT
+            (SELECT COUNT(*) FROM bookmark_entity_counts) AS totalBookmarks,
+            COALESCE((SELECT SUM(CASE WHEN entityCount >= 1 THEN 1 ELSE 0 END) FROM bookmark_entity_counts), 0) AS bookmarksWithAtLeast1Entity,
+            COALESCE((SELECT SUM(CASE WHEN entityCount >= 2 THEN 1 ELSE 0 END) FROM bookmark_entity_counts), 0) AS bookmarksWithAtLeast2Entities,
+            (SELECT COUNT(*) FROM entity_df) AS totalEntities,
+            COALESCE((SELECT SUM(CASE WHEN df BETWEEN 2 AND 5 THEN 1 ELSE 0 END) FROM entity_df), 0) AS connectionsPoolEntities,
+            COALESCE((SELECT SUM(CASE WHEN df = 1 THEN 1 ELSE 0 END) FROM entity_df), 0) AS singletonEntities
+    """)
+    fun observeVocabularyHealth(showPrivate: Boolean): Flow<VocabularyHealthRow>
 }
+
+/** Narrow projection of active-library entity vocabulary health metrics. */
+data class VocabularyHealthRow(
+    val totalBookmarks: Int,
+    val bookmarksWithAtLeast1Entity: Int,
+    val bookmarksWithAtLeast2Entities: Int,
+    val totalEntities: Int,
+    val connectionsPoolEntities: Int,
+    val singletonEntities: Int
+)

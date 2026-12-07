@@ -22,7 +22,11 @@ interface CollectionDao {
     @Query("SELECT * FROM collections WHERE id = :id")
     suspend fun getById(id: String): CollectionEntity?
 
+    @Query("SELECT COUNT(*) FROM collections")
+    suspend fun getCount(): Int
+
     @Insert suspend fun insert(collection: CollectionEntity)
+    @Insert suspend fun insertAll(collections: List<CollectionEntity>)
     @Update suspend fun update(collection: CollectionEntity): Int
     @Query("DELETE FROM collections WHERE id = :id")
     suspend fun delete(id: String): Int
@@ -41,6 +45,9 @@ interface CollectionDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertMembership(row: BookmarkCollectionCrossRef)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMemberships(rows: List<BookmarkCollectionCrossRef>)
 
     @Query("SELECT collectionId FROM bookmark_collection_cross_ref WHERE bookmarkId = :bookmarkId")
     suspend fun membershipIds(bookmarkId: String): List<String>

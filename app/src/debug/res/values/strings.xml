@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="debug_verification_library_title">Verification Library</string>
+    <string name="debug_verification_library_description">Loads ~300 offline bookmarks with relative timestamps into an empty library without network calls.</string>
+    <string name="debug_verification_library_load">Load verification library</string>
+    <string name="debug_verification_library_loading">Loading verification library…</string>
+    <string name="debug_verification_library_loaded">Loaded %1$d bookmarks, %2$d collections, and %3$d events.</string>
+    <string name="debug_verification_library_not_empty">Refused: library is not empty. Clear existing bookmarks and collections before loading.</string>
+    <string name="debug_verification_library_failed">Failed: %1$s</string>
+</resources>

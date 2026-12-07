@@ -28,6 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.PlayArrow
@@ -63,12 +64,19 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.mlkit.genai.common.FeatureStatus
+import kotlinx.coroutines.flow.Flow
 import me.bubblespark.tidilo.R
+import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.data.AiCoreAvailability
 import me.bubblespark.tidilo.data.AiCoreReadiness
+import me.bubblespark.tidilo.data.VocabularyHealth
+import me.bubblespark.tidilo.data.VocabularyHealthFormatter
+import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.debug.CrashLogEntry
 import me.bubblespark.tidilo.data.debug.CrashLogManager
+import me.bubblespark.tidilo.data.observeVocabularyHealth
 import me.bubblespark.tidilo.ui.screens.debug.DebugPromptTester
 import me.bubblespark.tidilo.ui.screens.debug.GenAiTestState
 import me.bubblespark.tidilo.ui.screens.debug.WebParserTestSection
@@ -84,9 +92,11 @@ import java.util.Locale
 internal fun SettingsDebugScreen(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
-    checkAiCoreReadiness: suspend () -> AiCoreReadiness = { AiCoreAvailability.inspect() }
+    checkAiCoreReadiness: suspend () -> AiCoreReadiness = { AiCoreAvailability.inspect() },
+    vocabularyHealthFlow: Flow<VocabularyHealth>? = null
 ) {
     val context = LocalContext.current
+    val appContext = remember(context) { context.applicationContext ?: context }
     val resources = LocalResources.current
     val coroutineScope = rememberCoroutineScope()
     val applicationInfo = context.applicationInfo
@@ -94,6 +104,13 @@ internal fun SettingsDebugScreen(
     var statusRequest by remember { mutableIntStateOf(0) }
     val currentCheck by rememberUpdatedState(checkAiCoreReadiness)
     LaunchedEffect(statusRequest) { readiness = currentCheck() }
+    val resolvedHealthFlow = remember(vocabularyHealthFlow, appContext) {
+        vocabularyHealthFlow ?: observeVocabularyHealth(
+            AppDatabase.getInstance(appContext).discoverDao(),
+            AppConfig.isPrivateContentVisible
+        )
+    }
+    val vocabularyHealth by resolvedHealthFlow.collectAsStateWithLifecycle(initialValue = null)
     var genAiState by remember { mutableStateOf<GenAiTestState>(GenAiTestState.Idle) }
     var crashLogs by remember { mutableStateOf<List<CrashLogEntry>>(emptyList()) }
     LaunchedEffect(Unit) {
@@ -394,6 +411,12 @@ internal fun SettingsDebugScreen(
 
             // URL Web Parser & Inspector Section
             WebParserTestSection()
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            VocabularyHealthCard(health = vocabularyHealth)
+
+            VerificationLibraryDebugSection()
 
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -732,6 +755,69 @@ object CrashLogUiFormatter {
             appendLine("Message: ${entry.message ?: "None"}")
             appendLine("Stack Trace:")
             append(entry.stackTrace)
+        }
+    }
+}
+
+@Composable
+internal fun VocabularyHealthCard(
+    health: VocabularyHealth?,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = themeCorner(ThemeCorner.PROMINENT_CARD),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+            contentColor = MaterialTheme.colorScheme.onSurface
+        )
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Default.LocalOffer,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.tertiary
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.debug_vocabulary_health_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            if (health == null) {
+                Text(
+                    text = stringResource(R.string.debug_vocabulary_health_loading),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                InfoRow(
+                    label = stringResource(R.string.debug_vocabulary_health_one_plus),
+                    value = VocabularyHealthFormatter.formatShare(health.bookmarksWithAtLeast1Entity, health.totalBookmarks)
+                )
+                InfoRow(
+                    label = stringResource(R.string.debug_vocabulary_health_two_plus),
+                    value = VocabularyHealthFormatter.formatShare(health.bookmarksWithAtLeast2Entities, health.totalBookmarks)
+                )
+                InfoRow(
+                    label = stringResource(R.string.debug_vocabulary_health_connections_pool),
+                    value = health.connectionsPoolEntities.toString()
+                )
+                InfoRow(
+                    label = stringResource(R.string.debug_vocabulary_health_singletons),
+                    value = VocabularyHealthFormatter.formatShare(health.singletonEntities, health.totalEntities)
+                )
+                InfoRow(
+                    label = stringResource(R.string.debug_vocabulary_health_merge_suggestions),
+                    value = VocabularyHealthFormatter.formatMergeSuggestions(health.mergeSuggestions)
+                )
+            }
         }
     }
 }

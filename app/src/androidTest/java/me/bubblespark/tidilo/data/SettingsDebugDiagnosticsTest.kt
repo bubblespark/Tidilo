@@ -28,7 +28,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.google.mlkit.genai.common.FeatureStatus
 import java.util.Locale
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
 import me.bubblespark.tidilo.R
+import me.bubblespark.tidilo.data.VocabularyHealth
 import me.bubblespark.tidilo.ui.screens.settings.InfoRow
 import me.bubblespark.tidilo.ui.screens.settings.SettingsDebugScreen
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
@@ -123,5 +125,47 @@ class SettingsDebugDiagnosticsTest {
                 localized.getString(R.string.debug_api_level, info.compileSdkVersion)
             ).forEach(::await)
         }
+    }
+
+    @Test fun vocabularyHealthCardRendersAndUpdatesReactively() {
+        val healthFlow = MutableStateFlow(
+            VocabularyHealth(
+                totalBookmarks = 300,
+                bookmarksWithAtLeast1Entity = 256,
+                bookmarksWithAtLeast2Entities = 180,
+                totalEntities = 100,
+                connectionsPoolEntities = 34,
+                singletonEntities = 41,
+                mergeSuggestions = null
+            )
+        )
+        composeRule.setContent {
+            TidiloTheme(blurEnabled = false, dynamicColor = false) {
+                Surface(Modifier.fillMaxSize()) {
+                    SettingsDebugScreen(
+                        onNavigateBack = {},
+                        checkAiCoreReadiness = { AiCoreReadiness.Status(FeatureStatus.UNAVAILABLE) },
+                        vocabularyHealthFlow = healthFlow
+                    )
+                }
+            }
+        }
+        await("85.3% (256/300)")
+        await("60.0% (180/300)")
+        await("34")
+        await("41.0% (41/100)")
+        await("—")
+
+        healthFlow.value = VocabularyHealth(
+            totalBookmarks = 301,
+            bookmarksWithAtLeast1Entity = 257,
+            bookmarksWithAtLeast2Entities = 181,
+            totalEntities = 101,
+            connectionsPoolEntities = 35,
+            singletonEntities = 42,
+            mergeSuggestions = null
+        )
+        await("85.4% (257/301)")
+        await("35")
     }
 }

@@ -98,10 +98,13 @@ class DiscoverRepository internal constructor(
     /** Computes today's snapshot (and this week's map) when missing or computed for another Private visibility. */
     suspend fun ensureToday() = mutex.withLock { refresh(reDeal = false) }
 
+    /** Recomputes today's snapshot and this week's map even when metadata for today already exists. */
+    suspend fun recomputeToday() = mutex.withLock { refresh(reDeal = false, force = true) }
+
     /** Re-deals today's daily shelves with the next seed. "Just saved", "Unread from RSS", and the map are unchanged. */
     suspend fun reDeal() = mutex.withLock { refresh(reDeal = true) }
 
-    private suspend fun refresh(reDeal: Boolean) {
+    private suspend fun refresh(reDeal: Boolean, force: Boolean = false) {
         val now = nowMillis()
         val zone = zone()
         val day = discoverDay(now, zone)
@@ -109,8 +112,8 @@ class DiscoverRepository internal constructor(
         val visible = privateVisible.value
         val daily = dao.meta(SCOPE_DAILY, day)
         val weekly = dao.meta(SCOPE_WEEKLY_MAP, week)
-        val needDaily = reDeal || daily == null || daily.privateVisible != visible
-        val needWeekly = weekly == null || weekly.privateVisible != visible
+        val needDaily = force || reDeal || daily == null || daily.privateVisible != visible
+        val needWeekly = force || weekly == null || weekly.privateVisible != visible
         if (needDaily || needWeekly) {
             val input = loadInput(now, zone, day)
             if (needDaily) {

@@ -391,7 +391,7 @@ object GeminiTaggingService {
     /**
      * Extracts the JSON substring between the first '{' and the last '}'.
      */
-    private fun extractJsonSubstring(text: String): String {
+    internal fun extractJsonSubstring(text: String): String {
         val start = text.indexOf('{')
         val end = text.lastIndexOf('}')
         return if (start != -1 && end != -1 && end > start) {

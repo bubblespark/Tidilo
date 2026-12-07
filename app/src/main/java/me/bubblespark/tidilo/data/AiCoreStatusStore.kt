@@ -13,14 +13,18 @@ import me.bubblespark.tidilo.TidiloApplication
  * when none is stored or the last check failed. A null [persist] makes the store read-only.
  */
 internal class AiCoreStatusStore(initial: Int?, private val persist: ((Int?) -> Unit)?) {
+    private val writeLock = Any()
     private val current = MutableStateFlow(initial)
     val status: StateFlow<Int?> = current.asStateFlow()
 
     fun record(readiness: AiCoreReadiness) {
         val save = persist ?: return
         val code = (readiness as? AiCoreReadiness.Status)?.code
-        save(code)
-        current.value = code
+        // Checks finish on IO threads; persist and publish together so both keep the same latest value.
+        synchronized(writeLock) {
+            save(code)
+            current.value = code
+        }
     }
 
     companion object {

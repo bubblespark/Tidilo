@@ -375,7 +375,7 @@ object GeminiTaggingService {
             summary = fallbackSummary,
             category = Category.entries.first().id,
             subcategory = Subcategory.entries.first().id,
-            entities = listOfNotNull(me.bubblespark.tidilo.data.EntityTagPolicy.clean(article?.let(::publisherSiteName))),
+            entities = me.bubblespark.tidilo.data.EntityTagPolicy.filterAutomatic(listOfNotNull(article?.let(::publisherSiteName))),
             rawAiOutput = rawOutput
         )
     }

@@ -1,6 +1,9 @@
 package me.bubblespark.tidilo.data
 
 import com.google.mlkit.genai.common.FeatureStatus
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -26,5 +29,20 @@ class AiCoreStatusStoreTest {
 
     @Test fun initialValueIsExposed() {
         assertEquals(FeatureStatus.UNAVAILABLE, AiCoreStatusStore(FeatureStatus.UNAVAILABLE) {}.status.value)
+    }
+
+    @Test fun concurrentRecordsKeepPersistedAndPublishedStatusInStep() {
+        val secondSaving = CountDownLatch(1)
+        val saved = java.util.Collections.synchronizedList(mutableListOf<Int?>())
+        val store = AiCoreStatusStore(null) { code ->
+            saved.add(code)
+            if (code == FeatureStatus.UNAVAILABLE) secondSaving.await(500, TimeUnit.MILLISECONDS) else secondSaving.countDown()
+        }
+        val first = thread { store.record(AiCoreReadiness.Status(FeatureStatus.UNAVAILABLE)) }
+        Thread.sleep(50)
+        val second = thread { store.record(AiCoreReadiness.Status(FeatureStatus.AVAILABLE)) }
+        first.join()
+        second.join()
+        assertEquals(saved.last(), store.status.value)
     }
 }

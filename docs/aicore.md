@@ -163,7 +163,7 @@ On-device SLMs can occasionally emit conversational preambles or markdown fences
    - it is longer than 40 code points.
 
    Stored entities are never rewritten by this policy.
-4. **Full Metadata Fallback**: On any JSON or runtime error, falls back to `og:description`, `og:site_name`, and default taxonomy keys.
+4. **Full Metadata Fallback**: On any JSON or runtime error, falls back to `og:description`, `og:site_name` (as the only entity, after the same automatic noise policy), and default taxonomy keys.
 
 ## 8. Error Handling & Rate Limiting
 

@@ -8,6 +8,19 @@ This document details optional on-device AI integration (AI Analysis can be disa
 
 Manual URL entry, sharing, and RSS acquisition save directly ([direct import & metadata preparation](bookmark_classification.md)). From Bookmark Detail, the user can trigger on-demand AI review (`BookmarkAiReviewScreen`) when AI Analysis is enabled and the model is ready. The generation service checks the saved mode and the model before fetching the page. It acquires the page through `WebArticleExtractor` over the same `DirectArticleNetwork` instance as manual imports, so HTTP status, size, content-type, challenge-page, and empty-content failures match Direct save and reach the review screen as `AiProposalPageException`. It closes the check client before page acquisition and opens a separate client after prompt preparation. It checks the mode and model again before inference and closes the inference client on exit. It checks the mode again after reserving usage, at the SDK call boundary. A blocked request releases its unused usage reservation. Applying a proposal updates the bookmark. Closing review preserves the stored record.
 
+### Tagging Session
+
+A Tagging Session (`ui/screens/tagging/`) reviews up to 10 bookmarks that have no entities, one card at a time, in the foreground only. It is offered from Discover and from AI Analysis settings ([Discover](ui_discover.md), [Settings](ui_settings.md)) while AI is ready: the saved mode is `AICORE` and the status remembered by `AiCoreStatusStore` is `AVAILABLE`.
+
+- **Eligibility** (`TaggingSessionDao`, `TaggingSessionRepository`): active bookmarks with no entities, excluding RSS articles, bookmarks hidden from Discover (Not now while it lasts, Don't show again), bookmarks skipped in a session within 30 days (`tidilo_tagging_session_prefs`, key `skips`; filtered in Kotlin, never bound as SQL variables), and Private bookmarks while Private content is hidden. Never-opened bookmarks (`lastInteractedAt IS NULL`) come first, then the oldest.
+- **One client per session**: `openSessionModel` checks the mode and status, reads `getAvailableFeatures()` once (a failed lookup means neither feature), and closes the client on every path that does not return it. The session closes it when it ends or its ViewModel is cleared.
+- **Prompt** (`TaggingSessionPrompt.kt`): entities and category/subcategory only, never a summary. The static instructions plus about 30 of the library's most frequent entity spellings (taken at session start; Private-only entities are left out while Private content is hidden) form `promptPrefix` when `PREFIX_CACHING` is available; the page (URL, site, title, description, body snippet) is the suffix. Without prefix caching the full prompt is sent as one text part. With `STRUCTURED_OUTPUT`, the request is a `generateTypedContentRequest` for the `@Generable` `SessionTagging` class (schema included in the prompt, so the prefix omits the JSON format block); without it, the JSON text is parsed by `parseTaggingJson`. Entities pass `EntityTagPolicy.filterAutomatic`; an unknown category or subcategory becomes no proposal.
+- **Pages** are fetched through `WebArticleExtractor` on `DirectArticleNetwork`, like Direct save. The next page is fetched once the current card's proposal is shown; inference runs one card at a time. A fetch or inference failure shows its reason on the card, does not count toward the 10, and three in a row end the session.
+- **Foreground only**: leaving the screen's foreground (`ON_STOP`) cancels start-up, inference, and the prefetch; returning resumes the current card. Error 30 pauses the card instead of failing it.
+- **Errors**: error 27 ends the session with the time it can resume (`GenAiException.getRetryDelay()`, or one hour when zero). Error 9 is retried three times after 1 s, 2 s, and 4 s. Errors 8, 604, and -101, or a mode switched to Disable, end the session as unavailable. Structured Output response or token errors (-105, -106) and an empty response count as a parse failure: the card shows page tags only. No remaining-call prediction is shown; usage is recorded through `AiCoreUsageRepository` like manual review.
+- **Accept** writes only the selected chips as entities and only the classification axes left selected (an unselected axis keeps the stored value, read inside the write transaction) through `BookmarkRepository.acceptTaggingProposal`. Page tags the user did not select are neither stored as candidates nor promoted. An Accept without entities also records a skip. **Skip** writes nothing to the bookmark and records the skip date.
+- **Logging**: each inference logs `TaggingSession` (`latencyMs`, `structured`, `prefix`, `parsed`, outcome) without page content. Debug settings can turn prefix caching off for the next session to compare latency.
+
 ### Key Technical Attributes
 - **Library Coordinate**: `com.google.mlkit:genai-prompt:1.0.0-beta5`
 - **Underlying Engine**: Google AICore System Service powering **Gemini Nano**.
@@ -167,7 +180,7 @@ On-device SLMs can occasionally emit conversational preambles or markdown fences
 
 ## 8. Error Handling & Rate Limiting
 
-Manual review displays generation failures in the review UI. Acquisition and persistence failures remain in the direct import task list for retry.
+Manual review displays generation failures in the review UI. Acquisition and persistence failures remain in the direct import task list for retry. The Tagging Session's quota, busy, background, and capability handling is described in §1 Tagging Session.
 
 ## 9. Diagnostic & Test Tooling
 

@@ -23,9 +23,10 @@ app/src/main/java/me/bubblespark/tidilo/
 │   ├── DomainPolicyManager.kt / DomainPolicyStore.kt
 │   ├── ImportOutcome.kt / ImportRepository.kt / ImportTask.kt
 │   ├── EntityCandidateExtractor.kt / EntitySkeletonKey.kt / EntityTagPolicy.kt
+│   ├── TaggingSessionRepository.kt / TaggingSkipStore.kt  # Tagging Session eligibility, vocabulary, skips, and Accept
 │   ├── Taxonomy.kt / TextSegmenter.kt
 │   ├── cache/                           # MediaCacheStore, OgImageStore, DomainIconStore, MediaColorPalette
-│   ├── db/                              # AppDatabase, DAOs (Bookmark/Collection/DomainPolicy/Import*/Rss*/Trash), Entities, BookmarkQueries, Migrations
+│   ├── db/                              # AppDatabase, DAOs (Bookmark/Collection/DomainPolicy/Import*/Rss*/TaggingSession/Trash), Entities, BookmarkQueries, Migrations
 │   ├── debug/                           # CrashLogManager
 │   ├── maintenance/                     # RetentionPolicy, LibraryMaintenanceRepository, Scheduler, Worker
 │   ├── notifications/                   # NotificationCoordinator, NotificationErrorDetail, NotificationPermissionPolicy, RssNotificationRunPolicy
@@ -60,6 +61,7 @@ app/src/main/java/me/bubblespark/tidilo/
     │   ├── library/                     # LibraryScreen, LibraryViewModel, SearchScreen, BookmarkDetailScreen, BookmarkAiReviewScreen, BookmarkCard, BookmarkItem, BookmarkTagEditDialog, EntityTagPickerBottomSheet, CollectionCard, CollectionEditorBottomSheet, CollectionMembershipBottomSheet, DomainCard, RssFeedCard, TagSelectionScreen, PagingFeedback
     │   ├── notifications/               # NotificationListItem.kt, NotificationScreen.kt
     │   ├── settings/                    # SettingsScreen, AiAnalysisScreen, PrivateSettingsScreen, RssSettingsScreen, StorageScreen, GenerateContentRequestScreen, SettingsDebugScreen, SettingsComponents, ThemeBlurSetting
+    │   ├── tagging/                     # TaggingSessionScreen.kt, TaggingSessionViewModel.kt (foreground Tagging Session)
     │   └── trash/                       # TrashScreen.kt, TrashUiState.kt, TrashViewModel.kt
     │
     ├── theme/                           # M3 Expressive tokens, surface roles, shapes & blur policy

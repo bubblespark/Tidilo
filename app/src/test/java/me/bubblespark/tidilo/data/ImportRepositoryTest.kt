@@ -382,13 +382,13 @@ class ImportRepositoryTest {
         }
     }
 
-    private fun directFixture(url: String) = me.bubblespark.tidilo.parser.ParsedWebPage(
-        requestedUrl = url, finalUrl = url, statusCode = 200, statusMessage = "OK", contentType = "text/html",
-        htmlLang = "en", title = "Parsed Title", canonicalUrl = url, metaTags = emptyList(),
-        ogpTags = mapOf("og:description" to "Parsed Description", "og:image" to "/og.png"),
-        twitterTags = emptyMap(), standardMetaTags = emptyMap(), jsonLdList = emptyList(), h1List = emptyList(),
-        h2List = emptyList(), readabilityArticle = null, jsoupBodyText = "Body is not the Description",
-        jsoupBodyCharCount = 27, fetchLatencyMs = 0, parseLatencyMs = 0, rawHtmlSizeBytes = 100)
+    private fun directFixture(
+        url: String,
+        ogpTags: Map<String, String> = mapOf("og:description" to "Parsed Description", "og:image" to "/og.png")
+    ) = me.bubblespark.tidilo.parser.WebArticle(
+        me.bubblespark.tidilo.parser.preparedArticle(url, "Parsed Title", ogpTags, emptyMap(), emptyMap(),
+            "Body is not the Description", url, isPrivate = false),
+        me.bubblespark.tidilo.parser.StandardClassification(), emptyList(), null, null, null)
 
     @Test fun disabledAcquisitionFailuresRemainRetryableAndSaveAfterRecovery() = runBlocking {
         for (failure in listOf("offline", "404", "503", "parse")) {
@@ -406,7 +406,7 @@ class ImportRepositoryTest {
                         if (failed) when (failure) {
                             "offline" -> throw java.io.IOException("Offline")
                             "parse" -> throw IllegalArgumentException("Parse failed")
-                            else -> directFixture(it).copy(statusCode = failure.toInt())
+                            else -> throw me.bubblespark.tidilo.parser.ArticleHttpFailure(failure.toInt())
                         } else directFixture(it)
                     }
                 )
@@ -955,7 +955,7 @@ class ImportRepositoryTest {
                 taskDao = taskDao,
                 bookmarkDao = bookmarkDao,
                 repositoryScope = CoroutineScope(coroutineContext + job),
-                articleAcquirer = { directFixture(it).copy(ogpTags = mapOf("og:site_name" to "Private Site", "og:image" to "/hero.png")) },
+                articleAcquirer = { directFixture(it, ogpTags = mapOf("og:site_name" to "Private Site", "og:image" to "/hero.png")) },
                 domainPolicyAdapter = domainPolicyAdapter,
                 mediaCacheAdapter = mediaCacheAdapter,
                 rssAdapter = rssAdapter,
@@ -1073,28 +1073,12 @@ class ImportRepositoryTest {
 
     @Test fun directImportStopsAsErrorOnChallengeOrEmptyHttp200WithoutSavingBookmark() = runBlocking {
         val cases = listOf(
-            "challenge" to { url: String ->
-                me.bubblespark.tidilo.parser.ParsedWebPage(
-                    requestedUrl = url, finalUrl = url, statusCode = 200, statusMessage = "OK",
-                    contentType = "text/html", htmlLang = "en", title = "Reddit", canonicalUrl = null,
-                    metaTags = emptyList(), ogpTags = emptyMap(), twitterTags = emptyMap(),
-                    standardMetaTags = emptyMap(), jsonLdList = emptyList(), h1List = emptyList(),
-                    h2List = emptyList(), readabilityArticle = null, jsoupBodyText = "Please wait...",
-                    jsoupBodyCharCount = 14, fetchLatencyMs = 0, parseLatencyMs = 0, rawHtmlSizeBytes = 100,
-                    isChallengePage = true
-                ) to me.bubblespark.tidilo.parser.ArticleAccessBlocked.MESSAGE
-            },
-            "empty" to { url: String ->
-                me.bubblespark.tidilo.parser.ParsedWebPage(
-                    requestedUrl = url, finalUrl = url, statusCode = 200, statusMessage = "OK",
-                    contentType = "text/html", htmlLang = "en", title = "Example", canonicalUrl = null,
-                    metaTags = emptyList(), ogpTags = emptyMap(), twitterTags = emptyMap(),
-                    standardMetaTags = emptyMap(), jsonLdList = emptyList(), h1List = emptyList(),
-                    h2List = emptyList(), readabilityArticle = null, jsoupBodyText = "",
-                    jsoupBodyCharCount = 0, fetchLatencyMs = 0, parseLatencyMs = 0, rawHtmlSizeBytes = 50,
-                    isChallengePage = false
-                ) to me.bubblespark.tidilo.parser.ArticleContentUnavailable.MESSAGE
-            }
+            "challenge" to ({ _: String ->
+                throw me.bubblespark.tidilo.parser.ArticleAccessBlocked()
+            } to me.bubblespark.tidilo.parser.ArticleAccessBlocked.MESSAGE),
+            "empty" to ({ _: String ->
+                throw me.bubblespark.tidilo.parser.ArticleContentUnavailable()
+            } to me.bubblespark.tidilo.parser.ArticleContentUnavailable.MESSAGE)
         )
         for ((name, factory) in cases) {
             val job = SupervisorJob()
@@ -1107,7 +1091,7 @@ class ImportRepositoryTest {
                     taskDao = dao,
                     bookmarkDao = bookmarks,
                     repositoryScope = CoroutineScope(coroutineContext + job),
-                    articleAcquirer = { factory(it).first },
+                    articleAcquirer = { factory.first(it) },
                     reportImportError = { reportedErrors += it }
                 )
                 repository.importUrl("https://blocked.example/$name") { outcome.complete(it) }
@@ -1117,7 +1101,7 @@ class ImportRepositoryTest {
                 val task = dao.getAllTasks().single()
                 assertEquals("ERROR", task.status)
                 assertFalse(task.articlePrepared)
-                assertEquals(factory("https://blocked.example/$name").second, task.errorMessage)
+                assertEquals(factory.second, task.errorMessage)
                 assertEquals(task.errorMessage, reportedErrors.single().message)
             } finally {
                 job.cancelAndJoin()
@@ -1140,8 +1124,8 @@ class ImportRepositoryTest {
                 articleAcquirer = {
                     when (attempt++) {
                         0 -> throw java.io.IOException("Unable to resolve host")
-                        1 -> directFixture(it).copy(title = "Reddit", ogpTags = emptyMap(), jsoupBodyText = "Please wait...", isChallengePage = true)
-                        2 -> directFixture(it).copy(title = "Reddit", ogpTags = emptyMap(), jsoupBodyText = "", isChallengePage = false)
+                        1 -> throw me.bubblespark.tidilo.parser.ArticleAccessBlocked()
+                        2 -> throw me.bubblespark.tidilo.parser.ArticleContentUnavailable()
                         else -> directFixture(it)
                     }
                 }
@@ -1210,12 +1194,7 @@ class ImportRepositoryTest {
                 repositoryScope = CoroutineScope(coroutineContext + job),
                 articleAcquirer = {
                     if (attempt++ == 0) {
-                        directFixture(it).copy(
-                            title = "Reddit",
-                            ogpTags = emptyMap(),
-                            jsoupBodyText = "",
-                            isChallengePage = false
-                        )
+                        throw me.bubblespark.tidilo.parser.ArticleContentUnavailable()
                     } else {
                         directFixture(it)
                     }

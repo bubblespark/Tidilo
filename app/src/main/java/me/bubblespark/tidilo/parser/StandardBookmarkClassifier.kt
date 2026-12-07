@@ -5,7 +5,6 @@ import java.util.Locale
 import me.bubblespark.tidilo.data.Category
 import me.bubblespark.tidilo.data.Subcategory
 import org.json.JSONArray
-import org.json.JSONException
 import org.json.JSONObject
 import org.json.JSONTokener
 
@@ -28,12 +27,17 @@ private val schemaLabels = mapOf(
 
 private val schemaPrefixes = listOf("https://schema.org/", "http://schema.org/")
 
-internal fun classifyStandardMetadata(page: ParsedWebPage): StandardClassification {
-    val base = resolveHttpUri(page.resolvedUrl) ?: resolveHttpUri(page.requestedUrl)
-    val labels = base?.let { primaryLabels(it, page.jsonLdScripts) }.orEmpty()
+internal fun classifyStandardMetadata(
+    resolvedUrl: String,
+    requestedUrl: String,
+    jsonLd: List<JsonLdBlock>,
+    openGraphType: String?
+): StandardClassification {
+    val base = resolveHttpUri(resolvedUrl) ?: resolveHttpUri(requestedUrl)
+    val labels = base?.let { primaryLabels(it, jsonLd) }.orEmpty()
     val categories = labels.mapNotNull { it.category }.toSet()
     val topics = labels.mapNotNull { it.subcategory }.toSet()
-    val fallback = when (page.pageOpenGraphType?.lowercase(Locale.ROOT)) {
+    val fallback = when (openGraphType?.lowercase(Locale.ROOT)) {
         "article" -> Category.ARTICLE
         "video.movie", "video.episode", "video.tv_show", "video.other" -> Category.MEDIA
         else -> null
@@ -44,8 +48,8 @@ internal fun classifyStandardMetadata(page: ParsedWebPage): StandardClassificati
     )
 }
 
-private fun primaryLabels(base: URI, scripts: List<String>): List<StandardClassification> {
-    val nodes = scripts.flatMap(::readNodes)
+private fun primaryLabels(base: URI, jsonLd: List<JsonLdBlock>): List<StandardClassification> {
+    val nodes = jsonLd.filter { it.complete }.flatMap { readNodes(it.value) }
     val byId = nodes.flatMap { node -> node.ids(base).map { it to node } }
         .groupBy({ it.first }, { it.second })
     val pageUri = base.withoutFragment()
@@ -77,13 +81,7 @@ private fun primaryLabels(base: URI, scripts: List<String>): List<StandardClassi
     }.singleOrNull()?.labels.orEmpty()
 }
 
-private fun readNodes(script: String): List<SchemaNode> {
-    val parsed = try {
-        val tokens = JSONTokener(script)
-        tokens.nextValue().takeIf { tokens.nextClean() == '\u0000' }
-    } catch (_: JSONException) {
-        return emptyList()
-    }
+private fun readNodes(parsed: Any?): List<SchemaNode> {
     return jsonValues(parsed).filterIsInstance<JSONObject>().flatMap { root ->
         val node = SchemaNode(root, false, isRoot = true)
         listOf(node) + jsonValues(root.opt("@graph")).filterIsInstance<JSONObject>()

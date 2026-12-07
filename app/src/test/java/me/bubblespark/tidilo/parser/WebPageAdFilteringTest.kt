@@ -12,15 +12,17 @@ class WebPageAdFilteringTest {
         val markers = listOf("ad", "ads", "ad-slot", "display_AD_banner", "ADVERTISEMENT", "advert", "advertising", "adsbygoogle", "content ads slot")
         for (attribute in listOf("class", "id")) {
             for (marker in markers) {
-                val page = WebPageParser.parseHtml("https://example.com/review", """
+                val html = """
                     <title>Device review</title><article><p>$editorial</p>
                     <div $attribute="$marker"><p>UnrelatedPromotion costs 100 dollars. Buy now.</p></div></article>
-                """.trimIndent())
+                """.trimIndent()
+                val page = WebPageParser.parseHtml("https://example.com/review", html)
                 assertTrue(page.jsoupBodyText.contains("battery life"))
                 assertTrue(requireNotNull(page.readabilityArticle).textContent.contains("battery life"))
                 assertFalse("Jsoup: $attribute=$marker", page.jsoupBodyText.contains("UnrelatedPromotion"))
                 assertFalse("Filtered body: $attribute=$marker", page.promptBodyText.contains("UnrelatedPromotion"))
                 assertFalse("Prompt: $attribute=$marker", GeminiTaggingService.buildPrompt(page.resolvedUrl, page, AppLanguage.ENGLISH).contains("UnrelatedPromotion"))
+                assertEquals(ArticlePreparation.prepare(page), WebArticleExtractor.extractHtml(page.requestedUrl, html).article)
             }
         }
     }
@@ -94,5 +96,8 @@ class WebPageAdFilteringTest {
         assertTrue(requireNotNull(page.readabilityArticle).textContent.isNotBlank())
         assertEquals("", page.promptBodyText)
         assertEquals("", ArticlePreparation.prepare(page).bodySnippet)
+        assertThrows(ArticleContentUnavailable::class.java) {
+            WebArticleExtractor.extractHtml("https://example.com/promotion", "<title>Promotion</title><div class='af_box'><p>${editorial.repeat(2)}</p></div>")
+        }
     }
 }

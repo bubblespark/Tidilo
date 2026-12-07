@@ -27,7 +27,7 @@ class ArticleImportValidationTest {
         val parsed = WebPageParser.parseHtml("https://www.reddit.com/r/test/comments/123/", html)
         assertTrue(parsed.isChallengePage)
         try {
-            ArticlePreparation.prepareForImport(parsed)
+            WebArticleExtractor.extractHtml(parsed.requestedUrl, html).article
             fail("Expected ArticleAccessBlocked")
         } catch (expected: ArticleAccessBlocked) {
             assertEquals(ArticleAccessBlocked.MESSAGE, expected.message)
@@ -47,7 +47,7 @@ class ArticleImportValidationTest {
         val parsed = WebPageParser.parseHtml("https://example.com/post", html)
         assertTrue(parsed.isChallengePage)
         try {
-            ArticlePreparation.prepareForImport(parsed)
+            WebArticleExtractor.extractHtml(parsed.requestedUrl, html).article
             fail("Expected ArticleAccessBlocked")
         } catch (expected: ArticleAccessBlocked) {
             assertEquals(ArticleAccessBlocked.MESSAGE, expected.message)
@@ -72,7 +72,7 @@ class ArticleImportValidationTest {
         val parsed = WebPageParser.parseHtml("https://example.com/post", html)
         assertTrue(parsed.isChallengePage)
         try {
-            ArticlePreparation.prepareForImport(parsed)
+            WebArticleExtractor.extractHtml(parsed.requestedUrl, html).article
             fail("Expected ArticleAccessBlocked")
         } catch (expected: ArticleAccessBlocked) {
             assertEquals(ArticleAccessBlocked.MESSAGE, expected.message)
@@ -95,7 +95,7 @@ class ArticleImportValidationTest {
         """.trimIndent()
         val parsed = WebPageParser.parseHtml("https://example.com/article", html)
         assertFalse(parsed.isChallengePage)
-        val prepared = ArticlePreparation.prepareForImport(parsed)
+        val prepared = WebArticleExtractor.extractHtml(parsed.requestedUrl, html).article
         assertEquals("Understanding Anti-Bot Challenges", prepared.title)
         assertEquals("How WAF challenge forms work.", prepared.description)
     }
@@ -109,7 +109,7 @@ class ArticleImportValidationTest {
         assertEquals("", pure.description)
 
         try {
-            ArticlePreparation.prepareForImport(parsed)
+            WebArticleExtractor.extractHtml(parsed.requestedUrl, html).article
             fail("Expected ArticleContentUnavailable")
         } catch (expected: ArticleContentUnavailable) {
             assertEquals(ArticleContentUnavailable.MESSAGE, expected.message)
@@ -128,12 +128,12 @@ class ArticleImportValidationTest {
         """.trimIndent()
         val parsed = WebPageParser.parseHtml("https://spa.example/app", html)
         assertFalse(parsed.isChallengePage)
-        val prepared = ArticlePreparation.prepareForImport(parsed)
+        val prepared = WebArticleExtractor.extractHtml(parsed.requestedUrl, html).article
         assertEquals("App", prepared.title)
         assertEquals("Real summary", prepared.description)
     }
 
-    @Test fun non200SuccessStatusesAreRejectedByArticleAcquirer() = runBlocking {
+    @Test fun non200SuccessStatusesAreRejectedByWebArticleExtractor() = runBlocking {
         for (status in listOf(202, 204)) {
             val network = object : ArticleNetwork {
                 override val scopeKey = "fixture"
@@ -145,7 +145,7 @@ class ArticleImportValidationTest {
                 )
             }
             try {
-                ArticleAcquirer.acquire("https://example.com/status/$status", network)
+                WebArticleExtractor.extract("https://example.com/status/$status", network)
                 fail("Expected ArticleHttpFailure for HTTP $status")
             } catch (expected: ArticleHttpFailure) {
                 assertEquals(status, expected.code)

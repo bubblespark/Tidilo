@@ -20,7 +20,6 @@ import me.bubblespark.tidilo.parser.PreparedArticle
 import me.bubblespark.tidilo.parser.RssEntry
 import me.bubblespark.tidilo.parser.RssFeedParser
 import me.bubblespark.tidilo.parser.StandardClassification
-import me.bubblespark.tidilo.parser.WebPageParser
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -45,7 +44,7 @@ class RssIngestionStoreTest {
                 articleAcquirer = {
                     manualAcquisitionStarted.complete(Unit)
                     finishManualAcquisition.await()
-                    WebPageParser.parseHtml(it, "<html><head><title>Manual retry</title></head><body>Article</body></html>")
+                    me.bubblespark.tidilo.parser.WebArticleExtractor.extractHtml(it, "<html><head><title>Manual retry</title></head><body>Article</body></html>")
                 }
             )
             withTimeout(5000) {

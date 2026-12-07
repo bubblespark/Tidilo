@@ -92,9 +92,10 @@ class StandardBookmarkClassifierTest {
         ))
     }
 
-    private fun classify(json: String, head: String = ""): StandardClassification =
-        classifyStandardMetadata(WebPageParser.parseHtml(
-            "https://example.com/page?item=1",
-            """<html><head>$head<script type="application/ld+json">$json</script></head></html>"""
-        ))
+    private fun classify(json: String, head: String = ""): StandardClassification {
+        val url = "https://example.com/page?item=1"
+        val doc = org.jsoup.Jsoup.parse("""<html><head>$head<script type="application/ld+json">$json</script></head></html>""", url)
+        val page = WebPageParser.readPageMetadata(doc, url)
+        return classifyStandardMetadata(url, url, page.jsonLd, page.openGraphType)
+    }
 }

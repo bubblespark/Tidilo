@@ -39,11 +39,9 @@ import me.bubblespark.tidilo.data.db.ImportTaskDao
 import me.bubblespark.tidilo.data.db.ImportTaskEntity
 
 import me.bubblespark.tidilo.parser.WebPageParser
-import me.bubblespark.tidilo.parser.ArticleAcquirer
 import me.bubblespark.tidilo.parser.DirectArticleNetwork
-import me.bubblespark.tidilo.parser.ParsedWebPage
-import me.bubblespark.tidilo.parser.classifyStandardMetadata
-import me.bubblespark.tidilo.parser.ArticlePreparation
+import me.bubblespark.tidilo.parser.WebArticle
+import me.bubblespark.tidilo.parser.WebArticleExtractor
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
 import me.bubblespark.tidilo.ui.screens.library.Tag
 import org.json.JSONArray
@@ -193,7 +191,7 @@ class ImportRepository internal constructor(
     private val notificationDao: ImportNotificationDao? = context?.let { AppDatabase.getInstance(it).importNotificationDao() },
     private val database: AppDatabase? = context?.let { AppDatabase.getInstance(it) },
     private val repositoryScope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
-    private val articleAcquirer: suspend (String) -> ParsedWebPage = { ArticleAcquirer.acquire(it) },
+    private val articleAcquirer: suspend (String) -> WebArticle = { error("Article network is not configured") },
     private val candidateExtractor: EntityCandidateExtractor = defaultCandidateExtractor(),
     private val transactionRunner: TransactionRunner = defaultTransactionRunner(database),
     private val domainPolicyAdapter: ImportDomainPolicyAdapter = ImportDomainPolicyAdapter.NO_OP,
@@ -300,7 +298,7 @@ class ImportRepository internal constructor(
         return DuplicateCheckResult.NoDuplicate
     }
 
-    private suspend fun acquireDirectArticle(url: String): ParsedWebPage {
+    private suspend fun acquireDirectArticle(url: String): WebArticle {
         // A blocked transport can outlive its caller. Only the caller can proceed to persistence.
         val acquisition = repositoryScope.async {
             directAcquisitionSlots.withPermit {
@@ -565,8 +563,8 @@ class ImportRepository internal constructor(
 
                 // 1. Fetch & parse HTML, extract metadata, OGP, and Readability body snippet
                 val parsed = acquireDirectArticle(normalized)
-                val prepared = ArticlePreparation.prepareForImport(parsed)
-                val classification = classifyStandardMetadata(parsed)
+                val prepared = parsed.article
+                val classification = parsed.classification
 
                 val realUrl = WebPageParser.normalizeUrl(prepared.url) ?: prepared.url
                 // Post-Redirect Check (handles redirects) - atomic duplicate check & mutation in database transaction
@@ -606,7 +604,7 @@ class ImportRepository internal constructor(
                 val realTitle = if (hasCustomTitle) title.trim() else prepared.title
                 val domain = DomainIconManager.extractDomain(realUrl)
                 val siteName = prepared.siteName
-                val isPrivate = parsed.isPrivateSignal || domainPolicyAdapter.isPrivateDomain(domain)
+                val isPrivate = prepared.isPrivate || domainPolicyAdapter.isPrivateDomain(domain)
 
                 val description = prepared.description
                 val bodySnippet = prepared.bodySnippet
@@ -938,12 +936,12 @@ class ImportRepository internal constructor(
         rssPublishedAt = target.rssPublishedAt
     )
 
-    private suspend fun runPostCommitMediaAndPolicy(task: ImportTask, parsed: ParsedWebPage?) {
+    private suspend fun runPostCommitMediaAndPolicy(task: ImportTask, parsed: WebArticle?) {
         registerDomainAndFetchIcon(task, parsed)
         cacheDirectOgImage(task)
     }
 
-    private suspend fun registerDomainAndFetchIcon(task: ImportTask, parsed: ParsedWebPage?) {
+    private suspend fun registerDomainAndFetchIcon(task: ImportTask, parsed: WebArticle?) {
         val domain = DomainIconManager.extractDomain(task.url)
         try {
             domainPolicyAdapter.registerDomain(domain, false, task.siteName)
@@ -1026,13 +1024,13 @@ class ImportRepository internal constructor(
                 ImportOutcome.BookmarkSaved(alreadySaved.id, alreadySaved.url)
             } else ImportOutcome.SavedDuplicate(alreadySaved.id, alreadySaved.url)
         }
-        var acquiredParsed: ParsedWebPage? = null
+        var acquiredParsed: WebArticle? = null
         try {
             if (!target.articlePrepared) {
                 val parsed = acquireDirectArticle(target.url)
                 acquiredParsed = parsed
-                val article = ArticlePreparation.prepareForImport(parsed)
-                val classification = classifyStandardMetadata(parsed)
+                val article = parsed.article
+                val classification = parsed.classification
                 target = target.copy(url = WebPageParser.normalizeUrl(article.url) ?: article.url,
                     title = if (isRawUrlOrHost(target.title, target.url)) article.title else target.title,
                     siteName = article.siteName, description = article.description, bodySnippet = article.bodySnippet,
@@ -1194,7 +1192,7 @@ class ImportRepository internal constructor(
                 bookmarkDao = db.bookmarkDao(),
                 notificationDao = db.importNotificationDao(),
                 database = db,
-                articleAcquirer = { ArticleAcquirer.acquire(it, directNetwork) },
+                articleAcquirer = { WebArticleExtractor.extract(it, directNetwork) },
                 domainPolicyAdapter = object : ImportDomainPolicyAdapter {
                     override suspend fun awaitReady() =
                         DomainPolicyStore.getInstance(appContext).awaitReady()

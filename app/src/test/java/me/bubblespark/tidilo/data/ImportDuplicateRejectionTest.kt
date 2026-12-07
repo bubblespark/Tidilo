@@ -23,7 +23,9 @@ import me.bubblespark.tidilo.data.db.ImportNotificationEntity
 import me.bubblespark.tidilo.data.db.ImportTaskDao
 import me.bubblespark.tidilo.data.db.ImportTaskEntity
 import me.bubblespark.tidilo.data.db.TagCount
-import me.bubblespark.tidilo.parser.ParsedWebPage
+import me.bubblespark.tidilo.parser.StandardClassification
+import me.bubblespark.tidilo.parser.WebArticle
+import me.bubblespark.tidilo.parser.preparedArticle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -99,7 +101,7 @@ class ImportDuplicateRejectionTest {
         try {
             val repository = ImportRepository(taskDao = tasks, bookmarkDao = bookmarks,
                 repositoryScope = CoroutineScope(coroutineContext + job),
-                articleAcquirer = { createFakeParsedPage(it).copy(standardMetaTags = mapOf("description" to "HTML Description")) })
+                articleAcquirer = { createFakeParsedPage(it, description = "HTML Description") })
             val done = kotlinx.coroutines.CompletableDeferred<Result<ImportOutcome>>()
             repository.importUrl(url) { done.complete(it) }
             assertTrue(kotlinx.coroutines.withTimeout(5000) { done.await() }.getOrThrow() is ImportOutcome.BookmarkSaved)
@@ -688,31 +690,10 @@ class ImportDuplicateRejectionTest {
         }
         assertTrue(notifs.isNotEmpty())
     }
-    private fun createFakeParsedPage(url: String, finalUrl: String = url): ParsedWebPage {
-        return ParsedWebPage(
-            requestedUrl = url,
-            finalUrl = finalUrl,
-            statusCode = 200,
-            statusMessage = "OK",
-            contentType = "text/html",
-            htmlLang = "en",
-            title = "Test Page",
-            canonicalUrl = finalUrl,
-            metaTags = emptyList(),
-            ogpTags = emptyMap(),
-            twitterTags = emptyMap(),
-            standardMetaTags = emptyMap(),
-            jsonLdList = emptyList(),
-            h1List = emptyList(),
-            h2List = emptyList(),
-            readabilityArticle = null,
-            jsoupBodyText = "Body text",
-            jsoupBodyCharCount = 9,
-            fetchLatencyMs = 10L,
-            parseLatencyMs = 5L,
-            rawHtmlSizeBytes = 100
-        )
-    }
+    private fun createFakeParsedPage(url: String, finalUrl: String = url, description: String? = null) = WebArticle(
+        preparedArticle(finalUrl, "Test Page", emptyMap(), emptyMap(),
+            description?.let { mapOf("description" to it) }.orEmpty(), "Body text", finalUrl, isPrivate = false),
+        StandardClassification(), emptyList(), null, null, null)
 
     @Test
     fun testInFlightDuplicate_ResolvesUrl_UpdatesNotificationUrl() = runBlocking {

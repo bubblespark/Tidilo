@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withContext
 import me.bubblespark.tidilo.TidiloApplication
 import me.bubblespark.tidilo.data.BookmarkRepository
@@ -60,7 +61,9 @@ internal interface LibraryStore {
     suspend fun saveNote(id: String, note: String)
     suspend fun updateBookmarkTags(id: String, tag: Tag, isPrivate: Boolean, replacements: Map<String, String>)
     /** Returns `false` only when no bookmark has [id]; `true` otherwise, including the no-op when both values are null. */
-    suspend fun applyAiProposal(id: String, description: String?, tag: Tag?): Boolean
+    suspend fun applyAiProposal(id: String, description: String?, tag: Tag?, pageTags: List<String>): Boolean
+    /** Page tag candidates of [id] that the tag editor offers for adoption. */
+    fun entityCandidates(id: String): Flow<List<String>> = flowOf(emptyList())
     suspend fun moveToTrash(id: String): Boolean
 
     fun loadFilterMode(): LibraryFilterMode
@@ -128,8 +131,10 @@ internal class RepositoryLibraryStore(
         bookmarks.updateBookmarkTags(id, tag, isPrivate, replacements)
     }
 
-    override suspend fun applyAiProposal(id: String, description: String?, tag: Tag?): Boolean =
-        bookmarks.applyAiProposal(id, description, tag)
+    override suspend fun applyAiProposal(id: String, description: String?, tag: Tag?, pageTags: List<String>): Boolean =
+        bookmarks.applyAiProposal(id, description, tag, pageTags)
+
+    override fun entityCandidates(id: String): Flow<List<String>> = bookmarks.entityCandidates(id)
 
     override suspend fun moveToTrash(id: String): Boolean = bookmarks.moveToTrash(id)
 

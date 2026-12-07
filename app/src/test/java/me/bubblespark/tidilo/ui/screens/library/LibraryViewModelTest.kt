@@ -96,7 +96,7 @@ class LibraryViewModelTest {
             tagSaveGate?.await()
             tagSaveFailure?.let { throw it }
         }
-        override suspend fun applyAiProposal(id: String, description: String?, tag: Tag?) = true
+        override suspend fun applyAiProposal(id: String, description: String?, tag: Tag?, pageTags: List<String>) = true
         override suspend fun moveToTrash(id: String) = true
         override fun loadFilterMode() = LibraryFilterMode.NEWEST_FIRST
         override suspend fun saveFilterMode(mode: LibraryFilterMode) {

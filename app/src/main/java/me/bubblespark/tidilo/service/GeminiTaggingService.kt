@@ -18,6 +18,7 @@ import me.bubblespark.tidilo.data.Category
 import me.bubblespark.tidilo.data.DomainIconManager
 import me.bubblespark.tidilo.data.DomainPolicyManager
 import me.bubblespark.tidilo.data.Subcategory
+import me.bubblespark.tidilo.data.selectPageTags
 import me.bubblespark.tidilo.parser.ArticleHttpFailure
 import me.bubblespark.tidilo.parser.ArticleNetwork
 import me.bubblespark.tidilo.parser.DirectArticleNetwork
@@ -113,7 +114,9 @@ data class TaggingResult(
     val category: String,
     val subcategory: String,
     val entities: List<String>,
-    val rawAiOutput: String? = null
+    val rawAiOutput: String? = null,
+    /** Selected page tags of the reviewed page; written as entity candidates only when the review is applied. */
+    val pageTags: List<String> = emptyList()
 )
 
 object GeminiTaggingService {
@@ -158,7 +161,7 @@ object GeminiTaggingService {
             val page = input.page
             val realUrl = page.article.url
 
-            val result = parseAiResponse(aiOutput, proposalTitle(page.article, preferredTitle), page.article)
+            val result = proposalResult(page, aiOutput, preferredTitle)
 
             // Domain registration and icon check
             val domain = DomainIconManager.extractDomain(realUrl)
@@ -177,6 +180,11 @@ object GeminiTaggingService {
             result
         }.onFailure { if (it is CancellationException) throw it }
     }
+
+    /** Parses the model output for [page] and attaches the page's selected tags, which never depend on the model. */
+    internal fun proposalResult(page: WebArticle, aiOutput: String, preferredTitle: String?): TaggingResult =
+        parseAiResponse(aiOutput, proposalTitle(page.article, preferredTitle), page.article)
+            .copy(pageTags = selectPageTags(page.pageTagSources))
 
     /** The page's own title first, then the saved bookmark title, then the host. */
     internal fun proposalTitle(article: PreparedArticle, preferredTitle: String?): String {

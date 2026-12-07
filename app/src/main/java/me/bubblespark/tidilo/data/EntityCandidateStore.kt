@@ -1,0 +1,68 @@
+package me.bubblespark.tidilo.data
+
+import me.bubblespark.tidilo.data.db.AppDatabase
+import me.bubblespark.tidilo.data.db.BookmarkDao
+import me.bubblespark.tidilo.data.db.CandidateHolder
+import me.bubblespark.tidilo.data.db.EntityCandidateDao
+import me.bubblespark.tidilo.data.db.EntityCandidateEntity
+
+/**
+ * Bookmark ids among [holders] of one candidate key that the library corroborates: the key is a
+ * candidate on at least two bookmarks or already an entity. A non-Private bookmark counts only
+ * non-Private evidence; a bookmark at [EntityTagPolicy.MAX_ENTITIES] is skipped.
+ * [entityPrivacy] holds the Private flag of every bookmark that has the key as an entity.
+ */
+fun promotionTargets(holders: List<CandidateHolder>, entityPrivacy: List<Boolean>): List<String> {
+    val publicHolders = holders.count { !it.isPrivate }
+    val publicEntity = entityPrivacy.any { !it }
+    return holders.filter { holder ->
+        val corroborated = if (holder.isPrivate) holders.size >= 2 || entityPrivacy.isNotEmpty()
+            else publicHolders >= 2 || publicEntity
+        corroborated && holder.entityCount < EntityTagPolicy.MAX_ENTITIES
+    }.map { it.bookmarkId }
+}
+
+/**
+ * Stores page tags as entity candidates and promotes them through the canonical entity write path.
+ * Callers run each call inside their own database transaction.
+ */
+class EntityCandidateStore(
+    private val candidates: EntityCandidateDao,
+    private val bookmarks: BookmarkDao,
+    private val clock: () -> Long = System::currentTimeMillis
+) {
+    constructor(database: AppDatabase, clock: () -> Long = System::currentTimeMillis) :
+        this(database.entityCandidateDao(), database.bookmarkDao(), clock)
+
+    /** Replaces [bookmarkId]'s candidates with [pageTags] it does not already hold, then promotes them. Empty keeps them. */
+    suspend fun collect(bookmarkId: String, pageTags: List<String>) {
+        if (pageTags.isEmpty()) return
+        val bookmark = bookmarks.getBookmarkById(bookmarkId) ?: return
+        val owned = bookmark.entities.mapTo(mutableSetOf(), ::entitySkeletonKey)
+        val rows = pageTags.filter { entitySkeletonKey(it).let { key -> key.isNotEmpty() && key !in owned } }
+            .distinctBy(::entitySkeletonKey)
+            .mapIndexed { position, value -> EntityCandidateEntity(bookmarkId, position, value) }
+        candidates.deleteForBookmark(bookmarkId)
+        if (rows.isNotEmpty()) candidates.insertAll(rows)
+        // Keys this bookmark already owns are evidence for other holders, so they are promoted too.
+        promote(pageTags.map(::entitySkeletonKey).filter { it.isNotEmpty() })
+    }
+
+    /** Promotes every corroborated holder of [keys]; promoted rows are deleted, rows skipped at the limit stay. */
+    suspend fun promote(keys: Collection<String>) {
+        for (key in keys.distinct()) {
+            val holders = candidates.holders(key)
+            if (holders.isEmpty()) continue
+            for (id in promotionTargets(holders, candidates.entityPrivacy(key))) {
+                val current = bookmarks.getBookmarkById(id) ?: continue
+                val value = holders.first { it.bookmarkId == id }.value
+                bookmarks.updateTagAndPrivate(id, current.category, current.subcategory,
+                    current.entities + value, current.isPrivate, clock())
+                candidates.deleteKeys(id, listOf(key))
+            }
+        }
+    }
+
+    /** Daily pass: promotes candidates whose key has since become an entity on some bookmark. */
+    suspend fun promoteMatchingEntities() = promote(candidates.keysMatchingEntities())
+}

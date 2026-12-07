@@ -515,6 +515,7 @@ class MediaCacheStoreTest {
                 override fun collectionDao() = baseDb.collectionDao()
                 override fun rssDao(): RssDao = rssDao
                 override fun bookmarkDao() = baseDb.bookmarkDao()
+                override fun entityCandidateDao() = baseDb.entityCandidateDao()
                 override fun trashDao() = baseDb.trashDao()
                 override fun importTaskDao() = baseDb.importTaskDao()
                 override fun importNotificationDao() = baseDb.importNotificationDao()

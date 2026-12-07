@@ -44,7 +44,8 @@ data class ImportTaskEntity(
     @androidx.room.ColumnInfo(defaultValue = "0") val acquisitionRetryAt: Long = 0,
     val standardCategory: String? = null,
     val standardSubcategory: String? = null,
-    @androidx.room.ColumnInfo(defaultValue = "0") val standardClassificationEvaluated: Boolean = false
+    @androidx.room.ColumnInfo(defaultValue = "0") val standardClassificationEvaluated: Boolean = false,
+    @androidx.room.ColumnInfo(defaultValue = "'[]'") val pageTags: List<String> = emptyList()
 ) {
     fun toImportTask(): ImportTask {
         val taskStatus = runCatching { TaskStatus.valueOf(status) }.getOrDefault(TaskStatus.QUEUED)
@@ -68,7 +69,8 @@ data class ImportTaskEntity(
             articlePrepared = articlePrepared, intendedMode = intendedMode, rssItemKey = rssItemKey,
             acquisitionAttempts = acquisitionAttempts, acquisitionRetryAt = acquisitionRetryAt,
             standardCategory = standardCategory, standardSubcategory = standardSubcategory,
-            standardClassificationEvaluated = standardClassificationEvaluated
+            standardClassificationEvaluated = standardClassificationEvaluated,
+            pageTags = pageTags
         )
     }
 
@@ -93,7 +95,8 @@ data class ImportTaskEntity(
                 articlePrepared = task.articlePrepared, intendedMode = task.intendedMode, rssItemKey = task.rssItemKey,
                 acquisitionAttempts = task.acquisitionAttempts, acquisitionRetryAt = task.acquisitionRetryAt,
                 standardCategory = task.standardCategory, standardSubcategory = task.standardSubcategory,
-                standardClassificationEvaluated = task.standardClassificationEvaluated
+                standardClassificationEvaluated = task.standardClassificationEvaluated,
+                pageTags = task.pageTags
             )
         }
     }

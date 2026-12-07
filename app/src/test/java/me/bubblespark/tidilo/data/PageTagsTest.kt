@@ -1,0 +1,59 @@
+package me.bubblespark.tidilo.data
+
+import me.bubblespark.tidilo.parser.PageTagSource
+import me.bubblespark.tidilo.parser.WebArticleExtractor
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class PageTagsTest {
+    private fun whole(value: String) = PageTagSource(value, delimited = false)
+    private fun delimited(value: String) = PageTagSource(value, delimited = true)
+    private fun tagsOf(head: String) = selectPageTags(
+        WebArticleExtractor.extractHtml("https://example.com/post", "<html><head><title>T</title>$head</head><body><p>Body</p></body></html>")
+            .pageTagSources
+    )
+
+    @Test fun delimitedSourcesSplitOnAllThreeDelimiters() {
+        assertEquals(listOf("Kotlin", "Android", "Compose", "KMP"), selectPageTags(listOf(delimited("Kotlin, Android、Compose，KMP"))))
+    }
+
+    @Test fun wholeSourcesAreNeverSplit() {
+        assertEquals(listOf("Hello, World", "A、B"), selectPageTags(listOf(whole("Hello, World"), whole("A、B"))))
+    }
+
+    @Test fun noiseIsDropped() {
+        assertEquals(emptyList<String>(), selectPageTags(listOf(delimited("Apps, News, Tech, pagetype:stream, 2026"))))
+    }
+
+    @Test fun keepsFirstFiveAfterFilteringAndDedup() {
+        assertEquals(
+            listOf("Rust", "Go", "Zig", "Swift", "Kotlin"),
+            selectPageTags(listOf(delimited("Rust, News, rust, Go, Zig"), whole("Swift"), whole("Kotlin"), whole("Java")))
+        )
+    }
+
+    @Test fun techCrunchStyleArticleTagsAndParselyTags() {
+        val head = """<meta property="article:tag" content="Artificial Intelligence">
+            <meta property="article:tag" content="OpenAI">
+            <meta name="parsely-tags" content="AI,OpenAI,Startups">"""
+        assertEquals(listOf("Artificial Intelligence", "OpenAI", "AI", "Startups"), tagsOf(head))
+    }
+
+    @Test fun qiitaStyleKeywords() {
+        assertEquals(listOf("Kotlin", "Android", "Jetpack Compose"), tagsOf("""<meta name="keywords" content="Kotlin,Android,Jetpack Compose">"""))
+    }
+
+    @Test fun vergeStyleSectionLabelsAreAllNoise() {
+        assertEquals(emptyList<String>(), tagsOf("""<meta name="parsely-tags" content="Apps,News,Tech,pagetype:stream">"""))
+    }
+
+    @Test fun jsonLdArrayElementsStayWholeAndStringKeywordsSplit() {
+        val head = """<script type="application/ld+json">{"@context":"https://schema.org","@type":"NewsArticle","keywords":["Hello, World","Kotlin"]}</script>
+            <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","keywords":"alpha, beta"}</script>"""
+        assertEquals(listOf("Hello, World", "Kotlin", "alpha", "beta"), tagsOf(head))
+    }
+
+    @Test fun pagesWithoutTagsGiveNothing() {
+        assertEquals(emptyList<String>(), tagsOf("""<meta name="description" content="GIGAZINE-like page">"""))
+    }
+}

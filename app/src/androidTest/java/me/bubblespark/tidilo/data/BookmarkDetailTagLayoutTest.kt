@@ -21,9 +21,11 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.db.BookmarkEntity
+import me.bubblespark.tidilo.data.db.EntityCandidateEntity
 import me.bubblespark.tidilo.ui.screens.library.BookmarkDetailScreen
 import me.bubblespark.tidilo.ui.screens.library.formatClassificationBreadcrumb
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -84,6 +86,58 @@ class BookmarkDetailTagLayoutTest {
         }
     }
 
+    @Test fun pageTagChipAddsToDraftAndOkAdoptsIt() = withDetail(listOf(row("adopt", entities = listOf("InitialEntity")))) { rows, _ ->
+        val id = rows.single().id
+        withContext(Dispatchers.IO) {
+            library.db.entityCandidateDao().insertAll(listOf(EntityCandidateEntity(id, 0, "PageOnly"), EntityCandidateEntity(id, 1, "KeptTag")))
+        }
+        click(string(R.string.detail_edit_tags))
+        val inTagDialog = inWindowShowing(string(R.string.detail_tag_dialog_title))
+        composeRule.awaitNode(hasText(string(R.string.detail_tag_page_tags_label)) and inTagDialog)
+        click("PageOnly", inTagDialog)
+        click(string(R.string.common_ok), inTagDialog)
+        withTimeout(5_000) {
+            while (true) {
+                val stored = withContext(Dispatchers.IO) { library.db.bookmarkDao().getBookmarkById(id) }
+                if (stored?.entities == listOf("InitialEntity", "PageOnly")) break
+                delay(100)
+            }
+        }
+        assertEquals(listOf("KeptTag"), withContext(Dispatchers.IO) { library.db.entityCandidateDao().forBookmark(id).map { it.value } })
+    }
+
+    @Test fun chipRowAppearsOnlyWithCandidatesAndCancelChangesNothing() = withDetail(listOf(row("cancel"))) { rows, _ ->
+        val id = rows.single().id
+        click(string(R.string.detail_edit_tags))
+        var inTagDialog = inWindowShowing(string(R.string.detail_tag_dialog_title))
+        composeRule.awaitNode(hasText(string(R.string.detail_tag_dialog_title)) and inTagDialog)
+        assertTrue(composeRule.onAllNodes(hasText(string(R.string.detail_tag_page_tags_label)), useUnmergedTree = true)
+            .fetchSemanticsNodes().isEmpty())
+        click(string(R.string.common_cancel), inTagDialog)
+
+        withContext(Dispatchers.IO) { library.db.entityCandidateDao().insertAll(listOf(EntityCandidateEntity(id, 0, "PageOnly"))) }
+        click(string(R.string.detail_edit_tags))
+        inTagDialog = inWindowShowing(string(R.string.detail_tag_dialog_title))
+        click("PageOnly", inTagDialog)
+        click(string(R.string.common_cancel), inTagDialog)
+        composeRule.waitUntil(8_000) {
+            composeRule.onAllNodes(hasText(string(R.string.detail_tag_dialog_title)), useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
+        }
+        val stored = withContext(Dispatchers.IO) { library.db.bookmarkDao().getBookmarkById(id) }
+        assertEquals(emptyList<String>(), stored?.entities)
+        assertEquals(listOf("PageOnly"), withContext(Dispatchers.IO) { library.db.entityCandidateDao().forBookmark(id).map { it.value } })
+    }
+
+    @Test fun summarySectionFollowsTheDescription() = withDetail(listOf(
+        row("described", description = "Has a description"),
+        row("blank", description = " ")
+    )) { rows, selected ->
+        val summary = hasText(string(R.string.detail_section_summary))
+        composeRule.awaitNode(summary)
+        composeRule.runOnUiThread { selected.value = rows[1].id }
+        composeRule.waitUntil(8_000) { composeRule.onAllNodes(summary, useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
+    }
+
     private lateinit var library: InMemoryLibrary
 
     private fun row(
@@ -91,8 +145,9 @@ class BookmarkDetailTagLayoutTest {
         category: String? = null,
         subcategory: String? = null,
         isPrivate: Boolean = false,
-        entities: List<String> = emptyList()
-    ) = BookmarkEntity("$token-$name", "Entity-only spacing", "https://tag-$name-$token.invalid/article", "Summary",
+        entities: List<String> = emptyList(),
+        description: String = "Summary"
+    ) = BookmarkEntity("$token-$name", "Entity-only spacing", "https://tag-$name-$token.invalid/article", description,
         category = category, subcategory = subcategory, isPrivate = isPrivate,
         entities = entities, createdAt = 1, updatedAt = 1)
 

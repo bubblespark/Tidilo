@@ -31,6 +31,7 @@ internal fun openMigratedDatabase(context: Context, name: String): AppDatabase =
             AppDatabase.MIGRATION_21_22,
             AppDatabase.MIGRATION_22_23,
             AppDatabase.MIGRATION_23_24,
+            AppDatabase.MIGRATION_24_25,
         )
         .addCallback(AppDatabase.DERIVED_DATA_CALLBACK)
         .build()
@@ -69,8 +70,15 @@ internal fun restoreLegacyAiSkippedColumns(execSql: (String) -> Unit) {
     execSql("ALTER TABLE trashed_bookmarks ADD COLUMN isAiSkipped INTEGER NOT NULL DEFAULT 0")
 }
 
-/** Undoes v24 on a current-schema database: removes the Discover tables. */
+/** Undoes v25 on a current-schema database: removes entity candidates and import task page tags. */
+internal fun undoVersion25(execSql: (String) -> Unit) {
+    execSql("DROP TABLE IF EXISTS `entity_candidates`")
+    execSql("ALTER TABLE `import_tasks` DROP COLUMN `pageTags`")
+}
+
+/** Undoes v25 and v24 on a current-schema database: also removes the Discover tables. */
 internal fun dropDiscoverTables(execSql: (String) -> Unit) {
+    undoVersion25(execSql)
     for (table in listOf("discover_snapshot", "discover_map", "discover_snapshot_meta", "rediscovery_suppressions", "rediscovery_topic_mutes")) {
         execSql("DROP TABLE IF EXISTS `$table`")
     }

@@ -63,6 +63,13 @@ object EntityTagPolicy {
         return toggleDisplayEntity(current, clean)
     }
 
+    /** Adds a stored/display value like [addEntity], without reinterpreting a leading hash as raw input. */
+    fun addDisplayEntity(current: List<String>, entity: String): List<String> {
+        val key = entitySkeletonKey(entity)
+        if (key.isEmpty() || current.size >= MAX_ENTITIES || current.any { entitySkeletonKey(it) == key }) return current
+        return current + entity
+    }
+
     /** Toggles a stored/display value by key without reinterpreting a leading hash as raw input. */
     fun toggleDisplayEntity(current: List<String>, entity: String): List<String> {
         val key = entitySkeletonKey(entity)

@@ -59,13 +59,16 @@ internal fun preparedArticle(
 /** One validated response and its decoded document. */
 internal class FetchedPage(val requestedUrl: String, val response: ArticleResponse, val document: Document)
 
+/** One raw publisher keyword value; [delimited] values hold several tags separated by commas. */
+data class PageTagSource(val value: String, val delimited: Boolean)
+
 /** A saveable article extracted from one page fetch. */
 internal data class WebArticle(
     /** Prepared fields; `url` is the resolved URL and `isPrivate` is the page's own signal, without Domain Private Policy. */
     val article: PreparedArticle,
     val classification: StandardClassification,
     /** Raw publisher keywords, unfiltered and unsplit, in [PAGE_TAG_META_KEYS] order followed by JSON-LD `keywords`. */
-    val pageTagSources: List<String>,
+    val pageTagSources: List<PageTagSource>,
     val appleTouchIconUrl: String?,
     val faviconUrl: String?,
     val iconCandidates: List<DomainIconCandidate>?
@@ -121,18 +124,22 @@ internal object WebArticleExtractor {
         )
     }
 
-    private fun pageTagSources(page: PageMetadata): List<String> {
+    private fun pageTagSources(page: PageMetadata): List<PageTagSource> {
         val metaValues = PAGE_TAG_META_KEYS.flatMap { key ->
+            // article:tag declares one tag per element; the other keys hold delimited lists.
+            val delimited = !key.equals("article:tag", ignoreCase = true)
             page.meta.metaTags.filter { (it.keyType == "property" || it.keyType == "name") && it.keyName.equals(key, ignoreCase = true) }
-                .map { it.content }
+                .map { PageTagSource(it.content, delimited) }
         }
         val jsonLdValues = page.jsonLdNodes.flatMap { node ->
             when (val keywords = node.opt("keywords")) {
-                is String -> listOf(keywords)
-                is JSONArray -> (0 until keywords.length()).mapNotNull { keywords.opt(it) as? String }
+                is String -> listOf(PageTagSource(keywords, delimited = true))
+                is JSONArray -> (0 until keywords.length()).mapNotNull { index ->
+                    (keywords.opt(index) as? String)?.let { PageTagSource(it, delimited = false) }
+                }
                 else -> emptyList()
             }
         }
-        return (metaValues + jsonLdValues).map { it.trim() }.filter { it.isNotEmpty() }
+        return (metaValues + jsonLdValues).map { it.copy(value = it.value.trim()) }.filter { it.value.isNotEmpty() }
     }
 }

@@ -7,6 +7,7 @@ import java.time.ZoneId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import me.bubblespark.tidilo.data.entitySkeletonKey
 import me.bubblespark.tidilo.data.DomainPolicyStore
 import me.bubblespark.tidilo.data.VocabularyHealth
 import me.bubblespark.tidilo.data.debug.VerificationLibraryLoadResult
@@ -147,10 +148,11 @@ class VocabularyHealthAndVerificationLoaderTest {
                 assertTrue(domainStore.getDisplayName(entry.domain) != entry.domain)
             }
 
-            // pageTags are ignored until P1b; e.g. otd_01 only has ["Kotlin", "Android"]
-            val otd01 = db.bookmarkDao().getBookmarkById("otd_01")
-            assertNotNull(otd01)
-            assertEquals(listOf("Kotlin", "Android"), otd01?.entities)
+            // otd_01 pageTags [kotlin, multiplatform, mobile]: kotlin is already an entity, the rest are promoted or stay candidates
+            val otd01 = db.bookmarkDao().getBookmarkById("otd_01")!!.entities
+            val otd01Candidates = db.entityCandidateDao().forBookmark("otd_01").map { it.value }
+            assertEquals(listOf("Kotlin", "Android"), otd01.take(2))
+            assertEquals(setOf("multiplatform", "mobile"), (otd01.drop(2) + otd01Candidates).map(::entitySkeletonKey).toSet())
 
             // Discover recomputes cleanly now that stale meta was cleared
             val snapshot = repo.observeSnapshot().first()

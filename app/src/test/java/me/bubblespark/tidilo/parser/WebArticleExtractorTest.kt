@@ -95,7 +95,12 @@ class WebArticleExtractorTest {
             <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","keywords":"alpha, beta"}</script>
             </head><body><p>Body</p></body></html>"""
         assertEquals(
-            listOf("Tag A", "Tag B", "p1,p2", "News", "kw1, kw2", "Kotlin", "Compose", "alpha, beta"),
+            listOf(
+                PageTagSource("Tag A", delimited = false), PageTagSource("Tag B", delimited = false),
+                PageTagSource("p1,p2", delimited = true), PageTagSource("News", delimited = true),
+                PageTagSource("kw1, kw2", delimited = true), PageTagSource("Kotlin", delimited = false),
+                PageTagSource("Compose", delimited = false), PageTagSource("alpha, beta", delimited = true)
+            ),
             WebArticleExtractor.extractHtml("https://example.com/post", html).pageTagSources
         )
     }

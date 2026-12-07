@@ -11,6 +11,7 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.time.ZoneId
+import me.bubblespark.tidilo.data.EntityCandidateStore
 import me.bubblespark.tidilo.data.TransactionRunner
 import me.bubblespark.tidilo.data.cache.MediaCacheLayout
 import me.bubblespark.tidilo.data.cache.MediaCacheStore
@@ -106,9 +107,15 @@ internal class LibraryMaintenanceRepository(
         }
     }
 
+    /** Promotes page tag candidates whose key has since become an entity on another bookmark. */
+    suspend fun promoteEntityCandidates() = withContext(Dispatchers.IO) {
+        transactionRunner.run { EntityCandidateStore(database, nowMillis).promoteMatchingEntities() }
+    }
+
     suspend fun run() {
         val now = nowMillis()
         expireRssBookmarks(now)
+        promoteEntityCandidates()
         pruneEngagement(now)
         pruneDiscover(now)
         var failure: IOException? = null

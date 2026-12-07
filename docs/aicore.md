@@ -156,7 +156,7 @@ On-device SLMs can occasionally emit conversational preambles or markdown fences
 
 1. **`extractJsonSubstring`**: Extracts between the first `'{'` and last `'}'`.
 2. **`JSONObject` Parsing**: Extracts `"summary"`, `"category"`, `"subcategory"`, and `"entities"`.
-3. **Taxonomy & Entity Guards**: `validateCategory()` (fallback: `Article`), `validateSubcategory()` (fallback: `Tech`), and `EntityTagPolicy.filterAutomatic()`, the noise policy shared by every automatic entity source (AI proposals and RSS categories; manual tags never pass it). Before deduplicating and capping at ten, it drops an entry when:
+3. **Taxonomy & Entity Guards**: `validateCategory()` (fallback: `Article`), `validateSubcategory()` (fallback: `Tech`), and `EntityTagPolicy.filterAutomatic()`, the noise policy shared by every automatic entity source (AI proposals, RSS categories, and page tags; manual tags never pass it). Before deduplicating and capping at ten, it drops an entry when:
    - the whole entry is a year from 1900 to 2099 (`2026`); entries that only contain a number stay (`Cyberpunk 2077`, `ISO 27001`);
    - its skeleton key exactly equals a listed word: `latest`, `最新`, `最強`, `まとめ`, `入門`, `おすすめ`, `guide`, or a generic label (`News`, `Tech`, `Technology`, `App`, `Apps`, `Blog`, `Blogs`, `Article`, `Articles`, `Post`, `Posts`, `General`, `Misc`, `Other`, `Uncategorized`, `ニュース`, `ブログ`, `記事`, `その他`, `未分類`); names that contain one stay (`Hacker News`, `Guidepost`, `General Motors`);
    - it is a lowercase ASCII `key:value` token (`pagetype:stream`); `Re:Zero` stays;

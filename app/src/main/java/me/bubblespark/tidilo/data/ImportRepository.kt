@@ -130,6 +130,9 @@ private sealed class FinalSaveResult {
 
 private fun defaultCandidateExtractor(): EntityCandidateExtractor = EntityCandidateExtractor.default()
 
+private fun defaultPageTagCollector(database: AppDatabase?): suspend (String, List<String>) -> Unit =
+    if (database == null) { _, _ -> } else { id, tags -> EntityCandidateStore(database).collect(id, tags) }
+
 private fun defaultTransactionRunner(database: AppDatabase?): TransactionRunner {
     val fallbackMutex = Mutex()
     return object : TransactionRunner {
@@ -193,6 +196,8 @@ class ImportRepository internal constructor(
     private val repositoryScope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
     private val articleAcquirer: suspend (String) -> WebArticle = { error("Article network is not configured") },
     private val candidateExtractor: EntityCandidateExtractor = defaultCandidateExtractor(),
+    /** Stores a Direct save's page tags as entity candidates; runs inside the save transaction. */
+    private val collectPageTags: suspend (bookmarkId: String, pageTags: List<String>) -> Unit = defaultPageTagCollector(database),
     private val transactionRunner: TransactionRunner = defaultTransactionRunner(database),
     private val domainPolicyAdapter: ImportDomainPolicyAdapter = ImportDomainPolicyAdapter.NO_OP,
     private val mediaCacheAdapter: ImportMediaCacheAdapter = ImportMediaCacheAdapter.NO_OP,
@@ -355,8 +360,7 @@ class ImportRepository internal constructor(
                 val target = preparedImport?.copy(id = result.task.id, createdAt = result.task.createdAt)
                     ?: result.task.copy(rssFeedId = null).toImportTask()
                 onBeforeDirectSave?.invoke(target)
-                val bookmark = skippedBookmark(target)
-                val saved = persistDirectBookmarkInTransaction(bookmark)
+                val saved = persistDirectSave(target)
                 taskDao.deleteById(target.id)
                 notificationDao?.insert(ImportNotificationEntity(type = NotificationType.INFO.name, domain = domain,
                     url = url, message = ImportNotificationMessages.PROMOTED_TO_LIBRARY, existingBookmarkId = saved.id))
@@ -624,7 +628,8 @@ class ImportRepository internal constructor(
                     articlePrepared = true,
                     standardCategory = classification.category?.id,
                     standardSubcategory = classification.subcategory?.id,
-                    standardClassificationEvaluated = true
+                    standardClassificationEvaluated = true,
+                    pageTags = selectPageTags(parsed.pageTagSources)
                 )
 
                 val commitResult = runInDbOrLock(realUrl) {
@@ -645,7 +650,7 @@ class ImportRepository internal constructor(
                         }
                     } else {
                         pendingSaveTarget = newItem
-                        val saved = persistDirectBookmarkInTransaction(skippedBookmark(newItem))
+                        val saved = persistDirectSave(newItem)
                         FinalSaveResult.Inserted(newItem.copy(id = saved.id, url = saved.url))
                     }
                 }
@@ -923,7 +928,8 @@ class ImportRepository internal constructor(
         id = target.id,
         title = target.title,
         url = target.url,
-        description = target.description,
+        // Only Direct saves fill a missing description; the AI prompt never sees this lead.
+        description = if (target.rssFeedId == null) target.description.ifBlank { bodyLead(target.bodySnippet) } else target.description,
         tag = (if (target.rssFeedId == null) resolveSkippedTag(target)
             else Tag.createEmpty().copy(entities = EntityTagPolicy.normalizeEntities(target.assignedTags))).copy(
             category = target.standardCategory.takeIf { target.standardClassificationEvaluated },
@@ -972,6 +978,12 @@ class ImportRepository internal constructor(
             }
         }
     }
+
+    /** Persists a Direct save and, in the same transaction, stores its page tags as entity candidates. */
+    private suspend fun persistDirectSave(target: ImportTask): BookmarkItem =
+        persistDirectBookmarkInTransaction(skippedBookmark(target)).also { saved ->
+            if (target.rssFeedId == null) collectPageTags(saved.id, target.pageTags)
+        }
 
     private suspend fun persistDirectBookmarkInTransaction(item: BookmarkItem): BookmarkItem =
         persistMergedBookmarkInTransaction(
@@ -1038,7 +1050,8 @@ class ImportRepository internal constructor(
                     articlePrepared = true, status = TaskStatus.PROCESSING, errorMessage = null,
                     standardCategory = classification.category?.id,
                     standardSubcategory = classification.subcategory?.id,
-                    standardClassificationEvaluated = true)
+                    standardClassificationEvaluated = true,
+                    pageTags = selectPageTags(parsed.pageTagSources))
                 val current = taskDao.getTaskById(target.id) ?: return null
                 if (current.status != "PROCESSING") return null
                 taskDao.update(ImportTaskEntity.fromImportTask(target))
@@ -1059,7 +1072,7 @@ class ImportRepository internal constructor(
                     duplicateBookmark = existing
                     if (target.rssFeedId == null && existing.rssFeedId != null) bookmarkDao.clearRssFeedId(existing.id)
                 } else {
-                    val saved = persistDirectBookmarkInTransaction(skippedBookmark(target))
+                    val saved = persistDirectSave(target)
                     savedBookmark = saved
                     if (target.rssFeedId != null) {
                         rssAdapter.recordRecoveredDirectSave(target.id)

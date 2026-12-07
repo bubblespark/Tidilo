@@ -50,5 +50,7 @@ data class ImportTask(
     val acquisitionRetryAt: Long = 0,
     val standardCategory: String? = null,
     val standardSubcategory: String? = null,
-    val standardClassificationEvaluated: Boolean = false
+    val standardClassificationEvaluated: Boolean = false,
+    /** Selected publisher page tags a Direct save stores as entity candidates; never RSS categories. */
+    val pageTags: List<String> = emptyList()
 )

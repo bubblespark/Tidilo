@@ -22,6 +22,9 @@ interface CollectionDao {
     @Query("SELECT * FROM collections WHERE id = :id")
     suspend fun getById(id: String): CollectionEntity?
 
+    @Query("SELECT COUNT(*) FROM collections")
+    suspend fun getCount(): Int
+
     @Insert suspend fun insert(collection: CollectionEntity)
     @Insert suspend fun insertAll(collections: List<CollectionEntity>)
     @Update suspend fun update(collection: CollectionEntity): Int

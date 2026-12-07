@@ -53,11 +53,11 @@ object VerificationLibraryLoader {
             val parsed = VerificationLibraryParser.parse(json, nowMillis, zone)
             database.withTransaction {
                 val bookmarkDao = database.bookmarkDao()
-                if (bookmarkDao.getCount() > 0) {
+                val collectionDao = database.collectionDao()
+                if (bookmarkDao.getCount() > 0 || collectionDao.getCount() > 0) {
                     return@withTransaction VerificationLibraryLoadResult.LibraryNotEmpty
                 }
                 bookmarkDao.insertAll(parsed.bookmarks)
-                val collectionDao = database.collectionDao()
                 if (parsed.collections.isNotEmpty()) {
                     collectionDao.insertAll(parsed.collections)
                 }

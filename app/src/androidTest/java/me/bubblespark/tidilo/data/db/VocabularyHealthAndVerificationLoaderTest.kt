@@ -183,4 +183,32 @@ class VocabularyHealthAndVerificationLoaderTest {
             db.close()
         }
     }
+
+    @Test
+    fun verificationLoaderRefusesLibraryWithCollectionsAndReloadAfterBookmarkDeletion() = runBlocking {
+        val db = memory()
+        try {
+            db.collectionDao().insert(CollectionEntity("user_c", "User Collection", "", "folder", null, 0, now, now))
+            val withCollectionOnly = VerificationLibraryLoader.loadFromAssets(context, db, now, tokyo)
+            assertEquals(VerificationLibraryLoadResult.LibraryNotEmpty, withCollectionOnly)
+            assertEquals(0, db.bookmarkDao().getCount())
+            assertEquals(1, db.collectionDao().getCount())
+        } finally {
+            db.close()
+        }
+
+        val db2 = memory()
+        try {
+            val first = VerificationLibraryLoader.loadFromAssets(context, db2, now, tokyo)
+            assertTrue(first is VerificationLibraryLoadResult.Loaded)
+            db2.bookmarkDao().deleteAll()
+            assertEquals(0, db2.bookmarkDao().getCount())
+            assertTrue(db2.collectionDao().getCount() > 0)
+
+            val reload = VerificationLibraryLoader.loadFromAssets(context, db2, now, tokyo)
+            assertEquals(VerificationLibraryLoadResult.LibraryNotEmpty, reload)
+        } finally {
+            db2.close()
+        }
+    }
 }

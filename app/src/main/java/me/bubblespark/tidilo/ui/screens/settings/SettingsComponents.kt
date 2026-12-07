@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -66,10 +67,12 @@ internal fun SettingsNavigationRow(
     subtitle: String,
     icon: ImageVector,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     Row(modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
-        .clickable(role = Role.Button, onClick = onClick).padding(20.dp),
+        .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+        .alpha(if (enabled) 1f else 0.38f).padding(20.dp),
         verticalAlignment = Alignment.CenterVertically) {
         SettingsIcon(icon)
         Spacer(Modifier.width(16.dp))

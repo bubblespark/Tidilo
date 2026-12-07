@@ -113,6 +113,7 @@ fun DiscoverScreen(
     onRetryImport: (taskId: String) -> Unit,
     modifier: Modifier = Modifier,
     scrollToTopTrigger: Int = 0,
+    onStartTagging: () -> Unit = {},
     viewModel: DiscoverViewModel = viewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -139,7 +140,7 @@ fun DiscoverScreen(
     var creatorFor by rememberSaveable { mutableStateOf<String?>(null) }
     // Resolved once here; cards read it from the actions instead of a CompositionLocal per item.
     val plateTransition = rememberPlateTransition()
-    val actions = remember(viewModel, onOpenBookmark, onOpenEntity, onSaveUrl, onRetryImport, plateTransition) {
+    val actions = remember(viewModel, onOpenBookmark, onOpenEntity, onSaveUrl, onRetryImport, onStartTagging, plateTransition) {
         DiscoverActions(
             onOpen = { id, shelf ->
                 viewModel.holdOpened(id, shelf)
@@ -159,6 +160,7 @@ fun DiscoverScreen(
                 viewModel.onPeek(item.id)
             },
             onMute = viewModel::muteTopic,
+            onStartTagging = onStartTagging,
             plateTransition = plateTransition
         )
     }
@@ -381,11 +383,21 @@ fun DiscoverScreen(
                             HowToSaveCard(actions, Modifier.padding(start = startInset, end = endInset))
                         }
                     }
+                    if (shelf == DiscoverShelf.DECK && showTaggingCard(state.taggingCount)) {
+                        item(key = TAGGING_CARD_KEY, contentType = "tagging_session") {
+                            TaggingSessionCard(state.taggingCount, actions, Modifier.padding(start = startInset, end = endInset))
+                        }
+                    }
                 }
                 if (state.showHowToSave && DiscoverShelf.DECK !in state.presentShelves) {
                     item(key = "discover_how_to_save", contentType = "how_to_save") {
                             HowToSaveCard(actions, Modifier.padding(start = startInset, end = endInset))
                         }
+                }
+                if (showTaggingCard(state.taggingCount) && DiscoverShelf.DECK !in state.presentShelves) {
+                    item(key = TAGGING_CARD_KEY, contentType = "tagging_session") {
+                        TaggingSessionCard(state.taggingCount, actions, Modifier.padding(start = startInset, end = endInset))
+                    }
                 }
             }
             }

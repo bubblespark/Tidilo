@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
@@ -44,6 +45,7 @@ import com.google.mlkit.genai.common.FeatureStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -54,6 +56,8 @@ import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.data.AiCoreAvailability
 import me.bubblespark.tidilo.data.AiCoreDownloadResult
 import me.bubblespark.tidilo.data.AiCoreReadiness
+import me.bubblespark.tidilo.data.AiCoreStatusStore
+import me.bubblespark.tidilo.data.TaggingSessionRepository
 import me.bubblespark.tidilo.data.downloadAiCoreModel
 import me.bubblespark.tidilo.ui.components.TidiloPageHeader
 import me.bubblespark.tidilo.ui.components.aiCoreStatusText
@@ -126,9 +130,17 @@ internal fun AiAnalysisScreen(
     onNavigateToGenerateContentRequest: () -> Unit,
     modifier: Modifier = Modifier,
     checkAiCoreReadiness: suspend () -> AiCoreReadiness = { AiCoreAvailability.inspect() },
-    requestDownload: suspend ((Float?) -> Unit) -> AiCoreDownloadResult = { downloadAiCoreModel(it) }
+    requestDownload: suspend ((Float?) -> Unit) -> AiCoreDownloadResult = { downloadAiCoreModel(it) },
+    onStartTagging: () -> Unit = {},
+    taggingCountFlow: Flow<Int?>? = null
 ) {
     val mode by AppConfig.aiAnalysisMode.collectAsStateWithLifecycle()
+    val countFlow = remember(taggingCountFlow) {
+        taggingCountFlow ?: TaggingSessionRepository.getInstance().observeEntryCount(
+            AppConfig.aiAnalysisMode, AiCoreStatusStore.shared.status, AppConfig.isPrivateContentVisible
+        )
+    }
+    val taggingCount by countFlow.collectAsStateWithLifecycle(initialValue = null)
     val setupModel = viewModel<AiModelSetupViewModel>()
     val modelState by setupModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(setupModel) { setupModel.initialize(checkAiCoreReadiness) }
@@ -150,7 +162,9 @@ internal fun AiAnalysisScreen(
         downloadProgress = setupModel.progress,
         downloadFailed = modelState.downloadFailed,
         onRefresh = { setupModel.refresh(checkAiCoreReadiness) },
-        onDownload = { setupModel.download(checkAiCoreReadiness, requestDownload) }
+        onDownload = { setupModel.download(checkAiCoreReadiness, requestDownload) },
+        taggingCount = taggingCount,
+        onStartTagging = onStartTagging
     )
 }
 
@@ -168,7 +182,9 @@ internal fun AiAnalysisContent(
     downloadProgress: StateFlow<Float?>? = null,
     downloadFailed: Boolean = false,
     onRefresh: (() -> Unit)? = null,
-    onDownload: (() -> Unit)? = null
+    onDownload: (() -> Unit)? = null,
+    taggingCount: Int? = null,
+    onStartTagging: () -> Unit = {}
 ) {
     TidiloScreenScaffold(contentWindowInsets = screenSystemInsets(), modifier = modifier, header = {
         TidiloPageHeader(title = stringResource(R.string.settings_ai_analysis_title), onNavigateBack = onNavigateBack)
@@ -179,6 +195,20 @@ internal fun AiAnalysisContent(
             AiModelChoices(mode, readiness, onModeChange)
             Spacer(Modifier.height(20.dp))
             AiModelSetup(readiness, downloading, downloadProgress, downloadFailed, onRefresh, onDownload)
+            // Shown only while AI is ready (mode AICORE and the remembered status AVAILABLE).
+            if (taggingCount != null) {
+                Spacer(Modifier.height(20.dp))
+                SettingsSectionTitle(stringResource(R.string.tagging_title))
+                SettingsGroup {
+                    SettingsNavigationRow(
+                        title = stringResource(R.string.settings_tagging_title),
+                        subtitle = stringResource(if (taggingCount > 0) R.string.settings_tagging_subtitle else R.string.settings_tagging_none),
+                        icon = Icons.Default.AutoAwesome,
+                        onClick = onStartTagging,
+                        enabled = taggingCount > 0
+                    )
+                }
+            }
             val motion = MaterialTheme.motionScheme
             // The exit uses effects specs so a spatial spring cannot overshoot the collapse past zero height.
             AnimatedVisibility(visible = mode == AiAnalysisMode.AICORE,

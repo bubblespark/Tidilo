@@ -144,6 +144,8 @@ class DiscoverShelvesTest {
         override suspend fun reDeal() { calls += "reDeal"; delay(300) }
         override fun entranceDay(): Long? = 1L // the fixture day: no entrance unless a test asks for it
         override fun saveEntranceDay(day: Long) = Unit
+        val tagging = MutableStateFlow<Int?>(null)
+        override fun taggingCount() = tagging
     }
 
     private class Calls {
@@ -151,6 +153,7 @@ class DiscoverShelvesTest {
         val entities = java.util.concurrent.CopyOnWriteArrayList<String>()
         val retries = java.util.concurrent.CopyOnWriteArrayList<String>()
         val saves = java.util.concurrent.atomic.AtomicInteger()
+        val taggingStarts = java.util.concurrent.atomic.AtomicInteger()
     }
 
     private fun show(source: FakeSource, calls: Calls = Calls(), japaneseLightLargeFont: Boolean = false) {
@@ -179,6 +182,7 @@ class DiscoverShelvesTest {
                             onOpenEntity = { calls.entities += it },
                             onSaveUrl = { calls.saves.incrementAndGet() },
                             onRetryImport = { calls.retries += it },
+                            onStartTagging = { calls.taggingStarts.incrementAndGet() },
                             viewModel = remember { DiscoverViewModel(source) }
                         )
                     }
@@ -236,6 +240,27 @@ class DiscoverShelvesTest {
         await(tag("discover_empty"))
         clickButton("Save URL")
         assertEquals(1, calls.saves.get())
+    }
+
+    @Test fun taggingCardStartsSession() {
+        val calls = Calls()
+        val source = FakeSource(fullSnapshot())
+        source.deck = listOf(item("d0"), item("d1"))
+        source.tagging.value = 12
+        show(source, calls)
+        find(tag("discover_tagging_session"))
+        clickButton(InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.discover_tagging_card_action))
+        assertEquals(1, calls.taggingStarts.get())
+        source.tagging.value = 4
+        awaitAbsent(tag("discover_tagging_session"))
+    }
+
+    @Test fun taggingCardShowsWithoutDeck() {
+        val source = FakeSource(fullSnapshot().copy(libraryCount = 60))
+        source.tagging.value = 5
+        show(source)
+        find(tag("discover_tagging_session"))
+        assertTrue(nodes(tag("discover_deck")).isEmpty())
     }
 
     @Test fun smallLibraryShowsDeckAndHowToSave() {

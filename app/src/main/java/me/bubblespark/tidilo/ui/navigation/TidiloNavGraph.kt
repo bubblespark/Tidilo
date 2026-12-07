@@ -182,7 +182,10 @@ fun TidiloNavGraph(
                         },
                         onSaveUrl = onOpenManualImport,
                         onRetryImport = importViewModel::retryError,
-                        scrollToTopTrigger = discoverScrollToTopTrigger
+                        scrollToTopTrigger = discoverScrollToTopTrigger,
+                        onStartTagging = dropUnlessResumed {
+                            navController.navigate(Screen.TaggingSession.route) { launchSingleTop = true }
+                        }
                     )
                 }
             }
@@ -285,6 +288,9 @@ fun TidiloNavGraph(
                     onNavigateBack = dropUnlessResumed { navController.popBackStack() },
                     onNavigateToGenerateContentRequest = dropUnlessResumed {
                         navController.navigate(Screen.GenerateContentRequest.route) { launchSingleTop = true }
+                    },
+                    onStartTagging = dropUnlessResumed {
+                        navController.navigate(Screen.TaggingSession.route) { launchSingleTop = true }
                     }
                 )
             }

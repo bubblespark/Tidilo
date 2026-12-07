@@ -65,6 +65,8 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material3.Button
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconToggleButton
@@ -987,6 +989,27 @@ internal fun HowToSaveCard(actions: DiscoverActions, modifier: Modifier = Modifi
             Text(stringResource(R.string.discover_how_to_save_body), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             FilledTonalButton(onClick = actions.onSaveUrl) { Text(stringResource(R.string.discover_save_url)) }
+        }
+    }
+}
+
+internal const val TAGGING_CARD_KEY = "discover_tagging_session"
+
+/** Offers a Tagging Session while AI is ready and enough bookmarks lack keywords (docs/ui_discover.md). */
+@Composable
+internal fun TaggingSessionCard(count: Int, actions: DiscoverActions, modifier: Modifier = Modifier) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.extraLarge,
+        modifier = modifier.padding(horizontal = ShelfMargin).fillMaxWidth().testTag(TAGGING_CARD_KEY)) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Text(pluralStringResource(R.plurals.discover_tagging_card_title, count, count),
+                    style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.semantics { heading() })
+            }
+            Text(stringResource(R.string.discover_tagging_card_body), style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FilledTonalButton(onClick = actions.onStartTagging) { Text(stringResource(R.string.discover_tagging_card_action)) }
         }
     }
 }

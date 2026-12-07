@@ -1,104 +1,98 @@
-# Tidilo
+<h1 align="center">Tidilo</h1>
 
 <p align="center">
-  <strong>A local-first bookmark and RSS manager for Android, with optional on-device AI.</strong>
+  <strong>Save it now. Rediscover it later.</strong><br>
+  A local-first bookmark and RSS reader for Android that brings the links you forgot back to you.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Platform-Android%2014%2B-brightgreen?style=flat-square" alt="Platform">
-  <img src="https://img.shields.io/badge/License-MIT-lightgrey?style=flat-square" alt="License">
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/bubblespark/Tidilo">
+    <img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="54">
+  </a>
+  <br>
+  or <a href="https://github.com/bubblespark/Tidilo/releases/latest">download the latest APK</a>
 </p>
 
 <p align="center">
-  <img src="docs/assets/library.png" alt="Library" height="20%" width="20%">
-  <img src="docs/assets/bookmark-detail.png" alt="Bookmark-Detail" height="20%" width="20%">
-  <img src="docs/assets/search.png" alt="Search" height="20%" width="20%">
-  <img src="docs/assets/tag-selection.png" alt="Tag-Selection" height="20%" width="20%">
+  <a href="https://github.com/bubblespark/Tidilo/releases/latest"><img src="https://img.shields.io/github/v/release/bubblespark/Tidilo?style=flat-square&label=release" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/Android-14%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 14+">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-lightgrey?style=flat-square" alt="MIT License"></a>
+</p>
+
+<p align="center">
+  <img src="docs/assets/discover-deck.gif" alt="Going through the Shuffle deck on Discover" width="360">
 </p>
 
 ---
 
-## Overview
+## Your saves don't have to disappear
 
-**Tidilo** keeps the pages you want to come back to. Share a link from any app, or subscribe to a feed, and Tidilo saves the title, description and preview image into a library that lives on your device.
+Most bookmarks are saved once and never seen again. Tidilo opens on **Discover**, a home that brings old saves back a few at a time, chosen on your device from what you save and read.
 
-AI tagging is optional. Everything below works without it.
+- **Today's pick**: one page from your library, picked for today.
+- **Sleeping gems**: pages you saved a month or more ago and never opened.
+- **On this day**: what you saved a month, six months, or a year ago.
+- **Shuffle deck**: flick through random cards from your library. Like one to keep it, or deal a new hand.
+- **Unread from RSS**: new articles from your feeds, with a note when one is about to expire.
+- **Your map**: the topics you save most. Long-press one to mute it.
+
+Not interested? Hide a card for 30 days or for good, or mute a whole topic.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/assets/discover.webp" width="180" alt="Discover"><br><sub>Discover</sub></td>
+    <td align="center"><img src="docs/assets/detail.webp" width="180" alt="Bookmark detail"><br><sub>Detail</sub></td>
+    <td align="center"><img src="docs/assets/library.webp" width="180" alt="Library"><br><sub>Library</sub></td>
+    <td align="center"><img src="docs/assets/collections.webp" width="180" alt="Collections"><br><sub>Collections</sub></td>
+    <td align="center"><img src="docs/assets/search.webp" width="180" alt="Search"><br><sub>Search</sub></td>
+  </tr>
+</table>
 
 ---
 
 ## Features
 
-### Save
-- **Share from anywhere**: Send a URL from Chrome or any app through the Android share sheet. Tidilo saves it in the background.
-- **Clean page details**: Tidilo fetches the page and picks up its title, description, preview image and site icon.
+### Save in one tap
+- **Share from any app.** Send a link to Tidilo from the Android share sheet. It saves in the background.
+- **Rich page details.** Tidilo picks up the title, description, preview image, and site icon, and opens each save in a full-bleed detail page.
 
-### Follow feeds
-- **RSS and Atom subscriptions**: Subscribe to your favorite sites and get new articles in your library.
-- **Daily fetch**: Pick up to three fetch times per day, and choose to fetch over Wi-Fi only.
-- **Fetch now**: Pull the latest items whenever you like.
+### Follow your feeds
+- **RSS and Atom.** Subscribe to sites and get new articles in your library.
+- **On your schedule.** Fetch up to three times a day, over Wi-Fi only if you like, or tap Fetch now.
+- **Self-cleaning.** Unread articles leave after 10 days. Like an article or add it to a collection to keep it.
 
 ### Find and organize
-- **Library**: Browse by tag or by domain, and group cards by site.
-- **Search**: Find bookmarks with free-text search or by tag.
-- **Tags**: Organize with tags that you add or edit yourself.
-- **Collections**: Group bookmarks, including RSS articles, into your own collections with a title, description, icon and color. A bookmark can belong to several collections.
-- **Trash and undo**: Undo an accidental deletion with one tap.
-- **Content safety**: Sensitive content can be hidden or blurred.
-- **Storage dashboard**: See and manage the cached images and icons.
+- **Library.** Browse newest first, by site, by collection, or by feed, in a list or a grid.
+- **Search.** Free-text search or search by tag.
+- **Collections.** Group bookmarks into your own collections, each with an icon and a color.
+- **Trash and undo.** Restore anything you delete by mistake.
+- **Private content.** Mark a bookmark or a whole site as Private, then hide it from Library, Search, and Discover with one switch.
 
-### Material 3 Expressive design
-- **Modern UI**: Full edge-to-edge layout, dynamic color theming, and fluid spring motion.
+### Optional on-device AI
+On [supported devices](https://developers.google.com/ml-kit/genai#prompt-device), Tidilo can use **Gemini Nano** to summarize each page and add a category and keywords. The analysis runs on the phone. Everything else in Tidilo works without it.
 
 ---
 
-## Optional AI Analysis
+## Private by design
 
-On supported devices, Tidilo can analyze saved pages with **Gemini Nano** through Android's AICore.
-
-- **Summary**: A short, objective summary of the page.
-- **Category**: One of 7 categories and one of 11 subcategories.
-- **Keywords**: Canonical keywords such as product, tool and brand names.
-
-Turn it off in **Settings** and Tidilo saves bookmarks directly, using the page's own description as the summary.
-
-> [!NOTE]
-> AICore limits how much each app can run. If you reach the limit, analysis pauses for a while. Pending items wait in the Import queue, and you can run the analysis later or on app launch.
+- **Your library stays on your phone.** Bookmarks, tags, and reading history are stored locally. No account, no sync server.
+- **No analytics or tracking.** Tidilo contains no analytics or ad SDKs.
+- **Discover is computed on the device.** Your reading history never leaves it.
+- **Network only when you ask.** Tidilo connects only to the pages you save and the feeds you follow.
 
 ---
 
-## Privacy
+## Install
 
-Your library is yours. Tidilo is local-first:
+Tidilo needs **Android 14 (API 34) or higher**.
 
-- **Data stays on your device.** Bookmarks, tags, summaries and your reading activity are stored locally.
-- **No analytics or tracking SDKs.** Tidilo has no account and no sync server.
-- **AI runs on-device.** Gemini Nano does the analysis locally, so page text is not sent to a cloud service.
-- **Network use is limited to what you ask for.** Tidilo connects only to the pages you save and the feeds you subscribe to. Browsing your saved library works without a connection.
-
----
-
-## Roadmap
-
-These are plans, not promises, and may change.
-
-- **Personalization**: Use your reading activity to surface what matters to you. This data would stay on your device.
-- **Cloud AI (opt-in)**: Bring your own API key to use an external AI model on devices without AICore. It would be off by default, and it would send page content only when you enable it.
-
----
-
-## Requirements
-
-- **Android 14 (API 34) or higher**
-- **For AI Analysis**: A device that supports AICore and the ML Kit GenAI Prompt API. See the [supported devices](https://developers.google.com/ml-kit/genai#prompt-device).
-
----
-
-## For Developers
-
-Architecture, conventions and specifications are in [docs/README.md](docs/README.md).
+- **Obtainium (recommended):** Tap the badge above, or add `https://github.com/bubblespark/Tidilo` in [Obtainium](https://github.com/ImranR98/Obtainium). It installs Tidilo and keeps it up to date.
+- **APK:** Download `tidilo-<version>.apk` from the [latest release](https://github.com/bubblespark/Tidilo/releases/latest) and open it on your phone.
 
 ---
 
 ## License
 
-MIT License. See [LICENSE.md](LICENSE.md).
+MIT. See [LICENSE](LICENSE).
+
+<sub>Screenshots show public-domain NASA images saved from nasa.gov and Wikipedia. Architecture and specifications for contributors are in [docs/](docs/README.md).</sub>

@@ -63,7 +63,7 @@ class WebPageParserTest {
             </html>
         """.trimIndent()
 
-        val parsed = WebPageParser.parseHtml(
+        val parsed = WebPageInspector.inspectHtml(
             url = "https://example.com/articles/sample-1",
             html = sampleHtml
         )
@@ -107,7 +107,7 @@ class WebPageParserTest {
         assertTrue(article.charCount > 0)
 
         // Verify regular articles yield false for Private signal
-        org.junit.Assert.assertFalse(parsed.isPrivateSignal)
+        org.junit.Assert.assertFalse(WebArticleExtractor.extractHtml("https://example.com/articles/sample-1", sampleHtml).article.isPrivate)
     }
 
     @Test
@@ -117,8 +117,7 @@ class WebPageParserTest {
             val html = """
                 <html><head><title>作品タイトル 【$kw】</title></head><body>本文</body></html>
             """.trimIndent()
-            val parsed = WebPageParser.parseHtml("https://example.com/item", html)
-            assertTrue("Expected Private signal for keyword: $kw", parsed.isPrivateSignal)
+            assertTrue("Expected Private signal for keyword: $kw", WebArticleExtractor.extractHtml("https://example.com/item", html).article.isPrivate)
         }
     }
 
@@ -132,8 +131,7 @@ class WebPageParserTest {
                     <meta name="rating" content="$rating">
                 </head><body>Content</body></html>
             """.trimIndent()
-            val parsed = WebPageParser.parseHtml("https://example.com/item", html)
-            assertTrue("Expected Private signal for meta rating: $rating", parsed.isPrivateSignal)
+            assertTrue("Expected Private signal for meta rating: $rating", WebArticleExtractor.extractHtml("https://example.com/item", html).article.isPrivate)
         }
     }
 
@@ -147,8 +145,7 @@ class WebPageParserTest {
                 </script>
             </head><body>Content</body></html>
         """.trimIndent()
-        val parsed1 = WebPageParser.parseHtml("https://example.com/item", html1)
-        assertTrue("Expected Private signal for isFamilyFriendly: false", parsed1.isPrivateSignal)
+        assertTrue("Expected Private signal for isFamilyFriendly: false", WebArticleExtractor.extractHtml("https://example.com/item", html1).article.isPrivate)
 
         // 2. contentRating: "R18"
         val html2 = """
@@ -158,8 +155,7 @@ class WebPageParserTest {
                 </script>
             </head><body>Content</body></html>
         """.trimIndent()
-        val parsed2 = WebPageParser.parseHtml("https://example.com/item", html2)
-        assertTrue("Expected Private signal for contentRating: R18", parsed2.isPrivateSignal)
+        assertTrue("Expected Private signal for contentRating: R18", WebArticleExtractor.extractHtml("https://example.com/item", html2).article.isPrivate)
 
         // 3. typicalAgeRange: "18+"
         val html3 = """
@@ -169,8 +165,7 @@ class WebPageParserTest {
                 </script>
             </head><body>Content</body></html>
         """.trimIndent()
-        val parsed3 = WebPageParser.parseHtml("https://example.com/item", html3)
-        assertTrue("Expected Private signal for typicalAgeRange: 18+", parsed3.isPrivateSignal)
+        assertTrue("Expected Private signal for typicalAgeRange: 18+", WebArticleExtractor.extractHtml("https://example.com/item", html3).article.isPrivate)
     }
 
     @Test
@@ -181,27 +176,9 @@ class WebPageParserTest {
                 <meta name="rating" content="RTA-5042-1996-1400-1577-RTA" data-next-head=""/>
             </head><body>Content</body></html>
         """.trimIndent()
-        val parsed = WebPageParser.parseHtml("https://www.pixiv.net/artworks/150183100", html)
-        assertEquals("RTA-5042-1996-1400-1577-RTA", parsed.standardMetaTags["rating"])
-        assertTrue("Expected Private signal from Pixiv RTA rating", parsed.isPrivateSignal)
-    }
-
-    @Test
-    fun parserIgnoresDomainPrivatePolicy() {
-        val testDomain = "adult-site-example.com"
-        me.bubblespark.tidilo.data.DomainPolicyManager.registerDomain(testDomain, isPrivate = true)
-        me.bubblespark.tidilo.data.DomainPolicyManager.setDomainPrivate(testDomain, true)
-        try {
-            val cleanHtml = """
-                <html><head><title>Clean Content</title></head><body>Normal text</body></html>
-            """.trimIndent()
-
-            val parsed = WebPageParser.parseHtml("https://$testDomain/page1", cleanHtml)
-            // Callers combine Domain Private Policy with this page-only signal.
-            org.junit.Assert.assertFalse(parsed.isPrivateSignal)
-        } finally {
-            me.bubblespark.tidilo.data.DomainPolicyManager.setDomainPrivate(testDomain, false)
-        }
+        val url = "https://www.pixiv.net/artworks/150183100"
+        assertEquals("RTA-5042-1996-1400-1577-RTA", WebPageInspector.inspectHtml(url, html).standardMetaTags["rating"])
+        assertTrue("Expected Private signal from Pixiv RTA rating", WebArticleExtractor.extractHtml(url, html).article.isPrivate)
     }
 
     @Test
@@ -219,11 +196,10 @@ class WebPageParserTest {
             </body>
             </html>
         """.trimIndent()
-        val parsed = WebPageParser.parseHtml("https://example.com/article", html)
-        val icons = checkNotNull(parsed.iconCandidates)
+        val icons = checkNotNull(WebArticleExtractor.extractHtml("https://example.com/article", html).iconCandidates)
         assertEquals(2, icons.size)
         assertTrue(icons.any { it.url == "https://example.com/apple.png" && it.highPriority })
         assertTrue(icons.any { it.url == "https://example.com/favicon.png" && !it.highPriority })
-        assertEquals("Main body content that will be cleaned.", parsed.jsoupBodyText)
+        assertEquals("Main body content that will be cleaned.", WebPageInspector.inspectHtml("https://example.com/article", html).jsoupBodyText)
     }
 }

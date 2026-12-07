@@ -1,10 +1,63 @@
 package me.bubblespark.tidilo.parser
 
 import java.io.ByteArrayInputStream
+import java.net.URI
 import me.bubblespark.tidilo.data.DomainIconCandidate
 import org.json.JSONArray
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
+
+/** Content failure is local to one article and must not stop an unrelated AI batch. */
+class ArticleContentUnavailable : IllegalArgumentException(MESSAGE) {
+    companion object {
+        const val MESSAGE = "Article contains no extracted content"
+    }
+}
+
+/** Anti-bot or JS-challenge interstitials cannot be saved as articles. */
+class ArticleAccessBlocked : IllegalArgumentException(MESSAGE) {
+    companion object {
+        const val MESSAGE = "Site requires interactive verification"
+    }
+}
+
+/** Source-independent metadata used by both manual and feed article ingestion. */
+data class PreparedArticle(
+    val url: String,
+    val title: String,
+    val siteName: String,
+    val description: String,
+    val bodySnippet: String,
+    val ogImageUrl: String?,
+    val isPrivate: Boolean
+)
+
+/** Source-independent field fallbacks shared by every acquisition path. */
+internal fun preparedArticle(
+    url: String,
+    title: String?,
+    ogpTags: Map<String, String>,
+    twitterTags: Map<String, String>,
+    standardMetaTags: Map<String, String>,
+    body: String,
+    imageBaseUrl: String,
+    isPrivate: Boolean,
+    preferredTitle: String? = null
+): PreparedArticle {
+    val host = runCatching { URI(url).host }.getOrNull().orEmpty().ifBlank { url }
+    fun String?.nonblank() = this?.trim()?.takeIf { it.isNotEmpty() }
+    return PreparedArticle(url,
+        preferredTitle.nonblank() ?: ogpTags["og:title"].nonblank() ?: title.nonblank() ?: host,
+        ogpTags["og:site_name"].nonblank() ?: host,
+        ogpTags["og:description"].nonblank() ?: standardMetaTags["description"].nonblank().orEmpty(),
+        body.take(800).replace("\n", " "),
+        (ogpTags["og:image"].nonblank() ?: twitterTags["twitter:image"].nonblank())?.let {
+            runCatching { URI(imageBaseUrl).resolve(it).toString() }.getOrNull()
+        }, isPrivate)
+}
+
+/** One validated response and its decoded document. */
+internal class FetchedPage(val requestedUrl: String, val response: ArticleResponse, val document: Document)
 
 /** A saveable article extracted from one page fetch. */
 internal data class WebArticle(
@@ -23,14 +76,18 @@ internal object WebArticleExtractor {
     private const val MAX_HTML_BYTES = 2 * 1024 * 1024
     private val PAGE_TAG_META_KEYS = listOf("article:tag", "parsely-tags", "news_keywords", "keywords")
 
-    suspend fun extract(url: String, network: ArticleNetwork): WebArticle {
+    suspend fun extract(url: String, network: ArticleNetwork): WebArticle =
+        fetchPage(url, network).let { extractDocument(it.requestedUrl, it.document) }
+
+    /** Normalizes, fetches, validates, and decodes once; [WebPageInspector] reuses it to see what Direct save sees. */
+    suspend fun fetchPage(url: String, network: ArticleNetwork): FetchedPage {
         val normalized = WebPageParser.normalizeUrl(url) ?: throw IllegalArgumentException("Invalid article URL")
         val response = network.fetch(normalized)
         if (response.status != 200) throw ArticleHttpFailure(response.status)
         require(response.bytes.size <= MAX_HTML_BYTES) { "Article HTML exceeds 2 MB" }
         require(response.contentType == null || response.contentType.contains("html", ignoreCase = true)) { "Article is not HTML" }
         val charset = CHARSET_REGEX.find(response.contentType.orEmpty())?.groupValues?.get(1)
-        return extractDocument(normalized, Jsoup.parse(ByteArrayInputStream(response.bytes), charset, response.url))
+        return FetchedPage(normalized, response, Jsoup.parse(ByteArrayInputStream(response.bytes), charset, response.url))
     }
 
     fun extractHtml(url: String, html: String, finalUrl: String = url): WebArticle =

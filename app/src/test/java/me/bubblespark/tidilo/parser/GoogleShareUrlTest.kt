@@ -1,24 +1,10 @@
 package me.bubblespark.tidilo.parser
 
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GoogleShareUrlTest {
-
-    @Test
-    fun testShareGoogleParsingAndResolution() = runBlocking {
-        val url = "https://share.google/PMNsmZyE1xb29GBQw"
-        val result = WebPageParser.parseUrl(url)
-        assertTrue("Parsing should succeed", result.isSuccess)
-        val page = result.getOrThrow()
-
-        // Verify resolved real URL is zenn.dev rather than share.google
-        assertEquals("https://zenn.dev/trustdock/articles/1b84a04e39e27a", page.resolvedUrl)
-        assertEquals("Antigravityを使ってAndroidアプリを作ってみた", page.ogpTags["og:title"])
-        assertEquals("Zenn", page.ogpTags["og:site_name"])
-    }
 
     @Test
     fun testResolveRealUrlPriorityRules() {

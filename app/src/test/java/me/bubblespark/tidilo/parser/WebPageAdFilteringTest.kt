@@ -16,19 +16,19 @@ class WebPageAdFilteringTest {
                     <title>Device review</title><article><p>$editorial</p>
                     <div $attribute="$marker"><p>UnrelatedPromotion costs 100 dollars. Buy now.</p></div></article>
                 """.trimIndent()
-                val page = WebPageParser.parseHtml("https://example.com/review", html)
+                val url = "https://example.com/review"
+                val page = WebPageInspector.inspectHtml(url, html)
                 assertTrue(page.jsoupBodyText.contains("battery life"))
                 assertTrue(requireNotNull(page.readabilityArticle).textContent.contains("battery life"))
                 assertFalse("Jsoup: $attribute=$marker", page.jsoupBodyText.contains("UnrelatedPromotion"))
                 assertFalse("Filtered body: $attribute=$marker", page.promptBodyText.contains("UnrelatedPromotion"))
-                assertFalse("Prompt: $attribute=$marker", GeminiTaggingService.buildPrompt(page.resolvedUrl, WebArticleExtractor.extractHtml(page.requestedUrl, html).article, AppLanguage.ENGLISH).contains("UnrelatedPromotion"))
-                assertEquals(ArticlePreparation.prepare(page), WebArticleExtractor.extractHtml(page.requestedUrl, html).article)
+                assertFalse("Prompt: $attribute=$marker", GeminiTaggingService.buildPrompt(url, WebArticleExtractor.extractHtml(url, html).article, AppLanguage.ENGLISH).contains("UnrelatedPromotion"))
             }
         }
     }
 
     @Test fun unrelatedNamesAndProductMentionsRemainButAffiliateBoxesAreRemoved() {
-        val page = WebPageParser.parseHtml("https://example.com/review", """
+        val page = WebPageInspector.inspectHtml("https://example.com/review", """
             <title>Device review</title><article><p>$editorial</p>
             <div class="download reading adventure shadow af_boxed" id="adapter"><p>Logicool G304 costs 100 dollars in this review.</p></div>
             <div class="af_box"><p>AffiliateWidget remains available for inspection.</p></div>
@@ -43,7 +43,7 @@ class WebPageAdFilteringTest {
     }
 
     @Test fun nestedAdsDisappearWithoutLosingMetadataOrStructuralRoots() {
-        val page = WebPageParser.parseHtml("https://example.com/review", """
+        val html = """
             <html class="ad"><head><title>Device review</title>
             <base href="https://cdn.example.com/assets/">
             <meta property="og:description" content="Original metadata">
@@ -53,11 +53,13 @@ class WebPageAdFilteringTest {
             </head><body id="ads"><main class="advertisement"><article class="ad">
             <p>$editorial</p><div class="ad-slot"><div class="ads"><p>NestedPromotion</p></div></div>
             <p>EditorialConclusion stays visible.</p></article></main></body></html>
-        """.trimIndent())
+        """.trimIndent()
+        val page = WebPageInspector.inspectHtml("https://example.com/review", html)
+        val extracted = WebArticleExtractor.extractHtml("https://example.com/review", html)
         assertEquals("Original metadata", page.ogpTags["og:description"])
         assertEquals("Article", page.jsonLdList.single().type)
-        assertTrue(requireNotNull(page.iconCandidates).any { it.url == "https://cdn.example.com/assets/icon.png" })
-        assertEquals("https://cdn.example.com/assets/cover.png", ArticlePreparation.prepare(page).ogImageUrl)
+        assertTrue(requireNotNull(extracted.iconCandidates).any { it.url == "https://cdn.example.com/assets/icon.png" })
+        assertEquals("https://cdn.example.com/assets/cover.png", extracted.article.ogImageUrl)
         for (text in listOf(page.jsoupBodyText, page.promptBodyText)) {
             assertTrue(text.contains("EditorialConclusion"))
             assertFalse(text.contains("NestedPromotion"))
@@ -65,37 +67,37 @@ class WebPageAdFilteringTest {
     }
 
     @Test fun preparedSnippetAndPromptKeepTheExistingLimitAndFallback() {
-        val parsed = WebPageParser.parseHtml("https://example.com/review", "<title>Device review</title><p>$editorial</p>")
-        val text = "A".repeat(799) + "\n" + "TruncatedTail"
-        val page = parsed.copy(readabilityArticle = requireNotNull(parsed.readabilityArticle).copy(textContent = text, charCount = text.length), cleanedBodyText = null)
+        val url = "https://example.com/review"
+        fun prepare(body: String) = preparedArticle(url, "Device review", emptyMap(), emptyMap(), emptyMap(), body, url, false)
+        val page = prepare("A".repeat(799) + "\n" + "TruncatedTail")
         val expected = "A".repeat(799) + " "
-        assertEquals(expected, ArticlePreparation.prepare(page).bodySnippet)
-        assertTrue(GeminiTaggingService.buildPrompt(page.resolvedUrl, ArticlePreparation.prepare(page), AppLanguage.ENGLISH).endsWith("Content: $expected"))
-        assertFalse(GeminiTaggingService.buildPrompt(page.resolvedUrl, ArticlePreparation.prepare(page), AppLanguage.ENGLISH).contains("TruncatedTail"))
-        val fallback = page.copy(readabilityArticle = null, jsoupBodyText = "Fallback\nbody")
-        assertTrue(GeminiTaggingService.buildPrompt(page.resolvedUrl, ArticlePreparation.prepare(fallback), AppLanguage.ENGLISH).endsWith("Content: Fallback body"))
+        assertEquals(expected, page.bodySnippet)
+        assertTrue(GeminiTaggingService.buildPrompt(url, page, AppLanguage.ENGLISH).endsWith("Content: $expected"))
+        assertFalse(GeminiTaggingService.buildPrompt(url, page, AppLanguage.ENGLISH).contains("TruncatedTail"))
+        assertTrue(GeminiTaggingService.buildPrompt(url, prepare("Fallback\nbody"), AppLanguage.ENGLISH).endsWith("Content: Fallback body"))
     }
 
     @Test fun affiliateBoxesAreRemovedAcrossHostsBeforeSnippetTruncation() {
         for (host in listOf("publisher.example", "another.example")) {
-            val page = WebPageParser.parseHtml("https://$host/review", """
+            val html = """
                 <title>Device review</title><article>
                 <div class="af_box"><b>AffiliateWidget for sale</b></div>
                 <p>${editorial.repeat(2)}</p></article>
-            """.trimIndent())
+            """.trimIndent()
+            val page = WebPageInspector.inspectHtml("https://$host/review", html)
+            val article = WebArticleExtractor.extractHtml("https://$host/review", html).article
             assertTrue(page.promptBodyText.length > 800)
             assertFalse(page.promptBodyText.contains("AffiliateWidget"))
             assertTrue(page.promptBodyText.startsWith("This device review"))
-            assertEquals(page.promptBodyText.take(800).replace("\n", " "), ArticlePreparation.prepare(page).bodySnippet)
-            assertFalse(GeminiTaggingService.buildPrompt(page.resolvedUrl, ArticlePreparation.prepare(page), AppLanguage.ENGLISH).contains("AffiliateWidget"))
+            assertEquals(page.promptBodyText.take(800).replace("\n", " "), article.bodySnippet)
+            assertFalse(GeminiTaggingService.buildPrompt(article.url, article, AppLanguage.ENGLISH).contains("AffiliateWidget"))
         }
     }
 
     @Test fun completelyFilteredBodyNeverFallsBackToUnfilteredAds() {
-        val page = WebPageParser.parseHtml("https://example.com/promotion", "<title>Promotion</title><div class='af_box'><p>${editorial.repeat(2)}</p></div>")
+        val page = WebPageInspector.inspectHtml("https://example.com/promotion", "<title>Promotion</title><div class='af_box'><p>${editorial.repeat(2)}</p></div>")
         assertTrue(requireNotNull(page.readabilityArticle).textContent.isNotBlank())
         assertEquals("", page.promptBodyText)
-        assertEquals("", ArticlePreparation.prepare(page).bodySnippet)
         assertThrows(ArticleContentUnavailable::class.java) {
             WebArticleExtractor.extractHtml("https://example.com/promotion", "<title>Promotion</title><div class='af_box'><p>${editorial.repeat(2)}</p></div>")
         }

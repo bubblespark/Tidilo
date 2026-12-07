@@ -4,10 +4,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import me.bubblespark.tidilo.config.AppLanguage
 import me.bubblespark.tidilo.parser.ArticleNetwork
-import me.bubblespark.tidilo.parser.ArticlePreparation
 import me.bubblespark.tidilo.parser.ArticleResponse
 import me.bubblespark.tidilo.parser.WebArticleExtractor
-import me.bubblespark.tidilo.parser.WebPageParser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -38,7 +36,7 @@ class AiProposalPageTest {
 
     private fun article(html: String) = WebArticleExtractor.extractHtml(url, html).article
 
-    @Test fun promptMatchesPreExtractorPathForSameHtml() {
+    @Test fun promptIsBuiltFromExtractorArticle() {
         val publisher = String(javaClass.getResourceAsStream("/article-ingestion/publisher.html")!!.use { it.readBytes() }, Charsets.UTF_8)
         val editorial = "This device review explains battery life, controls, performance, and practical usage. ".repeat(7)
         val adFiltered = """
@@ -54,7 +52,7 @@ class AiProposalPageTest {
         """.trimIndent()
         for (html in listOf(publisher, adFiltered, blankOg)) {
             for (language in listOf(AppLanguage.ENGLISH, AppLanguage.JAPANESE)) {
-                val old = ArticlePreparation.prepare(WebPageParser.parseHtml(url, html))
+                val old = article(html)
                 val expected = GeminiTaggingService.buildPromptWithSnippets(
                     old.url, old.siteName, old.title, old.description, old.bodySnippet, language)
                 assertEquals(expected, prepare(network(html), language).prompt)

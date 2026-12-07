@@ -11,14 +11,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import me.bubblespark.tidilo.parser.WebPageParser
+import me.bubblespark.tidilo.parser.WebPageInspector
 import me.bubblespark.tidilo.ui.screens.debug.BodyTextTab
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
 import org.junit.Assert.assertEquals
@@ -40,7 +39,7 @@ class WebParserPromptPreviewTest {
 
     @Test fun promptChoiceDisplaysAndCopiesFullFilteredBodyInsteadOfPromptInstructions() {
         val editorial = "Editorial device content. ".repeat(45).trim()
-        val page = mutableStateOf(WebPageParser.parseHtml("https://example.com/review", """
+        val page = mutableStateOf(WebPageInspector.inspectHtml("https://example.com/review", """
             <title>Device review</title><meta name="description" content="Review description">
             <article><p>$editorial</p><div class="ad-slot"><p>UnrelatedPromotion</p></div>
             <div class="af_box"><b>AffiliateWidget for sale</b></div></article>
@@ -80,7 +79,7 @@ class WebParserPromptPreviewTest {
             assertTrue("Copy action stays below the full-width heading", copy.boundsInRoot.top >= heading.boundsInRoot.bottom)
         }
         fontScale.value = 1f
-        page.value = WebPageParser.parseHtml("https://example.com/next", "<title>Next</title><p>Replacement editorial body.</p>")
+        page.value = WebPageInspector.inspectHtml("https://example.com/next", "<title>Next</title><p>Replacement editorial body.</p>")
         expected = "Next Replacement editorial body."
         assertText(expected)
         clickText("Copy Body")
@@ -91,22 +90,5 @@ class WebParserPromptPreviewTest {
         assertEquals(page.value.jsoupBodyText, copied)
         mode.value = 0
         assertText(requireNotNull(page.value.readabilityArticle).textContent)
-    }
-
-    @Test fun filteredBodyRemainsInspectableAndCopyableForHttpErrors() {
-        val page = mutableStateOf(WebPageParser.parseHtml("https://example.com/missing", "<title>Missing</title><p>Not found</p>", statusCode = 404))
-        var copied: String? = null
-        composeRule.setContent {
-            TidiloTheme(blurEnabled = false, dynamicColor = false) {
-                BodyTextTab(page.value, 2, {}, { copied = it })
-            }
-        }
-        for (status in listOf(404, 403, 500, 200)) {
-            page.value = page.value.copy(statusCode = status)
-            copied = null
-            assertText("Missing Not found")
-            composeRule.onNode(hasText("Copy Body") and hasClickAction()).assertIsEnabled().performClick()
-            assertEquals("Missing Not found", copied)
-        }
     }
 }

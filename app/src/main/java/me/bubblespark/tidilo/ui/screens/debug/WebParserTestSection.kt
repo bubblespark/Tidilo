@@ -79,15 +79,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.bubblespark.tidilo.parser.JsonLdItem
+import me.bubblespark.tidilo.parser.DirectArticleNetwork
 import me.bubblespark.tidilo.parser.ParsedWebPage
 import me.bubblespark.tidilo.parser.WebMetaTag
-import me.bubblespark.tidilo.parser.WebPageParser
+import me.bubblespark.tidilo.parser.WebPageInspector
 import me.bubblespark.tidilo.R
 import kotlinx.coroutines.launch
 
 private val WHITESPACE_REGEX = Regex("\\s+")
 
-sealed class WebParserUiState {
+private sealed class WebParserUiState {
     data object Idle : WebParserUiState()
     data class Loading(val url: String) : WebParserUiState()
     data class Success(val page: ParsedWebPage) : WebParserUiState()
@@ -179,7 +180,7 @@ fun WebParserTestSection(
                         if (inputUrl.isNotBlank()) {
                             coroutineScope.launch {
                                 parserState = WebParserUiState.Loading(inputUrl)
-                                val result = WebPageParser.parseUrl(inputUrl)
+                                val result = WebPageInspector.inspect(inputUrl, DirectArticleNetwork.shared(context))
                                 parserState = result.fold(
                                     onSuccess = { WebParserUiState.Success(it) },
                                     onFailure = { WebParserUiState.Error(it.message ?: "Fetch error", it) }
@@ -257,7 +258,7 @@ fun WebParserTestSection(
                     if (inputUrl.isNotBlank()) {
                         coroutineScope.launch {
                             parserState = WebParserUiState.Loading(inputUrl)
-                            val result = WebPageParser.parseUrl(inputUrl)
+                            val result = WebPageInspector.inspect(inputUrl, DirectArticleNetwork.shared(context))
                             parserState = result.fold(
                                 onSuccess = { WebParserUiState.Success(it) },
                                 onFailure = { WebParserUiState.Error(it.message ?: "Fetch error", it) }
@@ -407,7 +408,7 @@ private fun QuickStatsBar(page: ParsedWebPage) {
         ) {
             Column {
                 Text(
-                    text = "HTTP ${page.statusCode} ${page.statusMessage}",
+                    text = "HTTP ${page.statusCode}",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = if (page.statusCode in 200..299) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
@@ -813,7 +814,7 @@ internal fun BodyTextTab(
                 selected = mode == 1,
                 onClick = { onModeChange(1) },
                 label = {
-                    Text("Jsoup Clean (${page.jsoupBodyCharCount} chars)")
+                    Text("Jsoup Clean (${page.jsoupBodyText.length} chars)")
                 },
                 shape = themeCorner(ThemeCorner.CONTROL),
                 colors = FilterChipDefaults.filterChipColors(

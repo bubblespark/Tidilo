@@ -1,7 +1,6 @@
 package me.bubblespark.tidilo.data
 
 import me.bubblespark.tidilo.config.AppLanguage
-import me.bubblespark.tidilo.parser.WebPageParser
 import me.bubblespark.tidilo.service.GeminiTaggingService
 import org.junit.Assert.*
 import org.junit.Test
@@ -9,7 +8,6 @@ import kotlinx.coroutines.runBlocking
 import me.bubblespark.tidilo.parser.WebArticleExtractor
 import me.bubblespark.tidilo.parser.ArticleNetwork
 import me.bubblespark.tidilo.parser.ArticleResponse
-import me.bubblespark.tidilo.parser.ArticlePreparation
 
 class SharedArticleRegressionTest {
     @Test fun publisherFixtureProducesIdenticalPreparedInputsThroughBothAcquisitionPaths() = runBlocking {
@@ -22,8 +20,6 @@ class SharedArticleRegressionTest {
         val direct = WebArticleExtractor.extractHtml("https://example.com/post", html)
         val acquired = WebArticleExtractor.extract("https://example.com/post", network)
         assertEquals(direct, acquired)
-        // The debug workbench still prepares through the parser until #460 moves it.
-        assertEquals(ArticlePreparation.prepare(WebPageParser.parseHtml("https://example.com/post", html)), acquired.article)
         assertFalse(acquired.article.bodySnippet.contains("Navigation"))
     }
     @Test fun imageResolvesAgainstHtmlBaseRatherThanCanonicalUrl() {

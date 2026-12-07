@@ -1,12 +1,7 @@
 package me.bubblespark.tidilo.parser
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import net.dankito.readability4j.Readability4J
-import org.json.JSONArray
-import org.json.JSONObject
 import org.json.JSONTokener
-import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import java.net.URI
 import java.net.URLDecoder
@@ -15,7 +10,6 @@ object WebPageParser {
 
     internal const val USER_AGENT =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-    private const val TIMEOUT_MS = 15000
     private val AD_MARKER_REGEX = Regex(
         "(^|[\\s_-])(ad|ads|advert|advertisement|advertising|adsbygoogle)(?=$|[\\s_-])",
         RegexOption.IGNORE_CASE
@@ -34,157 +28,6 @@ object WebPageParser {
         "sec-fetch-user" to "?1",
         "upgrade-insecure-requests" to "1"
     )
-
-    /**
-     * Fetches and parses HTML of the given URL, extracting all elements (meta, title, OGP, JSON-LD, body, etc.).
-     */
-    suspend fun parseUrl(rawUrl: String): Result<ParsedWebPage> = withContext(Dispatchers.IO) {
-        val normalizedUrl = normalizeUrl(rawUrl)
-            ?: return@withContext Result.failure(IllegalArgumentException("Invalid URL format: $rawUrl"))
-
-        try {
-            val startFetch = System.currentTimeMillis()
-            val response = Jsoup.connect(normalizedUrl)
-                .userAgent(USER_AGENT)
-                .headers(REQUEST_HEADERS)
-                .timeout(TIMEOUT_MS)
-                .followRedirects(true)
-                .ignoreHttpErrors(true)
-                .execute()
-            val fetchLatency = System.currentTimeMillis() - startFetch
-
-            val startParse = System.currentTimeMillis()
-            val finalUrl = response.url().toExternalForm()
-            val statusCode = response.statusCode()
-            val statusMessage = response.statusMessage()
-            val contentType = response.contentType()
-            val rawHtml = response.body()
-            val rawHtmlBytes = response.bodyAsBytes().size
-
-            val doc = response.parse()
-            val parsed = extractElements(
-                requestedUrl = normalizedUrl,
-                finalUrl = finalUrl,
-                statusCode = statusCode,
-                statusMessage = statusMessage,
-                contentType = contentType,
-                rawHtml = rawHtml,
-                rawHtmlSizeBytes = rawHtmlBytes,
-                doc = doc,
-                fetchLatencyMs = fetchLatency
-            )
-            val parseLatency = System.currentTimeMillis() - startParse
-
-            Result.success(parsed.copy(parseLatencyMs = parseLatency))
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
-    /**
-     * Extracts all elements from a pre-fetched HTML string.
-     */
-    fun parseHtml(
-        url: String,
-        html: String,
-        finalUrl: String = url,
-        statusCode: Int = 200,
-        statusMessage: String = "OK",
-        contentType: String = "text/html",
-        fetchLatencyMs: Long = 0
-    ): ParsedWebPage {
-        val startParse = System.currentTimeMillis()
-        val doc = Jsoup.parse(html, finalUrl)
-        val rawHtmlBytes = html.toByteArray(Charsets.UTF_8).size
-
-        val parsed = extractElements(
-            requestedUrl = url,
-            finalUrl = finalUrl,
-            statusCode = statusCode,
-            statusMessage = statusMessage,
-            contentType = contentType,
-            rawHtml = html,
-            rawHtmlSizeBytes = rawHtmlBytes,
-            doc = doc,
-            fetchLatencyMs = fetchLatencyMs
-        )
-        val parseLatency = System.currentTimeMillis() - startParse
-        return parsed.copy(parseLatencyMs = parseLatency)
-    }
-
-    private fun extractElements(
-        requestedUrl: String,
-        finalUrl: String,
-        statusCode: Int,
-        statusMessage: String,
-        contentType: String?,
-        rawHtml: String,
-        rawHtmlSizeBytes: Int,
-        doc: Document,
-        fetchLatencyMs: Long
-    ): ParsedWebPage {
-        val htmlLang = doc.selectFirst("html")?.let { htmlEl ->
-            htmlEl.attr("lang").takeIf { it.isNotBlank() }
-                ?: htmlEl.attr("xml:lang").takeIf { it.isNotBlank() }
-        }
-        val page = readPageMetadata(doc, finalUrl)
-        val jsonLdList = page.jsonLd.flatMap { block ->
-            if (block.error != null) {
-                listOf(JsonLdItem(rawJson = block.raw, type = "ParseError", context = null, headlineOrName = null, description = block.error))
-            } else {
-                jsonLdNodes(listOf(block)).map(::extractSingleJsonLd)
-            }
-        }
-        val h1List = doc.select("h1").mapNotNull { it.text().trim().takeIf { t -> t.isNotBlank() } }
-        val h2List = doc.select("h2").mapNotNull { it.text().trim().takeIf { t -> t.isNotBlank() } }
-
-        // Keep the unfiltered extraction for comparison in the debug workbench.
-        val readabilityArticle = extractReadabilityArticle(finalUrl, doc)
-        val adsRemoved = removeAdBlocks(doc)
-        val cleanedArticle = when {
-            doc.body().text().isBlank() -> null
-            !adsRemoved -> readabilityArticle
-            else -> extractReadabilityArticle(finalUrl, doc)
-        }
-        val jsoupBodyText = extractJsoupCleanText(doc)
-        val cleanedBodyText = cleanedArticle?.textContent?.takeIf { it.isNotBlank() } ?: jsoupBodyText
-
-        return ParsedWebPage(
-            requestedUrl = requestedUrl,
-            finalUrl = finalUrl,
-            statusCode = statusCode,
-            statusMessage = statusMessage,
-            contentType = contentType,
-            htmlLang = htmlLang,
-            title = page.title,
-            canonicalUrl = page.canonicalUrl,
-            metaTags = page.meta.metaTags,
-            ogpTags = page.meta.ogpTags,
-            twitterTags = page.meta.twitterTags,
-            standardMetaTags = page.meta.standardMetaTags,
-            jsonLdList = jsonLdList,
-            h1List = h1List,
-            h2List = h2List,
-            readabilityArticle = readabilityArticle,
-            jsoupBodyText = jsoupBodyText,
-            jsoupBodyCharCount = jsoupBodyText.length,
-            fetchLatencyMs = fetchLatencyMs,
-            parseLatencyMs = 0,
-            rawHtmlSizeBytes = rawHtmlSizeBytes,
-            resolvedUrl = page.resolvedUrl(requestedUrl, finalUrl),
-            appleTouchIconUrl = page.appleTouchIconUrl,
-            faviconUrl = page.faviconUrl,
-            isPrivateSignal = page.isPrivateSignal(),
-            iconCandidates = page.iconCandidates,
-            imageBaseUrl = page.imageBaseUrl,
-            cleanedBodyText = cleanedBodyText,
-            jsonLdScripts = page.jsonLd.map { it.raw },
-            pageOpenGraphType = page.openGraphType,
-            isChallengePage = page.isChallengePage(cleanedBodyText)
-        )
-    }
 
     /** Non-destructive reads; run before [removeAdBlocks], Readability, or [extractJsoupCleanText] mutate [doc]. */
     internal fun readPageMetadata(doc: Document, finalUrl: String): PageMetadata {
@@ -359,39 +202,6 @@ object WebPageParser {
         }
 
         return false
-    }
-
-    private fun extractSingleJsonLd(obj: JSONObject): JsonLdItem {
-        val type = when {
-            obj.has("@type") -> {
-                val t = obj.get("@type")
-                if (t is JSONArray) {
-                    (0 until t.length()).joinToString(", ") { t.optString(it) }
-                } else {
-                    t.toString()
-                }
-            }
-            else -> null
-        }
-        val context = obj.optString("@context").takeIf { it.isNotBlank() }
-        val name = obj.optString("name").takeIf { it.isNotBlank() }
-            ?: obj.optString("headline").takeIf { it.isNotBlank() }
-        val description = obj.optString("description").takeIf { it.isNotBlank() }
-
-        val prettyJson = try {
-            obj.toString(2)
-        } catch (_: Exception) {
-            obj.toString()
-        }
-
-        return JsonLdItem(
-            rawJson = prettyJson,
-            type = type,
-            context = context,
-            headlineOrName = name,
-            description = description,
-            properties = scalarProperties(obj)
-        )
     }
 
     /**

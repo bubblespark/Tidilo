@@ -87,4 +87,26 @@ class AiAnalysisPreferenceTest {
         preference.initialize(true) { false }
         assertEquals(listOf(AiAnalysisMode.DISABLE), saved)
     }
+
+    @Test fun launchRunsExactlyOneCheck() = runBlocking {
+        for (available in listOf(true, false)) {
+            var calls = 0
+            val fresh = AiAnalysisPreference(null) {}
+            fresh.initializeWithLaunchCheck(true) { calls++; available }
+            assertEquals(1, calls)
+            assertEquals(if (available) AiAnalysisMode.AICORE else AiAnalysisMode.DISABLE, fresh.mode.value)
+        }
+        var upgradeCalls = 0
+        val upgrade = AiAnalysisPreference(null) {}
+        upgrade.initializeWithLaunchCheck(false) { upgradeCalls++; false }
+        assertEquals(1, upgradeCalls)
+        assertEquals(AiAnalysisMode.AICORE, upgrade.mode.value)
+        for (mode in AiAnalysisMode.entries) {
+            var calls = 0
+            val existing = AiAnalysisPreference(mode) { error("Do not overwrite saved choices") }
+            existing.initializeWithLaunchCheck(true) { calls++; mode == AiAnalysisMode.DISABLE }
+            assertEquals(1, calls)
+            assertEquals(mode, existing.mode.value)
+        }
+    }
 }

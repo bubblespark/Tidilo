@@ -156,7 +156,13 @@ On-device SLMs can occasionally emit conversational preambles or markdown fences
 
 1. **`extractJsonSubstring`**: Extracts between the first `'{'` and last `'}'`.
 2. **`JSONObject` Parsing**: Extracts `"summary"`, `"category"`, `"subcategory"`, and `"entities"`.
-3. **Taxonomy & Entity Guards**: `validateCategory()` (fallback: `Article`), `validateSubcategory()` (fallback: `Tech`), and `isCleanEntity()` (deduplicated; forbids years `"2024"`–`"2027"` and noise terms `"latest"`, `"最新"`, `"最強"`, `"まとめ"`, `"入門"`, `"おすすめ"`, `"guide"`).
+3. **Taxonomy & Entity Guards**: `validateCategory()` (fallback: `Article`), `validateSubcategory()` (fallback: `Tech`), and `EntityTagPolicy.filterAutomatic()`, the noise policy shared by every automatic entity source (AI proposals and RSS categories; manual tags never pass it). Before deduplicating and capping at ten, it drops an entry when:
+   - the whole entry is a year from 1900 to 2099 (`2026`); entries that only contain a number stay (`Cyberpunk 2077`, `ISO 27001`);
+   - its skeleton key exactly equals a listed word: `latest`, `最新`, `最強`, `まとめ`, `入門`, `おすすめ`, `guide`, or a generic label (`News`, `Tech`, `Technology`, `App`, `Apps`, `Blog`, `Blogs`, `Article`, `Articles`, `Post`, `Posts`, `General`, `Misc`, `Other`, `Uncategorized`, `ニュース`, `ブログ`, `記事`, `その他`, `未分類`); names that contain one stay (`Hacker News`, `Guidepost`, `General Motors`);
+   - it is a lowercase ASCII `key:value` token (`pagetype:stream`); `Re:Zero` stays;
+   - it is longer than 40 code points.
+
+   Stored entities are never rewritten by this policy.
 4. **Full Metadata Fallback**: On any JSON or runtime error, falls back to `og:description`, `og:site_name`, and default taxonomy keys.
 
 ## 8. Error Handling & Rate Limiting
@@ -165,7 +171,7 @@ Manual review displays generation failures in the review UI. Acquisition and per
 
 ## 9. Diagnostic & Test Tooling
 
-- **`AiCoreAvailability.kt`**: Shared passive Prompt API status query for Debug, AI Analysis, Bookmark Detail, and the manual generation service. The same file provides explicit model setup for AI Analysis settings. Readiness checks distinguish a failed check from an unavailable model.
+- **`AiCoreAvailability.kt`**: Shared passive Prompt API status query for Debug, AI Analysis, Bookmark Detail, and the manual generation service. The same file provides explicit model setup for AI Analysis settings. Readiness checks distinguish a failed check from an unavailable model. Every check records its result in `AiCoreStatusStore`, persisted in SharedPreferences and exposed as a `StateFlow`; a failed check clears the stored status. One passive check runs per app launch off the main thread; on a fresh install, the check that selects the initial AI Analysis mode is that check. Bookmark Detail reads the stored status to hide its AI action on unsupported devices.
 - **Settings ➔ Debug**: Status inspection checks on entry and supports manual refresh. The ML Kit GenAI Prompt API Test card runs a single explicit prompt through `DebugPromptTester.kt` to inspect latency and output on supported physical devices.
 
 ### Release SDK initialization and shrinking

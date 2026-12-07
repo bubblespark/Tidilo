@@ -112,4 +112,10 @@ class AiProposalPageTest {
         val page = article("<meta property=\"og:description\" content=\" \"><meta name=\"description\" content=\"Meta\"><p>Body</p>")
         assertEquals("Meta", GeminiTaggingService.parseAiResponse("{\"summary\":\"\"}", "Title", page).summary)
     }
+
+    @Test fun aiEntitiesPassTheAutomaticNoisePolicy() {
+        val raw = """{"summary":"S","entities":["Kotlin","2026","News","Guidepost","pagetype:stream","Cyberpunk 2077"]}"""
+        assertEquals(listOf("Kotlin", "Guidepost", "Cyberpunk 2077"),
+            GeminiTaggingService.parseAiResponse(raw, "Title", article("<p>Body</p>")).entities)
+    }
 }

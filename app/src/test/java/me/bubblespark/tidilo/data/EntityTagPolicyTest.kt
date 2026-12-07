@@ -157,4 +157,54 @@ class EntityTagPolicyTest {
     fun togglingVariantRemovesEveryMatchingSkeleton() {
         assertEquals(listOf("Kotlin"), EntityTagPolicy.toggleEntity(listOf("Node.js", "Kotlin", "NODE_JS"), "ＮｏｄｅＪＳ"))
     }
+
+    private fun assertAutomatic(dropped: List<String>, kept: List<String>) {
+        dropped.forEach { assertEquals("Expected to drop '$it'", emptyList<String>(), EntityTagPolicy.filterAutomatic(listOf(it))) }
+        kept.forEach { assertEquals("Expected to keep '$it'", listOf(it), EntityTagPolicy.filterAutomatic(listOf(it))) }
+    }
+
+    @Test
+    fun automaticEntitiesDropWholeYearsOnly() = assertAutomatic(
+        dropped = listOf("2026", "1900", "2099", "#2025"),
+        kept = listOf("1899", "2100", "Cyberpunk 2077", "ISO 27001", "AdventCalendar2026")
+    )
+
+    @Test
+    fun automaticEntitiesDropListedWordsByExactSkeleton() = assertAutomatic(
+        dropped = listOf("latest", "最新", "最強", "まとめ", "入門", "おすすめ", "guide", "Guide", "News", "NEWS",
+            "Tech", "Apps", "Blog", "ニュース", "ブログ", "Uncategorized", "未分類"),
+        kept = listOf("Guidepost", "Hacker News", "TechCrunch", "FinTech", "GitHub Blog", "最新技術")
+    )
+
+    @Test
+    fun automaticEntitiesDropGenericLabelsButKeepNamesContainingThem() = assertAutomatic(
+        dropped = listOf("Technology", "App", "Blogs", "Article", "Articles", "Post", "Posts", "General", "Misc",
+            "Other", "記事", "その他"),
+        kept = listOf("MIT Technology Review", "Apple", "Blogspot", "Article 9", "Articles of Association",
+            "The Washington Post", "Postscript", "General Motors", "Miscanthus", "Otherside", "記事作成", "その他の生物")
+    )
+
+    @Test
+    fun automaticEntitiesDropLowercaseAsciiKeyValueTokens() = assertAutomatic(
+        dropped = listOf("pagetype:stream", "section:tech-news"),
+        kept = listOf("Re:Zero", "PageType:Stream", "作品:名前")
+    )
+
+    @Test
+    fun automaticEntitiesDropEntriesLongerThanTheCodePointLimit() {
+        val atLimit = "😀".repeat(EntityTagPolicy.MAX_AUTOMATIC_ENTITY_LENGTH)
+        assertEquals(40, EntityTagPolicy.MAX_AUTOMATIC_ENTITY_LENGTH)
+        assertAutomatic(dropped = listOf("${atLimit}a"), kept = listOf(atLimit))
+    }
+
+    @Test
+    fun automaticNoiseDoesNotConsumeTheEntityCap() {
+        val topics = (1..10).map { "Topic$it" }
+        assertEquals(topics, EntityTagPolicy.filterAutomatic(listOf("News") + topics))
+    }
+
+    @Test
+    fun manualNormalizationKeepsAutomaticNoise() {
+        assertEquals(listOf("News", "2026"), EntityTagPolicy.normalizeEntities(listOf("News", "2026")))
+    }
 }

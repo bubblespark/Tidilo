@@ -86,8 +86,9 @@ internal object AiCoreAvailability {
         readStatus(10_000L, model::checkStatus)
     }
 
+    /** Every status check ends here, so the remembered status always holds the latest result. */
     private suspend fun readStatus(timeoutMillis: Long, check: suspend () -> Int): AiCoreReadiness =
-        withTimeoutOrNull(timeoutMillis) {
+        (withTimeoutOrNull(timeoutMillis) {
             try {
                 AiCoreReadiness.Status(check())
             } catch (e: CancellationException) {
@@ -95,5 +96,5 @@ internal object AiCoreAvailability {
             } catch (_: Exception) {
                 AiCoreReadiness.Failed
             }
-        } ?: AiCoreReadiness.Failed
+        } ?: AiCoreReadiness.Failed).also(AiCoreStatusStore.shared::record)
 }

@@ -158,7 +158,7 @@ object AppConfig {
     }
 
     internal suspend fun initializeAiAnalysisMode(isFreshInstallation: Boolean) {
-        aiAnalysisPreference.initialize(isFreshInstallation) { me.bubblespark.tidilo.data.AiCoreAvailability.check() }
+        aiAnalysisPreference.initializeWithLaunchCheck(isFreshInstallation) { me.bubblespark.tidilo.data.AiCoreAvailability.check() }
     }
 
 }

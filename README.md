@@ -59,7 +59,7 @@ Not interested? Hide a card for 30 days or for good, or mute a whole topic.
 ### Follow your feeds
 - **RSS and Atom.** Subscribe to sites and get new articles in your library.
 - **On your schedule.** Fetch up to three times a day, over Wi-Fi only if you like, or tap Fetch now.
-- **Self-cleaning.** Unread articles leave after 10 days. Like an article or add it to a collection to keep it.
+- **Self-cleaning.** Articles leave after 10 days unread, or 30 days after you read them. Like an article or add it to a collection to keep it.
 
 ### Find and organize
 - **Library.** Browse newest first, by site, by collection, or by feed, in a list or a grid.
@@ -78,7 +78,7 @@ On [supported devices](https://developers.google.com/ml-kit/genai#prompt-device)
 - **Your library stays on your phone.** Bookmarks, tags, and reading history are stored locally. No account, no sync server.
 - **No analytics or tracking.** Tidilo contains no analytics or ad SDKs.
 - **Discover is computed on the device.** Your reading history never leaves it.
-- **Network only when you ask.** Tidilo connects only to the pages you save and the feeds you follow.
+- **Network only for your content.** Tidilo fetches the pages you save, their images and icons, and the feeds you follow. When a site has no usable icon, Tidilo asks Google's favicon service for one, which shares that site's domain with Google.
 
 ---
 

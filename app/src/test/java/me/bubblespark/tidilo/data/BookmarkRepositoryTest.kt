@@ -60,7 +60,7 @@ class BookmarkRepositoryTest {
 
     @Test
     fun fallbackSiteNameIsCleanedExactlyOnceBeforeDisplayTagConstruction() {
-        val parsed = me.bubblespark.tidilo.parser.WebPageParser.parseHtml("https://example.com", """<html><head><meta property="og:site_name" content=" ##C "></head><body>Body</body></html>""")
+        val parsed = me.bubblespark.tidilo.parser.WebArticleExtractor.extractHtml("https://example.com", """<html><head><meta property="og:site_name" content=" ##C "></head><body>Body</body></html>""").article
         val result = GeminiTaggingService.parseAiResponse("Invalid JSON", "Title", parsed)
         assertEquals(listOf("#C"), Tag.fromDisplayValues(result.category, result.subcategory, result.entities).entities)
     }
@@ -76,7 +76,7 @@ class BookmarkRepositoryTest {
     fun aiParserDeduplicatesKeysBeforeTenEntityLimit() {
         val result = GeminiTaggingService.parseAiResponse(
             rawOutput = """{"summary":"Summary","category":"Tool","subcategory":"Tech","entities":["GitHub","git-hub","git_hub","git.hub","Git Hub","A","B","C","D","E","F","G","H","I"]}""",
-            fallbackTitle = "Title", parsedWebPage = null)
+            fallbackTitle = "Title", article = null)
         assertEquals(listOf("GitHub", "A", "B", "C", "D", "E", "F", "G", "H", "I"), result.entities)
     }
 
@@ -179,7 +179,7 @@ class BookmarkRepositoryTest {
     fun testGeminiTaggingPromptSummaryInstructionFocusesOnPageIntroduction() {
         val promptJa = GeminiTaggingService.buildPrompt(
             url = "https://developer.android.com/compose",
-            parsed = null,
+            article = null,
             language = AppLanguage.JAPANESE
         )
         assertTrue(
@@ -189,7 +189,7 @@ class BookmarkRepositoryTest {
 
         val promptEn = GeminiTaggingService.buildPrompt(
             url = "https://developer.android.com/compose",
-            parsed = null,
+            article = null,
             language = AppLanguage.ENGLISH
         )
         assertTrue(
@@ -202,7 +202,7 @@ class BookmarkRepositoryTest {
     fun testGeminiTaggingPromptContainsDetailedSubcategoryRules() {
         val prompt = GeminiTaggingService.buildPrompt(
             url = "https://developer.android.com/compose",
-            parsed = null,
+            article = null,
             language = AppLanguage.JAPANESE
         )
         val expectedSubcategories = listOf(
@@ -231,7 +231,7 @@ class BookmarkRepositoryTest {
     fun testGeminiTaggingPromptContainsUpdatedEntitiesTagRules() {
         val prompt = GeminiTaggingService.buildPrompt(
             url = "https://developer.android.com/compose",
-            parsed = null,
+            article = null,
             language = AppLanguage.JAPANESE
         )
         assertTrue(
@@ -254,7 +254,7 @@ class BookmarkRepositoryTest {
         val result = GeminiTaggingService.parseAiResponse(
             rawOutput = rawAiOutput,
             fallbackTitle = "Jetpack Compose",
-            parsedWebPage = null
+            article = null
         )
 
         assertEquals("Tool", result.category)

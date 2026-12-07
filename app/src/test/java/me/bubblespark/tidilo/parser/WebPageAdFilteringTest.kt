@@ -21,7 +21,7 @@ class WebPageAdFilteringTest {
                 assertTrue(requireNotNull(page.readabilityArticle).textContent.contains("battery life"))
                 assertFalse("Jsoup: $attribute=$marker", page.jsoupBodyText.contains("UnrelatedPromotion"))
                 assertFalse("Filtered body: $attribute=$marker", page.promptBodyText.contains("UnrelatedPromotion"))
-                assertFalse("Prompt: $attribute=$marker", GeminiTaggingService.buildPrompt(page.resolvedUrl, page, AppLanguage.ENGLISH).contains("UnrelatedPromotion"))
+                assertFalse("Prompt: $attribute=$marker", GeminiTaggingService.buildPrompt(page.resolvedUrl, WebArticleExtractor.extractHtml(page.requestedUrl, html).article, AppLanguage.ENGLISH).contains("UnrelatedPromotion"))
                 assertEquals(ArticlePreparation.prepare(page), WebArticleExtractor.extractHtml(page.requestedUrl, html).article)
             }
         }
@@ -70,10 +70,10 @@ class WebPageAdFilteringTest {
         val page = parsed.copy(readabilityArticle = requireNotNull(parsed.readabilityArticle).copy(textContent = text, charCount = text.length), cleanedBodyText = null)
         val expected = "A".repeat(799) + " "
         assertEquals(expected, ArticlePreparation.prepare(page).bodySnippet)
-        assertTrue(GeminiTaggingService.buildPrompt(page.resolvedUrl, page, AppLanguage.ENGLISH).endsWith("Content: $expected"))
-        assertFalse(GeminiTaggingService.buildPrompt(page.resolvedUrl, page, AppLanguage.ENGLISH).contains("TruncatedTail"))
+        assertTrue(GeminiTaggingService.buildPrompt(page.resolvedUrl, ArticlePreparation.prepare(page), AppLanguage.ENGLISH).endsWith("Content: $expected"))
+        assertFalse(GeminiTaggingService.buildPrompt(page.resolvedUrl, ArticlePreparation.prepare(page), AppLanguage.ENGLISH).contains("TruncatedTail"))
         val fallback = page.copy(readabilityArticle = null, jsoupBodyText = "Fallback\nbody")
-        assertTrue(GeminiTaggingService.buildPrompt(page.resolvedUrl, fallback, AppLanguage.ENGLISH).endsWith("Content: Fallback body"))
+        assertTrue(GeminiTaggingService.buildPrompt(page.resolvedUrl, ArticlePreparation.prepare(fallback), AppLanguage.ENGLISH).endsWith("Content: Fallback body"))
     }
 
     @Test fun affiliateBoxesAreRemovedAcrossHostsBeforeSnippetTruncation() {
@@ -87,7 +87,7 @@ class WebPageAdFilteringTest {
             assertFalse(page.promptBodyText.contains("AffiliateWidget"))
             assertTrue(page.promptBodyText.startsWith("This device review"))
             assertEquals(page.promptBodyText.take(800).replace("\n", " "), ArticlePreparation.prepare(page).bodySnippet)
-            assertFalse(GeminiTaggingService.buildPrompt(page.resolvedUrl, page, AppLanguage.ENGLISH).contains("AffiliateWidget"))
+            assertFalse(GeminiTaggingService.buildPrompt(page.resolvedUrl, ArticlePreparation.prepare(page), AppLanguage.ENGLISH).contains("AffiliateWidget"))
         }
     }
 

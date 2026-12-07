@@ -22,7 +22,7 @@ class SharedArticleRegressionTest {
         val direct = WebArticleExtractor.extractHtml("https://example.com/post", html)
         val acquired = WebArticleExtractor.extract("https://example.com/post", network)
         assertEquals(direct, acquired)
-        // AI review still prepares through the parser until it moves onto the extractor.
+        // The debug workbench still prepares through the parser until #460 moves it.
         assertEquals(ArticlePreparation.prepare(WebPageParser.parseHtml("https://example.com/post", html)), acquired.article)
         assertFalse(acquired.article.bodySnippet.contains("Navigation"))
     }
@@ -57,14 +57,14 @@ class SharedArticleRegressionTest {
     }
 
     @Test fun blankOgMetadataFallsBackToHtmlMetadataInPrompt() {
-        val parsed = WebPageParser.parseHtml("https://example.com/post", """
+        val article = WebArticleExtractor.extractHtml("https://example.com/post", """
             <title>Article title</title><meta property="og:title" content=" ">
             <meta property="og:site_name" content=" ">
             <meta property="og:description" content=" ">
             <meta name="description" content="Actual description">
             <article><p>Actual article content for analysis.</p></article>
-        """.trimIndent())
-        val prompt = GeminiTaggingService.buildPrompt(parsed.resolvedUrl, parsed, AppLanguage.ENGLISH)
+        """.trimIndent()).article
+        val prompt = GeminiTaggingService.buildPrompt(article.url, article, AppLanguage.ENGLISH)
         assertTrue(prompt.contains("Title: Article title"))
         assertTrue(prompt.contains("Description: Actual description"))
         assertTrue(prompt.contains("Site: example.com"))

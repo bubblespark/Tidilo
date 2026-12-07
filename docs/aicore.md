@@ -6,7 +6,7 @@ This document details optional on-device AI integration (AI Analysis can be disa
 
 ### Manual analysis
 
-Manual URL entry, sharing, and RSS acquisition save directly ([direct import & metadata preparation](bookmark_classification.md)). From Bookmark Detail, the user can trigger on-demand AI review (`BookmarkAiReviewScreen`) when AI Analysis is enabled and the model is ready. The generation service checks the saved mode and the model before fetching the page. It closes the check client before page acquisition and opens a separate client after prompt preparation. It checks the mode and model again before inference and closes the inference client on exit. It checks the mode again after reserving usage, at the SDK call boundary. A blocked request releases its unused usage reservation. Applying a proposal updates the bookmark. Closing review preserves the stored record.
+Manual URL entry, sharing, and RSS acquisition save directly ([direct import & metadata preparation](bookmark_classification.md)). From Bookmark Detail, the user can trigger on-demand AI review (`BookmarkAiReviewScreen`) when AI Analysis is enabled and the model is ready. The generation service checks the saved mode and the model before fetching the page. It acquires the page through `WebArticleExtractor` over the same `DirectArticleNetwork` instance as manual imports, so HTTP status, size, content-type, challenge-page, and empty-content failures match Direct save and reach the review screen as `AiProposalPageException`. It closes the check client before page acquisition and opens a separate client after prompt preparation. It checks the mode and model again before inference and closes the inference client on exit. It checks the mode again after reserving usage, at the SDK call boundary. A blocked request releases its unused usage reservation. Applying a proposal updates the bookmark. Closing review preserves the stored record.
 
 ### Key Technical Attributes
 - **Library Coordinate**: `com.google.mlkit:genai-prompt:1.0.0-beta5`
@@ -45,13 +45,14 @@ To fit within the limited context window of on-device LLMs and minimize inferenc
 1. **Title & OGP Extraction**:
    - Priority 1: `og:title` from `<meta property="og:title">`.
    - Priority 2: `<title>` element.
-   - Priority 3: Fallback to host domain (e.g. `github.com`).
+   - Priority 3: AI review only: the saved bookmark title, unless it is a raw URL or host.
+   - Priority 4: Fallback to host domain (e.g. `github.com`).
 2. **Metadata Description**:
    - `og:description` or `<meta name="description">`.
 3. **Body Text Normalization**:
    - **Ad-Block DOM Filter**: After metadata and icon extraction, remove elements whose class or ID contains a case-insensitive, whitespace/hyphen/underscore-delimited `ad`, `ads`, `advert`, `advertisement`, `advertising`, or `adsbygoogle` token, plus `af_box` class/ID widgets, while preserving `html`, `body`, `main`, and `article` roots. Substring matches (e.g., `download`, `af_boxed`), product names, prices, and purchase links remain untouched.
-   - **Extraction & Normalization**: Direct save and RSS (`WebArticleExtractor`) run Readability once, on the filtered DOM. The parser path used by AI review and the Debug Web Parser also keeps an unfiltered Readability pass for comparison, reusing it when no blocks were removed. Both fall back only to filtered Jsoup text (never original ads). Clean newlines (`replace("\n", " ")`) and hard-truncate to the first **800 characters** (`bodySnippet.take(800)`).
-   - **Prompt Preview Contract**: Both `ArticlePreparation` and the Debug Web Parser Prompt mode consume `ParsedWebPage.promptBodyText` (full ad-filtered body before 800-char truncation/newline normalization). Filtering updates neither staged snippets nor saved tags, and HTTP error bodies remain inspectable without preparing inference. See [Debug Web Parser UI](ui_settings.md#4-debug-web-parser).
+   - **Extraction & Normalization**: Direct save, RSS, and AI review (`WebArticleExtractor`) run Readability once, on the filtered DOM. The parser path used only by the Debug Web Parser also keeps an unfiltered Readability pass for comparison, reusing it when no blocks were removed. Both fall back only to filtered Jsoup text (never original ads). Clean newlines (`replace("\n", " ")`) and hard-truncate to the first **800 characters** (`bodySnippet.take(800)`).
+   - **Prompt Preview Contract**: AI review builds its prompt from the prepared fields of the `WebArticleExtractor` result. Until the workbench moves onto the extractor helpers, `ArticlePreparation` and the Debug Web Parser Prompt mode consume `ParsedWebPage.promptBodyText` (full ad-filtered body before 800-char truncation/newline normalization). Filtering updates neither staged snippets nor saved tags, and HTTP error bodies remain inspectable without preparing inference. See [Debug Web Parser UI](ui_settings.md#4-debug-web-parser).
 
 ## 4. Prompt Engineering Architecture
 

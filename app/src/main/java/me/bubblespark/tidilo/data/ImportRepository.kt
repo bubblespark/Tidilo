@@ -1182,7 +1182,7 @@ class ImportRepository internal constructor(
 
         private fun createProductionInstance(appContext: Context): ImportRepository {
             val db = AppDatabase.getInstance(appContext)
-            val directNetwork = DirectArticleNetwork(appContext)
+            val directNetwork = DirectArticleNetwork.shared(appContext)
             val isPrivateBookmarkable: () -> Boolean = {
                 me.bubblespark.tidilo.config.AppConfig.isPrivateContentBookmarkable.value
             }

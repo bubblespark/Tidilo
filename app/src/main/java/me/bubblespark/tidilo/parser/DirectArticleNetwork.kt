@@ -111,9 +111,17 @@ internal class DirectArticleNetwork(context: Context) : ArticleNetwork {
         if (!continuation.isActive) request.cancel()
     }
 
-    private companion object {
-        const val READ_BUFFER_BYTES = 16 * 1024
-        const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
-        const val MAX_REDIRECTS = 20
+    internal companion object {
+        private const val READ_BUFFER_BYTES = 16 * 1024
+        private const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+        private const val MAX_REDIRECTS = 20
+
+        @Volatile
+        private var SHARED: DirectArticleNetwork? = null
+
+        /** One process-wide transport shared by manual imports and AI review. */
+        fun shared(context: Context): DirectArticleNetwork = SHARED ?: synchronized(this) {
+            SHARED ?: DirectArticleNetwork(context.applicationContext).also { SHARED = it }
+        }
     }
 }

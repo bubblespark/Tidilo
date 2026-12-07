@@ -18,9 +18,12 @@ import me.bubblespark.tidilo.data.Category
 import me.bubblespark.tidilo.data.DomainIconManager
 import me.bubblespark.tidilo.data.DomainPolicyManager
 import me.bubblespark.tidilo.data.Subcategory
-import me.bubblespark.tidilo.parser.ArticlePreparation
-import me.bubblespark.tidilo.parser.ParsedWebPage
-import me.bubblespark.tidilo.parser.WebPageParser
+import me.bubblespark.tidilo.parser.ArticleHttpFailure
+import me.bubblespark.tidilo.parser.ArticleNetwork
+import me.bubblespark.tidilo.parser.DirectArticleNetwork
+import me.bubblespark.tidilo.parser.PreparedArticle
+import me.bubblespark.tidilo.parser.WebArticle
+import me.bubblespark.tidilo.parser.WebArticleExtractor
 import me.bubblespark.tidilo.ui.screens.library.Tag
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -116,7 +119,23 @@ data class TaggingResult(
 
 object GeminiTaggingService {
 
-    private data class ProposalInput(val page: ParsedWebPage, val url: String, val prompt: String)
+    internal data class ProposalInput(val page: WebArticle, val prompt: String)
+
+    /** Acquires the page the way Direct save does and maps every page failure to [AiProposalPageException]. */
+    internal suspend fun prepareProposal(url: String, language: AppLanguage, network: ArticleNetwork): ProposalInput {
+        val page = try {
+            WebArticleExtractor.extract(url, network)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: ArticleHttpFailure) {
+            throw AiProposalPageException("HTTP error ${e.code}", e)
+        } catch (e: IllegalArgumentException) {
+            throw AiProposalPageException(e.message ?: "Could not extract page content", e)
+        } catch (e: Exception) {
+            throw AiProposalPageException("Could not fetch the bookmark page", e)
+        }
+        return ProposalInput(page, buildPrompt(url = page.article.url, article = page.article, language = language))
+    }
 
     /**
      * Parses the URL and generates summary and tag proposal using Gemini Nano without adding to Library.
@@ -132,51 +151,46 @@ object GeminiTaggingService {
                 readMode = readMode,
                 openModel = { Generation.getClient() },
                 prepare = {
-                    val parsed = WebPageParser.parseUrl(url).getOrElse { e ->
-                        if (e is CancellationException) throw e
-                        throw AiProposalPageException("Could not fetch the bookmark page", e)
-                    }
-                    if (parsed.statusCode != 200) {
-                        throw AiProposalPageException("HTTP error ${parsed.statusCode}")
-                    }
-                    try {
-                        ArticlePreparation.prepareForImport(parsed)
-                    } catch (e: IllegalArgumentException) {
-                        throw AiProposalPageException(e.message ?: "Could not extract page content", e)
-                    }
-                    val realUrl = parsed.resolvedUrl.takeIf { it.isNotBlank() } ?: url
-                    ProposalInput(parsed, realUrl, buildPrompt(url = realUrl, parsed = parsed, language = language))
+                    prepareProposal(url, language, DirectArticleNetwork.shared(TidiloApplication.instance))
                 }
             ) { model, prepared ->
                 runNanoInference(model, prepared.prompt, readMode)
             }
-            val (parsed, realUrl) = input
+            val page = input.page
+            val realUrl = page.article.url
 
-            val finalTitle = parsed.ogpTags["og:title"]?.trim()?.takeIf { it.isNotBlank() }
-                ?: parsed.title?.trim()?.takeIf { it.isNotBlank() }
-                ?: preferredTitle?.trim()?.takeIf { it.isNotBlank() && !isRawUrlOrHost(it, realUrl) }
-                ?: extractHost(realUrl)
-
-            val result = parseAiResponse(aiOutput, finalTitle, parsed)
+            val result = parseAiResponse(aiOutput, proposalTitle(page.article, preferredTitle), page.article)
 
             // Domain registration and icon check
             val domain = DomainIconManager.extractDomain(realUrl)
-            val siteName = parsed.ogpTags["og:site_name"]?.trim()?.takeIf { it.isNotBlank() } ?: ""
-            DomainPolicyManager.registerDomain(domain, false, siteName)
+            DomainPolicyManager.registerDomain(domain, false, publisherSiteName(page.article).orEmpty())
 
             if (domain != null && !DomainIconManager.hasIcon(TidiloApplication.instance, domain)) {
                 DomainIconManager.fetchAndSaveDomainIcon(
                     context = TidiloApplication.instance,
                     url = realUrl,
-                    appleTouchIconUrl = parsed.appleTouchIconUrl,
-                    faviconUrl = parsed.faviconUrl,
-                        knownCandidates = parsed.iconCandidates
+                    appleTouchIconUrl = page.appleTouchIconUrl,
+                    faviconUrl = page.faviconUrl,
+                    knownCandidates = page.iconCandidates
                 )
             }
 
             result
         }.onFailure { if (it is CancellationException) throw it }
     }
+
+    /** The page's own title first, then the saved bookmark title, then the host. */
+    internal fun proposalTitle(article: PreparedArticle, preferredTitle: String?): String {
+        val host = extractHost(article.url)
+        return article.title.takeUnless { it == host }
+            ?: preferredTitle?.trim()?.takeIf { it.isNotBlank() && !isRawUrlOrHost(it, article.url) }
+            ?: article.title
+    }
+
+    /** `og:site_name`, without the host fallback that [PreparedArticle.siteName] applies. */
+    // shortcut: an og:site_name equal to the host reads as absent; upgrade if WebArticle exposes raw OG tags.
+    internal fun publisherSiteName(article: PreparedArticle): String? =
+        article.siteName.takeUnless { it == extractHost(article.url) }
 
     private fun isRawUrlOrHost(title: String, url: String): Boolean {
         return title.equals(url, ignoreCase = true) ||
@@ -186,20 +200,19 @@ object GeminiTaggingService {
     }
 
     /**
-     * Constructs the prompt payload sent to Gemini Nano from a parsed webpage.
+     * Constructs the prompt payload sent to Gemini Nano from an extracted article.
      */
     fun buildPrompt(
         url: String,
-        parsed: ParsedWebPage?,
+        article: PreparedArticle?,
         language: AppLanguage
     ): String {
-        val prepared = parsed?.let { ArticlePreparation.prepare(it) }
         return buildPromptWithSnippets(
-            url = prepared?.url ?: url,
-            siteName = prepared?.siteName ?: extractHost(url),
-            title = prepared?.title ?: extractHost(url),
-            description = prepared?.description.orEmpty(),
-            bodySnippet = prepared?.bodySnippet.orEmpty(),
+            url = article?.url ?: url,
+            siteName = article?.siteName ?: extractHost(url),
+            title = article?.title ?: extractHost(url),
+            description = article?.description.orEmpty(),
+            bodySnippet = article?.bodySnippet.orEmpty(),
             language = language
         )
     }
@@ -316,7 +329,7 @@ object GeminiTaggingService {
     fun parseAiResponse(
         rawOutput: String,
         fallbackTitle: String,
-        parsedWebPage: ParsedWebPage?,
+        article: PreparedArticle?,
         fallbackDescription: String? = null
     ): TaggingResult {
         val cleanJson = extractJsonSubstring(rawOutput)
@@ -325,8 +338,7 @@ object GeminiTaggingService {
             try {
                 val json = JSONObject(cleanJson)
                 val summary = json.optString("summary").trim().ifBlank {
-                    parsedWebPage?.ogpTags?.get("og:description")
-                        ?: parsedWebPage?.standardMetaTags?.get("description")
+                    article?.description?.takeIf { it.isNotBlank() }
                         ?: fallbackDescription?.takeIf { it.isNotBlank() }
                         ?: fallbackTitle
                 }
@@ -365,8 +377,7 @@ object GeminiTaggingService {
         }
 
         // Fallback
-        val fallbackSummary = parsedWebPage?.ogpTags?.get("og:description")
-            ?: parsedWebPage?.standardMetaTags?.get("description")
+        val fallbackSummary = article?.description?.takeIf { it.isNotBlank() }
             ?: fallbackDescription?.takeIf { it.isNotBlank() }
             ?: fallbackTitle
 
@@ -375,7 +386,7 @@ object GeminiTaggingService {
             summary = fallbackSummary,
             category = Category.entries.first().id,
             subcategory = Subcategory.entries.first().id,
-            entities = listOfNotNull(me.bubblespark.tidilo.data.EntityTagPolicy.clean(parsedWebPage?.ogpTags?.get("og:site_name"))),
+            entities = listOfNotNull(me.bubblespark.tidilo.data.EntityTagPolicy.clean(article?.let(::publisherSiteName))),
             rawAiOutput = rawOutput
         )
     }

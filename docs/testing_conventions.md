@@ -120,7 +120,7 @@ Instrumentation tests must pass reliably on **software-GPU CI emulators** (`-gpu
 
 - **Inject Fakes**: New test seams are constructor parameters, factory arguments, or `CompositionLocal` providers that tests fill with fakes.
 - **No New Process-Wide Hooks**: Do not add process-wide mutable test hooks (for example, an `internal var` lambda on an `object`) to production code. They are shared by every test in the instrumentation process, and production reads of `@VisibleForTesting` members are reported by lint.
-- **Process Defaults**: Process-wide test configuration happens once, in the instrumentation runner (`TidiloTestRunner`), before the app starts. It installs an offline `MediaCacheStore` through `MediaCacheStore.initialize`, which throws if called again.
+- **Process Defaults**: Process-wide test configuration happens once, in the instrumentation runner (`TidiloTestRunner`), before the app starts. It installs an offline `MediaCacheStore` through `MediaCacheStore.initialize`, which throws if called again. It also installs an empty, read-only `AiCoreStatusStore` through `AiCoreStatusStore.initialize`, so every test sees the Detail AI action whatever the device reports and no launch check writes the device's preferences; a test that needs a stored status passes its own `StateFlow` to the screen.
 - **Media Cache Content**: The process-wide media cache holds only offline results ("no image", "no icon"). Tests that seed, fetch, or clear media content use their own `MediaCacheStore` (`TestMediaCache`, or a store passed to the class under test). A test that drives a production pipeline writing through the process-wide store with an injected `ArticleNetwork` (RSS, import) uses a test-unique domain and deletes what it wrote in `finally`.
 
 ---

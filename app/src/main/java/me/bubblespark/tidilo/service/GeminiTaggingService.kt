@@ -24,7 +24,6 @@ import me.bubblespark.tidilo.parser.DirectArticleNetwork
 import me.bubblespark.tidilo.parser.PreparedArticle
 import me.bubblespark.tidilo.parser.WebArticle
 import me.bubblespark.tidilo.parser.WebArticleExtractor
-import me.bubblespark.tidilo.ui.screens.library.Tag
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -349,19 +348,9 @@ object GeminiTaggingService {
                 val rawSubcategory = json.optString("subcategory").trim()
                 val validSubcategory = validateSubcategory(rawSubcategory)
 
-                val entitiesList = mutableListOf<String>()
-                json.optJSONArray("entities")?.let { arr ->
-                    for (i in 0 until arr.length()) {
-                        val entity = arr.optString(i).trim().removePrefix("#").trim()
-                        if (entity.isNotBlank() && isCleanEntity(entity)) {
-                            entitiesList.add(entity)
-                        }
-                    }
-                }
-
-                // Adjust entities list to a bounded range (maximum 10)
-                val safeEntities = entitiesList.filter { me.bubblespark.tidilo.data.entitySkeletonKey(it).isNotEmpty() }
-                    .distinctBy { me.bubblespark.tidilo.data.entitySkeletonKey(it) }.take(Tag.MAX_ENTITIES)
+                val safeEntities = json.optJSONArray("entities")?.let { arr ->
+                    me.bubblespark.tidilo.data.EntityTagPolicy.filterAutomatic((0 until arr.length()).map(arr::optString))
+                }.orEmpty()
 
                 return TaggingResult(
                     title = fallbackTitle,
@@ -386,7 +375,7 @@ object GeminiTaggingService {
             summary = fallbackSummary,
             category = Category.entries.first().id,
             subcategory = Subcategory.entries.first().id,
-            entities = listOfNotNull(me.bubblespark.tidilo.data.EntityTagPolicy.clean(article?.let(::publisherSiteName))),
+            entities = me.bubblespark.tidilo.data.EntityTagPolicy.filterAutomatic(listOfNotNull(article?.let(::publisherSiteName))),
             rawAiOutput = rawOutput
         )
     }
@@ -412,13 +401,6 @@ object GeminiTaggingService {
     private fun validateSubcategory(input: String): String {
         return Subcategory.entries.firstOrNull { it.id.equals(input, ignoreCase = true) }?.id
             ?: Subcategory.entries.first().id
-    }
-
-    private fun isCleanEntity(entity: String): Boolean {
-        // Lightweight guard against generic noise words (years, buzzwords, list headers, etc.)
-        val lower = entity.lowercase()
-        val prohibited = listOf("2024", "2025", "2026", "2027", "latest", "最新", "最強", "まとめ", "入門", "おすすめ", "guide")
-        return prohibited.none { lower.contains(it) }
     }
 
     private fun extractHost(url: String): String {

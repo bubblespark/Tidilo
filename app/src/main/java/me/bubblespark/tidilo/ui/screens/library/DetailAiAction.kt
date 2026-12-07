@@ -110,6 +110,9 @@ internal class DetailAiActionViewModel : ViewModel() {
     }
 }
 
+/** Hides the action only once a passive check has reported the device as unsupported. */
+internal fun isDetailAiActionVisible(storedStatus: Int?): Boolean = storedStatus != FeatureStatus.UNAVAILABLE
+
 @Composable
 internal fun DetailAiActionButton(
     disabledInSettings: Boolean,

@@ -99,4 +99,18 @@ class AiCoreAvailabilityTest {
         assertTrue(result.exceptionOrNull() is CancellationException)
         assertTrue(closed)
     }
+
+    @Test fun checksRecordIntoTheSharedStore() = runBlocking {
+        val unavailable = Proxy.newProxyInstance(GenerativeModel::class.java.classLoader, arrayOf(GenerativeModel::class.java)) { _, method, _ ->
+            when (method.name) {
+                "checkStatus" -> FeatureStatus.UNAVAILABLE
+                "close" -> null
+                else -> throw AssertionError("Unexpected inference/download: ${method.name}")
+            }
+        } as GenerativeModel
+        val _ = AiCoreAvailability.inspect(openModel = { unavailable })
+        assertEquals(FeatureStatus.UNAVAILABLE, AiCoreStatusStore.shared.status.value)
+        val _ = AiCoreAvailability.inspect(openModel = { error("Client unavailable") })
+        assertNull(AiCoreStatusStore.shared.status.value)
+    }
 }

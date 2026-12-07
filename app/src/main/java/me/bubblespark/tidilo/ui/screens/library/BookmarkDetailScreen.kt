@@ -145,6 +145,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.res.stringResource
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -155,6 +156,7 @@ import me.bubblespark.tidilo.config.AiAnalysisMode
 import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.data.AiCoreAvailability
 import me.bubblespark.tidilo.data.AiCoreReadiness
+import me.bubblespark.tidilo.data.AiCoreStatusStore
 import me.bubblespark.tidilo.data.Category
 import me.bubblespark.tidilo.data.CollectionRepository
 import me.bubblespark.tidilo.data.Subcategory
@@ -376,7 +378,8 @@ internal fun BookmarkDetailScreen(
     onNavigateToAiReview: (String) -> Unit = {},
     openSurface: EngagementSurface = EngagementSurface.DETAIL,
     onNavigateToAiSettings: () -> Unit = {},
-    checkAiCoreReadiness: suspend () -> AiCoreReadiness = { AiCoreAvailability.inspect() }
+    checkAiCoreReadiness: suspend () -> AiCoreReadiness = { AiCoreAvailability.inspect() },
+    aiCoreStatus: StateFlow<Int?> = AiCoreStatusStore.shared.status
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -472,6 +475,7 @@ internal fun BookmarkDetailScreen(
     val detailAiModel = composeViewModel<DetailAiActionViewModel>(key = "detail-ai-${bookmark.id}")
     val detailAiState = detailAiModel.state.collectAsStateWithLifecycle().value
     val aiMode by AppConfig.aiAnalysisMode.collectAsStateWithLifecycle()
+    val storedAiStatus by aiCoreStatus.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val navigateToAiReview by rememberUpdatedState(onNavigateToAiReview)
     val navigateToAiSettings by rememberUpdatedState(onNavigateToAiSettings)
@@ -627,15 +631,17 @@ internal fun BookmarkDetailScreen(
                                     contentDescription = stringResource(R.string.detail_action_delete),
                                     tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(22.dp))
                             }
-                            DetailAiActionButton(
-                                disabledInSettings = aiMode == AiAnalysisMode.DISABLE,
-                                onClick = dropUnlessResumed {
-                                    if (collectionSheetState.phase == DetailCollectionSheetPhase.CLOSED &&
-                                        !showDeleteConfirmDialog) {
-                                        checkForAiReview()
+                            if (isDetailAiActionVisible(storedAiStatus)) {
+                                DetailAiActionButton(
+                                    disabledInSettings = aiMode == AiAnalysisMode.DISABLE,
+                                    onClick = dropUnlessResumed {
+                                        if (collectionSheetState.phase == DetailCollectionSheetPhase.CLOSED &&
+                                            !showDeleteConfirmDialog) {
+                                            checkForAiReview()
+                                        }
                                     }
-                                }
-                            )
+                                )
+                            }
                             TidiloIconButton(
                                 role = SurfaceRole.TOOLBAR_ACTION,
                                 onClick = {

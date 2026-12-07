@@ -45,6 +45,7 @@ import java.util.Locale
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import me.bubblespark.tidilo.R
@@ -174,6 +175,20 @@ class DetailAiAvailabilityTest {
             composeRule.onAllNodes(hasText(localized.getString(R.string.ai_model_download)), useUnmergedTree = true)
                 .onFirst().performScrollTo().assertIsDisplayed()
         }
+    }
+
+    @Test fun storedUnavailableStatusRemovesTheAction() = withBookmark(AiAnalysisMode.AICORE) { library, id ->
+        val model = library.viewModel()
+        composeRule.setContent {
+            TidiloTheme(dynamicColor = false, blurEnabled = false) {
+                Surface(Modifier.fillMaxSize()) {
+                    BookmarkDetailScreen(id, model, {}, checkAiCoreReadiness = { error("Hidden action must not check") },
+                        aiCoreStatus = MutableStateFlow(FeatureStatus.UNAVAILABLE))
+                }
+            }
+        }
+        await(description(R.string.bookmark_open_in_browser))
+        composeRule.onNode(description(R.string.detail_action_ai_summary), useUnmergedTree = true).assertDoesNotExist()
     }
 
     private fun localized(locale: Locale): Context = activity.createConfigurationContext(

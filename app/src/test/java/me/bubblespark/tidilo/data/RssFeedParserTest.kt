@@ -16,14 +16,23 @@ class RssFeedParserTest {
         assertEquals(listOf("Kotlin") + (1..9).map { "Topic$it" }, categories)
     }
 
+    @Test fun rssCategoriesDropAutomaticNoise() {
+        val xml = """<rss><channel><item><link>https://example.com/post</link>
+            <category>Uncategorized</category><category>Android</category>
+            <category>pagetype:stream</category><category>Hacker News</category>
+            </item></channel></rss>"""
+        assertEquals(listOf("Android", "Hacker News"),
+            RssFeedParser.parse(xml, "https://example.com/feed").entries.single().categories)
+    }
+
     @Test fun atomCategoriesUseTermThenLabelFromEntryNamespace() {
         val xml = """<a:feed xmlns:a="http://www.w3.org/2005/Atom" xmlns:m="http://search.yahoo.com/mrss/">
             <a:category term="Feed only"/><a:entry><a:link href="https://example.com/post"/>
             <a:category term="  #Android  " label="Ignored"/>
-            <a:category term=" " label="  #News  "/>
-            <a:category label="news"/><a:category/><m:category term="Media only"/>
+            <a:category term=" " label="  #Gradle  "/>
+            <a:category label="gradle"/><a:category/><m:category term="Media only"/>
             </a:entry></a:feed>"""
-        assertEquals(listOf("Android", "News"),
+        assertEquals(listOf("Android", "Gradle"),
             RssFeedParser.parse(xml, "https://example.com/feed").entries.single().categories)
     }
 

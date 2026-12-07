@@ -82,7 +82,7 @@ internal object RssFeedParser {
         }
         val published = item.child(if (atom) "published" else "pubDate")?.text()
             ?: item.children().firstOrNull { it.tagName().endsWith(":date") }?.text()
-        val categories = EntityTagPolicy.normalizeEntities(
+        val categories = EntityTagPolicy.filterAutomatic(
             item.children().asSequence()
                 .filter { it.localName() == "category" && it.namespaceUri() == item.namespaceUri() }
                 .map { category ->

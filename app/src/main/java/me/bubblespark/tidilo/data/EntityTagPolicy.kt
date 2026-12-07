@@ -10,9 +10,20 @@ package me.bubblespark.tidilo.data
  * - Deduplication uses skeleton identity, preserving insertion order and the original spelling
  *   of the first encountered occurrence.
  * - The list size is capped at [MAX_ENTITIES].
+ *
+ * Automatic sources (AI proposals, RSS categories) also pass [filterAutomatic]; manual input never does.
  */
 object EntityTagPolicy {
     const val MAX_ENTITIES = 10
+    const val MAX_AUTOMATIC_ENTITY_LENGTH = 40
+
+    private val YEAR = Regex("(19|20)\\d{2}")
+    private val KEY_VALUE = Regex("[a-z0-9_-]+:[a-z0-9_.-]+")
+    private val AUTOMATIC_NOISE_KEYS = listOf(
+        "latest", "最新", "最強", "まとめ", "入門", "おすすめ", "guide",
+        "news", "tech", "technology", "app", "apps", "blog", "blogs", "article", "articles", "post", "posts",
+        "general", "misc", "other", "uncategorized", "ニュース", "ブログ", "記事", "その他", "未分類"
+    ).map(::entitySkeletonKey).toSet()
 
     /**
      * Cleans an entity tag by trimming whitespace and removing one leading '#' prefix.
@@ -81,5 +92,20 @@ object EntityTagPolicy {
             }
         }
         return result
+    }
+
+    /**
+     * Normalizes entities from automatic sources like [normalizeEntities], first dropping whole years
+     * (1900–2099), generic labels matched exactly by skeleton key, lowercase ASCII `key:value` tokens,
+     * and entries longer than [MAX_AUTOMATIC_ENTITY_LENGTH] code points.
+     */
+    fun filterAutomatic(rawEntities: Iterable<String>, limit: Int = MAX_ENTITIES): List<String> =
+        normalizeEntities(rawEntities.filterNot(::isAutomaticNoise), limit)
+
+    private fun isAutomaticNoise(raw: String): Boolean {
+        val clean = clean(raw) ?: return false
+        val key = entitySkeletonKey(clean)
+        return YEAR.matches(key) || key in AUTOMATIC_NOISE_KEYS || KEY_VALUE.matches(clean) ||
+            clean.codePointCount(0, clean.length) > MAX_AUTOMATIC_ENTITY_LENGTH
     }
 }

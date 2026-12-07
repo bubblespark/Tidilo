@@ -52,6 +52,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun domainPolicyDao(): DomainPolicyDao
     abstract fun engagementDao(): EngagementDao
     abstract fun discoverDao(): DiscoverDao
+    abstract fun taggingSessionDao(): TaggingSessionDao
 
     companion object {
         /** Adds page tag entity candidates and the page tags a prepared import task carries. Additive only. */

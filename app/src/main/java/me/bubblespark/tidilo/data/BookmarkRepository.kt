@@ -250,6 +250,22 @@ class BookmarkRepository internal constructor(
             }
         }
 
+    /**
+     * Writes a Tagging Session Accept in one transaction: [entities] replace the bookmark's entities, and a null
+     * axis keeps the value stored at write time. Candidates the entities adopt are deleted; no page tag is
+     * collected, so a tag the user left unselected is never stored or promoted here. False when the bookmark is gone.
+     */
+    suspend fun acceptTaggingProposal(id: String, entities: List<String>, category: String?, subcategory: String?): Boolean =
+        withContext(NonCancellable + Dispatchers.IO) {
+            transactionRunner.run {
+                val current = bookmarkDao.getBookmarkById(id) ?: return@run false
+                val tag = Tag.fromDisplayValues(category ?: current.category, subcategory ?: current.subcategory, entities)
+                bookmarkDao.updateDescriptionAndTag(id, null, tag, clock()).also { updated ->
+                    if (updated) entityCandidateDao.deleteKeys(id, entities.map(::entitySkeletonKey))
+                }
+            }
+        }
+
     /** Page tag candidates of one bookmark that have not become entities, in page order. */
     fun entityCandidates(bookmarkId: String): Flow<List<String>> =
         entityCandidateDao.observeForBookmark(bookmarkId).map { rows -> rows.map { it.value } }

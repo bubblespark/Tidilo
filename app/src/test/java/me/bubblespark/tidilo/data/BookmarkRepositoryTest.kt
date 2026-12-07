@@ -16,6 +16,7 @@ import me.bubblespark.tidilo.data.engagement.EngagementSurface
 import me.bubblespark.tidilo.data.engagement.EngagementType
 import me.bubblespark.tidilo.service.GeminiTaggingService
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
+import me.bubblespark.tidilo.data.db.EntityCandidateEntity
 import me.bubblespark.tidilo.ui.screens.library.Tag
 import me.bubblespark.tidilo.ui.screens.library.TrashedBookmarkItem
 import org.junit.Assert.assertEquals
@@ -864,6 +865,60 @@ class BookmarkRepositoryTest {
             // An applied tag that adopts a candidate deletes it even when the page has no tags.
             repository.applyAiProposal("b1", description = null, tag = Tag("Tool", "Tech", listOf("Kotlin", "GO")))
             assertEquals(emptyList<String>(), repository.entityCandidates("b1").first())
+        } finally {
+            scope.coroutineContext[Job]?.cancelAndJoin()
+        }
+    }
+
+    @Test
+    fun acceptResolvesUnselectedAxesInsideTheTransaction() = runBlocking {
+        val bookmarkDao = InMemoryBookmarkDao()
+        val scope = CoroutineScope(coroutineContext + SupervisorJob())
+        try {
+            val repository = testRepository(bookmarkDao, InMemoryTrashDao(), scope)
+            bookmarkDao.insertAll(listOf(BookmarkEntity(id = "b1", title = "One", url = "https://example.com/1",
+                description = "Keep", category = null, subcategory = null, createdAt = 1L, updatedAt = 1L)))
+            // Classified elsewhere after the session read the bookmark.
+            repository.updateBookmarkTags("b1", Tag("Tool", "Game", emptyList()), isPrivate = false, updatedAt = 2L)
+
+            assertTrue(repository.acceptTaggingProposal("b1", listOf("Kotlin"), category = null, subcategory = "Tech"))
+
+            val row = bookmarkDao.rows.getValue("b1")
+            assertEquals("Tool", row.category)
+            assertEquals("Tech", row.subcategory)
+            assertEquals(listOf("Kotlin"), row.entities)
+            assertEquals("Keep", row.description)
+        } finally {
+            scope.coroutineContext[Job]?.cancelAndJoin()
+        }
+    }
+
+    @Test
+    fun acceptNeverStoresDeselectedPageTagsAndDeletesAdoptedCandidates() = runBlocking {
+        val bookmarkDao = InMemoryBookmarkDao()
+        val candidates = InMemoryEntityCandidateDao()
+        val scope = CoroutineScope(coroutineContext + SupervisorJob())
+        try {
+            val repository = testRepository(bookmarkDao, InMemoryTrashDao(), scope, candidateDao = candidates)
+            bookmarkDao.insertAll(listOf(BookmarkEntity(id = "b1", title = "One", url = "https://example.com/1",
+                description = "", createdAt = 1L, updatedAt = 1L)))
+            candidates.insertAll(listOf(EntityCandidateEntity("b1", 0, "Kotlin"), EntityCandidateEntity("b1", 1, "Go")))
+
+            repository.acceptTaggingProposal("b1", listOf("kotlin"), category = "Reference", subcategory = null)
+
+            assertEquals(listOf("kotlin"), bookmarkDao.rows.getValue("b1").entities)
+            assertEquals(listOf("Go"), candidates.forBookmark("b1").map { it.value })
+        } finally {
+            scope.coroutineContext[Job]?.cancelAndJoin()
+        }
+    }
+
+    @Test
+    fun acceptOnMissingBookmarkReturnsFalse() = runBlocking {
+        val scope = CoroutineScope(coroutineContext + SupervisorJob())
+        try {
+            val repository = testRepository(InMemoryBookmarkDao(), InMemoryTrashDao(), scope)
+            assertFalse(repository.acceptTaggingProposal("gone", listOf("Kotlin"), "Reference", "Tech"))
         } finally {
             scope.coroutineContext[Job]?.cancelAndJoin()
         }

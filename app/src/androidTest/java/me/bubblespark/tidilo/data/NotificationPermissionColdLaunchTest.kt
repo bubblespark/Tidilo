@@ -38,7 +38,6 @@ import me.bubblespark.tidilo.config.AppTheme
 import me.bubblespark.tidilo.data.db.CollectionEntity
 import me.bubblespark.tidilo.data.notifications.KEY_NOTIFICATION_PERMISSION_REQUESTED
 import me.bubblespark.tidilo.data.notifications.NOTIFICATION_PREFS_NAME
-import me.bubblespark.tidilo.parser.WebPageParser
 import me.bubblespark.tidilo.ui.screens.importscreen.ImportViewModel
 import me.bubblespark.tidilo.ui.screens.library.LibraryFilterMode
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
@@ -93,12 +92,9 @@ class NotificationPermissionColdLaunchTest {
             database = library.db,
             repositoryScope = CoroutineScope(Dispatchers.IO + importJob),
             articleAcquirer = { url ->
-                WebPageParser.parseHtml(
+                me.bubblespark.tidilo.parser.WebArticleExtractor.extractHtml(
                     url,
-                    "<html><head><title>Denied Save Fixture</title></head><body><p>Saved without notification permission.</p></body></html>",
-                    url,
-                    200,
-                    contentType = "text/html"
+                    "<html><head><title>Denied Save Fixture</title></head><body><p>Saved without notification permission.</p></body></html>"
                 )
             },
             reportImportError = {}

@@ -24,7 +24,9 @@ import me.bubblespark.tidilo.data.db.ImportNotificationEntity
 import me.bubblespark.tidilo.data.db.ImportTaskDao
 import me.bubblespark.tidilo.data.db.ImportTaskEntity
 import me.bubblespark.tidilo.data.db.TagCount
-import me.bubblespark.tidilo.parser.ParsedWebPage
+import me.bubblespark.tidilo.parser.StandardClassification
+import me.bubblespark.tidilo.parser.WebArticle
+import me.bubblespark.tidilo.parser.preparedArticle
 import me.bubblespark.tidilo.service.AiCoreExecutionException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -258,31 +260,15 @@ class ImportRepositoryEntityMatchingTest {
         rssFeedId = rssFeedId
     )
 
-    private fun createFakeParsedPage(url: String, title: String = "Test Page", description: String? = null): ParsedWebPage {
-        return ParsedWebPage(
-            requestedUrl = url,
-            finalUrl = url,
-            statusCode = 200,
-            statusMessage = "OK",
-            contentType = "text/html",
-            htmlLang = "en",
-            title = title,
-            canonicalUrl = url,
-            metaTags = emptyList(),
-            ogpTags = emptyMap(),
-            twitterTags = emptyMap(),
-            standardMetaTags = description?.let { mapOf("description" to it) } ?: emptyMap(),
-            jsonLdList = emptyList(),
-            h1List = emptyList(),
-            h2List = emptyList(),
-            readabilityArticle = null,
-            jsoupBodyText = "Body text",
-            jsoupBodyCharCount = 9,
-            fetchLatencyMs = 10L,
-            parseLatencyMs = 5L,
-            rawHtmlSizeBytes = 100
-        )
-    }
+    private fun createFakeParsedPage(
+        url: String,
+        title: String = "Test Page",
+        description: String? = null,
+        classification: StandardClassification = StandardClassification()
+    ) = WebArticle(
+        preparedArticle(url, title, emptyMap(), emptyMap(),
+            description?.let { mapOf("description" to it) }.orEmpty(), "Body text", url, isPrivate = false),
+        classification, emptyList(), null, null, null)
 
     @Test
     fun directSaveAttachesMatchingLibraryEntities() = runBlocking {
@@ -306,9 +292,8 @@ class ImportRepositoryEntityMatchingTest {
             notificationDao = notifications,
             repositoryScope = CoroutineScope(Dispatchers.Unconfined),
             articleAcquirer = {
-                createFakeParsedPage(it, title = "Learn Kotlin and Android").copy(
-                    jsonLdScripts = listOf("""{"@context":"https://schema.org","@type":"TechArticle","url":"$it"}""")
-                )
+                createFakeParsedPage(it, title = "Learn Kotlin and Android",
+                    classification = StandardClassification(Category.ARTICLE, Subcategory.TECH))
             },
             candidateExtractor = EntityCandidateExtractor(StandardTextSegmenter())
         )

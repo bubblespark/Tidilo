@@ -283,6 +283,31 @@ class RssSharedPipelineTest {
         } finally { db.close() }
     }
 
+    @Test fun privateDomainArticleSkipsOptionalMediaWhenPrivateIsHidden() = runBlocking {
+        val db = database()
+        val wasBookmarkable = me.bubblespark.tidilo.config.AppConfig.isPrivateContentBookmarkable.value
+        try {
+            val policies = DomainPolicyStore(db)
+            policies.setDomainPrivateAndAwait("fixture-feed.example", true)
+            me.bubblespark.tidilo.config.AppConfig.setPrivateContentBookmarkable(false)
+            val requested = mutableListOf<String>()
+            val page = """<html><head><title>HTML title</title><meta property="og:description" content="HTML description">
+                <meta property="og:image" content="https://fixture-feed.example/og.png">
+                <link rel="icon" href="https://fixture-feed.example/icon.png"></head>
+                <body><article><p>Article body.</p></article></body></html>"""
+            val repo = RssRepository(context, db, { request, _, _ -> RssHttpPage(200, request, xml()) },
+                network { request -> requested += request; ArticleResponse(request, 200, page.toByteArray(), "text/html") },
+                scheduleChanged = {}, enqueueInitial = { _, _, _ -> }, domainPolicyStore = policies)
+            repo.register("https://fixture-feed.example/feed")
+            repo.fetchAll(1)
+            assertEquals(listOf("$url/1"), requested)
+            assertEquals(0, db.bookmarkDao().getCount())
+        } finally {
+            me.bubblespark.tidilo.config.AppConfig.setPrivateContentBookmarkable(wasBookmarkable)
+            db.close()
+        }
+    }
+
     @Test fun rssDirectSaveUsesPreparedArticleMetadata() = runBlocking {
         val db = database()
         try {

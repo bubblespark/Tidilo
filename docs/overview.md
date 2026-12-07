@@ -3,7 +3,7 @@
 ## 1. Application Overview
 
 **Tidilo** is a local-first Android bookmark and RSS manager with optional on-device AI.  
-When a user shares a URL from a web browser, imports a link within the app, or receives an article from an RSS/Atom subscription, Tidilo fetches the page, parses semantic metadata (OGP, meta tags, Mozilla Readability article body), resolves wrappers or shortened links, and saves the bookmark directly to the local library. The page's own description serves as the initial summary, while supported Schema.org JSON-LD and Open Graph types can supply category and subcategory independently ([Standards-based bookmark classification](bookmark_classification.md)).
+When a user shares a URL from a web browser, imports a link within the app, or receives an article from an RSS/Atom subscription, Tidilo fetches the page, parses semantic metadata (OGP, meta tags, Mozilla Readability article body), resolves wrappers or shortened links, and saves the bookmark directly to the local library. Direct save and RSS acquire every page through `WebArticleExtractor`, which parses the DOM and each JSON-LD block once and also exposes the publisher's raw page-tag sources. The page's own description serves as the initial summary, while supported Schema.org JSON-LD and Open Graph types can supply category and subcategory independently ([Standards-based bookmark classification](bookmark_classification.md)).
 
 When AI Analysis is enabled on a supported device, users can optionally trigger **Gemini Nano** on-device inference (via Android **AICore**) from Bookmark Detail (`BookmarkAiReviewScreen`) to propose:
 1. An objective, one- or two-sentence summary.
@@ -31,7 +31,7 @@ flowchart TD
     end
 
     subgraph Service_Layer ["Domain / Processing Pipeline"]
-        Scraper["WebPageParser & ArticleAcquirer (Jsoup + Readability4J)"]
+        Scraper["WebArticleExtractor over ArticleNetwork (Jsoup + Readability4J)"]
         Classifier["StandardBookmarkClassifier (JSON-LD / Open Graph)"]
         AICoreService["GeminiTaggingService (ML Kit GenAI Prompt SDK)"]
         TaxonomyEngine["Taxonomy Validation & Normalization"]

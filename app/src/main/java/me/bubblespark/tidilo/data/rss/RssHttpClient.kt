@@ -33,7 +33,6 @@ internal class RssLocalNetworkPermissionRequired(cause: Throwable? = null) :
     IOException(LOCAL_NETWORK_PERMISSION_MESSAGE, cause)
 
 /** RSS connections are bound to a concrete network so Wi-Fi loss cannot fall back to cellular. */
-private val CHARSET_REGEX = Regex("charset=[\"']?([^;\\s\"']+)", RegexOption.IGNORE_CASE)
 private val ENCODING_REGEX = Regex("encoding=[\"']([^\"']+)")
 
 internal class RssHttpClient(context: Context, private val wifiOnly: () -> Boolean) {
@@ -117,7 +116,7 @@ internal class RssHttpClient(context: Context, private val wifiOnly: () -> Boole
                         }
                     }
                     val bytes = output.toByteArray()
-                    val declared = CHARSET_REGEX
+                    val declared = me.bubblespark.tidilo.parser.CHARSET_REGEX
                         .find(connection.contentType.orEmpty())?.groupValues?.get(1)
                         ?: ENCODING_REGEX.find(String(bytes.take(200).toByteArray(), Charsets.US_ASCII))?.groupValues?.get(1)
                     val charset = declared?.let { runCatching { Charset.forName(it) }.getOrNull() } ?: Charsets.UTF_8

@@ -28,8 +28,10 @@ import me.bubblespark.tidilo.data.db.ImportNotificationDao
 import me.bubblespark.tidilo.data.db.ImportNotificationEntity
 import me.bubblespark.tidilo.data.db.ImportTaskDao
 import me.bubblespark.tidilo.data.db.ImportTaskEntity
-import me.bubblespark.tidilo.parser.ParsedWebPage
-import me.bubblespark.tidilo.parser.ArticleAcquirer
+import me.bubblespark.tidilo.parser.StandardClassification
+import me.bubblespark.tidilo.parser.WebArticle
+import me.bubblespark.tidilo.parser.WebArticleExtractor
+import me.bubblespark.tidilo.parser.preparedArticle
 import me.bubblespark.tidilo.parser.DirectArticleNetwork
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -91,7 +93,7 @@ class ImportDuplicateRoomTest {
             val network = DirectArticleNetwork(context)
             val repository = ImportRepository(taskDao = database.importTaskDao(), bookmarkDao = database.bookmarkDao(),
                 database = database, repositoryScope = CoroutineScope(Dispatchers.IO + repositoryJob),
-                acquisitionTimeoutMillis = 4000, articleAcquirer = { ArticleAcquirer.acquire(it, network) })
+                acquisitionTimeoutMillis = 4000, articleAcquirer = { WebArticleExtractor.extract(it, network) })
             withTimeout(12_000) {
                 val stalled = requests.indices.map { index -> async { repository.importManually("$baseUrl/stalled/$index") } }
                 requests.forEach { it.await() }
@@ -345,31 +347,9 @@ class ImportDuplicateRoomTest {
         database.close()
     }
 
-    private fun createFakeParsedPage(url: String, finalUrl: String = url): ParsedWebPage {
-        return ParsedWebPage(
-            requestedUrl = url,
-            finalUrl = finalUrl,
-            statusCode = 200,
-            statusMessage = "OK",
-            contentType = "text/html",
-            htmlLang = "en",
-            title = "Test Page",
-            canonicalUrl = finalUrl,
-            metaTags = emptyList(),
-            ogpTags = emptyMap(),
-            twitterTags = emptyMap(),
-            standardMetaTags = emptyMap(),
-            jsonLdList = emptyList(),
-            h1List = emptyList(),
-            h2List = emptyList(),
-            readabilityArticle = null,
-            jsoupBodyText = "Body text",
-            jsoupBodyCharCount = 9,
-            fetchLatencyMs = 10L,
-            parseLatencyMs = 5L,
-            rawHtmlSizeBytes = 100
-        )
-    }
+    private fun createFakeParsedPage(url: String, finalUrl: String = url) = WebArticle(
+        preparedArticle(finalUrl, "Test Page", emptyMap(), emptyMap(), emptyMap(), "Body text", finalUrl, isPrivate = false),
+        StandardClassification(), emptyList(), null, null, null)
 
     private class HookableImportTaskDao(private val delegate: ImportTaskDao) : ImportTaskDao by delegate {
         var onBeforeInsert: (suspend (ImportTaskEntity) -> Unit)? = null

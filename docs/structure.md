@@ -32,10 +32,12 @@ app/src/main/java/me/bubblespark/tidilo/
 │   └── rss/                             # RssRepository, RssIngestionStore, RssFeedFetcher, RssFetchWorker, RssHttpClient, RssPolicy, RssPreferences, RssScheduler, RssTriggerTimePolicy
 │
 ├── parser/                              # HTML/RSS extraction & standard metadata classification
-│   ├── ArticleAcquirer.kt               # Default or request-scoped HTML acquisition
+│   ├── ArticleNetwork.kt                # Request-scoped HTML transport port, HTTP failure, shared charset regex
 │   ├── ArticlePreparation.kt            # Source-independent metadata & prompt snippet preparation
 │   ├── RssFeedParser.kt                 # RSS2/Atom/RDF XML parsing
 │   ├── StandardBookmarkClassifier.kt    # Schema.org JSON-LD / Open Graph taxonomy classification
+│   ├── PageMetadata.kt                  # Shared non-destructive page reads and parsed JSON-LD blocks
+│   ├── WebArticleExtractor.kt           # Single-pass acquisition, preparation, classification, page tags
 │   └── WebPageData.kt / WebPageParser.kt
 │
 ├── service/                             # Foundation model integration & AI pipelines
@@ -84,7 +86,7 @@ app/src/main/java/me/bubblespark/tidilo/
 - **Rule**: Repositories must never reference Compose APIs or Android Activities.
 
 ### `me.bubblespark.tidilo.parser`
-- Pure I/O and text processing isolated from UI and AI inference: `ArticleAcquirer` (HTML acquisition), `ArticlePreparation` (source-independent metadata prep), `StandardBookmarkClassifier` (Schema.org/OG classification), `WebPageParser`, and `RssFeedParser`.
+- Pure I/O and text processing isolated from UI and AI inference: `WebArticleExtractor` (single-pass acquisition and extraction over `ArticleNetwork`), `ArticlePreparation` (source-independent metadata prep), `StandardBookmarkClassifier` (Schema.org/OG classification), `WebPageParser`, and `RssFeedParser`.
 
 ### `me.bubblespark.tidilo.service`
 - Encapsulates ML Kit GenAI Prompt API / AICore calls in `GeminiTaggingService` (prompt construction, JSON extraction/validation, metadata fallback).

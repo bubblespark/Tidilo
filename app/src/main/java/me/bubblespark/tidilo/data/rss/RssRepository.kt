@@ -301,13 +301,14 @@ internal class RssRepository internal constructor(private val context: Context,
         network: me.bubblespark.tidilo.parser.ArticleNetwork, runId: String? = null) {
         try {
             store.claimNotificationTask(runId, task.id)
-            val parsed = me.bubblespark.tidilo.parser.ArticleAcquirer.acquire(task.url, network)
-            val article = me.bubblespark.tidilo.parser.ArticlePreparation.prepareForImport(parsed)
-            val classification = me.bubblespark.tidilo.parser.classifyStandardMetadata(parsed)
+            val parsed = me.bubblespark.tidilo.parser.WebArticleExtractor.extract(task.url, network)
+            val article = parsed.article
+            val classification = parsed.classification
             if (!store.complete(feed, task, article, runId, classification)) return
             val domain = DomainIconManager.extractDomain(article.url)
             domainPolicyStore.registerDomain(domain, false, article.siteName)
-            if (article.isPrivate && !AppConfig.isPrivateContentBookmarkable.value) return
+            val isPrivate = article.isPrivate || domainPolicyStore.isPrivateDomainCommitted(domain)
+            if (isPrivate && !AppConfig.isPrivateContentBookmarkable.value) return
             // Optional enrichment cannot turn a committed article into an acquisition error.
             try {
                 DomainIconManager.fetchAndSaveDomainIcon(context, article.url, parsed.appleTouchIconUrl, parsed.faviconUrl,

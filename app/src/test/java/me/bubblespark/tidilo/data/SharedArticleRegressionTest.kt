@@ -6,7 +6,7 @@ import me.bubblespark.tidilo.service.GeminiTaggingService
 import org.junit.Assert.*
 import org.junit.Test
 import kotlinx.coroutines.runBlocking
-import me.bubblespark.tidilo.parser.ArticleAcquirer
+import me.bubblespark.tidilo.parser.WebArticleExtractor
 import me.bubblespark.tidilo.parser.ArticleNetwork
 import me.bubblespark.tidilo.parser.ArticleResponse
 import me.bubblespark.tidilo.parser.ArticlePreparation
@@ -18,18 +18,20 @@ class SharedArticleRegressionTest {
             override val scopeKey = "rss-fixture"
             override suspend fun fetch(url: String) = ArticleResponse(url, 200, bytes, "text/html; charset=utf-8")
         }
-        val directParse = WebPageParser.parseHtml("https://example.com/post", String(bytes, Charsets.UTF_8))
-        val acquired = ArticleAcquirer.acquire("https://example.com/post", network)
-        assertEquals(ArticlePreparation.prepare(directParse), ArticlePreparation.prepare(acquired))
-        assertEquals(directParse.iconCandidates, acquired.iconCandidates)
-        assertFalse(ArticlePreparation.prepare(acquired).bodySnippet.contains("Navigation"))
+        val html = String(bytes, Charsets.UTF_8)
+        val direct = WebArticleExtractor.extractHtml("https://example.com/post", html)
+        val acquired = WebArticleExtractor.extract("https://example.com/post", network)
+        assertEquals(direct, acquired)
+        // AI review still prepares through the parser until it moves onto the extractor.
+        assertEquals(ArticlePreparation.prepare(WebPageParser.parseHtml("https://example.com/post", html)), acquired.article)
+        assertFalse(acquired.article.bodySnippet.contains("Navigation"))
     }
     @Test fun imageResolvesAgainstHtmlBaseRatherThanCanonicalUrl() {
-        val page = WebPageParser.parseHtml("https://example.com/article", """
+        val page = WebArticleExtractor.extractHtml("https://example.com/article", """
             <base href="https://cdn.example.com/assets/"><link rel="canonical" href="https://example.com/canonical">
             <meta property="og:image" content="cover.png"><p>Content</p>
         """)
-        assertEquals("https://cdn.example.com/assets/cover.png", ArticlePreparation.prepare(page).ogImageUrl)
+        assertEquals("https://cdn.example.com/assets/cover.png", page.article.ogImageUrl)
     }
 
     @Test fun transientArticleHttpFailureRemainsRetryable() = runBlocking {
@@ -37,7 +39,7 @@ class SharedArticleRegressionTest {
             override val scopeKey = "fixture"
             override suspend fun fetch(url: String) = ArticleResponse(url, 503, byteArrayOf(), "text/html")
         }
-        try { ArticleAcquirer.acquire("https://example.com/article", network); fail("Expected HTTP failure") }
+        try { WebArticleExtractor.extract("https://example.com/article", network); fail("Expected HTTP failure") }
         catch (error: Exception) { assertTrue(error is java.io.IOException) }
     }
 
@@ -50,7 +52,7 @@ class SharedArticleRegressionTest {
                 return ArticleResponse(url, 200, "<title>Title</title><p>Body</p>".toByteArray(), "text/html")
             }
         }
-        ArticleAcquirer.acquire("https://example.com/article#fragment", network)
+        WebArticleExtractor.extract("https://example.com/article#fragment", network)
         assertEquals("https://example.com/article", requested)
     }
 

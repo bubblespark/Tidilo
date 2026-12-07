@@ -187,21 +187,21 @@ class WebPageParserTest {
     }
 
     @Test
-    fun testPrivateSignalDetectionFromDomainPolicy() {
+    fun parserIgnoresDomainPrivatePolicy() {
         val testDomain = "adult-site-example.com"
         me.bubblespark.tidilo.data.DomainPolicyManager.registerDomain(testDomain, isPrivate = true)
         me.bubblespark.tidilo.data.DomainPolicyManager.setDomainPrivate(testDomain, true)
+        try {
+            val cleanHtml = """
+                <html><head><title>Clean Content</title></head><body>Normal text</body></html>
+            """.trimIndent()
 
-        val cleanHtml = """
-            <html><head><title>Clean Content</title></head><body>Normal text</body></html>
-        """.trimIndent()
-
-        val parsed = WebPageParser.parseHtml("https://$testDomain/page1", cleanHtml)
-        assertTrue("Expected Private signal unconditionally when domain is designated as Private", parsed.isPrivateSignal)
-
-        me.bubblespark.tidilo.data.DomainPolicyManager.setDomainPrivate(testDomain, false)
-        val parsedAfterDisable = WebPageParser.parseHtml("https://$testDomain/page1", cleanHtml)
-        org.junit.Assert.assertFalse(parsedAfterDisable.isPrivateSignal)
+            val parsed = WebPageParser.parseHtml("https://$testDomain/page1", cleanHtml)
+            // Callers combine Domain Private Policy with this page-only signal.
+            org.junit.Assert.assertFalse(parsed.isPrivateSignal)
+        } finally {
+            me.bubblespark.tidilo.data.DomainPolicyManager.setDomainPrivate(testDomain, false)
+        }
     }
 
     @Test

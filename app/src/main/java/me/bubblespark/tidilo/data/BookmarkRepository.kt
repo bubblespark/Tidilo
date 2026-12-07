@@ -235,13 +235,17 @@ class BookmarkRepository internal constructor(
     /**
      * Applies a chosen AI proposal atomically. A null [description] or [tag] keeps the stored value,
      * so fields the user did not take from the proposal are never rewritten from a stale snapshot.
-     * Non-empty [pageTags] from the reviewed page replace the bookmark's entity candidates in the same transaction.
+     * In the same transaction, candidates whose key the applied [tag] adopts are deleted, and non-empty [pageTags]
+     * from the reviewed page replace the candidates of a non-RSS bookmark (RSS keeps feed categories as its source).
      */
     suspend fun applyAiProposal(id: String, description: String? = null, tag: Tag? = null, pageTags: List<String> = emptyList()) =
         withContext(NonCancellable + Dispatchers.IO) {
             transactionRunner.run {
+                val rssFeedId = bookmarkDao.getBookmarkById(id)?.rssFeedId
                 bookmarkDao.updateDescriptionAndTag(id, description, tag, clock()).also { updated ->
-                    if (updated) EntityCandidateStore(entityCandidateDao, bookmarkDao, clock).collect(id, pageTags)
+                    if (!updated) return@also
+                    if (tag != null) entityCandidateDao.deleteKeys(id, tag.entities.map(::entitySkeletonKey))
+                    if (rssFeedId == null) EntityCandidateStore(entityCandidateDao, bookmarkDao, clock).collect(id, pageTags)
                 }
             }
         }

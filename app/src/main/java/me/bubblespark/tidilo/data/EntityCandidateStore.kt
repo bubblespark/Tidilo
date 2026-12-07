@@ -44,7 +44,8 @@ class EntityCandidateStore(
             .mapIndexed { position, value -> EntityCandidateEntity(bookmarkId, position, value) }
         candidates.deleteForBookmark(bookmarkId)
         if (rows.isNotEmpty()) candidates.insertAll(rows)
-        promote(rows.map { it.skeletonKey })
+        // Keys this bookmark already owns are evidence for other holders, so they are promoted too.
+        promote(pageTags.map(::entitySkeletonKey).filter { it.isNotEmpty() })
     }
 
     /** Promotes every corroborated holder of [keys]; promoted rows are deleted, rows skipped at the limit stay. */

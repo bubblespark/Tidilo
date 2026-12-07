@@ -860,6 +860,31 @@ class BookmarkRepositoryTest {
 
             repository.updateBookmarkTags("b1", Tag("Tool", "Tech", listOf("Kotlin", "rust")), isPrivate = false, updatedAt = 5L)
             assertEquals(listOf("Go"), repository.entityCandidates("b1").first())
+
+            // An applied tag that adopts a candidate deletes it even when the page has no tags.
+            repository.applyAiProposal("b1", description = null, tag = Tag("Tool", "Tech", listOf("Kotlin", "GO")))
+            assertEquals(emptyList<String>(), repository.entityCandidates("b1").first())
+        } finally {
+            scope.coroutineContext[Job]?.cancelAndJoin()
+        }
+    }
+
+    @Test
+    fun applyAiProposalOnAnRssBookmarkWritesNoCandidates() = runBlocking {
+        val bookmarkDao = InMemoryBookmarkDao()
+        val candidates = InMemoryEntityCandidateDao()
+        val scope = CoroutineScope(coroutineContext + SupervisorJob())
+        try {
+            val repository = testRepository(bookmarkDao, InMemoryTrashDao(), scope, candidateDao = candidates)
+            bookmarkDao.insertAll(listOf(BookmarkEntity(id = "rss", title = "Feed item", url = "https://example.com/rss",
+                description = "", createdAt = 1L, updatedAt = 1L, rssFeedId = "feed")))
+
+            repository.applyAiProposal("rss", description = "Summary", tag = Tag("Article", "Tech", listOf("Kotlin")), pageTags = listOf("Rust"))
+
+            val row = bookmarkDao.rows.getValue("rss")
+            assertEquals("Summary", row.description)
+            assertEquals(listOf("Kotlin"), row.entities)
+            assertTrue(candidates.forBookmark("rss").isEmpty())
         } finally {
             scope.coroutineContext[Job]?.cancelAndJoin()
         }

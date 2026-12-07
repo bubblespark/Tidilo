@@ -52,6 +52,14 @@ class EntityCandidateRoomTest {
         assertEquals(50L, db.bookmarkDao().getBookmarkById("a")!!.updatedAt)
     }
 
+    @Test fun pageTagTheCollectingBookmarkOwnsStillPromotesOtherHolders() = withDatabase(row("a"), row("b", "Kotlin")) { db, store ->
+        db.entityCandidateDao().insertAll(listOf(EntityCandidateEntity("a", 0, "kotlin")))
+        db.collect(store, "b", "Kotlin")
+        assertEquals(listOf("Kotlin"), db.entities("a"))
+        assertEquals(emptyList<String>(), db.candidates("a"))
+        assertEquals(emptyList<String>(), db.candidates("b"))
+    }
+
     @Test fun matchingExistingEntityPromotesOnCollect() = withDatabase(row("a", "Android"), row("b")) { db, store ->
         db.collect(store, "b", "android")
         assertEquals(listOf("Android"), db.entities("b"))

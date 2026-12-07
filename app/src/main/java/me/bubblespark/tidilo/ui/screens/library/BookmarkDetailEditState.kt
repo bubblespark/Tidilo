@@ -261,7 +261,7 @@ internal class BookmarkDetailEditState(initialNote: String, noteEdited: Boolean 
 
     /** Adds a page tag candidate to the draft; OK adopts it, Cancel discards it with the draft. */
     fun adoptPageTag(tag: String) {
-        draftEntities = EntityTagPolicy.addEntity(draftEntities, tag)
+        draftEntities = EntityTagPolicy.addDisplayEntity(draftEntities, tag)
     }
 
     fun togglePickerEntity(entity: String) {

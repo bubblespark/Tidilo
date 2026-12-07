@@ -87,6 +87,19 @@ class BookmarkDetailEditStateTest {
     }
 
     @Test
+    fun adoptPageTag_keepsTheStoredDisplayValueAndRespectsLimitAndDuplicates() {
+        val edit = BookmarkDetailEditState("")
+        edit.openTagEditor(Tag("Article", "Tech", listOf("kotlin")), isPrivate = false)
+        edit.adoptPageTag("#Kotlin")
+        edit.adoptPageTag("KOTLIN")
+        assertEquals(listOf("kotlin", "#Kotlin"), edit.draftEntities)
+
+        edit.openTagEditor(Tag("Article", "Tech", List(Tag.MAX_ENTITIES) { "E$it" }), isPrivate = false)
+        edit.adoptPageTag("Rust")
+        assertEquals(Tag.MAX_ENTITIES, edit.draftEntities.size)
+    }
+
+    @Test
     fun openTagEditor_startsDraftFromStoredValues() {
         val bookmark = createBookmark(tag = Tag("Media", "Game", listOf("Nintendo")), isPrivate = true)
         val edit = BookmarkDetailEditState(bookmark.note)

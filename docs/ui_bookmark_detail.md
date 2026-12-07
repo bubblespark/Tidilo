@@ -68,7 +68,7 @@
 | Category, subcategory, entities, Private | Parent tag dialog OK (see section 4). OK also deletes this bookmark's entity candidates whose key is now one of its entities. |
 | Like | Saved on toggle. |
 | Collection membership | Saved on each checkbox change (see [Collections](collections.md)). |
-| AI summary/tag proposal | Saved only by Apply on the review screen; only the fields taken from the proposal are written. Apply also replaces the bookmark's entity candidates with the reviewed page's tags when it has any. |
+| AI summary/tag proposal | Saved only by Apply on the review screen; only the fields taken from the proposal are written. Apply also deletes candidates whose key the applied tags adopt and, for a non-RSS bookmark, replaces its candidates with the reviewed page's tags when it has any. |
 
 - **Field-scoped writes**: Note autosave updates only the `note` column; tag OK updates only classification, Private, derived search columns, and entity occurrences; AI Apply updates only description and/or classification. No path rewrites the whole bookmark from a UI snapshot, so independent edits never revert each other, and cancelling the tag dialog never undoes a saved note or membership change.
 - **Leaving mid-save**: Writes run under `NonCancellable` on the shared `LibraryViewModel` scope, so navigating away or rotating right after typing does not lose the last edit. The note draft also survives configuration changes and process recreation through `rememberSaveable`.

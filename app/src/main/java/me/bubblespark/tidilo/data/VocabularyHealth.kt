@@ -22,16 +22,7 @@ data class VocabularyHealth(
     val connectionsPoolEntities: Int,
     val singletonEntities: Int,
     val mergeSuggestions: Int? = null
-) {
-    val shareWithAtLeast1Entity: Double
-        get() = if (totalBookmarks == 0) 0.0 else bookmarksWithAtLeast1Entity.toDouble() / totalBookmarks
-
-    val shareWithAtLeast2Entities: Double
-        get() = if (totalBookmarks == 0) 0.0 else bookmarksWithAtLeast2Entities.toDouble() / totalBookmarks
-
-    val singletonEntityShare: Double
-        get() = if (totalEntities == 0) 0.0 else singletonEntities.toDouble() / totalEntities
-}
+)
 
 /** Formats [VocabularyHealth] values consistently across UI and tests. */
 object VocabularyHealthFormatter {

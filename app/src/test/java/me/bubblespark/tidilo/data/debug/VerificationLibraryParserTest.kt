@@ -10,7 +10,6 @@ import me.bubblespark.tidilo.data.discover.discoverDay
 import me.bubblespark.tidilo.data.discover.engine.computeDailySnapshot
 import me.bubblespark.tidilo.data.discover.engine.computeWeeklyMap
 import me.bubblespark.tidilo.data.discover.engine.discoverSeed
-import me.bubblespark.tidilo.data.engagement.EngagementType
 import org.json.JSONException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -77,7 +76,7 @@ class VerificationLibraryParserTest {
         assertEquals(2, parsed.bookmarks.size)
 
         val b1 = parsed.bookmarks[0]
-        // 2026-11-22 23:00 JST > now (2026-11-23 02:30 JST)? Wait: 2026-11-22 23:00 is 3.5h before now, so not clamped.
+        // 23:00 on 2026-11-22 is 3.5 hours before now, so the clamp does not apply.
         assertEquals(millis(2026, 11, 22, 23, 0), b1.createdAt)
         // COLLECTION_ADD and NOTE_WRITTEN never update lastInteractedAt
         assertNull(b1.lastInteractedAt)

@@ -15,20 +15,18 @@ class VocabularyHealthTest {
     @Test
     fun emptyLibraryYieldsZeroSharesAndDashForMergeSuggestions() {
         val h = VocabularyHealth(0, 0, 0, 0, 0, 0)
-        assertEquals(0.0, h.shareWithAtLeast1Entity, 0.0)
-        assertEquals(0.0, h.shareWithAtLeast2Entities, 0.0)
-        assertEquals(0.0, h.singletonEntityShare, 0.0)
-        assertEquals("0% (0/0)", VocabularyHealthFormatter.formatShare(0, 0))
+        assertEquals("0% (0/0)", VocabularyHealthFormatter.formatShare(h.bookmarksWithAtLeast1Entity, h.totalBookmarks))
+        assertEquals("0% (0/0)", VocabularyHealthFormatter.formatShare(h.bookmarksWithAtLeast2Entities, h.totalBookmarks))
+        assertEquals("0% (0/0)", VocabularyHealthFormatter.formatShare(h.singletonEntities, h.totalEntities))
         assertEquals("—", VocabularyHealthFormatter.formatMergeSuggestions(h.mergeSuggestions))
     }
 
     @Test
     fun nonEmptySharesAndCountFormatting() {
         val h = VocabularyHealth(300, 256, 180, 100, 34, 41, mergeSuggestions = 7)
-        assertEquals(256.0 / 300.0, h.shareWithAtLeast1Entity, 1e-9)
-        assertEquals(180.0 / 300.0, h.shareWithAtLeast2Entities, 1e-9)
-        assertEquals(41.0 / 100.0, h.singletonEntityShare, 1e-9)
-        assertEquals("85.3% (256/300)", VocabularyHealthFormatter.formatShare(256, 300))
+        assertEquals("85.3% (256/300)", VocabularyHealthFormatter.formatShare(h.bookmarksWithAtLeast1Entity, h.totalBookmarks))
+        assertEquals("60.0% (180/300)", VocabularyHealthFormatter.formatShare(h.bookmarksWithAtLeast2Entities, h.totalBookmarks))
+        assertEquals("41.0% (41/100)", VocabularyHealthFormatter.formatShare(h.singletonEntities, h.totalEntities))
         assertEquals("0% (0/12)", VocabularyHealthFormatter.formatShare(0, 12))
         assertEquals("7", VocabularyHealthFormatter.formatMergeSuggestions(h.mergeSuggestions))
     }

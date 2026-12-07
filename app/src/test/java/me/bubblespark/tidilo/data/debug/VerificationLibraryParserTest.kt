@@ -183,6 +183,44 @@ class VerificationLibraryParserTest {
             assertTrue("Missing expected entity '$entity'", entity in allEntities)
         }
 
+        val tagged = initial.bookmarks.filter { it.entities.isNotEmpty() }
+        val taggedHostCounts = tagged.groupingBy { requireNotNull(it.domain) }.eachCount()
+        assertTrue("Expected 20..40 distinct hosts, got ${taggedHostCounts.size}", taggedHostCounts.size in 20..40)
+        assertTrue(taggedHostCounts.keys.all { it.endsWith(".example.org") || it.endsWith(".example.net") || it.endsWith(".example.com") })
+        val maxHostCount = taggedHostCounts.values.max()
+        assertTrue("Top host too skewed: $maxHostCount/${tagged.size}", maxHostCount * 5 < tagged.size)
+
+        val domainSiteNames = initial.domains.associate { it.domain to it.siteName }
+        for (host in taggedHostCounts.keys) {
+            assertTrue("Missing siteName for $host", !domainSiteNames[host].isNullOrBlank())
+        }
+
+        val domainsByEntity = mutableMapOf<String, Set<String>>()
+        for (bm in tagged) {
+            val domain = requireNotNull(bm.domain)
+            for (entity in bm.entities) {
+                domainsByEntity[entity] = domainsByEntity[entity].orEmpty() + domain
+            }
+        }
+        val pairsToVerify = listOf(
+            "Compose" to "Jetpack Compose",
+            "マテリアル・デザイン" to "マテリアルデザイン",
+            "オープン・ソース" to "オープンソース",
+            "ぷろぐらみんぐ" to "プログラミング",
+            "Coroutine" to "Coroutines",
+            "Container" to "Containers",
+            "Google" to "Google LLC",
+            "Kotlin" to "コトリン",
+            "Go" to "Google",
+            "Java" to "JavaScript"
+        )
+        for ((a, b) in pairsToVerify) {
+            val da = domainsByEntity.getValue(a)
+            val db = domainsByEntity.getValue(b)
+            assertTrue("Expected shared domain for ($a, $b)", (da intersect db).isNotEmpty())
+            assertTrue("Expected different domains for ($a, $b)", (da - db).isNotEmpty() || (db - da).isNotEmpty())
+        }
+
         val testClocks = listOf(
             millis(2026, 1, 1, 12, 0, tokyo) to tokyo,
             millis(2026, 3, 31, 12, 0, tokyo) to tokyo,

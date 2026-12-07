@@ -7,9 +7,11 @@ import java.time.ZoneId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import me.bubblespark.tidilo.data.DomainPolicyStore
 import me.bubblespark.tidilo.data.VocabularyHealth
 import me.bubblespark.tidilo.data.debug.VerificationLibraryLoadResult
 import me.bubblespark.tidilo.data.debug.VerificationLibraryLoader
+import me.bubblespark.tidilo.data.debug.VerificationLibraryParser
 import me.bubblespark.tidilo.data.discover.DiscoverRepository
 import me.bubblespark.tidilo.data.discover.discoverDay
 import me.bubblespark.tidilo.data.discover.weekStartDay
@@ -122,13 +124,22 @@ class VocabularyHealthAndVerificationLoaderTest {
             val emptySnapshot = repo.observeSnapshot().first()
             assertEquals(0, emptySnapshot.libraryCount)
 
-            val result = VerificationLibraryLoader.loadFromAssets(context, db, now, tokyo)
+            val domainStore = DomainPolicyStore(db)
+            val result = VerificationLibraryLoader.loadFromAssets(context, db, now, tokyo, domainPolicyStore = domainStore)
             assertTrue("Expected Loaded, got $result", result is VerificationLibraryLoadResult.Loaded)
             val loaded = result as VerificationLibraryLoadResult.Loaded
             assertEquals(300, loaded.bookmarkCount)
             assertEquals(300, db.bookmarkDao().getCount())
             assertTrue(loaded.collectionCount >= 5)
             assertTrue(loaded.eventCount >= 100)
+
+            val assetJson = context.assets.open(VerificationLibraryLoader.ASSET_NAME).bufferedReader().use { it.readText() }
+            val parsedDomains = VerificationLibraryParser.parse(assetJson, now, tokyo).domains
+            assertEquals(28, parsedDomains.size)
+            for (entry in parsedDomains) {
+                assertEquals(entry.siteName, domainStore.getDisplayName(entry.domain))
+                assertTrue(domainStore.getDisplayName(entry.domain) != entry.domain)
+            }
 
             // pageTags are ignored until P1b; e.g. otd_01 only has ["Kotlin", "Android"]
             val otd01 = db.bookmarkDao().getBookmarkById("otd_01")

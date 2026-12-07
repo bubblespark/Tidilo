@@ -3,6 +3,7 @@ package me.bubblespark.tidilo.data.debug
 import java.time.LocalDate
 import java.time.ZoneId
 import me.bubblespark.tidilo.data.Category
+import me.bubblespark.tidilo.data.DomainIconManager
 import me.bubblespark.tidilo.data.EntityTagPolicy
 import me.bubblespark.tidilo.data.Subcategory
 import me.bubblespark.tidilo.data.db.BookmarkCollectionCrossRef
@@ -21,13 +22,21 @@ import me.bubblespark.tidilo.data.entitySkeletonKey
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** Site metadata declared in the verification library fixture for a domain. */
+data class VerificationDomain(
+    val domain: String,
+    val siteName: String,
+    val isPrivate: Boolean = false
+)
+
 /** Result of parsing the debug verification library JSON at a specific load clock. */
 data class ParsedVerificationLibrary(
     val bookmarks: List<BookmarkEntity>,
     val collections: List<CollectionEntity>,
     val collectionRefs: List<BookmarkCollectionCrossRef>,
     val events: List<EngagementEventEntity>,
-    val pageTagsByBookmarkId: Map<String, List<String>>
+    val pageTagsByBookmarkId: Map<String, List<String>>,
+    val domains: List<VerificationDomain> = emptyList()
 ) {
     /** Projects this parsed library into a pure [DiscoverInput] matching `DiscoverDao`. */
     fun toDiscoverInput(nowMillis: Long, zone: ZoneId): DiscoverInput {
@@ -85,6 +94,7 @@ object VerificationLibraryParser {
         val root = JSONObject(json)
         val anchorDate = LocalDate.ofEpochDay(discoverDay(nowMillis, zone))
 
+        val domains = parseDomains(root.optJSONArray("domains"))
         val collections = parseCollections(root.optJSONArray("collections"), anchorDate, zone, nowMillis)
         val collectionIds = collections.mapTo(HashSet()) { it.id }
 
@@ -173,8 +183,30 @@ object VerificationLibraryParser {
             collections = collections,
             collectionRefs = collectionRefs,
             events = events,
-            pageTagsByBookmarkId = pageTagsByBookmarkId
+            pageTagsByBookmarkId = pageTagsByBookmarkId,
+            domains = domains
         )
+    }
+
+    private fun parseDomains(array: JSONArray?): List<VerificationDomain> {
+        if (array == null) return emptyList()
+        val result = ArrayList<VerificationDomain>(array.length())
+        for (i in 0 until array.length()) {
+            val obj = array.getJSONObject(i)
+            val rawDomain = obj.getString("domain")
+            val normalized = DomainIconManager.extractDomain("https://$rawDomain/")
+                ?: rawDomain.trim().lowercase()
+            val siteName = obj.getString("siteName").trim()
+            require(normalized.isNotEmpty() && siteName.isNotEmpty()) {
+                "Domain entry at index $i must have non-blank domain and siteName"
+            }
+            result += VerificationDomain(
+                domain = normalized,
+                siteName = siteName,
+                isPrivate = obj.optBoolean("isPrivate", false)
+            )
+        }
+        return result
     }
 
     private fun parseCollections(

@@ -6,6 +6,7 @@ import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import me.bubblespark.tidilo.data.DomainPolicyStore
 import me.bubblespark.tidilo.data.db.AppDatabase
 
 sealed interface VerificationLibraryLoadResult {
@@ -31,7 +32,8 @@ object VerificationLibraryLoader {
         context: Context,
         database: AppDatabase,
         nowMillis: Long = System.currentTimeMillis(),
-        zone: ZoneId = ZoneId.systemDefault()
+        zone: ZoneId = ZoneId.systemDefault(),
+        domainPolicyStore: DomainPolicyStore? = DomainPolicyStore.getInstance(context)
     ): VerificationLibraryLoadResult = withContext(Dispatchers.IO) {
         val json = try {
             context.assets.open(ASSET_NAME).bufferedReader().use { it.readText() }
@@ -40,18 +42,19 @@ object VerificationLibraryLoader {
         } catch (error: Exception) {
             return@withContext VerificationLibraryLoadResult.Failed(error.message ?: "Failed to read asset")
         }
-        loadJson(json, database, nowMillis, zone)
+        loadJson(json, database, nowMillis, zone, domainPolicyStore)
     }
 
     suspend fun loadJson(
         json: String,
         database: AppDatabase,
         nowMillis: Long = System.currentTimeMillis(),
-        zone: ZoneId = ZoneId.systemDefault()
+        zone: ZoneId = ZoneId.systemDefault(),
+        domainPolicyStore: DomainPolicyStore? = null
     ): VerificationLibraryLoadResult = withContext(Dispatchers.IO) {
         try {
             val parsed = VerificationLibraryParser.parse(json, nowMillis, zone)
-            database.withTransaction {
+            val result = database.withTransaction {
                 val bookmarkDao = database.bookmarkDao()
                 val collectionDao = database.collectionDao()
                 if (bookmarkDao.getCount() > 0 || collectionDao.getCount() > 0) {
@@ -82,6 +85,12 @@ object VerificationLibraryLoader {
                     eventCount = parsed.events.size
                 )
             }
+            if (result is VerificationLibraryLoadResult.Loaded && domainPolicyStore != null) {
+                for (entry in parsed.domains) {
+                    domainPolicyStore.registerDomainAndAwait(entry.domain, entry.isPrivate, entry.siteName)
+                }
+            }
+            result
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {

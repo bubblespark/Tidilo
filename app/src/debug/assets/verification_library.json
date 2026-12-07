@@ -1,5 +1,147 @@
 {
   "version": 1,
+  "domains": [
+    {
+      "domain": "kotlin-digest.example.org",
+      "siteName": "Kotlin Digest",
+      "isPrivate": false
+    },
+    {
+      "domain": "android-notes.example.org",
+      "siteName": "Android Notes",
+      "isPrivate": false
+    },
+    {
+      "domain": "systems-weekly.example.org",
+      "siteName": "Systems Weekly",
+      "isPrivate": false
+    },
+    {
+      "domain": "web-platform.example.net",
+      "siteName": "Web Platform Review",
+      "isPrivate": false
+    },
+    {
+      "domain": "cloud-ops.example.org",
+      "siteName": "Cloud Ops Journal",
+      "isPrivate": false
+    },
+    {
+      "domain": "data-craft.example.org",
+      "siteName": "Data Craft",
+      "isPrivate": false
+    },
+    {
+      "domain": "dev-portal.example.net",
+      "siteName": "Dev Portal",
+      "isPrivate": false
+    },
+    {
+      "domain": "tokyo-tech.example.org",
+      "siteName": "Tokyo Tech Notes",
+      "isPrivate": false
+    },
+    {
+      "domain": "design-grid.example.org",
+      "siteName": "Design Grid",
+      "isPrivate": false
+    },
+    {
+      "domain": "security-watch.example.net",
+      "siteName": "Security Watch",
+      "isPrivate": false
+    },
+    {
+      "domain": "compiler-lab.example.org",
+      "siteName": "Compiler Lab",
+      "isPrivate": false
+    },
+    {
+      "domain": "ui-craft.example.net",
+      "siteName": "UI Craft",
+      "isPrivate": false
+    },
+    {
+      "domain": "database-internals.example.org",
+      "siteName": "Database Internals",
+      "isPrivate": false
+    },
+    {
+      "domain": "rust-dispatch.example.net",
+      "siteName": "Rust Dispatch",
+      "isPrivate": false
+    },
+    {
+      "domain": "mobile-perf.example.org",
+      "siteName": "Mobile Performance",
+      "isPrivate": false
+    },
+    {
+      "domain": "oss-chronicle.example.org",
+      "siteName": "OSS Chronicle",
+      "isPrivate": false
+    },
+    {
+      "domain": "jp-code.example.net",
+      "siteName": "JP Code Magazine",
+      "isPrivate": false
+    },
+    {
+      "domain": "ml-fieldnotes.example.org",
+      "siteName": "ML Field Notes",
+      "isPrivate": false
+    },
+    {
+      "domain": "kernel-bit.example.net",
+      "siteName": "Kernel Bit",
+      "isPrivate": false
+    },
+    {
+      "domain": "api-guild.example.org",
+      "siteName": "API Guild",
+      "isPrivate": false
+    },
+    {
+      "domain": "wasm-notes.example.org",
+      "siteName": "Wasm Notes",
+      "isPrivate": false
+    },
+    {
+      "domain": "sqlite-corner.example.net",
+      "siteName": "SQLite Corner",
+      "isPrivate": false
+    },
+    {
+      "domain": "graphql-weekly.example.org",
+      "siteName": "GraphQL Weekly",
+      "isPrivate": false
+    },
+    {
+      "domain": "gpu-shaders.example.net",
+      "siteName": "GPU Shaders",
+      "isPrivate": false
+    },
+    {
+      "domain": "nix-recipes.example.org",
+      "siteName": "Nix Recipes",
+      "isPrivate": false
+    },
+    {
+      "domain": "ebpf-trace.example.net",
+      "siteName": "eBPF Trace",
+      "isPrivate": false
+    },
+    {
+      "domain": "private-vault.example.org",
+      "siteName": "Private Vault",
+      "isPrivate": false
+    },
+    {
+      "domain": "kyoto-journal.example.org",
+      "siteName": "Kyoto Journal",
+      "isPrivate": false
+    }
+  ],
   "collections": [
     {
       "id": "c_android",
@@ -46,7 +188,7 @@
     {
       "id": "otd_01",
       "title": "Kotlin Multiplatform Production Guide",
-      "url": "https://kotlinlang.org/docs/multiplatform.html",
+      "url": "https://kotlin-digest.example.org/otd/kmp-guide",
       "description": "Sharing business logic across mobile platforms with Kotlin Multiplatform.",
       "category": "Reference",
       "subcategory": "Tech",
@@ -90,7 +232,7 @@
     {
       "id": "otd_02",
       "title": "Ownership and Borrowing in Rust",
-      "url": "https://doc.rust-lang.org/book/ch04-00-understanding-ownership.html",
+      "url": "https://rust-dispatch.example.net/otd/ownership",
       "description": "Understanding stack, heap, and ownership rules in Rust.",
       "category": "Reference",
       "subcategory": "Tech",
@@ -116,7 +258,7 @@
     {
       "id": "otd_03",
       "title": "TypeScript Handbook: Narrowing",
-      "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
+      "url": "https://web-platform.example.net/otd/narrowing",
       "description": "Control flow analysis and type guards in TypeScript.",
       "category": "Reference",
       "subcategory": "Tech",
@@ -147,7 +289,7 @@
     {
       "id": "otd_04",
       "title": "PostgreSQL Indexing Internals",
-      "url": "https://www.postgresql.org/docs/current/indexes.html",
+      "url": "https://database-internals.example.org/otd/pg-indexes",
       "description": "B-tree, GIN, and partial indexes in PostgreSQL.",
       "category": "Reference",
       "subcategory": "Tech",
@@ -173,7 +315,7 @@
     {
       "id": "otd_05",
       "title": "Python Asyncio Tasks and Event Loops",
-      "url": "https://docs.python.org/3/library/asyncio-task.html",
+      "url": "https://data-craft.example.org/otd/asyncio",
       "description": "Structured concurrency patterns with asyncio TaskGroup.",
       "category": "Reference",
       "subcategory": "Tech",
@@ -204,7 +346,7 @@
     {
       "id": "otd_06",
       "title": "Docker Multi-Stage Build Best Practices",
-      "url": "https://docs.docker.com/build/building/multi-stage/",
+      "url": "https://cloud-ops.example.org/otd/multi-stage",
       "description": "Reducing container image footprint with multi-stage Dockerfiles.",
       "category": "Tool",
       "subcategory": "Tech",
@@ -229,7 +371,7 @@
     {
       "id": "ris_01",
       "title": "WebAssembly Component Model Overview",
-      "url": "https://component-model.bytecodealliance.org/introduction.html",
+      "url": "https://wasm-notes.example.org/wasm/1",
       "description": "Composing portable WebAssembly modules across languages.",
       "category": "Article",
       "subcategory": "Tech",
@@ -260,7 +402,7 @@
     {
       "id": "ris_02",
       "title": "WASI 0.2 Preview Architecture",
-      "url": "https://wasi.dev/roadmap",
+      "url": "https://web-platform.example.net/wasm/2",
       "description": "Standardizing interfaces for sandboxed WebAssembly workloads.",
       "category": "Article",
       "subcategory": "Tech",
@@ -285,7 +427,7 @@
     {
       "id": "ris_03",
       "title": "Compiling Rust to WebAssembly",
-      "url": "https://developer.mozilla.org/en-US/docs/WebAssembly/Guides/Rust_to_Wasm",
+      "url": "https://wasm-notes.example.org/wasm/3",
       "description": "Building browser-ready wasm binaries using wasm-pack.",
       "category": "Article",
       "subcategory": "Tech",
@@ -310,7 +452,7 @@
     {
       "id": "ris_04",
       "title": "WebAssembly Garbage Collection Spec",
-      "url": "https://v8.dev/blog/wasm-gc-porting",
+      "url": "https://systems-weekly.example.org/wasm/4",
       "description": "Running managed languages efficiently inside WebAssembly.",
       "category": "Article",
       "subcategory": "Tech",
@@ -335,7 +477,7 @@
     {
       "id": "ris_05",
       "title": "WebAssembly Memory64 Proposal",
-      "url": "https://webassembly.org/roadmap/",
+      "url": "https://wasm-notes.example.org/wasm/5",
       "description": "Expanding linear memory beyond 4 GiB in WebAssembly.",
       "category": "Article",
       "subcategory": "Tech",
@@ -360,7 +502,7 @@
     {
       "id": "ris_06",
       "title": "History of WebAssembly MVP",
-      "url": "https://webassembly.org/docs/high-level-goals/",
+      "url": "https://compiler-lab.example.org/wasm/6",
       "description": "Early design goals and portable bytecode foundations.",
       "category": "Article",
       "subcategory": "Tech",
@@ -385,7 +527,7 @@
     {
       "id": "ris_07",
       "title": "SQLite Write-Ahead Logging",
-      "url": "https://www.sqlite.org/wal.html",
+      "url": "https://sqlite-corner.example.net/sqlite/1",
       "description": "How WAL mode enables concurrent readers and writers in SQLite.",
       "category": "Reference",
       "subcategory": "Tech",
@@ -416,7 +558,7 @@
     {
       "id": "ris_08",
       "title": "SQLite Query Planner Overview",
-      "url": "https://www.sqlite.org/queryplanner.html",
+      "url": "https://database-internals.example.org/sqlite/2",
       "description": "Choosing indexes and join order in SQLite.",
       "category": "Reference",
       "subcategory": "Tech",
@@ -441,7 +583,7 @@
     {
       "id": "ris_09",
       "title": "SQLite JSONB Binary Format",
-      "url": "https://www.sqlite.org/json1.html",
+      "url": "https://sqlite-corner.example.net/sqlite/3",
       "description": "Storing and querying JSONB documents natively in SQLite.",
       "category": "Reference",
       "subcategory": "Tech",
@@ -466,7 +608,7 @@
     {
       "id": "ris_10",
       "title": "SQLite Strict Tables",
-      "url": "https://www.sqlite.org/stricttables.html",
+      "url": "https://data-craft.example.org/sqlite/4",
       "description": "Enforcing column type checking with STRICT mode.",
       "category": "Reference",
       "subcategory": "Tech",
@@ -491,7 +633,7 @@
     {
       "id": "ris_11",
       "title": "SQLite Full-Text Search FTS5",
-      "url": "https://www.sqlite.org/fts5.html",
+      "url": "https://sqlite-corner.example.net/sqlite/5",
       "description": "Tokenizers and ranking functions in SQLite FTS5.",
       "category": "Reference",
       "subcategory": "Tech",
@@ -516,7 +658,7 @@
     {
       "id": "ris_12",
       "title": "Appropriate Uses For SQLite",
-      "url": "https://www.sqlite.org/whentouse.html",
+      "url": "https://systems-weekly.example.org/sqlite/6",
       "description": "When embedded SQLite outperforms client-server databases.",
       "category": "Reference",
       "subcategory": "Tech",
@@ -541,7 +683,7 @@
     {
       "id": "gem_01",
       "title": "Deep Dive into Kotlin & Android Patterns #1",
-      "url": "https://engineering-notes.example.org/sleeping/1",
+      "url": "https://kotlin-digest.example.org/sleeping/1",
       "description": "Practical guide covering Kotlin internals and Android tradeoffs.",
       "category": "Article",
       "subcategory": "Tech",
@@ -573,7 +715,7 @@
     {
       "id": "gem_02",
       "title": "Deep Dive into Jetpack Compose & Android Patterns #2",
-      "url": "https://engineering-notes.example.org/sleeping/2",
+      "url": "https://android-notes.example.org/sleeping/2",
       "description": "Practical guide covering Jetpack Compose internals and Android tradeoffs.",
       "category": "Article",
       "subcategory": "Tech",
@@ -599,7 +741,7 @@
     {
       "id": "gem_03",
       "title": "Deep Dive into TypeScript & Web Patterns #3",
-      "url": "https://engineering-notes.example.org/sleeping/3",
+      "url": "https://web-platform.example.net/sleeping/3",
       "description": "Practical guide covering TypeScript internals and Web tradeoffs.",
       "category": "Article",
       "subcategory": "Tech",
@@ -625,7 +767,7 @@
     {
       "id": "gem_04",
       "title": "Deep Dive into Python & Machine Learning Patterns #4",
-      "url": "https://engineering-notes.example.org/sleeping/4",
+      "url": "https://ml-fieldnotes.example.org/sleeping/4",
       "description": "Practical guide covering Python internals and Machine Learning tradeoffs.",
       "category": "Article",
       "subcategory": "Tech",
@@ -651,7 +793,7 @@
     {
       "id": "gem_05",
       "title": "Deep Dive into Rust & Linux Patterns #5",
-      "url": "https://engineering-notes.example.org/sleeping/5",
+      "url": "https://systems-weekly.example.org/sleeping/5",
       "description": "Practical guide covering Rust internals and Linux tradeoffs.",
       "category": "Article",
       "subcategory": "Tech",
@@ -683,7 +825,7 @@
     {
       "id": "gem_06",
       "title": "Deep Dive into Kotlin & Android Patterns #6",
-      "url": "https://engineering-notes.example.org/sleeping/6",
+      "url": "https://kotlin-digest.example.org/sleeping/6",
       "description": "Practical guide covering Kotlin internals and Android tradeoffs.",
       "category": "Article",
       "subcategory": "Tech",
@@ -709,7 +851,7 @@
     {
       "id": "gem_07",
       "title": "Deep Dive into Jetpack Compose & Android Patterns #7",
-      "url": "https://engineering-notes.example.org/sleeping/7",
+      "url": "https://android-notes.example.org/sleeping/7",
       "description": "Practical guide covering Jetpack Compose internals and Android tradeoffs.",
       "category": "Article",
       "subcategory": "Tech",
@@ -735,7 +877,7 @@
     {
       "id": "gem_08",
       "title": "Deep Dive into TypeScript & Web Patterns #8",
-      "url": "https://engineering-notes.example.org/sleeping/8",
+      "url": "https://web-platform.example.net/sleeping/8",
       "description": "Practical guide covering TypeScript internals and Web tradeoffs.",
       "category": "Article",
       "subcategory": "Tech",
@@ -761,7 +903,7 @@
     {
       "id": "gem_09",
       "title": "Deep Dive into Python & Machine Learning Patterns #9",
-      "url": "https://engineering-notes.example.org/sleeping/9",
+      "url": "https://ml-fieldnotes.example.org/sleeping/9",
       "description": "Practical guide covering Python internals and Machine Learning tradeoffs.",
       "category": "Article",
       "subcategory": "Tech",
@@ -793,7 +935,7 @@
     {
       "id": "gem_10",
       "title": "Deep Dive into Rust & Linux Patterns #10",
-      "url": "https://engineering-notes.example.org/sleeping/10",
+      "url": "https://systems-weekly.example.org/sleeping/10",
       "description": "Practical guide covering Rust internals and Linux tradeoffs.",
       "category": "Article",
       "subcategory": "Tech",
@@ -819,7 +961,7 @@
     {
       "id": "gem_11",
       "title": "Deep Dive into Kotlin & Android Patterns #11",
-      "url": "https://engineering-notes.example.org/sleeping/11",
+      "url": "https://kotlin-digest.example.org/sleeping/11",
       "description": "Practical guide covering Kotlin internals and Android tradeoffs.",
       "category": "Article",
       "subcategory": "Tech",
@@ -845,7 +987,7 @@
     {
       "id": "gem_12",
       "title": "Deep Dive into Jetpack Compose & Android Patterns #12",
-      "url": "https://engineering-notes.example.org/sleeping/12",
+      "url": "https://android-notes.example.org/sleeping/12",
       "description": "Practical guide covering Jetpack Compose internals and Android tradeoffs.",
       "category": "Article",
       "subcategory": "Tech",
@@ -871,7 +1013,7 @@
     {
       "id": "gem_13",
       "title": "Deep Dive into TypeScript & Web Patterns #13",
-      "url": "https://engineering-notes.example.org/sleeping/13",
+      "url": "https://web-platform.example.net/sleeping/13",
       "description": "Practical guide covering TypeScript internals and Web tradeoffs.",
       "category": "Article",
       "subcategory": "Tech",
@@ -903,7 +1045,7 @@
     {
       "id": "gem_14",
       "title": "Deep Dive into Python & Machine Learning Patterns #14",
-      "url": "https://engineering-notes.example.org/sleeping/14",
+      "url": "https://ml-fieldnotes.example.org/sleeping/14",
       "description": "Practical guide covering Python internals and Machine Learning tradeoffs.",
       "category": "Article",
       "subcategory": "Tech",
@@ -929,7 +1071,7 @@
     {
       "id": "gem_15",
       "title": "Deep Dive into Rust & Linux Patterns #15",
-      "url": "https://engineering-notes.example.org/sleeping/15",
+      "url": "https://systems-weekly.example.org/sleeping/15",
       "description": "Practical guide covering Rust internals and Linux tradeoffs.",
       "category": "Article",
       "subcategory": "Tech",
@@ -955,7 +1097,7 @@
     {
       "id": "con_01",
       "title": "GraphQL Field Notes Part 1",
-      "url": "https://graphql.org/learn/?part=1",
+      "url": "https://graphql-weekly.example.org/connections/1",
       "description": "Schema design, resolvers, and caching patterns.",
       "category": "Article",
       "subcategory": "Tech",
@@ -984,7 +1126,7 @@
     {
       "id": "con_02",
       "title": "GraphQL Field Notes Part 2",
-      "url": "https://graphql.org/learn/?part=2",
+      "url": "https://api-guild.example.org/connections/2",
       "description": "Schema design, resolvers, and caching patterns.",
       "category": "Article",
       "subcategory": "Tech",
@@ -1007,7 +1149,7 @@
     {
       "id": "con_03",
       "title": "GraphQL Field Notes Part 3",
-      "url": "https://graphql.org/learn/?part=3",
+      "url": "https://web-platform.example.net/connections/3",
       "description": "Schema design, resolvers, and caching patterns.",
       "category": "Article",
       "subcategory": "Tech",
@@ -1030,7 +1172,7 @@
     {
       "id": "con_04",
       "title": "WebGPU Field Notes Part 1",
-      "url": "https://developer.mozilla.org/en-US/docs/Web/API/WebGPU_API?part=1",
+      "url": "https://gpu-shaders.example.net/connections/4",
       "description": "Modern GPU compute shaders on the web.",
       "category": "Article",
       "subcategory": "Tech",
@@ -1059,7 +1201,7 @@
     {
       "id": "con_05",
       "title": "WebGPU Field Notes Part 2",
-      "url": "https://developer.mozilla.org/en-US/docs/Web/API/WebGPU_API?part=2",
+      "url": "https://web-platform.example.net/connections/5",
       "description": "Modern GPU compute shaders on the web.",
       "category": "Article",
       "subcategory": "Tech",
@@ -1082,7 +1224,7 @@
     {
       "id": "con_06",
       "title": "WebGPU Field Notes Part 3",
-      "url": "https://developer.mozilla.org/en-US/docs/Web/API/WebGPU_API?part=3",
+      "url": "https://ui-craft.example.net/connections/6",
       "description": "Modern GPU compute shaders on the web.",
       "category": "Article",
       "subcategory": "Tech",
@@ -1105,7 +1247,7 @@
     {
       "id": "con_07",
       "title": "NixOS Field Notes Part 1",
-      "url": "https://nixos.org/manual/nixos/stable/?part=1",
+      "url": "https://nix-recipes.example.org/connections/7",
       "description": "Declarative system builds and reproducible shells.",
       "category": "Article",
       "subcategory": "Tech",
@@ -1134,7 +1276,7 @@
     {
       "id": "con_08",
       "title": "NixOS Field Notes Part 2",
-      "url": "https://nixos.org/manual/nixos/stable/?part=2",
+      "url": "https://cloud-ops.example.org/connections/8",
       "description": "Declarative system builds and reproducible shells.",
       "category": "Article",
       "subcategory": "Tech",
@@ -1157,7 +1299,7 @@
     {
       "id": "con_09",
       "title": "NixOS Field Notes Part 3",
-      "url": "https://nixos.org/manual/nixos/stable/?part=3",
+      "url": "https://systems-weekly.example.org/connections/9",
       "description": "Declarative system builds and reproducible shells.",
       "category": "Article",
       "subcategory": "Tech",
@@ -1180,7 +1322,7 @@
     {
       "id": "con_10",
       "title": "DuckDB Field Notes Part 1",
-      "url": "https://duckdb.org/docs/?part=1",
+      "url": "https://data-craft.example.org/connections/10",
       "description": "In-process analytical SQL queries on Parquet.",
       "category": "Article",
       "subcategory": "Tech",
@@ -1209,7 +1351,7 @@
     {
       "id": "con_11",
       "title": "DuckDB Field Notes Part 2",
-      "url": "https://duckdb.org/docs/?part=2",
+      "url": "https://database-internals.example.org/connections/11",
       "description": "In-process analytical SQL queries on Parquet.",
       "category": "Article",
       "subcategory": "Tech",
@@ -1232,7 +1374,7 @@
     {
       "id": "con_12",
       "title": "DuckDB Field Notes Part 3",
-      "url": "https://duckdb.org/docs/?part=3",
+      "url": "https://ml-fieldnotes.example.org/connections/12",
       "description": "In-process analytical SQL queries on Parquet.",
       "category": "Article",
       "subcategory": "Tech",
@@ -1255,7 +1397,7 @@
     {
       "id": "con_13",
       "title": "eBPF Field Notes Part 1",
-      "url": "https://ebpf.io/what-is-ebpf/?part=1",
+      "url": "https://ebpf-trace.example.net/connections/13",
       "description": "Kernel observability and programmable packet filtering.",
       "category": "Article",
       "subcategory": "Tech",
@@ -1284,7 +1426,7 @@
     {
       "id": "con_14",
       "title": "eBPF Field Notes Part 2",
-      "url": "https://ebpf.io/what-is-ebpf/?part=2",
+      "url": "https://kernel-bit.example.net/connections/14",
       "description": "Kernel observability and programmable packet filtering.",
       "category": "Article",
       "subcategory": "Tech",
@@ -1307,7 +1449,7 @@
     {
       "id": "con_15",
       "title": "eBPF Field Notes Part 3",
-      "url": "https://ebpf.io/what-is-ebpf/?part=3",
+      "url": "https://security-watch.example.net/connections/15",
       "description": "Kernel observability and programmable packet filtering.",
       "category": "Article",
       "subcategory": "Tech",
@@ -1330,7 +1472,7 @@
     {
       "id": "con_16",
       "title": "Tailwind CSS Field Notes Part 1",
-      "url": "https://tailwindcss.com/docs/styling-with-utility-classes?part=1",
+      "url": "https://ui-craft.example.net/connections/16",
       "description": "Utility-first styling and design tokens.",
       "category": "Article",
       "subcategory": "Tech",
@@ -1359,7 +1501,7 @@
     {
       "id": "con_17",
       "title": "Tailwind CSS Field Notes Part 2",
-      "url": "https://tailwindcss.com/docs/styling-with-utility-classes?part=2",
+      "url": "https://design-grid.example.org/connections/17",
       "description": "Utility-first styling and design tokens.",
       "category": "Article",
       "subcategory": "Tech",
@@ -1382,7 +1524,7 @@
     {
       "id": "con_18",
       "title": "Tailwind CSS Field Notes Part 3",
-      "url": "https://tailwindcss.com/docs/styling-with-utility-classes?part=3",
+      "url": "https://web-platform.example.net/connections/18",
       "description": "Utility-first styling and design tokens.",
       "category": "Article",
       "subcategory": "Tech",
@@ -1405,7 +1547,7 @@
     {
       "id": "con_19",
       "title": "OpenTelemetry Field Notes Part 1",
-      "url": "https://opentelemetry.io/docs/?part=1",
+      "url": "https://cloud-ops.example.org/connections/19",
       "description": "Distributed tracing, metrics, and log correlation.",
       "category": "Article",
       "subcategory": "Tech",
@@ -1434,7 +1576,7 @@
     {
       "id": "con_20",
       "title": "OpenTelemetry Field Notes Part 2",
-      "url": "https://opentelemetry.io/docs/?part=2",
+      "url": "https://api-guild.example.org/connections/20",
       "description": "Distributed tracing, metrics, and log correlation.",
       "category": "Article",
       "subcategory": "Tech",
@@ -1457,7 +1599,7 @@
     {
       "id": "con_21",
       "title": "OpenTelemetry Field Notes Part 3",
-      "url": "https://opentelemetry.io/docs/?part=3",
+      "url": "https://systems-weekly.example.org/connections/21",
       "description": "Distributed tracing, metrics, and log correlation.",
       "category": "Article",
       "subcategory": "Tech",
@@ -1480,7 +1622,7 @@
     {
       "id": "con_22",
       "title": "gRPC Field Notes Part 1",
-      "url": "https://grpc.io/docs/what-is-grpc/introduction/?part=1",
+      "url": "https://api-guild.example.org/connections/22",
       "description": "High-performance RPC with Protocol Buffers.",
       "category": "Article",
       "subcategory": "Tech",
@@ -1509,7 +1651,7 @@
     {
       "id": "con_23",
       "title": "gRPC Field Notes Part 2",
-      "url": "https://grpc.io/docs/what-is-grpc/introduction/?part=2",
+      "url": "https://systems-weekly.example.org/connections/23",
       "description": "High-performance RPC with Protocol Buffers.",
       "category": "Article",
       "subcategory": "Tech",
@@ -1532,7 +1674,7 @@
     {
       "id": "con_24",
       "title": "gRPC Field Notes Part 3",
-      "url": "https://grpc.io/docs/what-is-grpc/introduction/?part=3",
+      "url": "https://kernel-bit.example.net/connections/24",
       "description": "High-performance RPC with Protocol Buffers.",
       "category": "Article",
       "subcategory": "Tech",
@@ -1555,7 +1697,7 @@
     {
       "id": "var_01",
       "title": "Compose Reference Guide #1",
-      "url": "https://compose-ui.example.org/1",
+      "url": "https://android-notes.example.org/variants/1",
       "description": "Notes and examples for Compose.",
       "category": "Article",
       "subcategory": "Tech",
@@ -1584,7 +1726,7 @@
     {
       "id": "var_02",
       "title": "Compose Reference Guide #2",
-      "url": "https://compose-ui.example.org/2",
+      "url": "https://ui-craft.example.net/variants/2",
       "description": "Notes and examples for Compose.",
       "category": "Article",
       "subcategory": "Tech",
@@ -1607,7 +1749,7 @@
     {
       "id": "var_03",
       "title": "Compose Reference Guide #3",
-      "url": "https://compose-ui.example.org/3",
+      "url": "https://mobile-perf.example.org/variants/3",
       "description": "Notes and examples for Compose.",
       "category": "Article",
       "subcategory": "Tech",
@@ -1625,12 +1767,18 @@
       "isLiked": false,
       "collectionIds": [],
       "note": "",
-      "events": []
+      "events": [
+        {
+          "type": "DETAIL",
+          "daysAgo": 36,
+          "minuteOfDay": 720
+        }
+      ]
     },
     {
       "id": "var_04",
-      "title": "Jetpack Compose Reference Guide #1",
-      "url": "https://developer.android.com/compose-guide/1",
+      "title": "Jetpack Compose Reference Guide #4",
+      "url": "https://android-notes.example.org/variants/4",
       "description": "Notes and examples for Jetpack Compose.",
       "category": "Article",
       "subcategory": "Tech",
@@ -1648,18 +1796,12 @@
       "isLiked": false,
       "collectionIds": [],
       "note": "",
-      "events": [
-        {
-          "type": "DETAIL",
-          "daysAgo": 43,
-          "minuteOfDay": 720
-        }
-      ]
+      "events": []
     },
     {
       "id": "var_05",
-      "title": "Jetpack Compose Reference Guide #2",
-      "url": "https://developer.android.com/compose-guide/2",
+      "title": "Jetpack Compose Reference Guide #5",
+      "url": "https://kotlin-digest.example.org/variants/5",
       "description": "Notes and examples for Jetpack Compose.",
       "category": "Article",
       "subcategory": "Tech",
@@ -1677,12 +1819,18 @@
       "isLiked": false,
       "collectionIds": [],
       "note": "",
-      "events": []
+      "events": [
+        {
+          "type": "DETAIL",
+          "daysAgo": 50,
+          "minuteOfDay": 720
+        }
+      ]
     },
     {
       "id": "var_06",
-      "title": "Jetpack Compose Reference Guide #3",
-      "url": "https://developer.android.com/compose-guide/3",
+      "title": "Jetpack Compose Reference Guide #6",
+      "url": "https://design-grid.example.org/variants/6",
       "description": "Notes and examples for Jetpack Compose.",
       "category": "Article",
       "subcategory": "Tech",
@@ -1704,16 +1852,16 @@
     },
     {
       "id": "var_07",
-      "title": "Jetpack Compose Reference Guide #4",
-      "url": "https://developer.android.com/compose-guide/4",
-      "description": "Notes and examples for Jetpack Compose.",
+      "title": "マテリアル・デザイン Reference Guide #7",
+      "url": "https://design-grid.example.org/variants/7",
+      "description": "Notes and examples for マテリアル・デザイン.",
       "category": "Article",
       "subcategory": "Tech",
       "entities": [
-        "Jetpack Compose"
+        "マテリアル・デザイン"
       ],
       "pageTags": [
-        "jetpack compose"
+        "マテリアル・デザイン"
       ],
       "daysAgo": 67,
       "monthsAgo": 0,
@@ -1723,12 +1871,18 @@
       "isLiked": false,
       "collectionIds": [],
       "note": "",
-      "events": []
+      "events": [
+        {
+          "type": "DETAIL",
+          "daysAgo": 64,
+          "minuteOfDay": 720
+        }
+      ]
     },
     {
       "id": "var_08",
-      "title": "マテリアル・デザイン Reference Guide #1",
-      "url": "https://design-jp.example.org/material-dot/1",
+      "title": "マテリアル・デザイン Reference Guide #8",
+      "url": "https://tokyo-tech.example.org/variants/8",
       "description": "Notes and examples for マテリアル・デザイン.",
       "category": "Article",
       "subcategory": "Tech",
@@ -1746,26 +1900,20 @@
       "isLiked": false,
       "collectionIds": [],
       "note": "",
-      "events": [
-        {
-          "type": "DETAIL",
-          "daysAgo": 71,
-          "minuteOfDay": 720
-        }
-      ]
+      "events": []
     },
     {
       "id": "var_09",
-      "title": "マテリアル・デザイン Reference Guide #2",
-      "url": "https://design-jp.example.org/material-dot/2",
-      "description": "Notes and examples for マテリアル・デザイン.",
+      "title": "マテリアルデザイン Reference Guide #9",
+      "url": "https://design-grid.example.org/variants/9",
+      "description": "Notes and examples for マテリアルデザイン.",
       "category": "Article",
       "subcategory": "Tech",
       "entities": [
-        "マテリアル・デザイン"
+        "マテリアルデザイン"
       ],
       "pageTags": [
-        "マテリアル・デザイン"
+        "マテリアルデザイン"
       ],
       "daysAgo": 81,
       "monthsAgo": 0,
@@ -1775,12 +1923,18 @@
       "isLiked": false,
       "collectionIds": [],
       "note": "",
-      "events": []
+      "events": [
+        {
+          "type": "DETAIL",
+          "daysAgo": 78,
+          "minuteOfDay": 720
+        }
+      ]
     },
     {
       "id": "var_10",
-      "title": "マテリアルデザイン Reference Guide #1",
-      "url": "https://design-jp.example.org/material/1",
+      "title": "マテリアルデザイン Reference Guide #10",
+      "url": "https://ui-craft.example.net/variants/10",
       "description": "Notes and examples for マテリアルデザイン.",
       "category": "Article",
       "subcategory": "Tech",
@@ -1798,26 +1952,20 @@
       "isLiked": false,
       "collectionIds": [],
       "note": "",
-      "events": [
-        {
-          "type": "DETAIL",
-          "daysAgo": 85,
-          "minuteOfDay": 720
-        }
-      ]
+      "events": []
     },
     {
       "id": "var_11",
-      "title": "マテリアルデザイン Reference Guide #2",
-      "url": "https://design-jp.example.org/material/2",
-      "description": "Notes and examples for マテリアルデザイン.",
+      "title": "オープン・ソース Reference Guide #11",
+      "url": "https://oss-chronicle.example.org/variants/11",
+      "description": "Notes and examples for オープン・ソース.",
       "category": "Article",
       "subcategory": "Tech",
       "entities": [
-        "マテリアルデザイン"
+        "オープン・ソース"
       ],
       "pageTags": [
-        "マテリアルデザイン"
+        "オープン・ソース"
       ],
       "daysAgo": 95,
       "monthsAgo": 0,
@@ -1827,12 +1975,18 @@
       "isLiked": false,
       "collectionIds": [],
       "note": "",
-      "events": []
+      "events": [
+        {
+          "type": "DETAIL",
+          "daysAgo": 92,
+          "minuteOfDay": 720
+        }
+      ]
     },
     {
       "id": "var_12",
-      "title": "オープン・ソース Reference Guide #1",
-      "url": "https://oss-jp.example.org/dot/1",
+      "title": "オープン・ソース Reference Guide #12",
+      "url": "https://jp-code.example.net/variants/12",
       "description": "Notes and examples for オープン・ソース.",
       "category": "Article",
       "subcategory": "Tech",
@@ -1850,26 +2004,20 @@
       "isLiked": false,
       "collectionIds": [],
       "note": "",
-      "events": [
-        {
-          "type": "DETAIL",
-          "daysAgo": 99,
-          "minuteOfDay": 720
-        }
-      ]
+      "events": []
     },
     {
       "id": "var_13",
-      "title": "オープン・ソース Reference Guide #2",
-      "url": "https://oss-jp.example.org/dot/2",
-      "description": "Notes and examples for オープン・ソース.",
+      "title": "オープンソース Reference Guide #13",
+      "url": "https://oss-chronicle.example.org/variants/13",
+      "description": "Notes and examples for オープンソース.",
       "category": "Article",
       "subcategory": "Tech",
       "entities": [
-        "オープン・ソース"
+        "オープンソース"
       ],
       "pageTags": [
-        "オープン・ソース"
+        "オープンソース"
       ],
       "daysAgo": 109,
       "monthsAgo": 0,
@@ -1879,12 +2027,18 @@
       "isLiked": false,
       "collectionIds": [],
       "note": "",
-      "events": []
+      "events": [
+        {
+          "type": "DETAIL",
+          "daysAgo": 106,
+          "minuteOfDay": 720
+        }
+      ]
     },
     {
       "id": "var_14",
-      "title": "オープンソース Reference Guide #1",
-      "url": "https://oss-jp.example.org/nodot/1",
+      "title": "オープンソース Reference Guide #14",
+      "url": "https://tokyo-tech.example.org/variants/14",
       "description": "Notes and examples for オープンソース.",
       "category": "Article",
       "subcategory": "Tech",
@@ -1902,26 +2056,20 @@
       "isLiked": false,
       "collectionIds": [],
       "note": "",
-      "events": [
-        {
-          "type": "DETAIL",
-          "daysAgo": 113,
-          "minuteOfDay": 720
-        }
-      ]
+      "events": []
     },
     {
       "id": "var_15",
-      "title": "オープンソース Reference Guide #2",
-      "url": "https://oss-jp.example.org/nodot/2",
-      "description": "Notes and examples for オープンソース.",
+      "title": "ぷろぐらみんぐ Reference Guide #15",
+      "url": "https://jp-code.example.net/variants/15",
+      "description": "Notes and examples for ぷろぐらみんぐ.",
       "category": "Article",
       "subcategory": "Tech",
       "entities": [
-        "オープンソース"
+        "ぷろぐらみんぐ"
       ],
       "pageTags": [
-        "オープンソース"
+        "ぷろぐらみんぐ"
       ],
       "daysAgo": 123,
       "monthsAgo": 0,
@@ -1931,12 +2079,18 @@
       "isLiked": false,
       "collectionIds": [],
       "note": "",
-      "events": []
+      "events": [
+        {
+          "type": "DETAIL",
+          "daysAgo": 120,
+          "minuteOfDay": 720
+        }
+      ]
     },
     {
       "id": "var_16",
-      "title": "ぷろぐらみんぐ Reference Guide #1",
-      "url": "https://learn-jp.example.org/hira/1",
+      "title": "ぷろぐらみんぐ Reference Guide #16",
+      "url": "https://tokyo-tech.example.org/variants/16",
       "description": "Notes and examples for ぷろぐらみんぐ.",
       "category": "Article",
       "subcategory": "Tech",
@@ -1954,26 +2108,20 @@
       "isLiked": false,
       "collectionIds": [],
       "note": "",
-      "events": [
-        {
-          "type": "DETAIL",
-          "daysAgo": 127,
-          "minuteOfDay": 720
-        }
-      ]
+      "events": []
     },
     {
       "id": "var_17",
-      "title": "ぷろぐらみんぐ Reference Guide #2",
-      "url": "https://learn-jp.example.org/hira/2",
-      "description": "Notes and examples for ぷろぐらみんぐ.",
+      "title": "プログラミング Reference Guide #17",
+      "url": "https://jp-code.example.net/variants/17",
+      "description": "Notes and examples for プログラミング.",
       "category": "Article",
       "subcategory": "Tech",
       "entities": [
-        "ぷろぐらみんぐ"
+        "プログラミング"
       ],
       "pageTags": [
-        "ぷろぐらみんぐ"
+        "プログラミング"
       ],
       "daysAgo": 137,
       "monthsAgo": 0,
@@ -1983,12 +2131,18 @@
       "isLiked": false,
       "collectionIds": [],
       "note": "",
-      "events": []
+      "events": [
+        {
+          "type": "DETAIL",
+          "daysAgo": 134,
+          "minuteOfDay": 720
+        }
+      ]
     },
     {
       "id": "var_18",
-      "title": "プログラミング Reference Guide #1",
-      "url": "https://learn-jp.example.org/kata/1",
+      "title": "プログラミング Reference Guide #18",
+      "url": "https://compiler-lab.example.org/variants/18",
       "description": "Notes and examples for プログラミング.",
       "category": "Article",
       "subcategory": "Tech",
@@ -2006,18 +2160,12 @@
       "isLiked": false,
       "collectionIds": [],
       "note": "",
-      "events": [
-        {
-          "type": "DETAIL",
-          "daysAgo": 141,
-          "minuteOfDay": 720
-        }
-      ]
+      "events": []
     },
     {
       "id": "var_19",
-      "title": "プログラミング Reference Guide #2",
-      "url": "https://learn-jp.example.org/kata/2",
+      "title": "プログラミング Reference Guide #19",
+      "url": "https://kotlin-digest.example.org/variants/19",
       "description": "Notes and examples for プログラミング.",
       "category": "Article",
       "subcategory": "Tech",
@@ -2035,20 +2183,26 @@
       "isLiked": false,
       "collectionIds": [],
       "note": "",
-      "events": []
+      "events": [
+        {
+          "type": "DETAIL",
+          "daysAgo": 148,
+          "minuteOfDay": 720
+        }
+      ]
     },
     {
       "id": "var_20",
-      "title": "プログラミング Reference Guide #3",
-      "url": "https://learn-jp.example.org/kata/3",
-      "description": "Notes and examples for プログラミング.",
+      "title": "Coroutine Reference Guide #20",
+      "url": "https://kotlin-digest.example.org/variants/20",
+      "description": "Notes and examples for Coroutine.",
       "category": "Article",
       "subcategory": "Tech",
       "entities": [
-        "プログラミング"
+        "Coroutine"
       ],
       "pageTags": [
-        "プログラミング"
+        "coroutine"
       ],
       "daysAgo": 18,
       "monthsAgo": 0,
@@ -2062,8 +2216,8 @@
     },
     {
       "id": "var_21",
-      "title": "Coroutine Reference Guide #1",
-      "url": "https://coroutines.example.org/singular/1",
+      "title": "Coroutine Reference Guide #21",
+      "url": "https://mobile-perf.example.org/variants/21",
       "description": "Notes and examples for Coroutine.",
       "category": "Article",
       "subcategory": "Tech",
@@ -2091,8 +2245,8 @@
     },
     {
       "id": "var_22",
-      "title": "Coroutine Reference Guide #2",
-      "url": "https://coroutines.example.org/singular/2",
+      "title": "Coroutine Reference Guide #22",
+      "url": "https://android-notes.example.org/variants/22",
       "description": "Notes and examples for Coroutine.",
       "category": "Article",
       "subcategory": "Tech",
@@ -2114,16 +2268,16 @@
     },
     {
       "id": "var_23",
-      "title": "Coroutine Reference Guide #3",
-      "url": "https://coroutines.example.org/singular/3",
-      "description": "Notes and examples for Coroutine.",
+      "title": "Coroutines Reference Guide #23",
+      "url": "https://kotlin-digest.example.org/variants/23",
+      "description": "Notes and examples for Coroutines.",
       "category": "Article",
       "subcategory": "Tech",
       "entities": [
-        "Coroutine"
+        "Coroutines"
       ],
       "pageTags": [
-        "coroutine"
+        "coroutines"
       ],
       "daysAgo": 39,
       "monthsAgo": 0,
@@ -2133,12 +2287,18 @@
       "isLiked": false,
       "collectionIds": [],
       "note": "",
-      "events": []
+      "events": [
+        {
+          "type": "DETAIL",
+          "daysAgo": 36,
+          "minuteOfDay": 720
+        }
+      ]
     },
     {
       "id": "var_24",
-      "title": "Coroutines Reference Guide #1",
-      "url": "https://coroutines.example.org/plural/1",
+      "title": "Coroutines Reference Guide #24",
+      "url": "https://systems-weekly.example.org/variants/24",
       "description": "Notes and examples for Coroutines.",
       "category": "Article",
       "subcategory": "Tech",
@@ -2156,26 +2316,20 @@
       "isLiked": false,
       "collectionIds": [],
       "note": "",
-      "events": [
-        {
-          "type": "DETAIL",
-          "daysAgo": 43,
-          "minuteOfDay": 720
-        }
-      ]
+      "events": []
     },
     {
       "id": "var_25",
-      "title": "Coroutines Reference Guide #2",
-      "url": "https://coroutines.example.org/plural/2",
-      "description": "Notes and examples for Coroutines.",
+      "title": "Container Reference Guide #25",
+      "url": "https://cloud-ops.example.org/variants/25",
+      "description": "Notes and examples for Container.",
       "category": "Article",
       "subcategory": "Tech",
       "entities": [
-        "Coroutines"
+        "Container"
       ],
       "pageTags": [
-        "coroutines"
+        "container"
       ],
       "daysAgo": 53,
       "monthsAgo": 0,
@@ -2185,12 +2339,18 @@
       "isLiked": false,
       "collectionIds": [],
       "note": "",
-      "events": []
+      "events": [
+        {
+          "type": "DETAIL",
+          "daysAgo": 50,
+          "minuteOfDay": 720
+        }
+      ]
     },
     {
       "id": "var_26",
-      "title": "Container Reference Guide #1",
-      "url": "https://containers.example.org/singular/1",
+      "title": "Container Reference Guide #26",
+      "url": "https://systems-weekly.example.org/variants/26",
       "description": "Notes and examples for Container.",
       "category": "Article",
       "subcategory": "Tech",
@@ -2208,26 +2368,20 @@
       "isLiked": false,
       "collectionIds": [],
       "note": "",
-      "events": [
-        {
-          "type": "DETAIL",
-          "daysAgo": 57,
-          "minuteOfDay": 720
-        }
-      ]
+      "events": []
     },
     {
       "id": "var_27",
-      "title": "Container Reference Guide #2",
-      "url": "https://containers.example.org/singular/2",
-      "description": "Notes and examples for Container.",
+      "title": "Containers Reference Guide #27",
+      "url": "https://cloud-ops.example.org/variants/27",
+      "description": "Notes and examples for Containers.",
       "category": "Article",
       "subcategory": "Tech",
       "entities": [
-        "Container"
+        "Containers"
       ],
       "pageTags": [
-        "container"
+        "containers"
       ],
       "daysAgo": 67,
       "monthsAgo": 0,
@@ -2237,12 +2391,18 @@
       "isLiked": false,
       "collectionIds": [],
       "note": "",
-      "events": []
+      "events": [
+        {
+          "type": "DETAIL",
+          "daysAgo": 64,
+          "minuteOfDay": 720
+        }
+      ]
     },
     {
       "id": "var_28",
-      "title": "Containers Reference Guide #1",
-      "url": "https://containers.example.org/plural/1",
+      "title": "Containers Reference Guide #28",
+      "url": "https://kernel-bit.example.net/variants/28",
       "description": "Notes and examples for Containers.",
       "category": "Article",
       "subcategory": "Tech",
@@ -2260,26 +2420,20 @@
       "isLiked": false,
       "collectionIds": [],
       "note": "",
-      "events": [
-        {
-          "type": "DETAIL",
-          "daysAgo": 71,
-          "minuteOfDay": 720
-        }
-      ]
+      "events": []
     },
     {
       "id": "var_29",
-      "title": "Containers Reference Guide #2",
-      "url": "https://containers.example.org/plural/2",
-      "description": "Notes and examples for Containers.",
+      "title": "Google Reference Guide #29",
+      "url": "https://android-notes.example.org/variants/29",
+      "description": "Notes and examples for Google.",
       "category": "Article",
       "subcategory": "Tech",
       "entities": [
-        "Containers"
+        "Google"
       ],
       "pageTags": [
-        "containers"
+        "google"
       ],
       "daysAgo": 81,
       "monthsAgo": 0,
@@ -2289,12 +2443,18 @@
       "isLiked": false,
       "collectionIds": [],
       "note": "",
-      "events": []
+      "events": [
+        {
+          "type": "DETAIL",
+          "daysAgo": 78,
+          "minuteOfDay": 720
+        }
+      ]
     },
     {
       "id": "var_30",
-      "title": "Google Reference Guide #1",
-      "url": "https://about.google.example.org/brand/1",
+      "title": "Google Reference Guide #30",
+      "url": "https://dev-portal.example.net/variants/30",
       "description": "Notes and examples for Google.",
       "category": "Article",
       "subcategory": "Tech",
@@ -2312,18 +2472,12 @@
       "isLiked": false,
       "collectionIds": [],
       "note": "",
-      "events": [
-        {
-          "type": "DETAIL",
-          "daysAgo": 85,
-          "minuteOfDay": 720
-        }
-      ]
+      "events": []
     },
     {
       "id": "var_31",
-      "title": "Google Reference Guide #2",
-      "url": "https://about.google.example.org/brand/2",
+      "title": "Google Reference Guide #31",
+      "url": "https://kotlin-digest.example.org/variants/31",
       "description": "Notes and examples for Google.",
       "category": "Article",
       "subcategory": "Tech",
@@ -2341,12 +2495,18 @@
       "isLiked": false,
       "collectionIds": [],
       "note": "",
-      "events": []
+      "events": [
+        {
+          "type": "DETAIL",
+          "daysAgo": 92,
+          "minuteOfDay": 720
+        }
+      ]
     },
     {
       "id": "var_32",
-      "title": "Google Reference Guide #3",
-      "url": "https://about.google.example.org/brand/3",
+      "title": "Google Reference Guide #32",
+      "url": "https://mobile-perf.example.org/variants/32",
       "description": "Notes and examples for Google.",
       "category": "Article",
       "subcategory": "Tech",
@@ -2368,16 +2528,16 @@
     },
     {
       "id": "var_33",
-      "title": "Google Reference Guide #4",
-      "url": "https://about.google.example.org/brand/4",
-      "description": "Notes and examples for Google.",
+      "title": "Google LLC Reference Guide #33",
+      "url": "https://android-notes.example.org/variants/33",
+      "description": "Notes and examples for Google LLC.",
       "category": "Article",
       "subcategory": "Tech",
       "entities": [
-        "Google"
+        "Google LLC"
       ],
       "pageTags": [
-        "google"
+        "google llc"
       ],
       "daysAgo": 109,
       "monthsAgo": 0,
@@ -2387,12 +2547,18 @@
       "isLiked": false,
       "collectionIds": [],
       "note": "",
-      "events": []
+      "events": [
+        {
+          "type": "DETAIL",
+          "daysAgo": 106,
+          "minuteOfDay": 720
+        }
+      ]
     },
     {
       "id": "var_34",
-      "title": "Google LLC Reference Guide #1",
-      "url": "https://about.google.example.org/corp/1",
+      "title": "Google LLC Reference Guide #34",
+      "url": "https://api-guild.example.org/variants/34",
       "description": "Notes and examples for Google LLC.",
       "category": "Article",
       "subcategory": "Tech",
@@ -2410,26 +2576,20 @@
       "isLiked": false,
       "collectionIds": [],
       "note": "",
-      "events": [
-        {
-          "type": "DETAIL",
-          "daysAgo": 113,
-          "minuteOfDay": 720
-        }
-      ]
+      "events": []
     },
     {
       "id": "var_35",
-      "title": "Google LLC Reference Guide #2",
-      "url": "https://about.google.example.org/corp/2",
-      "description": "Notes and examples for Google LLC.",
+      "title": "コトリン Reference Guide #35",
+      "url": "https://kotlin-digest.example.org/variants/35",
+      "description": "Notes and examples for コトリン.",
       "category": "Article",
       "subcategory": "Tech",
       "entities": [
-        "Google LLC"
+        "コトリン"
       ],
       "pageTags": [
-        "google llc"
+        "コトリン"
       ],
       "daysAgo": 123,
       "monthsAgo": 0,
@@ -2439,12 +2599,18 @@
       "isLiked": false,
       "collectionIds": [],
       "note": "",
-      "events": []
+      "events": [
+        {
+          "type": "DETAIL",
+          "daysAgo": 120,
+          "minuteOfDay": 720
+        }
+      ]
     },
     {
       "id": "var_36",
-      "title": "コトリン Reference Guide #1",
-      "url": "https://kotlin-jp.example.org/kata/1",
+      "title": "コトリン Reference Guide #36",
+      "url": "https://jp-code.example.net/variants/36",
       "description": "Notes and examples for コトリン.",
       "category": "Article",
       "subcategory": "Tech",
@@ -2462,26 +2628,20 @@
       "isLiked": false,
       "collectionIds": [],
       "note": "",
-      "events": [
-        {
-          "type": "DETAIL",
-          "daysAgo": 127,
-          "minuteOfDay": 720
-        }
-      ]
+      "events": []
     },
     {
       "id": "var_37",
-      "title": "コトリン Reference Guide #2",
-      "url": "https://kotlin-jp.example.org/kata/2",
-      "description": "Notes and examples for コトリン.",
+      "title": "Go Reference Guide #37",
+      "url": "https://dev-portal.example.net/variants/37",
+      "description": "Notes and examples for Go.",
       "category": "Article",
       "subcategory": "Tech",
       "entities": [
-        "コトリン"
+        "Go"
       ],
       "pageTags": [
-        "コトリン"
+        "go"
       ],
       "daysAgo": 137,
       "monthsAgo": 0,
@@ -2491,12 +2651,18 @@
       "isLiked": false,
       "collectionIds": [],
       "note": "",
-      "events": []
+      "events": [
+        {
+          "type": "DETAIL",
+          "daysAgo": 134,
+          "minuteOfDay": 720
+        }
+      ]
     },
     {
       "id": "var_38",
-      "title": "Go Reference Guide #1",
-      "url": "https://go.dev/doc/guide/1",
+      "title": "Go Reference Guide #38",
+      "url": "https://systems-weekly.example.org/variants/38",
       "description": "Notes and examples for Go.",
       "category": "Article",
       "subcategory": "Tech",
@@ -2514,18 +2680,12 @@
       "isLiked": false,
       "collectionIds": [],
       "note": "",
-      "events": [
-        {
-          "type": "DETAIL",
-          "daysAgo": 141,
-          "minuteOfDay": 720
-        }
-      ]
+      "events": []
     },
     {
       "id": "var_39",
-      "title": "Go Reference Guide #2",
-      "url": "https://go.dev/doc/guide/2",
+      "title": "Go Reference Guide #39",
+      "url": "https://cloud-ops.example.org/variants/39",
       "description": "Notes and examples for Go.",
       "category": "Article",
       "subcategory": "Tech",
@@ -2543,20 +2703,26 @@
       "isLiked": false,
       "collectionIds": [],
       "note": "",
-      "events": []
+      "events": [
+        {
+          "type": "DETAIL",
+          "daysAgo": 148,
+          "minuteOfDay": 720
+        }
+      ]
     },
     {
       "id": "var_40",
-      "title": "Go Reference Guide #3",
-      "url": "https://go.dev/doc/guide/3",
-      "description": "Notes and examples for Go.",
+      "title": "Java Reference Guide #40",
+      "url": "https://dev-portal.example.net/variants/40",
+      "description": "Notes and examples for Java.",
       "category": "Article",
       "subcategory": "Tech",
       "entities": [
-        "Go"
+        "Java"
       ],
       "pageTags": [
-        "go"
+        "java"
       ],
       "daysAgo": 18,
       "monthsAgo": 0,
@@ -2570,10 +2736,10 @@
     },
     {
       "id": "var_41",
-      "title": "Java Language Guide #1",
-      "url": "https://docs.oracle.com/en/java/guide/1",
-      "description": "Core language reference for Java.",
-      "category": "Reference",
+      "title": "Java Reference Guide #41",
+      "url": "https://compiler-lab.example.org/variants/41",
+      "description": "Notes and examples for Java.",
+      "category": "Article",
       "subcategory": "Tech",
       "entities": [
         "Java"
@@ -2581,10 +2747,10 @@
       "pageTags": [
         "java"
       ],
-      "daysAgo": 107,
+      "daysAgo": 25,
       "monthsAgo": 0,
       "yearsAgo": 0,
-      "minuteOfDay": 969,
+      "minuteOfDay": 1031,
       "isPrivate": false,
       "isLiked": false,
       "collectionIds": [],
@@ -2592,17 +2758,17 @@
       "events": [
         {
           "type": "DETAIL",
-          "daysAgo": 105,
-          "minuteOfDay": 740
+          "daysAgo": 22,
+          "minuteOfDay": 720
         }
       ]
     },
     {
       "id": "var_42",
-      "title": "Java Language Guide #2",
-      "url": "https://docs.oracle.com/en/java/guide/2",
-      "description": "Core language reference for Java.",
-      "category": "Reference",
+      "title": "Java Reference Guide #42",
+      "url": "https://systems-weekly.example.org/variants/42",
+      "description": "Notes and examples for Java.",
+      "category": "Article",
       "subcategory": "Tech",
       "entities": [
         "Java"
@@ -2610,10 +2776,10 @@
       "pageTags": [
         "java"
       ],
-      "daysAgo": 112,
+      "daysAgo": 32,
       "monthsAgo": 0,
       "yearsAgo": 0,
-      "minuteOfDay": 978,
+      "minuteOfDay": 1042,
       "isPrivate": false,
       "isLiked": false,
       "collectionIds": [],
@@ -2622,33 +2788,10 @@
     },
     {
       "id": "var_43",
-      "title": "Java Language Guide #3",
-      "url": "https://docs.oracle.com/en/java/guide/3",
-      "description": "Core language reference for Java.",
-      "category": "Reference",
-      "subcategory": "Tech",
-      "entities": [
-        "Java"
-      ],
-      "pageTags": [
-        "java"
-      ],
-      "daysAgo": 117,
-      "monthsAgo": 0,
-      "yearsAgo": 0,
-      "minuteOfDay": 987,
-      "isPrivate": false,
-      "isLiked": false,
-      "collectionIds": [],
-      "note": "",
-      "events": []
-    },
-    {
-      "id": "var_44",
-      "title": "JavaScript Language Guide #1",
-      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/1",
-      "description": "Core language reference for JavaScript.",
-      "category": "Reference",
+      "title": "JavaScript Reference Guide #43",
+      "url": "https://dev-portal.example.net/variants/43",
+      "description": "Notes and examples for JavaScript.",
+      "category": "Article",
       "subcategory": "Tech",
       "entities": [
         "JavaScript"
@@ -2656,10 +2799,10 @@
       "pageTags": [
         "javascript"
       ],
-      "daysAgo": 122,
+      "daysAgo": 39,
       "monthsAgo": 0,
       "yearsAgo": 0,
-      "minuteOfDay": 996,
+      "minuteOfDay": 1053,
       "isPrivate": false,
       "isLiked": false,
       "collectionIds": [],
@@ -2667,17 +2810,17 @@
       "events": [
         {
           "type": "DETAIL",
-          "daysAgo": 120,
-          "minuteOfDay": 740
+          "daysAgo": 36,
+          "minuteOfDay": 720
         }
       ]
     },
     {
-      "id": "var_45",
-      "title": "JavaScript Language Guide #2",
-      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/2",
-      "description": "Core language reference for JavaScript.",
-      "category": "Reference",
+      "id": "var_44",
+      "title": "JavaScript Reference Guide #44",
+      "url": "https://web-platform.example.net/variants/44",
+      "description": "Notes and examples for JavaScript.",
+      "category": "Article",
       "subcategory": "Tech",
       "entities": [
         "JavaScript"
@@ -2685,22 +2828,51 @@
       "pageTags": [
         "javascript"
       ],
-      "daysAgo": 127,
+      "daysAgo": 46,
       "monthsAgo": 0,
       "yearsAgo": 0,
-      "minuteOfDay": 1005,
+      "minuteOfDay": 1064,
       "isPrivate": false,
       "isLiked": false,
       "collectionIds": [],
       "note": "",
       "events": []
+    },
+    {
+      "id": "var_45",
+      "title": "JavaScript Reference Guide #45",
+      "url": "https://ui-craft.example.net/variants/45",
+      "description": "Notes and examples for JavaScript.",
+      "category": "Article",
+      "subcategory": "Tech",
+      "entities": [
+        "JavaScript"
+      ],
+      "pageTags": [
+        "javascript"
+      ],
+      "daysAgo": 53,
+      "monthsAgo": 0,
+      "yearsAgo": 0,
+      "minuteOfDay": 1075,
+      "isPrivate": false,
+      "isLiked": false,
+      "collectionIds": [],
+      "note": "",
+      "events": [
+        {
+          "type": "DETAIL",
+          "daysAgo": 50,
+          "minuteOfDay": 720
+        }
+      ]
     },
     {
       "id": "var_46",
-      "title": "JavaScript Language Guide #3",
-      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/3",
-      "description": "Core language reference for JavaScript.",
-      "category": "Reference",
+      "title": "JavaScript Reference Guide #46",
+      "url": "https://oss-chronicle.example.org/variants/46",
+      "description": "Notes and examples for JavaScript.",
+      "category": "Article",
       "subcategory": "Tech",
       "entities": [
         "JavaScript"
@@ -2708,33 +2880,10 @@
       "pageTags": [
         "javascript"
       ],
-      "daysAgo": 132,
+      "daysAgo": 60,
       "monthsAgo": 0,
       "yearsAgo": 0,
-      "minuteOfDay": 1014,
-      "isPrivate": false,
-      "isLiked": false,
-      "collectionIds": [],
-      "note": "",
-      "events": []
-    },
-    {
-      "id": "var_47",
-      "title": "JavaScript Language Guide #4",
-      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/4",
-      "description": "Core language reference for JavaScript.",
-      "category": "Reference",
-      "subcategory": "Tech",
-      "entities": [
-        "JavaScript"
-      ],
-      "pageTags": [
-        "javascript"
-      ],
-      "daysAgo": 137,
-      "monthsAgo": 0,
-      "yearsAgo": 0,
-      "minuteOfDay": 1023,
+      "minuteOfDay": 1086,
       "isPrivate": false,
       "isLiked": false,
       "collectionIds": [],
@@ -3542,7 +3691,7 @@
     {
       "id": "prv_01",
       "title": "Private Note #1: PrivateVault",
-      "url": "https://private-notes.example.org/entry/1",
+      "url": "https://private-vault.example.org/private/1",
       "description": "Private bookmark stored for visibility filtering verification (PrivateVault).",
       "category": "Article",
       "subcategory": "Life",
@@ -3576,7 +3725,7 @@
     {
       "id": "prv_02",
       "title": "Private Note #2: SecretNote",
-      "url": "https://private-notes.example.org/entry/2",
+      "url": "https://private-vault.example.org/private/2",
       "description": "Private bookmark stored for visibility filtering verification (SecretNote).",
       "category": "Article",
       "subcategory": "Life",
@@ -3605,7 +3754,7 @@
     {
       "id": "prv_03",
       "title": "Private Note #3: Kotlin",
-      "url": "https://private-notes.example.org/entry/3",
+      "url": "https://security-watch.example.net/private/3",
       "description": "Private bookmark stored for visibility filtering verification (Kotlin).",
       "category": "Article",
       "subcategory": "Life",
@@ -3636,7 +3785,7 @@
     {
       "id": "prv_04",
       "title": "Private Note #4: Security",
-      "url": "https://private-notes.example.org/entry/4",
+      "url": "https://private-vault.example.org/private/4",
       "description": "Private bookmark stored for visibility filtering verification (Security).",
       "category": "Article",
       "subcategory": "Life",
@@ -3672,7 +3821,7 @@
     {
       "id": "prv_05",
       "title": "Private Note #5: Android",
-      "url": "https://private-notes.example.org/entry/5",
+      "url": "https://android-notes.example.org/private/5",
       "description": "Private bookmark stored for visibility filtering verification (Android).",
       "category": "Article",
       "subcategory": "Life",
@@ -3703,7 +3852,7 @@
     {
       "id": "prv_06",
       "title": "Private Note #6: Kotlin",
-      "url": "https://private-notes.example.org/entry/6",
+      "url": "https://kotlin-digest.example.org/private/6",
       "description": "Private bookmark stored for visibility filtering verification (Kotlin).",
       "category": "Article",
       "subcategory": "Life",
@@ -3734,7 +3883,7 @@
     {
       "id": "prv_07",
       "title": "Private Note #7: Security",
-      "url": "https://private-notes.example.org/entry/7",
+      "url": "https://security-watch.example.net/private/7",
       "description": "Private bookmark stored for visibility filtering verification (Security).",
       "category": "Article",
       "subcategory": "Tech",
@@ -3770,7 +3919,7 @@
     {
       "id": "prv_08",
       "title": "Private Note #8: Android",
-      "url": "https://private-notes.example.org/entry/8",
+      "url": "https://systems-weekly.example.org/private/8",
       "description": "Private bookmark stored for visibility filtering verification (Android).",
       "category": "Article",
       "subcategory": "Tech",
@@ -3801,7 +3950,7 @@
     {
       "id": "prv_09",
       "title": "Private Note #9: Kotlin",
-      "url": "https://private-notes.example.org/entry/9",
+      "url": "https://kyoto-journal.example.org/private/9",
       "description": "Private bookmark stored for visibility filtering verification (Kotlin).",
       "category": "Article",
       "subcategory": "Tech",
@@ -3832,7 +3981,7 @@
     {
       "id": "prv_10",
       "title": "Private Note #10: Security",
-      "url": "https://private-notes.example.org/entry/10",
+      "url": "https://tokyo-tech.example.org/private/10",
       "description": "Private bookmark stored for visibility filtering verification (Security).",
       "category": "Article",
       "subcategory": "Tech",
@@ -3868,7 +4017,7 @@
     {
       "id": "prv_11",
       "title": "Private Note #11: Android",
-      "url": "https://private-notes.example.org/entry/11",
+      "url": "https://dev-portal.example.net/private/11",
       "description": "Private bookmark stored for visibility filtering verification (Android).",
       "category": "Article",
       "subcategory": "Tech",
@@ -3899,7 +4048,7 @@
     {
       "id": "prv_12",
       "title": "Private Note #12: Kotlin",
-      "url": "https://private-notes.example.org/entry/12",
+      "url": "https://private-vault.example.org/private/12",
       "description": "Private bookmark stored for visibility filtering verification (Kotlin).",
       "category": "Article",
       "subcategory": "Tech",
@@ -3930,7 +4079,7 @@
     {
       "id": "gen_001",
       "title": "Kotlin and Topic01 Practical Notes #1",
-      "url": "https://library-archive.example.org/article/1",
+      "url": "https://kotlin-digest.example.org/notes/article/1",
       "description": "Curated article on Kotlin and Topic01 for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -3989,7 +4138,7 @@
     {
       "id": "gen_002",
       "title": "Kotlin and Topic02 Practical Notes #2",
-      "url": "https://library-archive.example.org/article/2",
+      "url": "https://kotlin-digest.example.org/notes/article/2",
       "description": "Curated article on Kotlin and Topic02 for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -4015,7 +4164,7 @@
     {
       "id": "gen_003",
       "title": "Android and Topic03 Practical Notes #3",
-      "url": "https://library-archive.example.org/article/3",
+      "url": "https://kotlin-digest.example.org/notes/article/3",
       "description": "Curated article on Android and Topic03 for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -4047,7 +4196,7 @@
     {
       "id": "gen_004",
       "title": "TypeScript and Topic04 Practical Notes #4",
-      "url": "https://library-archive.example.org/article/4",
+      "url": "https://kotlin-digest.example.org/notes/article/4",
       "description": "Curated article on TypeScript and Topic04 for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -4073,7 +4222,7 @@
     {
       "id": "gen_005",
       "title": "Python and Topic05 Practical Notes #5",
-      "url": "https://library-archive.example.org/article/5",
+      "url": "https://kotlin-digest.example.org/notes/article/5",
       "description": "Curated article on Python and Topic05 for offline reference.",
       "category": "Article",
       "subcategory": "Education",
@@ -4112,7 +4261,7 @@
     {
       "id": "gen_006",
       "title": "Rust and Topic06 Practical Notes #6",
-      "url": "https://library-archive.example.org/tool/6",
+      "url": "https://kotlin-digest.example.org/notes/tool/6",
       "description": "Curated article on Rust and Topic06 for offline reference.",
       "category": "Tool",
       "subcategory": "Tech",
@@ -4144,7 +4293,7 @@
     {
       "id": "gen_007",
       "title": "Linux and Topic07 Practical Notes #7",
-      "url": "https://library-archive.example.org/reference/7",
+      "url": "https://kotlin-digest.example.org/notes/reference/7",
       "description": "Curated article on Linux and Topic07 for offline reference.",
       "category": "Reference",
       "subcategory": "Tech",
@@ -4181,7 +4330,7 @@
     {
       "id": "gen_008",
       "title": "Docker and Topic08 Practical Notes #8",
-      "url": "https://library-archive.example.org/tool/8",
+      "url": "https://kotlin-digest.example.org/notes/tool/8",
       "description": "Curated article on Docker and Topic08 for offline reference.",
       "category": "Tool",
       "subcategory": "Tech",
@@ -4207,7 +4356,7 @@
     {
       "id": "gen_009",
       "title": "Database and Topic09 Practical Notes #9",
-      "url": "https://library-archive.example.org/reference/9",
+      "url": "https://kotlin-digest.example.org/notes/reference/9",
       "description": "Curated article on Database and Topic09 for offline reference.",
       "category": "Reference",
       "subcategory": "Tech",
@@ -4251,7 +4400,7 @@
     {
       "id": "gen_010",
       "title": "Security and Topic10 Practical Notes #10",
-      "url": "https://library-archive.example.org/article/10",
+      "url": "https://kotlin-digest.example.org/notes/article/10",
       "description": "Curated article on Security and Topic10 for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -4283,7 +4432,7 @@
     {
       "id": "gen_011",
       "title": "AI and Topic11 Practical Notes #11",
-      "url": "https://library-archive.example.org/article/11",
+      "url": "https://kotlin-digest.example.org/notes/article/11",
       "description": "Curated article on AI and Topic11 for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -4320,7 +4469,7 @@
     {
       "id": "gen_012",
       "title": "UI Design and Topic12 Practical Notes #12",
-      "url": "https://library-archive.example.org/article/12",
+      "url": "https://kotlin-digest.example.org/notes/article/12",
       "description": "Curated article on UI Design and Topic12 for offline reference.",
       "category": "Article",
       "subcategory": "Hobby",
@@ -4346,7 +4495,7 @@
     {
       "id": "gen_013",
       "title": "Accessibility and Topic13 Practical Notes #13",
-      "url": "https://library-archive.example.org/reference/13",
+      "url": "https://kotlin-digest.example.org/notes/reference/13",
       "description": "Curated article on Accessibility and Topic13 for offline reference.",
       "category": "Reference",
       "subcategory": "Society",
@@ -4390,7 +4539,7 @@
     {
       "id": "gen_014",
       "title": "Testing and Topic14 Practical Notes #14",
-      "url": "https://library-archive.example.org/article/14",
+      "url": "https://kotlin-digest.example.org/notes/article/14",
       "description": "Curated article on Testing and Topic14 for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -4416,7 +4565,7 @@
     {
       "id": "gen_015",
       "title": "Tokyo and Topic15 Practical Notes #15",
-      "url": "https://library-archive.example.org/article/15",
+      "url": "https://kotlin-digest.example.org/notes/article/15",
       "description": "Curated article on Tokyo and Topic15 for offline reference.",
       "category": "Article",
       "subcategory": "Food",
@@ -4448,7 +4597,7 @@
     {
       "id": "gen_016",
       "title": "Kyoto and Topic16 Practical Notes #16",
-      "url": "https://library-archive.example.org/article/16",
+      "url": "https://kotlin-digest.example.org/notes/article/16",
       "description": "Curated article on Kyoto and Topic16 for offline reference.",
       "category": "Article",
       "subcategory": "Travel",
@@ -4480,7 +4629,7 @@
     {
       "id": "gen_017",
       "title": "Kotlin and Topic17 Practical Notes #17",
-      "url": "https://library-archive.example.org/article/17",
+      "url": "https://kotlin-digest.example.org/notes/article/17",
       "description": "Curated article on Kotlin and Topic17 for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -4524,7 +4673,7 @@
     {
       "id": "gen_018",
       "title": "Kotlin and Topic18 Practical Notes #18",
-      "url": "https://library-archive.example.org/article/18",
+      "url": "https://kotlin-digest.example.org/notes/article/18",
       "description": "Curated article on Kotlin and Topic18 for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -4550,7 +4699,7 @@
     {
       "id": "gen_019",
       "title": "Android and Topic19 Practical Notes #19",
-      "url": "https://library-archive.example.org/article/19",
+      "url": "https://android-notes.example.org/notes/article/19",
       "description": "Curated article on Android and Topic19 for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -4592,7 +4741,7 @@
     {
       "id": "gen_020",
       "title": "TypeScript and Topic20 Practical Notes #20",
-      "url": "https://library-archive.example.org/article/20",
+      "url": "https://android-notes.example.org/notes/article/20",
       "description": "Curated article on TypeScript and Topic20 for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -4618,7 +4767,7 @@
     {
       "id": "gen_021",
       "title": "Python and Topic21 Practical Notes #21",
-      "url": "https://library-archive.example.org/article/21",
+      "url": "https://android-notes.example.org/notes/article/21",
       "description": "Curated article on Python and Topic21 for offline reference.",
       "category": "Article",
       "subcategory": "Education",
@@ -4662,7 +4811,7 @@
     {
       "id": "gen_022",
       "title": "Rust and Topic22 Practical Notes #22",
-      "url": "https://library-archive.example.org/tool/22",
+      "url": "https://android-notes.example.org/notes/tool/22",
       "description": "Curated article on Rust and Topic22 for offline reference.",
       "category": "Tool",
       "subcategory": "Tech",
@@ -4688,7 +4837,7 @@
     {
       "id": "gen_023",
       "title": "Linux and Topic23 Practical Notes #23",
-      "url": "https://library-archive.example.org/reference/23",
+      "url": "https://android-notes.example.org/notes/reference/23",
       "description": "Curated article on Linux and Topic23 for offline reference.",
       "category": "Reference",
       "subcategory": "Tech",
@@ -4720,7 +4869,7 @@
     {
       "id": "gen_024",
       "title": "Docker and Topic24 Practical Notes #24",
-      "url": "https://library-archive.example.org/tool/24",
+      "url": "https://android-notes.example.org/notes/tool/24",
       "description": "Curated article on Docker and Topic24 for offline reference.",
       "category": "Tool",
       "subcategory": "Tech",
@@ -4746,7 +4895,7 @@
     {
       "id": "gen_025",
       "title": "Database and Topic25 Practical Notes #25",
-      "url": "https://library-archive.example.org/reference/25",
+      "url": "https://android-notes.example.org/notes/reference/25",
       "description": "Curated article on Database and Topic25 for offline reference.",
       "category": "Reference",
       "subcategory": "Tech",
@@ -4795,7 +4944,7 @@
     {
       "id": "gen_026",
       "title": "Security and Topic26 Practical Notes #26",
-      "url": "https://library-archive.example.org/article/26",
+      "url": "https://android-notes.example.org/notes/article/26",
       "description": "Curated article on Security and Topic26 for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -4827,7 +4976,7 @@
     {
       "id": "gen_027",
       "title": "AI and Topic27 Practical Notes #27",
-      "url": "https://library-archive.example.org/article/27",
+      "url": "https://android-notes.example.org/notes/article/27",
       "description": "Curated article on AI and Topic27 for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -4859,7 +5008,7 @@
     {
       "id": "gen_028",
       "title": "UI Design and Topic28 Practical Notes #28",
-      "url": "https://library-archive.example.org/article/28",
+      "url": "https://android-notes.example.org/notes/article/28",
       "description": "Curated article on UI Design and Topic28 for offline reference.",
       "category": "Article",
       "subcategory": "Hobby",
@@ -4891,7 +5040,7 @@
     {
       "id": "gen_029",
       "title": "Accessibility and Topic29 Practical Notes #29",
-      "url": "https://library-archive.example.org/reference/29",
+      "url": "https://android-notes.example.org/notes/reference/29",
       "description": "Curated article on Accessibility and Topic29 for offline reference.",
       "category": "Reference",
       "subcategory": "Society",
@@ -4930,7 +5079,7 @@
     {
       "id": "gen_030",
       "title": "Testing and Topic30 Practical Notes #30",
-      "url": "https://library-archive.example.org/article/30",
+      "url": "https://android-notes.example.org/notes/article/30",
       "description": "Curated article on Testing and Topic30 for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -4956,7 +5105,7 @@
     {
       "id": "gen_031",
       "title": "Tokyo and Topic31 Practical Notes #31",
-      "url": "https://library-archive.example.org/article/31",
+      "url": "https://android-notes.example.org/notes/article/31",
       "description": "Curated article on Tokyo and Topic31 for offline reference.",
       "category": "Article",
       "subcategory": "Food",
@@ -4998,7 +5147,7 @@
     {
       "id": "gen_032",
       "title": "Kyoto and Topic32 Practical Notes #32",
-      "url": "https://library-archive.example.org/article/32",
+      "url": "https://android-notes.example.org/notes/article/32",
       "description": "Curated article on Kyoto and Topic32 for offline reference.",
       "category": "Article",
       "subcategory": "Travel",
@@ -5024,7 +5173,7 @@
     {
       "id": "gen_033",
       "title": "Kotlin and Topic33 Practical Notes #33",
-      "url": "https://library-archive.example.org/article/33",
+      "url": "https://systems-weekly.example.org/notes/article/33",
       "description": "Curated article on Kotlin and Topic33 for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -5068,7 +5217,7 @@
     {
       "id": "gen_034",
       "title": "Kotlin and Topic34 Practical Notes #34",
-      "url": "https://library-archive.example.org/article/34",
+      "url": "https://systems-weekly.example.org/notes/article/34",
       "description": "Curated article on Kotlin and Topic34 for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -5094,7 +5243,7 @@
     {
       "id": "gen_035",
       "title": "Android and Topic35 Practical Notes #35",
-      "url": "https://library-archive.example.org/article/35",
+      "url": "https://systems-weekly.example.org/notes/article/35",
       "description": "Curated article on Android and Topic35 for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -5126,7 +5275,7 @@
     {
       "id": "gen_036",
       "title": "TypeScript and TypeScript Practical Notes #36",
-      "url": "https://library-archive.example.org/article/36",
+      "url": "https://systems-weekly.example.org/notes/article/36",
       "description": "Curated article on TypeScript and TypeScript for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -5156,7 +5305,7 @@
     {
       "id": "gen_037",
       "title": "Python and Data Science Practical Notes #37",
-      "url": "https://library-archive.example.org/article/37",
+      "url": "https://systems-weekly.example.org/notes/article/37",
       "description": "Curated article on Python and Data Science for offline reference.",
       "category": "Article",
       "subcategory": "Education",
@@ -5205,7 +5354,7 @@
     {
       "id": "gen_038",
       "title": "Rust and CLI Practical Notes #38",
-      "url": "https://library-archive.example.org/tool/38",
+      "url": "https://systems-weekly.example.org/notes/tool/38",
       "description": "Curated article on Rust and CLI for offline reference.",
       "category": "Tool",
       "subcategory": "Tech",
@@ -5231,7 +5380,7 @@
     {
       "id": "gen_039",
       "title": "Linux and Networking Practical Notes #39",
-      "url": "https://library-archive.example.org/reference/39",
+      "url": "https://systems-weekly.example.org/notes/reference/39",
       "description": "Curated article on Linux and Networking for offline reference.",
       "category": "Reference",
       "subcategory": "Tech",
@@ -5263,7 +5412,7 @@
     {
       "id": "gen_040",
       "title": "Docker and DevOps Practical Notes #40",
-      "url": "https://library-archive.example.org/tool/40",
+      "url": "https://systems-weekly.example.org/notes/tool/40",
       "description": "Curated article on Docker and DevOps for offline reference.",
       "category": "Tool",
       "subcategory": "Tech",
@@ -5289,7 +5438,7 @@
     {
       "id": "gen_041",
       "title": "Database and Indexing Practical Notes #41",
-      "url": "https://library-archive.example.org/reference/41",
+      "url": "https://systems-weekly.example.org/notes/reference/41",
       "description": "Curated article on Database and Indexing for offline reference.",
       "category": "Reference",
       "subcategory": "Tech",
@@ -5338,7 +5487,7 @@
     {
       "id": "gen_042",
       "title": "Security and Cryptography Practical Notes #42",
-      "url": "https://library-archive.example.org/article/42",
+      "url": "https://systems-weekly.example.org/notes/article/42",
       "description": "Curated article on Security and Cryptography for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -5364,7 +5513,7 @@
     {
       "id": "gen_043",
       "title": "AI and AI Practical Notes #43",
-      "url": "https://library-archive.example.org/article/43",
+      "url": "https://systems-weekly.example.org/notes/article/43",
       "description": "Curated article on AI and AI for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -5399,7 +5548,7 @@
     {
       "id": "gen_044",
       "title": "UI Design and Typography Practical Notes #44",
-      "url": "https://library-archive.example.org/article/44",
+      "url": "https://systems-weekly.example.org/notes/article/44",
       "description": "Curated article on UI Design and Typography for offline reference.",
       "category": "Article",
       "subcategory": "Hobby",
@@ -5425,7 +5574,7 @@
     {
       "id": "gen_045",
       "title": "Accessibility and Mobile Practical Notes #45",
-      "url": "https://library-archive.example.org/reference/45",
+      "url": "https://web-platform.example.net/notes/reference/45",
       "description": "Curated article on Accessibility and Mobile for offline reference.",
       "category": "Reference",
       "subcategory": "Society",
@@ -5464,7 +5613,7 @@
     {
       "id": "gen_046",
       "title": "Testing and Kotlin Practical Notes #46",
-      "url": "https://library-archive.example.org/article/46",
+      "url": "https://web-platform.example.net/notes/article/46",
       "description": "Curated article on Testing and Kotlin for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -5501,7 +5650,7 @@
     {
       "id": "gen_047",
       "title": "Tokyo and Coffee Practical Notes #47",
-      "url": "https://library-archive.example.org/article/47",
+      "url": "https://web-platform.example.net/notes/article/47",
       "description": "Curated article on Tokyo and Coffee for offline reference.",
       "category": "Article",
       "subcategory": "Food",
@@ -5533,7 +5682,7 @@
     {
       "id": "gen_048",
       "title": "Kyoto and Architecture Practical Notes #48",
-      "url": "https://library-archive.example.org/article/48",
+      "url": "https://web-platform.example.net/notes/article/48",
       "description": "Curated article on Kyoto and Architecture for offline reference.",
       "category": "Article",
       "subcategory": "Travel",
@@ -5559,7 +5708,7 @@
     {
       "id": "gen_049",
       "title": "Kotlin and Android Practical Notes #49",
-      "url": "https://library-archive.example.org/article/49",
+      "url": "https://web-platform.example.net/notes/article/49",
       "description": "Curated article on Kotlin and Android for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -5608,7 +5757,7 @@
     {
       "id": "gen_050",
       "title": "Kotlin and Kotlin Practical Notes #50",
-      "url": "https://library-archive.example.org/article/50",
+      "url": "https://web-platform.example.net/notes/article/50",
       "description": "Curated article on Kotlin and Kotlin for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -5632,7 +5781,7 @@
     {
       "id": "gen_051",
       "title": "Android and Performance Practical Notes #51",
-      "url": "https://library-archive.example.org/article/51",
+      "url": "https://web-platform.example.net/notes/article/51",
       "description": "Curated article on Android and Performance for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -5669,7 +5818,7 @@
     {
       "id": "gen_052",
       "title": "TypeScript and React Practical Notes #52",
-      "url": "https://library-archive.example.org/article/52",
+      "url": "https://web-platform.example.net/notes/article/52",
       "description": "Curated article on TypeScript and React for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -5695,7 +5844,7 @@
     {
       "id": "gen_053",
       "title": "Python and Data Science Practical Notes #53",
-      "url": "https://library-archive.example.org/article/53",
+      "url": "https://web-platform.example.net/notes/article/53",
       "description": "Curated article on Python and Data Science for offline reference.",
       "category": "Article",
       "subcategory": "Education",
@@ -5734,7 +5883,7 @@
     {
       "id": "gen_054",
       "title": "Rust and CLI Practical Notes #54",
-      "url": "https://library-archive.example.org/tool/54",
+      "url": "https://web-platform.example.net/notes/tool/54",
       "description": "Curated article on Rust and CLI for offline reference.",
       "category": "Tool",
       "subcategory": "Tech",
@@ -5760,7 +5909,7 @@
     {
       "id": "gen_055",
       "title": "Linux and Networking Practical Notes #55",
-      "url": "https://library-archive.example.org/reference/55",
+      "url": "https://cloud-ops.example.org/notes/reference/55",
       "description": "Curated article on Linux and Networking for offline reference.",
       "category": "Reference",
       "subcategory": "Tech",
@@ -5802,7 +5951,7 @@
     {
       "id": "gen_056",
       "title": "Docker and DevOps Practical Notes #56",
-      "url": "https://library-archive.example.org/tool/56",
+      "url": "https://cloud-ops.example.org/notes/tool/56",
       "description": "Curated article on Docker and DevOps for offline reference.",
       "category": "Tool",
       "subcategory": "Tech",
@@ -5834,7 +5983,7 @@
     {
       "id": "gen_057",
       "title": "Database and Database Practical Notes #57",
-      "url": "https://library-archive.example.org/reference/57",
+      "url": "https://cloud-ops.example.org/notes/reference/57",
       "description": "Curated article on Database and Database for offline reference.",
       "category": "Reference",
       "subcategory": "Tech",
@@ -5876,7 +6025,7 @@
     {
       "id": "gen_058",
       "title": "Security and Cryptography Practical Notes #58",
-      "url": "https://library-archive.example.org/article/58",
+      "url": "https://cloud-ops.example.org/notes/article/58",
       "description": "Curated article on Security and Cryptography for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -5902,7 +6051,7 @@
     {
       "id": "gen_059",
       "title": "AI and Machine Learning Practical Notes #59",
-      "url": "https://library-archive.example.org/article/59",
+      "url": "https://cloud-ops.example.org/notes/article/59",
       "description": "Curated article on AI and Machine Learning for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -5934,7 +6083,7 @@
     {
       "id": "gen_060",
       "title": "UI Design and Typography Practical Notes #60",
-      "url": "https://library-archive.example.org/article/60",
+      "url": "https://cloud-ops.example.org/notes/article/60",
       "description": "Curated article on UI Design and Typography for offline reference.",
       "category": "Article",
       "subcategory": "Hobby",
@@ -5960,7 +6109,7 @@
     {
       "id": "gen_061",
       "title": "Accessibility and Mobile Practical Notes #61",
-      "url": "https://library-archive.example.org/reference/61",
+      "url": "https://cloud-ops.example.org/notes/reference/61",
       "description": "Curated article on Accessibility and Mobile for offline reference.",
       "category": "Reference",
       "subcategory": "Society",
@@ -6009,7 +6158,7 @@
     {
       "id": "gen_062",
       "title": "Testing and Kotlin Practical Notes #62",
-      "url": "https://library-archive.example.org/article/62",
+      "url": "https://cloud-ops.example.org/notes/article/62",
       "description": "Curated article on Testing and Kotlin for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -6035,7 +6184,7 @@
     {
       "id": "gen_063",
       "title": "Tokyo and Coffee Practical Notes #63",
-      "url": "https://library-archive.example.org/article/63",
+      "url": "https://cloud-ops.example.org/notes/article/63",
       "description": "Curated article on Tokyo and Coffee for offline reference.",
       "category": "Article",
       "subcategory": "Food",
@@ -6067,7 +6216,7 @@
     {
       "id": "gen_064",
       "title": "Kyoto and Kyoto Practical Notes #64",
-      "url": "https://library-archive.example.org/article/64",
+      "url": "https://cloud-ops.example.org/notes/article/64",
       "description": "Curated article on Kyoto and Kyoto for offline reference.",
       "category": "Article",
       "subcategory": "Travel",
@@ -6097,7 +6246,7 @@
     {
       "id": "gen_065",
       "title": "Kotlin and Android Practical Notes #65",
-      "url": "https://library-archive.example.org/article/65",
+      "url": "https://data-craft.example.org/notes/article/65",
       "description": "Curated article on Kotlin and Android for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -6141,7 +6290,7 @@
     {
       "id": "gen_066",
       "title": "Kotlin and Architecture Practical Notes #66",
-      "url": "https://library-archive.example.org/article/66",
+      "url": "https://data-craft.example.org/notes/article/66",
       "description": "Curated article on Kotlin and Architecture for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -6173,7 +6322,7 @@
     {
       "id": "gen_067",
       "title": "Android and Performance Practical Notes #67",
-      "url": "https://library-archive.example.org/article/67",
+      "url": "https://data-craft.example.org/notes/article/67",
       "description": "Curated article on Android and Performance for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -6210,7 +6359,7 @@
     {
       "id": "gen_068",
       "title": "TypeScript and React Practical Notes #68",
-      "url": "https://library-archive.example.org/article/68",
+      "url": "https://data-craft.example.org/notes/article/68",
       "description": "Curated article on TypeScript and React for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -6236,7 +6385,7 @@
     {
       "id": "gen_069",
       "title": "Python and Data Science Practical Notes #69",
-      "url": "https://library-archive.example.org/article/69",
+      "url": "https://data-craft.example.org/notes/article/69",
       "description": "Curated article on Python and Data Science for offline reference.",
       "category": "Article",
       "subcategory": "Education",
@@ -6275,7 +6424,7 @@
     {
       "id": "gen_070",
       "title": "Rust and CLI Practical Notes #70",
-      "url": "https://library-archive.example.org/tool/70",
+      "url": "https://data-craft.example.org/notes/tool/70",
       "description": "Curated article on Rust and CLI for offline reference.",
       "category": "Tool",
       "subcategory": "Tech",
@@ -6301,7 +6450,7 @@
     {
       "id": "gen_071",
       "title": "Linux and Linux Practical Notes #71",
-      "url": "https://library-archive.example.org/reference/71",
+      "url": "https://data-craft.example.org/notes/reference/71",
       "description": "Curated article on Linux and Linux for offline reference.",
       "category": "Reference",
       "subcategory": "Tech",
@@ -6336,7 +6485,7 @@
     {
       "id": "gen_072",
       "title": "Docker and DevOps Practical Notes #72",
-      "url": "https://library-archive.example.org/tool/72",
+      "url": "https://data-craft.example.org/notes/tool/72",
       "description": "Curated article on Docker and DevOps for offline reference.",
       "category": "Tool",
       "subcategory": "Tech",
@@ -6362,7 +6511,7 @@
     {
       "id": "gen_073",
       "title": "Database and Indexing Practical Notes #73",
-      "url": "https://library-archive.example.org/reference/73",
+      "url": "https://data-craft.example.org/notes/reference/73",
       "description": "Curated article on Database and Indexing for offline reference.",
       "category": "Reference",
       "subcategory": "Tech",
@@ -6416,7 +6565,7 @@
     {
       "id": "gen_074",
       "title": "Security and Cryptography Practical Notes #74",
-      "url": "https://library-archive.example.org/article/74",
+      "url": "https://dev-portal.example.net/notes/article/74",
       "description": "Curated article on Security and Cryptography for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -6442,7 +6591,7 @@
     {
       "id": "gen_075",
       "title": "AI and Machine Learning Practical Notes #75",
-      "url": "https://library-archive.example.org/article/75",
+      "url": "https://dev-portal.example.net/notes/article/75",
       "description": "Curated article on AI and Machine Learning for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -6474,7 +6623,7 @@
     {
       "id": "gen_076",
       "title": "UI Design and Typography Practical Notes #76",
-      "url": "https://library-archive.example.org/article/76",
+      "url": "https://dev-portal.example.net/notes/article/76",
       "description": "Curated article on UI Design and Typography for offline reference.",
       "category": "Article",
       "subcategory": "Hobby",
@@ -6506,7 +6655,7 @@
     {
       "id": "gen_077",
       "title": "Accessibility and Mobile Practical Notes #77",
-      "url": "https://library-archive.example.org/reference/77",
+      "url": "https://dev-portal.example.net/notes/reference/77",
       "description": "Curated article on Accessibility and Mobile for offline reference.",
       "category": "Reference",
       "subcategory": "Society",
@@ -6545,7 +6694,7 @@
     {
       "id": "gen_078",
       "title": "Testing and Testing Practical Notes #78",
-      "url": "https://library-archive.example.org/article/78",
+      "url": "https://dev-portal.example.net/notes/article/78",
       "description": "Curated article on Testing and Testing for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -6569,7 +6718,7 @@
     {
       "id": "gen_079",
       "title": "Tokyo and Coffee Practical Notes #79",
-      "url": "https://library-archive.example.org/article/79",
+      "url": "https://dev-portal.example.net/notes/article/79",
       "description": "Curated article on Tokyo and Coffee for offline reference.",
       "category": "Article",
       "subcategory": "Food",
@@ -6606,7 +6755,7 @@
     {
       "id": "gen_080",
       "title": "Kyoto and Architecture Practical Notes #80",
-      "url": "https://library-archive.example.org/article/80",
+      "url": "https://dev-portal.example.net/notes/article/80",
       "description": "Curated article on Kyoto and Architecture for offline reference.",
       "category": "Article",
       "subcategory": "Travel",
@@ -6632,7 +6781,7 @@
     {
       "id": "gen_081",
       "title": "Kotlin and Android Practical Notes #81",
-      "url": "https://library-archive.example.org/article/81",
+      "url": "https://dev-portal.example.net/notes/article/81",
       "description": "Curated article on Kotlin and Android for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -6681,7 +6830,7 @@
     {
       "id": "gen_082",
       "title": "Kotlin and Architecture Practical Notes #82",
-      "url": "https://library-archive.example.org/article/82",
+      "url": "https://dev-portal.example.net/notes/article/82",
       "description": "Curated article on Kotlin and Architecture for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -6713,7 +6862,7 @@
     {
       "id": "gen_083",
       "title": "Android and Performance Practical Notes #83",
-      "url": "https://library-archive.example.org/article/83",
+      "url": "https://tokyo-tech.example.org/notes/article/83",
       "description": "Curated article on Android and Performance for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -6745,7 +6894,7 @@
     {
       "id": "gen_084",
       "title": "TypeScript and React Practical Notes #84",
-      "url": "https://library-archive.example.org/article/84",
+      "url": "https://tokyo-tech.example.org/notes/article/84",
       "description": "Curated article on TypeScript and React for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -6771,7 +6920,7 @@
     {
       "id": "gen_085",
       "title": "Python and Python Practical Notes #85",
-      "url": "https://library-archive.example.org/article/85",
+      "url": "https://tokyo-tech.example.org/notes/article/85",
       "description": "Curated article on Python and Python for offline reference.",
       "category": "Article",
       "subcategory": "Education",
@@ -6813,7 +6962,7 @@
     {
       "id": "gen_086",
       "title": "Rust and CLI Practical Notes #86",
-      "url": "https://library-archive.example.org/tool/86",
+      "url": "https://tokyo-tech.example.org/notes/tool/86",
       "description": "Curated article on Rust and CLI for offline reference.",
       "category": "Tool",
       "subcategory": "Tech",
@@ -6845,7 +6994,7 @@
     {
       "id": "gen_087",
       "title": "Linux and Networking Practical Notes #87",
-      "url": "https://library-archive.example.org/reference/87",
+      "url": "https://tokyo-tech.example.org/notes/reference/87",
       "description": "Curated article on Linux and Networking for offline reference.",
       "category": "Reference",
       "subcategory": "Tech",
@@ -6877,7 +7026,7 @@
     {
       "id": "gen_088",
       "title": "Docker and DevOps Practical Notes #88",
-      "url": "https://library-archive.example.org/tool/88",
+      "url": "https://tokyo-tech.example.org/notes/tool/88",
       "description": "Curated article on Docker and DevOps for offline reference.",
       "category": "Tool",
       "subcategory": "Tech",
@@ -6903,7 +7052,7 @@
     {
       "id": "gen_089",
       "title": "Database and Indexing Practical Notes #89",
-      "url": "https://library-archive.example.org/reference/89",
+      "url": "https://tokyo-tech.example.org/notes/reference/89",
       "description": "Curated article on Database and Indexing for offline reference.",
       "category": "Reference",
       "subcategory": "Tech",
@@ -6947,7 +7096,7 @@
     {
       "id": "gen_090",
       "title": "Security and Cryptography Practical Notes #90",
-      "url": "https://library-archive.example.org/article/90",
+      "url": "https://tokyo-tech.example.org/notes/article/90",
       "description": "Curated article on Security and Cryptography for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -6973,7 +7122,7 @@
     {
       "id": "gen_091",
       "title": "AI and Machine Learning Practical Notes #91",
-      "url": "https://library-archive.example.org/article/91",
+      "url": "https://design-grid.example.org/notes/article/91",
       "description": "Curated article on AI and Machine Learning for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -7020,7 +7169,7 @@
     {
       "id": "gen_092",
       "title": "UI Design and UI Design Practical Notes #92",
-      "url": "https://library-archive.example.org/article/92",
+      "url": "https://design-grid.example.org/notes/article/92",
       "description": "Curated article on UI Design and UI Design for offline reference.",
       "category": "Article",
       "subcategory": "Hobby",
@@ -7044,7 +7193,7 @@
     {
       "id": "gen_093",
       "title": "Accessibility and Mobile Practical Notes #93",
-      "url": "https://library-archive.example.org/reference/93",
+      "url": "https://design-grid.example.org/notes/reference/93",
       "description": "Curated article on Accessibility and Mobile for offline reference.",
       "category": "Reference",
       "subcategory": "Society",
@@ -7083,7 +7232,7 @@
     {
       "id": "gen_094",
       "title": "Testing and Kotlin Practical Notes #94",
-      "url": "https://library-archive.example.org/article/94",
+      "url": "https://design-grid.example.org/notes/article/94",
       "description": "Curated article on Testing and Kotlin for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -7109,7 +7258,7 @@
     {
       "id": "gen_095",
       "title": "Tokyo and Coffee Practical Notes #95",
-      "url": "https://library-archive.example.org/article/95",
+      "url": "https://design-grid.example.org/notes/article/95",
       "description": "Curated article on Tokyo and Coffee for offline reference.",
       "category": "Article",
       "subcategory": "Food",
@@ -7141,7 +7290,7 @@
     {
       "id": "gen_096",
       "title": "Kyoto and Architecture Practical Notes #96",
-      "url": "https://library-archive.example.org/article/96",
+      "url": "https://design-grid.example.org/notes/article/96",
       "description": "Curated article on Kyoto and Architecture for offline reference.",
       "category": "Article",
       "subcategory": "Travel",
@@ -7173,7 +7322,7 @@
     {
       "id": "gen_097",
       "title": "Kotlin and Android Practical Notes #97",
-      "url": "https://library-archive.example.org/article/97",
+      "url": "https://design-grid.example.org/notes/article/97",
       "description": "Curated article on Kotlin and Android for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -7222,7 +7371,7 @@
     {
       "id": "gen_098",
       "title": "Kotlin and Architecture Practical Notes #98",
-      "url": "https://library-archive.example.org/article/98",
+      "url": "https://design-grid.example.org/notes/article/98",
       "description": "Curated article on Kotlin and Architecture for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -7248,7 +7397,7 @@
     {
       "id": "gen_099",
       "title": "Android and Android Practical Notes #99",
-      "url": "https://library-archive.example.org/article/99",
+      "url": "https://security-watch.example.net/notes/article/99",
       "description": "Curated article on Android and Android for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -7278,7 +7427,7 @@
     {
       "id": "gen_100",
       "title": "TypeScript and React Practical Notes #100",
-      "url": "https://library-archive.example.org/article/100",
+      "url": "https://security-watch.example.net/notes/article/100",
       "description": "Curated article on TypeScript and React for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -7310,7 +7459,7 @@
     {
       "id": "gen_101",
       "title": "Python and Data Science Practical Notes #101",
-      "url": "https://library-archive.example.org/article/101",
+      "url": "https://security-watch.example.net/notes/article/101",
       "description": "Curated article on Python and Data Science for offline reference.",
       "category": "Article",
       "subcategory": "Education",
@@ -7354,7 +7503,7 @@
     {
       "id": "gen_102",
       "title": "Rust and CLI Practical Notes #102",
-      "url": "https://library-archive.example.org/tool/102",
+      "url": "https://security-watch.example.net/notes/tool/102",
       "description": "Curated article on Rust and CLI for offline reference.",
       "category": "Tool",
       "subcategory": "Tech",
@@ -7380,7 +7529,7 @@
     {
       "id": "gen_103",
       "title": "Linux and Networking Practical Notes #103",
-      "url": "https://library-archive.example.org/reference/103",
+      "url": "https://security-watch.example.net/notes/reference/103",
       "description": "Curated article on Linux and Networking for offline reference.",
       "category": "Reference",
       "subcategory": "Tech",
@@ -7417,7 +7566,7 @@
     {
       "id": "gen_104",
       "title": "Docker and DevOps Practical Notes #104",
-      "url": "https://library-archive.example.org/tool/104",
+      "url": "https://security-watch.example.net/notes/tool/104",
       "description": "Curated article on Docker and DevOps for offline reference.",
       "category": "Tool",
       "subcategory": "Tech",
@@ -7443,7 +7592,7 @@
     {
       "id": "gen_105",
       "title": "Database and Indexing Practical Notes #105",
-      "url": "https://library-archive.example.org/reference/105",
+      "url": "https://security-watch.example.net/notes/reference/105",
       "description": "Curated article on Database and Indexing for offline reference.",
       "category": "Reference",
       "subcategory": "Tech",
@@ -7487,7 +7636,7 @@
     {
       "id": "gen_106",
       "title": "Security and Security Practical Notes #106",
-      "url": "https://library-archive.example.org/article/106",
+      "url": "https://security-watch.example.net/notes/article/106",
       "description": "Curated article on Security and Security for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -7517,7 +7666,7 @@
     {
       "id": "gen_107",
       "title": "AI and Machine Learning Practical Notes #107",
-      "url": "https://library-archive.example.org/article/107",
+      "url": "https://compiler-lab.example.org/notes/article/107",
       "description": "Curated article on AI and Machine Learning for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -7549,7 +7698,7 @@
     {
       "id": "gen_108",
       "title": "UI Design and Typography Practical Notes #108",
-      "url": "https://library-archive.example.org/article/108",
+      "url": "https://compiler-lab.example.org/notes/article/108",
       "description": "Curated article on UI Design and Typography for offline reference.",
       "category": "Article",
       "subcategory": "Hobby",
@@ -7575,7 +7724,7 @@
     {
       "id": "gen_109",
       "title": "Accessibility and Mobile Practical Notes #109",
-      "url": "https://library-archive.example.org/reference/109",
+      "url": "https://compiler-lab.example.org/notes/reference/109",
       "description": "Curated article on Accessibility and Mobile for offline reference.",
       "category": "Reference",
       "subcategory": "Society",
@@ -7624,7 +7773,7 @@
     {
       "id": "gen_110",
       "title": "Testing and Kotlin Practical Notes #110",
-      "url": "https://library-archive.example.org/article/110",
+      "url": "https://compiler-lab.example.org/notes/article/110",
       "description": "Curated article on Testing and Kotlin for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -7650,7 +7799,7 @@
     {
       "id": "gen_111",
       "title": "Tokyo and Coffee Practical Notes #111",
-      "url": "https://library-archive.example.org/article/111",
+      "url": "https://compiler-lab.example.org/notes/article/111",
       "description": "Curated article on Tokyo and Coffee for offline reference.",
       "category": "Article",
       "subcategory": "Food",
@@ -7687,7 +7836,7 @@
     {
       "id": "gen_112",
       "title": "Kyoto and Architecture Practical Notes #112",
-      "url": "https://library-archive.example.org/article/112",
+      "url": "https://compiler-lab.example.org/notes/article/112",
       "description": "Curated article on Kyoto and Architecture for offline reference.",
       "category": "Article",
       "subcategory": "Travel",
@@ -7713,7 +7862,7 @@
     {
       "id": "gen_113",
       "title": "Kotlin and Kotlin Practical Notes #113",
-      "url": "https://library-archive.example.org/article/113",
+      "url": "https://compiler-lab.example.org/notes/article/113",
       "description": "Curated article on Kotlin and Kotlin for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -7755,7 +7904,7 @@
     {
       "id": "gen_114",
       "title": "Kotlin and Architecture Practical Notes #114",
-      "url": "https://library-archive.example.org/article/114",
+      "url": "https://ui-craft.example.net/notes/article/114",
       "description": "Curated article on Kotlin and Architecture for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -7781,7 +7930,7 @@
     {
       "id": "gen_115",
       "title": "Android and Performance Practical Notes #115",
-      "url": "https://library-archive.example.org/article/115",
+      "url": "https://ui-craft.example.net/notes/article/115",
       "description": "Curated article on Android and Performance for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -7818,7 +7967,7 @@
     {
       "id": "gen_116",
       "title": "TypeScript and React Practical Notes #116",
-      "url": "https://library-archive.example.org/article/116",
+      "url": "https://ui-craft.example.net/notes/article/116",
       "description": "Curated article on TypeScript and React for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -7850,7 +7999,7 @@
     {
       "id": "gen_117",
       "title": "Python and Data Science Practical Notes #117",
-      "url": "https://library-archive.example.org/article/117",
+      "url": "https://ui-craft.example.net/notes/article/117",
       "description": "Curated article on Python and Data Science for offline reference.",
       "category": "Article",
       "subcategory": "Education",
@@ -7889,7 +8038,7 @@
     {
       "id": "gen_118",
       "title": "Rust and CLI Practical Notes #118",
-      "url": "https://library-archive.example.org/tool/118",
+      "url": "https://ui-craft.example.net/notes/tool/118",
       "description": "Curated article on Rust and CLI for offline reference.",
       "category": "Tool",
       "subcategory": "Tech",
@@ -7921,7 +8070,7 @@
     {
       "id": "gen_119",
       "title": "Linux and Networking Practical Notes #119",
-      "url": "https://library-archive.example.org/reference/119",
+      "url": "https://ui-craft.example.net/notes/reference/119",
       "description": "Curated article on Linux and Networking for offline reference.",
       "category": "Reference",
       "subcategory": "Tech",
@@ -7953,7 +8102,7 @@
     {
       "id": "gen_120",
       "title": "Docker and Docker Practical Notes #120",
-      "url": "https://library-archive.example.org/tool/120",
+      "url": "https://database-internals.example.org/notes/tool/120",
       "description": "Curated article on Docker and Docker for offline reference.",
       "category": "Tool",
       "subcategory": "Tech",
@@ -7977,7 +8126,7 @@
     {
       "id": "gen_121",
       "title": "Database and Indexing Practical Notes #121",
-      "url": "https://library-archive.example.org/reference/121",
+      "url": "https://database-internals.example.org/notes/reference/121",
       "description": "Curated article on Database and Indexing for offline reference.",
       "category": "Reference",
       "subcategory": "Tech",
@@ -8031,7 +8180,7 @@
     {
       "id": "gen_122",
       "title": "Security and Cryptography Practical Notes #122",
-      "url": "https://library-archive.example.org/article/122",
+      "url": "https://database-internals.example.org/notes/article/122",
       "description": "Curated article on Security and Cryptography for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -8057,7 +8206,7 @@
     {
       "id": "gen_123",
       "title": "AI and Machine Learning Practical Notes #123",
-      "url": "https://library-archive.example.org/article/123",
+      "url": "https://database-internals.example.org/notes/article/123",
       "description": "Curated article on AI and Machine Learning for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -8089,7 +8238,7 @@
     {
       "id": "gen_124",
       "title": "UI Design and Typography Practical Notes #124",
-      "url": "https://library-archive.example.org/article/124",
+      "url": "https://database-internals.example.org/notes/article/124",
       "description": "Curated article on UI Design and Typography for offline reference.",
       "category": "Article",
       "subcategory": "Hobby",
@@ -8115,7 +8264,7 @@
     {
       "id": "gen_125",
       "title": "Accessibility and Mobile Practical Notes #125",
-      "url": "https://library-archive.example.org/reference/125",
+      "url": "https://database-internals.example.org/notes/reference/125",
       "description": "Curated article on Accessibility and Mobile for offline reference.",
       "category": "Reference",
       "subcategory": "Society",
@@ -8154,7 +8303,7 @@
     {
       "id": "gen_126",
       "title": "Testing and Kotlin Practical Notes #126",
-      "url": "https://library-archive.example.org/article/126",
+      "url": "https://rust-dispatch.example.net/notes/article/126",
       "description": "Curated article on Testing and Kotlin for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -8186,7 +8335,7 @@
     {
       "id": "gen_127",
       "title": "Tokyo and Tokyo Practical Notes #127",
-      "url": "https://library-archive.example.org/article/127",
+      "url": "https://rust-dispatch.example.net/notes/article/127",
       "description": "Curated article on Tokyo and Tokyo for offline reference.",
       "category": "Article",
       "subcategory": "Food",
@@ -8226,7 +8375,7 @@
     {
       "id": "gen_128",
       "title": "Kyoto and Architecture Practical Notes #128",
-      "url": "https://library-archive.example.org/article/128",
+      "url": "https://rust-dispatch.example.net/notes/article/128",
       "description": "Curated article on Kyoto and Architecture for offline reference.",
       "category": "Article",
       "subcategory": "Travel",
@@ -8252,7 +8401,7 @@
     {
       "id": "gen_129",
       "title": "Kotlin and Android Practical Notes #129",
-      "url": "https://library-archive.example.org/article/129",
+      "url": "https://rust-dispatch.example.net/notes/article/129",
       "description": "Curated article on Kotlin and Android for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -8296,7 +8445,7 @@
     {
       "id": "gen_130",
       "title": "Kotlin and Architecture Practical Notes #130",
-      "url": "https://library-archive.example.org/article/130",
+      "url": "https://rust-dispatch.example.net/notes/article/130",
       "description": "Curated article on Kotlin and Architecture for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -8322,7 +8471,7 @@
     {
       "id": "gen_131",
       "title": "Android and Performance Practical Notes #131",
-      "url": "https://library-archive.example.org/article/131",
+      "url": "https://rust-dispatch.example.net/notes/article/131",
       "description": "Curated article on Android and Performance for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -8359,7 +8508,7 @@
     {
       "id": "gen_132",
       "title": "TypeScript and React Practical Notes #132",
-      "url": "https://library-archive.example.org/article/132",
+      "url": "https://mobile-perf.example.org/notes/article/132",
       "description": "Curated article on TypeScript and React for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -8385,7 +8534,7 @@
     {
       "id": "gen_133",
       "title": "Python and Data Science Practical Notes #133",
-      "url": "https://library-archive.example.org/article/133",
+      "url": "https://mobile-perf.example.org/notes/article/133",
       "description": "Curated article on Python and Data Science for offline reference.",
       "category": "Article",
       "subcategory": "Education",
@@ -8429,7 +8578,7 @@
     {
       "id": "gen_134",
       "title": "Rust and Rust Practical Notes #134",
-      "url": "https://library-archive.example.org/tool/134",
+      "url": "https://mobile-perf.example.org/notes/tool/134",
       "description": "Curated article on Rust and Rust for offline reference.",
       "category": "Tool",
       "subcategory": "Tech",
@@ -8453,7 +8602,7 @@
     {
       "id": "gen_135",
       "title": "Linux and Networking Practical Notes #135",
-      "url": "https://library-archive.example.org/reference/135",
+      "url": "https://mobile-perf.example.org/notes/reference/135",
       "description": "Curated article on Linux and Networking for offline reference.",
       "category": "Reference",
       "subcategory": "Tech",
@@ -8485,7 +8634,7 @@
     {
       "id": "gen_136",
       "title": "Docker and DevOps Practical Notes #136",
-      "url": "https://library-archive.example.org/tool/136",
+      "url": "https://mobile-perf.example.org/notes/tool/136",
       "description": "Curated article on Docker and DevOps for offline reference.",
       "category": "Tool",
       "subcategory": "Tech",
@@ -8522,7 +8671,7 @@
     {
       "id": "gen_137",
       "title": "Database and Indexing Practical Notes #137",
-      "url": "https://library-archive.example.org/reference/137",
+      "url": "https://oss-chronicle.example.org/notes/reference/137",
       "description": "Curated article on Database and Indexing for offline reference.",
       "category": "Reference",
       "subcategory": "Tech",
@@ -8566,7 +8715,7 @@
     {
       "id": "gen_138",
       "title": "Security and Cryptography Practical Notes #138",
-      "url": "https://library-archive.example.org/article/138",
+      "url": "https://oss-chronicle.example.org/notes/article/138",
       "description": "Curated article on Security and Cryptography for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -8592,7 +8741,7 @@
     {
       "id": "gen_139",
       "title": "AI and Machine Learning Practical Notes #139",
-      "url": "https://library-archive.example.org/article/139",
+      "url": "https://oss-chronicle.example.org/notes/article/139",
       "description": "Curated article on AI and Machine Learning for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -8629,7 +8778,7 @@
     {
       "id": "gen_140",
       "title": "UI Design and Typography Practical Notes #140",
-      "url": "https://library-archive.example.org/article/140",
+      "url": "https://oss-chronicle.example.org/notes/article/140",
       "description": "Curated article on UI Design and Typography for offline reference.",
       "category": "Article",
       "subcategory": "Hobby",
@@ -8655,7 +8804,7 @@
     {
       "id": "gen_141",
       "title": "Accessibility and Accessibility Practical Notes #141",
-      "url": "https://library-archive.example.org/reference/141",
+      "url": "https://oss-chronicle.example.org/notes/reference/141",
       "description": "Curated article on Accessibility and Accessibility for offline reference.",
       "category": "Reference",
       "subcategory": "Society",
@@ -8697,7 +8846,7 @@
     {
       "id": "gen_142",
       "title": "Testing and Kotlin Practical Notes #142",
-      "url": "https://library-archive.example.org/article/142",
+      "url": "https://jp-code.example.net/notes/article/142",
       "description": "Curated article on Testing and Kotlin for offline reference.",
       "category": "Article",
       "subcategory": "Tech",
@@ -8719,6 +8868,38 @@
       "collectionIds": [],
       "note": "",
       "events": []
+    },
+    {
+      "id": "gen_143",
+      "title": "Tokyo and Coffee Practical Notes #143",
+      "url": "https://jp-code.example.net/notes/article/143",
+      "description": "Curated article on Tokyo and Coffee for offline reference.",
+      "category": "Article",
+      "subcategory": "Food",
+      "entities": [
+        "Tokyo",
+        "Coffee"
+      ],
+      "pageTags": [
+        "tokyo",
+        "coffee",
+        "engineering"
+      ],
+      "daysAgo": 42,
+      "monthsAgo": 0,
+      "yearsAgo": 0,
+      "minuteOfDay": 794,
+      "isPrivate": false,
+      "isLiked": false,
+      "collectionIds": [],
+      "note": "",
+      "events": [
+        {
+          "type": "DETAIL",
+          "daysAgo": 39,
+          "minuteOfDay": 894
+        }
+      ]
     }
   ]
 }

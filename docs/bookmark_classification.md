@@ -4,7 +4,7 @@ Tidilo can assign a page-kind category and a topic subcategory when saving a boo
 
 ## Evidence and precedence
 
-1. Read Schema.org JSON-LD from the HTML. Recognize full Schema.org identifiers and compact names under a supported Schema.org context. Resolve references within the document and skip malformed or unsupported metadata.
+1. Read Schema.org JSON-LD from the HTML, reusing the blocks `WebArticleExtractor` already parsed for metadata and page tags. A block with text after its JSON value is ignored here. Recognize full Schema.org identifiers and compact names under a supported Schema.org context. Resolve references within the document and skip malformed or unsupported metadata.
 2. Prefer recognized nodes associated with the current page through `mainEntity` or `mainEntityOfPage`. Resolve fragment references to the corresponding page or content node. If these relationships yield no supported types, accept a recognized top-level or graph node whose `url` matches the page only when the matching node is unique.
 3. Evaluate each axis independently. A single distinct Schema.org label sets that axis. Conflicting Schema.org labels leave the affected axis empty. If Schema.org yields no category, use the first `og:type` declaration directly in the HTML head when its value is supported. Open Graph supplies category only.
 

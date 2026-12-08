@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.map
 import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.db.BookmarkCollectionCrossRef
 import me.bubblespark.tidilo.data.db.DiscoverDao
+import me.bubblespark.tidilo.data.db.TaggingSessionDao
 import me.bubblespark.tidilo.data.db.BookmarkDao
 import me.bubblespark.tidilo.data.db.BookmarkEntity
 import me.bubblespark.tidilo.data.db.BookmarkEntityOccurrence
@@ -153,6 +154,7 @@ internal fun fakeAppDatabase(
     override fun collectionDao(): CollectionDao = unusedDaoProxy()
     override fun rssDao(): RssDao = unusedDaoProxy()
     override fun discoverDao(): DiscoverDao = unusedDaoProxy()
+    override fun taggingSessionDao(): TaggingSessionDao = unusedDaoProxy()
     override fun bookmarkDao(): BookmarkDao = bookmarkDao
     override fun trashDao(): TrashDao = trashDao
     override fun importTaskDao(): ImportTaskDao = unusedDaoProxy()

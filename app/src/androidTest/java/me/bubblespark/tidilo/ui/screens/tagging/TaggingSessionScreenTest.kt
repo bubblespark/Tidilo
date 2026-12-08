@@ -1,0 +1,205 @@
+package me.bubblespark.tidilo.ui.screens.tagging
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.test.platform.app.InstrumentationRegistry
+import me.bubblespark.tidilo.R
+import me.bubblespark.tidilo.data.db.SessionBookmarkRow
+import me.bubblespark.tidilo.parser.PreparedArticle
+import me.bubblespark.tidilo.parser.StandardClassification
+import me.bubblespark.tidilo.parser.WebArticle
+import me.bubblespark.tidilo.service.InferenceOutcome
+import me.bubblespark.tidilo.service.SessionModel
+import me.bubblespark.tidilo.service.TaggingFeatures
+import me.bubblespark.tidilo.service.TaggingPrompt
+import me.bubblespark.tidilo.service.TaggingProposal
+import me.bubblespark.tidilo.ui.theme.TidiloTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class TaggingSessionScreenTest {
+    @get:Rule val composeRule = createComposeRule()
+
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val row = SessionBookmarkRow("b1", "https://fixture.invalid/b1", "Card", "fixture.invalid", null, "Reference", null, 1L, null)
+    private val ready = SessionCard.Ready(
+        row, "An excerpt from the page.",
+        listOf(TagChip("Kotlin", fromPage = false, selected = true), TagChip("Android", fromPage = true, selected = false)),
+        AxisChoice("Tool", selected = false), AxisChoice("Tech", selected = true), parsed = true
+    )
+
+    private class Calls {
+        val log = mutableListOf<String>()
+        val actions = TaggingSessionActions(
+            onBack = { log += "back" }, onToggleChip = { log += "chip:$it" }, onToggleCategory = { log += "category" },
+            onToggleSubcategory = { log += "subcategory" }, onAccept = { log += "accept" }, onSkip = { log += "skip" },
+            onNext = { log += "next" }, onResume = { log += "resume" }, onOpenPage = { log += "open:$it" }
+        )
+    }
+
+    private fun show(state: TaggingSessionUiState, calls: Calls = Calls()): Calls {
+        composeRule.setContent {
+            TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) {
+                TaggingSessionContent(state, calls.actions, reducedMotion = true)
+            }
+        }
+        return calls
+    }
+
+    private fun state(card: SessionCard) = TaggingSessionUiState(starting = false, total = 3, card = card)
+
+    @Test fun pageTagChipsAreMarkedFromThisPage() {
+        show(state(ready))
+        val fromPage = context.getString(R.string.tagging_from_page)
+        composeRule.onNodeWithContentDescription("Android, $fromPage").assertIsNotSelected()
+        composeRule.onNodeWithText("Kotlin").assertIsSelected()
+        composeRule.onNodeWithText(context.getString(R.string.tagging_from_page_legend)).assertExists()
+    }
+
+    @Test fun acceptDisabledWithNothingSelected() {
+        show(state(ready.copy(chips = ready.chips.map { it.copy(selected = false) }, subcategory = ready.subcategory?.copy(selected = false))))
+        composeRule.onNodeWithTag(TAGGING_ACCEPT_TAG).assertIsNotEnabled()
+    }
+
+    @Test fun buttonsSkipAndAccept() {
+        val calls = show(state(ready))
+        composeRule.onNodeWithTag(TAGGING_SKIP_TAG).performClick()
+        composeRule.onNodeWithTag(TAGGING_ACCEPT_TAG).performClick()
+        assertEquals(listOf("skip", "accept"), calls.log)
+    }
+
+    @Test fun swipeDoesNothing() {
+        val calls = show(state(ready))
+        composeRule.onNodeWithTag(TAGGING_PAGE_TAG).performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+        assertTrue(calls.log.isEmpty())
+    }
+
+    @Test fun classificationShowsStoredAndProposed() {
+        val calls = show(state(ready))
+        composeRule.onNodeWithText(context.getString(R.string.category_reference)).assertExists()
+        composeRule.onNodeWithContentDescription(
+            context.getString(R.string.tagging_axis_change, context.getString(R.string.category_tool), context.getString(R.string.category_reference))
+        ).assertIsNotSelected().performClick()
+        composeRule.onNodeWithContentDescription(
+            context.getString(R.string.tagging_axis_change, context.getString(R.string.subcategory_tech), context.getString(R.string.tagging_axis_not_set))
+        ).assertIsSelected()
+        assertEquals(listOf("category"), calls.log)
+    }
+
+    @Test fun articleSectionShowsExcerptAndOpenAction() {
+        val calls = show(state(ready))
+        composeRule.onNodeWithText("An excerpt from the page.").assertExists()
+        composeRule.onNodeWithText(context.getString(R.string.bookmark_open_in_browser)).performClick()
+        assertEquals(listOf("open:https://fixture.invalid/b1"), calls.log)
+    }
+
+    @Test fun savedTodaySaysToday() {
+        show(state(ready.copy(bookmark = row.copy(createdAt = System.currentTimeMillis()))))
+        composeRule.onNodeWithText(context.getString(R.string.tagging_saved_today_never_opened), substring = true).assertExists()
+    }
+
+    @Test fun chipsAreDisabledWhileCommitting() {
+        show(state(ready).copy(committing = true))
+        composeRule.onNodeWithText("Kotlin").assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription(
+            context.getString(R.string.tagging_axis_change, context.getString(R.string.subcategory_tech), context.getString(R.string.tagging_axis_not_set))
+        ).assertIsNotEnabled()
+    }
+
+    @Test fun axisChipStaysOnScreenAtDoubleFontOnANarrowPhone() {
+        val card = ready.copy(
+            bookmark = row.copy(subcategory = "Education"),
+            subcategory = AxisChoice("Entertainment", selected = false)
+        )
+        composeRule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
+                TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) {
+                    Box(Modifier.width(320.dp).testTag("narrow")) {
+                        TaggingSessionContent(state(card), Calls().actions, reducedMotion = true)
+                    }
+                }
+            }
+        }
+        val description = context.getString(R.string.tagging_axis_change,
+            context.getString(R.string.subcategory_entertainment), context.getString(R.string.subcategory_education))
+        composeRule.onNodeWithTag(TAGGING_PAGE_TAG).performScrollToNode(hasContentDescription(description))
+        val chip = composeRule.onNodeWithContentDescription(description).fetchSemanticsNode().boundsInRoot
+        val box = composeRule.onNodeWithTag("narrow").fetchSemanticsNode().boundsInRoot
+        assertTrue("$chip must stay inside $box", chip.left >= box.left && chip.right <= box.right + 0.5f)
+        // A squeezed chip stays in bounds but clips or wraps its label; the label must lay out on one unclipped line.
+        val label = composeRule.onNodeWithText(context.getString(R.string.subcategory_entertainment), useUnmergedTree = true)
+            .fetchSemanticsNode()
+        val layouts = mutableListOf<TextLayoutResult>()
+        label.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        val layout = layouts.single()
+        val fits = layout.lineCount == 1 && layout.getLineRight(0) <= layout.size.width + 1f
+        assertTrue("label must lay out on one unclipped line: lines=${layout.lineCount} lineRight=${layout.getLineRight(0)} box=${layout.size}", fits)
+    }
+
+    @Test fun failedCardShowsReasonAndNext() {
+        val calls = show(state(SessionCard.Failed(row, CardFailure.OFFLINE)))
+        composeRule.onNodeWithText(context.getString(R.string.tagging_failure_offline)).assertExists()
+        composeRule.onNodeWithText(context.getString(R.string.tagging_next)).performClick()
+        assertEquals(listOf("next"), calls.log)
+    }
+
+    @Test fun emptyProposalSaysNoSuggestions() {
+        show(state(ready.copy(chips = emptyList(), category = null, subcategory = null, parsed = false)))
+        composeRule.onNodeWithText(context.getString(R.string.tagging_no_suggestions)).assertExists()
+    }
+
+    @Test fun selectionsSurviveRecreation() {
+        val viewModel = TaggingSessionViewModel(OneCardSource())
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent {
+            TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) {
+                TaggingSessionScreen(onNavigateBack = {}, viewModel = viewModel)
+            }
+        }
+        composeRule.waitUntil(5_000) { viewModel.state.value.card is SessionCard.Ready }
+        composeRule.onNodeWithText("Kotlin").performClick()
+        composeRule.onNodeWithText("Kotlin").assertIsNotSelected()
+        restoration.emulateSavedInstanceStateRestore()
+        composeRule.onNodeWithText("Kotlin").assertIsNotSelected()
+    }
+
+    /** One bookmark whose model proposes `Kotlin`; nothing touches the network or AICore. */
+    private class OneCardSource : TaggingSessionSource {
+        private val row = SessionBookmarkRow("b1", "https://fixture.invalid/b1", "Card", "fixture.invalid", null, null, null, 1L, null)
+        override suspend fun start() = SessionStart(object : SessionModel {
+            override val features = TaggingFeatures(structuredOutput = false, prefixCaching = false)
+            override suspend fun propose(prompt: TaggingPrompt) =
+                InferenceOutcome.Proposed(TaggingProposal(listOf("Kotlin"), null, null), parsed = true)
+            override fun close() = Unit
+        }, listOf(row), emptyList())
+        override suspend fun fetch(url: String) =
+            WebArticle(PreparedArticle(url, "Card", "Site", "", "Body", null, false), StandardClassification(), emptyList(), null, null, null)
+        override suspend fun accept(id: String, entities: List<String>, category: String?, subcategory: String?) = true
+        override fun skip(id: String) = Unit
+    }
+}

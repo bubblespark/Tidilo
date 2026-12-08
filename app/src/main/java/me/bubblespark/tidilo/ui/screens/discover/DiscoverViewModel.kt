@@ -25,7 +25,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import me.bubblespark.tidilo.TidiloApplication
 import me.bubblespark.tidilo.config.AppConfig
+import me.bubblespark.tidilo.data.AiCoreStatusStore
 import me.bubblespark.tidilo.data.BookmarkRepository
+import me.bubblespark.tidilo.data.TaggingSessionRepository
 import me.bubblespark.tidilo.data.ImportRepository
 import me.bubblespark.tidilo.data.ImportTask
 import me.bubblespark.tidilo.data.TaskStatus
@@ -69,6 +71,8 @@ internal interface DiscoverSource {
     /** The Discover day whose first-open entrance already played, or null. */
     fun entranceDay(): Long?
     fun saveEntranceDay(day: Long)
+    /** Bookmarks a Tagging Session could review while AI is ready, or null when it is not. */
+    fun taggingCount(): Flow<Int?> = flowOf(null)
 }
 
 /** Production [DiscoverSource] over [DiscoverRepository], [ImportRepository], and `tidilo_library_prefs`. */
@@ -110,6 +114,8 @@ internal class RepositoryDiscoverSource(
     override fun saveEntranceDay(day: Long) {
         val _ = runCatching { prefs.edit { putLong(ENTRANCE_DAY_KEY, day) } }
     }
+    override fun taggingCount(): Flow<Int?> = TaggingSessionRepository.getInstance()
+        .observeEntryCount(AppConfig.aiAnalysisMode, AiCoreStatusStore.shared.status, privateVisible)
 
     companion object {
         private const val PREFS_NAME = "tidilo_library_prefs"
@@ -202,7 +208,9 @@ data class DiscoverUiState(
     val reDealing: Boolean = false,
     val notice: DiscoverNotice? = null,
     /** First open of this Discover day: the shelves rise in once (§7.6). */
-    val playEntrance: Boolean = false
+    val playEntrance: Boolean = false,
+    /** Bookmarks a Tagging Session could review; 0 while AI is not ready. */
+    val taggingCount: Int = 0
 ) {
     /** Shelves with content, in display order (§4.2). */
     val presentShelves: List<DiscoverShelf>
@@ -233,6 +241,10 @@ data class DiscoverUiState(
 }
 
 internal const val HOW_TO_SAVE_MAX_LIBRARY = 49
+
+internal const val DISCOVER_CARD_MIN_ELIGIBLE = 5
+
+internal fun showTaggingCard(count: Int): Boolean = count >= DISCOVER_CARD_MIN_ELIGIBLE
 
 /** [DiscoverUiState.libraryCount] stops here: only the empty and small-library checks read it. */
 internal const val LIBRARY_COUNT_CAP = HOW_TO_SAVE_MAX_LIBRARY + 1
@@ -283,7 +295,9 @@ class DiscoverViewModel internal constructor(
         source.privateVisible
     ) { held, visible -> held?.takeIf { visible || !it.pick.item.isPrivate } }
 
-    private data class Locals(val deck: DeckState, val caption: DiscoverShelf?, val extras: Extras, val heldRss: HeldRow?)
+    private data class Locals(
+        val deck: DeckState, val caption: DiscoverShelf?, val extras: Extras, val heldRss: HeldRow?, val taggingCount: Int
+    )
 
     private val tasks = combine(source.processingTasks(), source.errorTasks(), source.privateVisible) { running, failed, visible ->
         fun ImportTask.shown() = rssFeedId == null && (visible || !isPrivate)
@@ -297,8 +311,8 @@ class DiscoverViewModel internal constructor(
         source.justSaved(),
         source.freshRss(liveRefresh),
         tasks,
-        combine(deck, caption, extras, shownHeldRss, ::Locals)
-    ) { snapshot, justSaved, freshRss, taskEntries, (deckState, captionShelf, extra, held) ->
+        combine(deck, caption, extras, shownHeldRss, source.taggingCount().map { it ?: 0 }, ::Locals)
+    ) { snapshot, justSaved, freshRss, taskEntries, (deckState, captionShelf, extra, held, tagging) ->
         val count = snapshot.libraryCount
         if (count > 0) noteEntrance(snapshot.day)
         // The first save into an empty library deals the deck that the empty open could not.
@@ -328,7 +342,7 @@ class DiscoverViewModel internal constructor(
         settleLikes(state)
         val latest = extras.value
         state.copy(newShelfCaption = caption.value ?: captionShelf, reDealing = extra.reDealing, notice = extra.notice,
-            playEntrance = latest.playEntrance)
+            playEntrance = latest.playEntrance, taggingCount = tagging)
     }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), DiscoverUiState())
 
     init {

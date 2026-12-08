@@ -39,6 +39,7 @@ import me.bubblespark.tidilo.ui.screens.settings.AiAnalysisScreen
 import androidx.lifecycle.compose.dropUnlessResumed
 import me.bubblespark.tidilo.ui.screens.settings.SettingsDebugScreen
 import me.bubblespark.tidilo.ui.screens.settings.GenerateContentRequestScreen
+import me.bubblespark.tidilo.ui.screens.tagging.TaggingSessionScreen
 
 internal fun NavHostController.navigateTopLevel(destination: TopLevelDestination) =
     navigate(destination.route) {
@@ -181,7 +182,10 @@ fun TidiloNavGraph(
                         },
                         onSaveUrl = onOpenManualImport,
                         onRetryImport = importViewModel::retryError,
-                        scrollToTopTrigger = discoverScrollToTopTrigger
+                        scrollToTopTrigger = discoverScrollToTopTrigger,
+                        onStartTagging = dropUnlessResumed {
+                            navController.navigate(Screen.TaggingSession.route) { launchSingleTop = true }
+                        }
                     )
                 }
             }
@@ -284,8 +288,14 @@ fun TidiloNavGraph(
                     onNavigateBack = dropUnlessResumed { navController.popBackStack() },
                     onNavigateToGenerateContentRequest = dropUnlessResumed {
                         navController.navigate(Screen.GenerateContentRequest.route) { launchSingleTop = true }
+                    },
+                    onStartTagging = dropUnlessResumed {
+                        navController.navigate(Screen.TaggingSession.route) { launchSingleTop = true }
                     }
                 )
+            }
+            composable(Screen.TaggingSession.route) {
+                TaggingSessionScreen(onNavigateBack = dropUnlessResumed { navController.popBackStack() })
             }
             composable(Screen.RssSettings.route) {
                 me.bubblespark.tidilo.ui.screens.settings.RssSettingsScreen(onNavigateBack = { navController.popBackStack() })

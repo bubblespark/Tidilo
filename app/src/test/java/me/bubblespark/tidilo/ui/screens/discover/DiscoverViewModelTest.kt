@@ -52,6 +52,8 @@ class DiscoverViewModelTest {
         val freshRss = MutableStateFlow<List<DiscoverPick>>(emptyList())
         val processing = MutableStateFlow<List<ImportTask>>(emptyList())
         val errors = MutableStateFlow<List<ImportTask>>(emptyList())
+        val tagging = MutableStateFlow<Int?>(null)
+        override fun taggingCount() = tagging
         var deck: List<BookmarkItem> = emptyList()
         var deals = 0
         var dealGate: CompletableDeferred<Unit>? = null
@@ -123,6 +125,22 @@ class DiscoverViewModelTest {
         assertEquals(Greeting.PICK, state.value.greeting)
         assertFalse(state.value.showHowToSave)
         assertEquals(DiscoverShelf.HERO, state.value.presentShelves.first())
+    }
+
+    @Test fun taggingCountFlowsIntoState() = runTest(UnconfinedTestDispatcher()) {
+        val source = FakeSource()
+        source.snapshot.value = snapshot(10)
+        val state = viewModel(source)
+        assertEquals(0, state.value.taggingCount)
+        source.tagging.value = 12
+        assertEquals(12, state.value.taggingCount)
+        source.tagging.value = null
+        assertEquals(0, state.value.taggingCount)
+    }
+
+    @Test fun taggingCardNeedsFiveEligible() {
+        assertFalse(showTaggingCard(4))
+        assertTrue(showTaggingCard(5))
     }
 
     @Test fun justSavedPutsManualVisibleImportsFirst() = runTest(UnconfinedTestDispatcher()) {

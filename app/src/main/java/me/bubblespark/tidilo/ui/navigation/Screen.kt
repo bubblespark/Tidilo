@@ -129,6 +129,14 @@ sealed class Screen(
             if (surface == null) "bookmark_detail/$bookmarkId" else "bookmark_detail/$bookmarkId?surface=${surface.code}"
     }
 
+    data object TaggingSession : Screen(
+        route = "tagging_session",
+        title = "Tagging session",
+        titleRes = R.string.tagging_title,
+        selectedIcon = Icons.Filled.CollectionsBookmark,
+        unselectedIcon = Icons.Outlined.CollectionsBookmark
+    )
+
     data object BookmarkAiReview : Screen(
         route = "bookmark_ai_review/{bookmarkId}",
         title = "AI Review",

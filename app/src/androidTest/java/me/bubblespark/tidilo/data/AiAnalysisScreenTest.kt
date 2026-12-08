@@ -18,6 +18,7 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -88,6 +89,30 @@ class AiAnalysisScreenTest {
         assertEquals(AiAnalysisMode.AICORE, AppConfig.aiAnalysisMode.value)
         click("Disable")
         awaitMode(AiAnalysisMode.DISABLE)
+    }
+
+    @Test fun taggingRowHiddenWhenNotReady() {
+        show({ AiCoreReadiness.Status(FeatureStatus.AVAILABLE) })
+        await(string(R.string.ai_model_check_again))
+        assertTrue(nodes(hasText(string(R.string.settings_tagging_title))).isEmpty())
+    }
+
+    @Test fun taggingRowDisabledWhenNothingEligible() {
+        var started = 0
+        show({ AiCoreReadiness.Status(FeatureStatus.AVAILABLE) }, taggingCount = kotlinx.coroutines.flow.flowOf(0),
+            onStartTagging = { started++ })
+        await(string(R.string.settings_tagging_none))
+        composeRule.onNode(hasText(string(R.string.settings_tagging_title)) and hasClickAction()).assertIsNotEnabled()
+        assertEquals(0, started)
+    }
+
+    @Test fun taggingRowStartsSession() {
+        var started = 0
+        show({ AiCoreReadiness.Status(FeatureStatus.AVAILABLE) }, taggingCount = kotlinx.coroutines.flow.flowOf(7),
+            onStartTagging = { started++ })
+        await(string(R.string.settings_tagging_subtitle))
+        composeRule.onNode(hasText(string(R.string.settings_tagging_title)) and hasClickAction()).performClick()
+        assertEquals(1, started)
     }
 
     @Test fun checkFailureKeepsSavedSelection() {
@@ -249,7 +274,9 @@ class AiAnalysisScreenTest {
         onParameters: () -> Unit = {},
         requestDownload: suspend ((Float?) -> Unit) -> AiCoreDownloadResult = {
             throw AssertionError("A status check must not download a model")
-        }
+        },
+        taggingCount: kotlinx.coroutines.flow.Flow<Int?> = kotlinx.coroutines.flow.flowOf(null),
+        onStartTagging: () -> Unit = {}
     ) {
         composeRule.setContent {
             if (shown) key(mount) {
@@ -260,7 +287,8 @@ class AiAnalysisScreenTest {
                 CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
                     TidiloTheme(blurEnabled = false, dynamicColor = false) {
                         AiAnalysisScreen(onNavigateBack = onBack, onNavigateToGenerateContentRequest = onParameters,
-                            checkAiCoreReadiness = checkReadiness, requestDownload = requestDownload)
+                            checkAiCoreReadiness = checkReadiness, requestDownload = requestDownload,
+                            onStartTagging = onStartTagging, taggingCountFlow = taggingCount)
                     }
                 }
             }

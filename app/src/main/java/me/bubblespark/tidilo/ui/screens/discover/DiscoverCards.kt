@@ -73,6 +73,7 @@ internal class DiscoverActions(
     val onDealAnother: () -> Unit,
     val onPeek: (item: BookmarkItem, reason: String?) -> Unit,
     val onMute: (bubble: MapBubble) -> Unit,
+    val onStartTagging: () -> Unit = {},
     val plateTransition: PlateTransition? = null
 )
 

@@ -94,6 +94,7 @@ dependencies {
     implementation(libs.androidx.paging.runtime)
     implementation(libs.androidx.paging.compose)
     ksp(libs.androidx.room.compiler)
+    ksp(libs.mlkit.genai.schema.compiler)
 
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)

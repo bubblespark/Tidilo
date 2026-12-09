@@ -6,6 +6,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.hasText
@@ -129,6 +135,16 @@ class KeywordsScreenTest {
         composeRule.onNodeWithText(string(R.string.keywords_selected_count, 2, MAX_MANUAL_SELECTION)).assertExists()
         composeRule.onNodeWithText(string(R.string.keywords_merge_selected)).assertIsEnabled().performClick()
         assertEquals(1, requested)
+    }
+
+    @Test fun keywordRowIsOneCheckboxToggledAnywhere() {
+        var toggled: String? = null
+        show(KeywordsUiState(loadingSuggestions = false, keywords = twoKeywords), KeywordsActions(toggleSelection = { toggled = it }))
+        val row = composeRule.onNode(hasText("Kotlin") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))
+        row.assert(hasText(composeRule.activity.resources.getQuantityString(R.plurals.keywords_bookmark_count, 3, 3)))
+        row.assertHeightIsAtLeast(48.dp)
+        row.performClick()
+        assertEquals("kotlin", toggled)
     }
 
     @Test fun filterNarrowsKeywordList() {

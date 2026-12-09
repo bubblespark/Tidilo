@@ -23,6 +23,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import me.bubblespark.tidilo.ui.components.TidiloSurface
 import me.bubblespark.tidilo.ui.theme.SurfaceRole
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -89,7 +99,6 @@ import me.bubblespark.tidilo.service.openMergeChoiceModel
 import me.bubblespark.tidilo.ui.components.TidiloAlertDialog
 import me.bubblespark.tidilo.ui.components.TidiloPageHeader
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
-import me.bubblespark.tidilo.ui.components.screenActionInsets
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
 
 /** Callbacks of [KeywordsContent]; each defaults to doing nothing so UI tests pass only what they check. */
@@ -174,21 +183,26 @@ internal fun KeywordsContent(state: KeywordsUiState, onNavigateBack: () -> Unit,
 
     // Selected rows in the order they were checked; kept while the bar slides out after the last one is cleared.
     val selectedRows = state.selected.mapNotNull { key -> state.keywords.firstOrNull { it.key == key } }
-    var shownRows by remember { mutableStateOf(selectedRows) }
-    if (selectedRows.isNotEmpty() && selectedRows != shownRows) shownRows = selectedRows
+    // A plain holder, not state: this composition already reruns whenever the selection changes.
+    val lastSelection = remember { LastSelection() }
+    if (selectedRows.isNotEmpty()) lastSelection.rows = selectedRows
     val density = LocalDensity.current
     var barHeight by remember { mutableStateOf(0.dp) }
 
     TidiloScreenScaffold(
         contentWindowInsets = screenSystemInsets(),
+        avoidIme = true,
         bottomContentPadding = if (selectedRows.isEmpty()) 0.dp else barHeight,
         header = { TidiloPageHeader(stringResource(R.string.settings_keywords_title), onNavigateBack, scrollState = listState) },
         overlay = {
-            Column(Modifier.align(Alignment.BottomCenter).screenActionInsets(), horizontalAlignment = Alignment.CenterHorizontally) {
+            // The union keeps the bar above the keyboard without counting the navigation bar twice.
+            Column(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(
+                screenSystemInsets().union(WindowInsets.ime).only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+            ), horizontalAlignment = Alignment.CenterHorizontally) {
                 SnackbarHost(snackbar)
                 AnimatedVisibility(selectedRows.isNotEmpty(), enter = slideInVertically { it } + fadeIn(),
                     exit = slideOutVertically { it } + fadeOut()) {
-                    SelectionBar(shownRows, canMerge = selectedRows.size == MAX_MANUAL_SELECTION && !state.busy, actions,
+                    SelectionBar(lastSelection.rows, canMerge = selectedRows.size == MAX_MANUAL_SELECTION && !state.busy, actions,
                         Modifier.onSizeChanged { barHeight = with(density) { it.height.toDp() } })
                 }
             }
@@ -298,8 +312,13 @@ private fun LazyListScope.keywordsSection(state: KeywordsUiState, filter: String
 private fun KeywordItem(row: KeywordRow, state: KeywordsUiState, actions: KeywordsActions) {
     val checked = row.key in state.selected
     SettingsGroup {
-        Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked, { actions.toggleSelection(row.key) }, enabled = checked || state.selected.size < MAX_MANUAL_SELECTION)
+        // One checkbox node for the whole row (spelling and count included), toggled by a tap anywhere on it.
+        Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
+            .toggleable(value = checked, enabled = checked || state.selected.size < MAX_MANUAL_SELECTION, role = Role.Checkbox,
+                onValueChange = { actions.toggleSelection(row.key) })
+            .padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked, onCheckedChange = null, Modifier.minimumInteractiveComponentSize(),
+                enabled = checked || state.selected.size < MAX_MANUAL_SELECTION)
             Text(row.value, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
             Text(pluralStringResource(R.plurals.keywords_bookmark_count, row.count, row.count), Modifier.padding(end = 12.dp),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -392,4 +411,9 @@ private fun SelectionBar(rows: List<KeywordRow>, canMerge: Boolean, actions: Key
             }
         }
     }
+}
+
+/** The last non-empty selection, kept so the bar shows its chips while it slides out. */
+private class LastSelection {
+    var rows: List<KeywordRow> = emptyList()
 }

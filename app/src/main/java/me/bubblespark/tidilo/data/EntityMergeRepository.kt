@@ -29,6 +29,8 @@ data class MergeUndo(
     val toKey: String,
     val fromValue: String,
     val toValue: String,
+    /** The alias row the merge wrote; Undo applies only while the table still holds it unchanged. */
+    val inserted: EntityAliasEntity,
     val replacedAlias: EntityAliasEntity?,
     val deletedReverse: EntityAliasEntity?,
     val repointed: List<EntityAliasEntity>,
@@ -132,7 +134,8 @@ class EntityMergeRepository internal constructor(
         if (reverse != null) dao.deleteAlias(toKey)
         val repointed = dao.aliasesPointingTo(fromKey)
         dao.repoint(fromKey, toKey, toValue)
-        dao.upsertAlias(EntityAliasEntity(fromKey, sourceValue, privateOnly, toKey, toValue, now))
+        val inserted = EntityAliasEntity(fromKey, sourceValue, privateOnly, toKey, toValue, now)
+        dao.upsertAlias(inserted)
 
         val candidates = mutableMapOf<String, Pair<List<EntityCandidateEntity>, List<EntityCandidateEntity>>>()
         for (id in candidateDao.bookmarksWithKey(fromKey)) {
@@ -162,14 +165,21 @@ class EntityMergeRepository internal constructor(
         val dismissals = dao.dismissalsMentioning(fromKey)
         dao.deleteDismissalsMentioning(fromKey)
         discoverDao.markAllStale()
-        return MergeUndo(fromKey, toKey, sourceValue, toValue, replaced, reverse, repointed, rewrites, candidates,
+        return MergeUndo(fromKey, toKey, sourceValue, toValue, inserted, replaced, reverse, repointed, rewrites, candidates,
             muteMoved, targetMuteExisted, dismissals)
     }
 
-    /** Reverts [undo]; bookmarks and candidates changed since the merge keep their changes. */
-    suspend fun undo(undo: MergeUndo) = withContext(NonCancellable + Dispatchers.IO) {
+    /**
+     * Reverts [undo]; bookmarks and candidates changed since the merge keep their changes. Returns false, changing
+     * nothing, when a later merge or alias delete superseded it, so a stale Undo can never leave a multi-hop chain.
+     */
+    suspend fun undo(undo: MergeUndo): Boolean = withContext(NonCancellable + Dispatchers.IO) {
+        var applied = false
         snapshotLock {
-            transactionRunner.run {
+            applied = transactionRunner.run {
+                val current = dao.alias(undo.fromKey) == undo.inserted && dao.alias(undo.toKey) == null &&
+                    undo.repointed.all { dao.alias(it.fromKey)?.toKey == undo.toKey }
+                if (!current) return@run false
                 dao.deleteAlias(undo.fromKey)
                 undo.replacedAlias?.let { dao.upsertAlias(it) }
                 undo.deletedReverse?.let { dao.upsertAlias(it) }
@@ -187,9 +197,11 @@ class EntityMergeRepository internal constructor(
                 }
                 if (undo.deletedDismissals.isNotEmpty()) dao.insertDismissals(undo.deletedDismissals)
                 discoverDao.markAllStale()
+                true
             }
         }
-        recomputeDiscover()
+        if (applied) recomputeDiscover()
+        applied
     }
 
     /** Stops future resolution of [fromKey]; stored entities stay as they are. */

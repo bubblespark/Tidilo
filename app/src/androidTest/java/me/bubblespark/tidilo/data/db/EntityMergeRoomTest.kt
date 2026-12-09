@@ -179,7 +179,7 @@ class EntityMergeRoomTest {
         db.entityMergeDao().insertDismissals(listOf(dismissal))
         val undo = repo.merge("coroutine", "Coroutine", "coroutines")!!
         assertTrue(db.entityMergeDao().dismissedPairs().isEmpty())
-        repo.undo(undo)
+        assertTrue(repo.undo(undo))
         assertEquals(listOf(chain), db.entityMergeDao().allAliases())
         assertEquals(listOf("Coroutine", "Kotlin"), entities("a"))
         assertEquals(listOf("Coroutines"), entities("b"))
@@ -237,6 +237,26 @@ class EntityMergeRoomTest {
         assertTrue(row.fromPrivateOnly)
         assertEquals("Secret", row.fromValue)
         assertTrue(db.entityMergeDao().observeAliases(false).first().none { it.fromKey == "secret" })
+    }
+
+    @Test fun staleUndoIsIgnoredAndLeavesOneHopAliases() = runBlocking {
+        seed(row("x", "Xray"), row("a", "Alpha"), row("b", "Beta"))
+        repo.merge("xray", "Xray", "alpha")
+        val stale = repo.merge("alpha", "Alpha", "beta")!!
+        assertNotNull(repo.merge("beta", "Beta", "xray"))
+        val before = db.entityMergeDao().allAliases()
+        assertFalse(repo.undo(stale))
+        assertEquals(before, db.entityMergeDao().allAliases())
+        assertNoCycle()
+        assertEquals(listOf("Xray"), entities("a"))
+    }
+
+    @Test fun undoAfterAliasDeleteIsIgnored() = runBlocking {
+        seed(row("a", "Coroutine"), row("b", "Coroutines"))
+        val undo = repo.merge("coroutine", "Coroutine", "coroutines")!!
+        repo.deleteAlias("coroutine")
+        assertFalse(repo.undo(undo))
+        assertEquals(listOf("Coroutines"), entities("a"))
     }
 
     @Test fun keywordCountsFollowPrivateVisibility() = runBlocking {

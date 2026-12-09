@@ -59,6 +59,27 @@ class EntityCandidateExtractor(
     }
 
     /**
+     * Adds to [into] every [VocabularyIndex.keys] entry that [text] contains as a window of 1..[MAX_WINDOW] tokens,
+     * within the same section limits as [extractCandidateKeys] but without its key cap. Each token is normalized once
+     * and a window stops growing as soon as its key is no prefix of a vocabulary key.
+     */
+    fun matchVocabulary(text: String, index: VocabularyIndex, into: MutableSet<String>) {
+        if (text.isEmpty()) return
+        val keys = segmenter.segment(text.take(MAX_DESCRIPTION_CHARS)).take(MAX_TOKENS_PER_SECTION).map(::entitySkeletonKey)
+        val window = StringBuilder()
+        for (start in keys.indices) {
+            window.setLength(0)
+            for (end in start until minOf(start + MAX_WINDOW, keys.size)) {
+                window.append(keys[end])
+                if (window.isEmpty()) continue
+                val key = window.toString()
+                if (key !in index.prefixes) break
+                if (key in index.keys) into.add(key)
+            }
+        }
+    }
+
+    /**
      * Extracts an ordered, de-duplicated list of 1-token word suggestions from [title] and [description],
      * preserving the original surface spelling of the first encountered occurrence per skeleton key.
      */

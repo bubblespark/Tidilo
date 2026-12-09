@@ -144,13 +144,23 @@ fun mentionCounts(a: String, b: String, evidence: List<EvidenceBookmark>): Pair<
 
 private val URL_SEPARATORS = Regex("[^\\p{L}\\p{N}]+")
 
+/** Vocabulary keys and every non-empty prefix of them, built once per suggestion run for [mentionedKeys]. */
+class VocabularyIndex(val keys: Set<String>) {
+    val prefixes: Set<String> = HashSet<String>().also { set ->
+        for (key in keys) for (end in 1..key.length) set.add(key.substring(0, end))
+    }
+}
+
 /**
  * Vocabulary keys a bookmark mentions. The URL is its own section so a long description never truncates it, and
  * it is split on symbols first because word segmenters keep `kotlinlang.org` as one word.
  */
-fun mentionedKeys(extractor: EntityCandidateExtractor, title: String, description: String, url: String, vocabulary: Set<String>): Set<String> =
-    (extractor.extractCandidateKeys(title, description) + extractor.extractCandidateKeys(url.replace(URL_SEPARATORS, " "), null))
-        .filterTo(HashSet()) { it in vocabulary }
+fun mentionedKeys(extractor: EntityCandidateExtractor, title: String, description: String, url: String, index: VocabularyIndex): Set<String> =
+    HashSet<String>().also { keys ->
+        extractor.matchVocabulary(title, index, keys)
+        extractor.matchVocabulary(description, index, keys)
+        extractor.matchVocabulary(url.replace(URL_SEPARATORS, " "), index, keys)
+    }
 
 /**
  * Suggestions over [entries] and [evidence] (every active bookmark). Pairs and the counts shown use rows visible

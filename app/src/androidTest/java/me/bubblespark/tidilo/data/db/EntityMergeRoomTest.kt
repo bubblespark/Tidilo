@@ -251,6 +251,68 @@ class EntityMergeRoomTest {
         assertEquals(listOf("Xray"), entities("a"))
     }
 
+    @Test fun staleUndoAfterLaterMergeIntoTargetIsIgnored() = runBlocking {
+        seed(row("a", "Alpha"), row("b", "Beta"), row("y", "Yankee"))
+        repo.merge("beta", "Beta", "alpha")
+        val stale = repo.merge("alpha", "Alpha", "beta")!!
+        repo.merge("yankee", "Yankee", "beta")
+        val before = db.entityMergeDao().allAliases()
+        assertFalse(repo.undo(stale))
+        assertEquals(before, db.entityMergeDao().allAliases())
+        assertNoCycle()
+    }
+
+    @Test fun staleUndoAfterRestoredTargetWasMergedIsIgnored() = runBlocking {
+        seed(row("a", "Alpha"), row("z", "Zulu"), row("w", "Whiskey"), row("b", "Beta"))
+        repo.merge("alpha", "Alpha", "zulu")
+        // Alpha has no holder left, so this merge replaces its alias alpha -> zulu.
+        val stale = repo.merge("alpha", "Alpha", "beta")!!
+        repo.merge("zulu", "Zulu", "whiskey")
+        val before = db.entityMergeDao().allAliases()
+        assertFalse(repo.undo(stale))
+        assertEquals(before, db.entityMergeDao().allAliases())
+        assertNoCycle()
+    }
+
+    @Test fun undoIsIgnoredOnceMutesOrDismissalsChanged() = runBlocking {
+        seed(row("a", "Coroutine"), row("b", "Coroutines"), row("r", "Rust"))
+        val afterMute = repo.merge("coroutine", "Coroutine", "coroutines")!!
+        db.discoverDao().insertMute(RediscoveryTopicMuteEntity(TopicAxis.ENTITY.code, "rust"))
+        assertFalse(repo.undo(afterMute))
+        repo.deleteAlias("coroutine")
+        db.discoverDao().clearMutes()
+        db.bookmarkDao().insertOrUpdate(row("c", "Coroutine"))
+        val afterDismissal = repo.merge("coroutine", "Coroutine", "coroutines")!!
+        repo.dismiss("rust", "coroutines", EntityMergeDismissalEntity.USER)
+        assertFalse(repo.undo(afterDismissal))
+        assertEquals(listOf("Coroutines"), entities("c"))
+    }
+
+    /** Random merges, reverse merges, alias deletes, and Undo (stale ones included) never leave a chain or a cycle. */
+    @Test fun randomOperationsKeepAliasesOneHop() = runBlocking {
+        val keys = listOf("alpha", "bravo", "charlie", "delta", "echo", "foxtrot")
+        seed(*keys.map { row(it, it.replaceFirstChar(Char::uppercase)) }.toTypedArray())
+        val random = kotlin.random.Random(457)
+        val undos = mutableListOf<me.bubblespark.tidilo.data.MergeUndo>()
+        var applied = 0
+        var ignored = 0
+        repeat(400) { step ->
+            when (random.nextInt(4)) {
+                0, 1 -> {
+                    val from = keys.random(random)
+                    val to = (keys - from).random(random)
+                    repo.merge(from, from, to)?.let { undos += it }
+                }
+                2 -> db.entityMergeDao().allAliases().randomOrNull(random)?.let { repo.deleteAlias(it.fromKey) }
+                else -> undos.randomOrNull(random)?.let { if (repo.undo(it)) applied++ else ignored++ }
+            }
+            val rows = db.entityMergeDao().allAliases()
+            val sources = rows.mapTo(HashSet()) { it.fromKey }
+            assertTrue("step $step: $rows", rows.none { it.toKey in sources || it.toKey == it.fromKey })
+        }
+        assertTrue("applied=$applied ignored=$ignored", applied > 0 && ignored > 0)
+    }
+
     @Test fun undoAfterAliasDeleteIsIgnored() = runBlocking {
         seed(row("a", "Coroutine"), row("b", "Coroutines"))
         val undo = repo.merge("coroutine", "Coroutine", "coroutines")!!

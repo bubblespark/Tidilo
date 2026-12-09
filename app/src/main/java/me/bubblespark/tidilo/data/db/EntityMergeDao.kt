@@ -68,9 +68,6 @@ interface EntityMergeDao {
     @Query("SELECT * FROM entity_aliases WHERE fromKey = :fromKey")
     suspend fun alias(fromKey: String): EntityAliasEntity?
 
-    @Query("SELECT * FROM entity_aliases WHERE toKey = :toKey")
-    suspend fun aliasesPointingTo(toKey: String): List<EntityAliasEntity>
-
     /** Re-points a chain; `fromValue` and `fromPrivateOnly` stay as they were. */
     @Query("UPDATE entity_aliases SET toKey = :toKey, toValue = :toValue WHERE toKey = :oldToKey")
     suspend fun repoint(oldToKey: String, toKey: String, toValue: String)
@@ -84,14 +81,17 @@ interface EntityMergeDao {
     @Query("DELETE FROM entity_aliases WHERE fromKey = :fromKey")
     suspend fun deleteAlias(fromKey: String)
 
+    @Query("DELETE FROM entity_aliases")
+    suspend fun deleteAllAliases()
+
+    @Query("DELETE FROM entity_merge_dismissals")
+    suspend fun deleteAllDismissals()
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertDismissals(rows: List<EntityMergeDismissalEntity>)
 
     @Query("SELECT * FROM entity_merge_dismissals ORDER BY firstKey, secondKey")
     suspend fun dismissedPairs(): List<EntityMergeDismissalEntity>
-
-    @Query("SELECT * FROM entity_merge_dismissals WHERE firstKey = :key OR secondKey = :key")
-    suspend fun dismissalsMentioning(key: String): List<EntityMergeDismissalEntity>
 
     @Query("DELETE FROM entity_merge_dismissals WHERE firstKey = :key OR secondKey = :key")
     suspend fun deleteDismissalsMentioning(key: String)

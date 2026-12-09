@@ -92,6 +92,9 @@ interface DiscoverDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertMute(mute: RediscoveryTopicMuteEntity)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMutes(mutes: List<RediscoveryTopicMuteEntity>)
+
     @Query("DELETE FROM rediscovery_topic_mutes WHERE axis = :axis AND `key` = :key")
     suspend fun deleteMute(axis: Int, key: String)
 

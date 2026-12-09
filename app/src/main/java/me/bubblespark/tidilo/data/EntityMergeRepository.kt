@@ -29,17 +29,22 @@ data class MergeUndo(
     val toKey: String,
     val fromValue: String,
     val toValue: String,
-    /** The alias row the merge wrote; Undo applies only while the table still holds it unchanged. */
-    val inserted: EntityAliasEntity,
-    val replacedAlias: EntityAliasEntity?,
-    val deletedReverse: EntityAliasEntity?,
-    val repointed: List<EntityAliasEntity>,
     val rewrites: List<EntityRewrite>,
     /** bookmarkId -> its candidates before and after the merge. */
     val candidates: Map<String, Pair<List<EntityCandidateEntity>, List<EntityCandidateEntity>>>,
-    val muteMoved: Boolean,
-    val targetMuteExisted: Boolean,
-    val deletedDismissals: List<EntityMergeDismissalEntity>
+    /** Whole tables before and right after the merge; Undo applies only while all three still equal [after]. */
+    val before: MergeTables,
+    val after: MergeTables
+)
+
+/**
+ * The alias, topic mute, and dismissal tables, compared whole (every column) so a superseded Undo is detected
+ * however it was superseded. Restoring [MergeTables] that held before a merge keeps aliases one hop.
+ */
+data class MergeTables(
+    val aliases: List<EntityAliasEntity>,
+    val mutes: Set<RediscoveryTopicMuteEntity>,
+    val dismissals: List<EntityMergeDismissalEntity>
 )
 
 /**
@@ -123,6 +128,7 @@ class EntityMergeRepository internal constructor(
         val reverse = dao.alias(toKey)
         // A reverse merge targets a key the earlier merge emptied; its alias row still knows the spelling.
         val toValue = bookmarks.canonicalEntityValue(toKey) ?: reverse?.fromValue ?: return null
+        val tablesBefore = tables()
         val holders = candidateDao.entityPrivacy(fromKey)
         val replaced = dao.alias(fromKey)
         // A source with no holder left keeps what its existing alias captured, so a Private-only spelling stays hidden.
@@ -132,10 +138,8 @@ class EntityMergeRepository internal constructor(
         val rewrites = bookmarks.rewriteEntityKey(fromKey, toValue, now)
 
         if (reverse != null) dao.deleteAlias(toKey)
-        val repointed = dao.aliasesPointingTo(fromKey)
         dao.repoint(fromKey, toKey, toValue)
-        val inserted = EntityAliasEntity(fromKey, sourceValue, privateOnly, toKey, toValue, now)
-        dao.upsertAlias(inserted)
+        dao.upsertAlias(EntityAliasEntity(fromKey, sourceValue, privateOnly, toKey, toValue, now))
 
         val candidates = mutableMapOf<String, Pair<List<EntityCandidateEntity>, List<EntityCandidateEntity>>>()
         for (id in candidateDao.bookmarksWithKey(fromKey)) {
@@ -155,35 +159,34 @@ class EntityMergeRepository internal constructor(
         }
 
         val entity = TopicAxis.ENTITY.code
-        val muteMoved = discoverDao.hasMute(entity, fromKey)
-        val targetMuteExisted = discoverDao.hasMute(entity, toKey)
-        if (muteMoved) {
+        if (discoverDao.hasMute(entity, fromKey)) {
             discoverDao.insertMute(RediscoveryTopicMuteEntity(entity, toKey))
             discoverDao.deleteMute(entity, fromKey)
         }
 
-        val dismissals = dao.dismissalsMentioning(fromKey)
         dao.deleteDismissalsMentioning(fromKey)
         discoverDao.markAllStale()
-        return MergeUndo(fromKey, toKey, sourceValue, toValue, inserted, replaced, reverse, repointed, rewrites, candidates,
-            muteMoved, targetMuteExisted, dismissals)
+        return MergeUndo(fromKey, toKey, sourceValue, toValue, rewrites, candidates, tablesBefore, tables())
     }
+
+    private suspend fun tables() = MergeTables(dao.allAliases(), discoverDao.mutes().toSet(), dao.dismissedPairs())
 
     /**
      * Reverts [undo]; bookmarks and candidates changed since the merge keep their changes. Returns false, changing
-     * nothing, when a later merge or alias delete superseded it, so a stale Undo can never leave a multi-hop chain.
+     * nothing, unless the alias, mute, and dismissal tables still equal their state right after the merge, so a
+     * superseded Undo can never leave a multi-hop chain. The check and the restore share one transaction under the lock.
      */
     suspend fun undo(undo: MergeUndo): Boolean = withContext(NonCancellable + Dispatchers.IO) {
         var applied = false
         snapshotLock {
             applied = transactionRunner.run {
-                val current = dao.alias(undo.fromKey) == undo.inserted && dao.alias(undo.toKey) == null &&
-                    undo.repointed.all { dao.alias(it.fromKey)?.toKey == undo.toKey }
-                if (!current) return@run false
-                dao.deleteAlias(undo.fromKey)
-                undo.replacedAlias?.let { dao.upsertAlias(it) }
-                undo.deletedReverse?.let { dao.upsertAlias(it) }
-                if (undo.repointed.isNotEmpty()) dao.upsertAliases(undo.repointed)
+                if (tables() != undo.after) return@run false
+                dao.deleteAllAliases()
+                if (undo.before.aliases.isNotEmpty()) dao.upsertAliases(undo.before.aliases)
+                discoverDao.clearMutes()
+                if (undo.before.mutes.isNotEmpty()) discoverDao.insertMutes(undo.before.mutes.toList())
+                dao.deleteAllDismissals()
+                if (undo.before.dismissals.isNotEmpty()) dao.insertDismissals(undo.before.dismissals)
                 bookmarks.restoreEntities(undo.rewrites, nowMillis())
                 for ((id, change) in undo.candidates) {
                     val (before, after) = change
@@ -191,11 +194,6 @@ class EntityMergeRepository internal constructor(
                     candidateDao.deleteForBookmark(id)
                     if (before.isNotEmpty()) candidateDao.insertAll(before)
                 }
-                if (undo.muteMoved) {
-                    if (!undo.targetMuteExisted) discoverDao.deleteMute(TopicAxis.ENTITY.code, undo.toKey)
-                    discoverDao.insertMute(RediscoveryTopicMuteEntity(TopicAxis.ENTITY.code, undo.fromKey))
-                }
-                if (undo.deletedDismissals.isNotEmpty()) dao.insertDismissals(undo.deletedDismissals)
                 discoverDao.markAllStale()
                 true
             }

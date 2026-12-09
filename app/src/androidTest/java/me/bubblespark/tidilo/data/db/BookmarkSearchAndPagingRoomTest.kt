@@ -45,6 +45,27 @@ class BookmarkSearchAndPagingRoomTest {
     }
 
     @Test
+    fun hashTermsReachTargetsThroughAliasesOnly() = runBlocking {
+        val db = inMemoryDatabase()
+        try {
+            db.bookmarkDao().insertAll(listOf(
+                BookmarkEntity("k", "Docs", "https://example.test/k", "", entities = listOf("Kotlin"), createdAt = 1, updatedAt = 1),
+                BookmarkEntity("g", "Search", "https://example.test/g", "", entities = listOf("Google"), createdAt = 2, updatedAt = 2)
+            ))
+            val aliases = db.entityMergeDao()
+            aliases.upsertAlias(EntityAliasEntity("コトリン", "コトリン", false, "kotlin", "Kotlin", 1))
+            aliases.upsertAlias(EntityAliasEntity("グーグル", "グーグル", true, "google", "Google", 1))
+            assertEquals(listOf("k"), results(db, "#コトリ").map { it.id })
+            assertEquals(emptyList<String>(), results(db, "コトリン").map { it.id })
+            assertEquals(listOf("k"), results(db, "#Kot").map { it.id })
+            assertEquals(listOf("g"), results(db, "#グーグル", showPrivate = true).map { it.id })
+            assertEquals(emptyList<String>(), results(db, "#グーグル", showPrivate = false).map { it.id })
+            assertEquals(listOf("kotlin"), db.bookmarkDao().aliasTargetsMatching("コトリ", showPrivate = false))
+            assertEquals(emptyList<String>(), db.bookmarkDao().aliasTargetsMatching("グーグル", showPrivate = false))
+        } finally { db.close() }
+    }
+
+    @Test
     fun boundedPagesReloadInReverseAndOffPageDetailsRemainAvailable() = runBlocking {
         val db = inMemoryDatabase()
         try {

@@ -34,7 +34,7 @@ abstract class BookmarkDao {
     @Query("SELECT (SELECT COUNT(*) FROM bookmarks) AS active, (SELECT COUNT(*) FROM trashed_bookmarks) AS trash")
     abstract fun observeCollectionCounts(): Flow<me.bubblespark.tidilo.data.CollectionCounts>
 
-    @RawQuery(observedEntities = [BookmarkEntity::class, BookmarkEntityOccurrence::class])
+    @RawQuery(observedEntities = [BookmarkEntity::class, BookmarkEntityOccurrence::class, EntityAliasEntity::class])
     abstract fun observeCount(query: SupportSQLiteQuery): Flow<Int>
 
     @Query("SELECT * FROM bookmarks WHERE id = :id LIMIT 1")
@@ -324,8 +324,12 @@ abstract class BookmarkDao {
     @Query("SELECT * FROM bookmarks WHERE domain = :domain AND (:showPrivate OR NOT isPrivate) ORDER BY createdAt DESC, id DESC")
     abstract fun byDomain(domain: String, showPrivate: Boolean): PagingSource<Int, BookmarkEntity>
 
-    @RawQuery(observedEntities = [BookmarkEntity::class, BookmarkEntityOccurrence::class])
+    @RawQuery(observedEntities = [BookmarkEntity::class, BookmarkEntityOccurrence::class, EntityAliasEntity::class])
     abstract fun search(query: SupportSQLiteQuery): PagingSource<Int, BookmarkEntity>
+
+    /** Target keys of aliases whose source contains [key]; Private-only sources are skipped while Private is hidden. */
+    @Query("SELECT DISTINCT toKey FROM entity_aliases WHERE instr(fromKey, :key) > 0 AND (:showPrivate OR fromPrivateOnly = 0)")
+    abstract suspend fun aliasTargetsMatching(key: String, showPrivate: Boolean): List<String>
 
     @RawQuery(observedEntities = [BookmarkEntity::class, BookmarkEntityOccurrence::class])
     abstract fun tagCounts(query: SupportSQLiteQuery): Flow<List<TagCount>>

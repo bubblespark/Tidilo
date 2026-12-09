@@ -397,6 +397,7 @@ class ImportDuplicateRoomTest {
         override suspend fun insertOccurrences(rows: List<BookmarkEntityOccurrence>) = error("Unused primitive")
         override suspend fun deleteOccurrences(id: String) = error("Unused primitive")
         override suspend fun deleteOccurrencesForBookmarks(bookmarkIds: List<String>) = error("Unused primitive")
+        override suspend fun aliasTargetsMatching(key: String, showPrivate: Boolean) = delegate.aliasTargetsMatching(key, showPrivate)
         override suspend fun aliasFor(key: String) = delegate.aliasFor(key)
         override suspend fun aliasesFor(keys: List<String>) = delegate.aliasesFor(keys)
         override suspend fun updateAliasTargetValue(key: String, value: String) = error("Unused primitive")

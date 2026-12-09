@@ -374,11 +374,15 @@ class BookmarkRepository internal constructor(
 
     internal fun pagedSearchResults(query: String, showPrivate: Boolean): Flow<PagingData<BookmarkSearchResult>> {
         val terms = BookmarkSearchTerms.parse(query)
-        return bookmarkPager {
-            if (query.isBlank()) bookmarkDao.timeline(showPrivate)
-            else bookmarkDao.search(BookmarkQueries.results(terms, showPrivate))
-        }.flow.map { page ->
-            page.map { row -> BookmarkSearchResult(row.toBookmarkItem(), terms.matchingFields(row)) }
+        return flow {
+            // Aliases change only from the Keywords screen, so one lookup per query is enough for captions.
+            val aliasTargets = terms.aliasKeys.flatMapTo(HashSet()) { bookmarkDao.aliasTargetsMatching(it, showPrivate) }
+            emitAll(bookmarkPager {
+                if (query.isBlank()) bookmarkDao.timeline(showPrivate)
+                else bookmarkDao.search(BookmarkQueries.results(terms, showPrivate))
+            }.flow.map { page ->
+                page.map { row -> BookmarkSearchResult(row.toBookmarkItem(), terms.matchingFields(row, aliasTargets)) }
+            })
         }
     }
 

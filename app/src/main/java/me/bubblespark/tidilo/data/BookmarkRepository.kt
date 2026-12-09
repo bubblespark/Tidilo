@@ -427,6 +427,13 @@ class BookmarkRepository internal constructor(
             .map { rows -> rows.associate { entitySkeletonKey(it.value) to it.value } }
     }
 
+    /** Alias source key -> live target spelling, across hidden Private bookmarks like [observeEntityLibrary]. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    internal fun observeEntityAliases(): Flow<Map<String, String>> = isInitialized.flatMapLatest { ready ->
+        if (!ready) kotlinx.coroutines.flow.emptyFlow() else database.entityMergeDao().observeAliases(showPrivate = true)
+            .map { rows -> rows.associate { it.fromKey to it.toValue } }
+    }
+
     /** Keeps failed observers retryable and prevents reads racing database initialization. */
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private fun <T> observeSafely(query: () -> Flow<T>): Flow<T> =

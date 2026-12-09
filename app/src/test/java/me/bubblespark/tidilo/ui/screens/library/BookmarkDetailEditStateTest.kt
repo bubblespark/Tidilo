@@ -457,4 +457,46 @@ class BookmarkDetailEditStateTest {
         assertFalse(restoredAddOpen.showEntityBottomSheet)
         assertEquals("Compose", restoredAddOpen.entityInput)
     }
+
+    private val kotlinAlias = mapOf("コトリン" to "Kotlin")
+
+    @Test
+    fun typingAliasedSpellingAddsTargetWithNote() {
+        val edit = BookmarkDetailEditState("")
+        edit.openTagEditor(Tag("Article", "Tech", listOf("Swift")), isPrivate = false)
+        edit.submitEntityInput(mapOf("kotlin" to "Kotlin"), "コトリン", kotlinAlias)
+        assertEquals(listOf("Swift", "Kotlin"), edit.draftEntities)
+        assertEquals("コトリン" to "Kotlin", edit.aliasNote)
+        assertNull(edit.pendingConflict)
+    }
+
+    @Test
+    fun aliasNoteClearsOnNextEntryAndOnClose() {
+        val edit = BookmarkDetailEditState("")
+        edit.openTagEditor(Tag("Article", "Tech", emptyList()), isPrivate = false)
+        edit.submitEntityInput(emptyMap(), "コトリン", kotlinAlias)
+        edit.submitEntityInput(emptyMap(), "Swift", kotlinAlias)
+        assertNull(edit.aliasNote)
+        edit.submitEntityInput(emptyMap(), "コトリン", kotlinAlias)
+        edit.closeTagEditor()
+        assertNull(edit.aliasNote)
+    }
+
+    @Test
+    fun aliasNoteSurvivesRestoration() {
+        val edit = BookmarkDetailEditState("")
+        edit.openTagEditor(Tag("Article", "Tech", emptyList()), isPrivate = false)
+        edit.submitEntityInput(emptyMap(), "コトリン", kotlinAlias)
+        val restored = BookmarkDetailEditState.fromSavedSnapshot(edit.toSavedSnapshot())
+        assertEquals("コトリン" to "Kotlin", restored.aliasNote)
+    }
+
+    @Test
+    fun aliasTargetAlreadyInDraftAddsNothingButShowsNote() {
+        val edit = BookmarkDetailEditState("")
+        edit.openTagEditor(Tag("Article", "Tech", listOf("Kotlin")), isPrivate = false)
+        edit.submitEntityInput(mapOf("kotlin" to "Kotlin"), "コトリン", kotlinAlias)
+        assertEquals(listOf("Kotlin"), edit.draftEntities)
+        assertEquals("コトリン" to "Kotlin", edit.aliasNote)
+    }
 }

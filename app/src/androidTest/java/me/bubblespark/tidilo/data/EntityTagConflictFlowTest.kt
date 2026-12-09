@@ -145,5 +145,16 @@ class EntityTagConflictFlowTest {
         assertTrue("Previous library spelling must be overlaid by the pending choice", nodes(hasText(canonical) and inPicker).isEmpty())
         assertEquals(canonical, spelling())
     }
-}
 
+    @Test fun aliasNoteRendersInTagEditor() = verify(currentHasEntity = false) {
+        withContext(Dispatchers.IO) {
+            library.db.entityMergeDao().upsertAlias(me.bubblespark.tidilo.data.db.EntityAliasEntity(
+                entitySkeletonKey("コトリン"), "コトリン", false, entitySkeletonKey(canonical), canonical, 1))
+        }
+        click(R.string.detail_edit_tags)
+        addEntity("コトリン")
+        await(hasText(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.detail_tag_alias_merged, "コトリン", canonical)) and inTagDialog)
+        accept()
+        awaitStored { row().entities == listOf(canonical) }
+    }
+}

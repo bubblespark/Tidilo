@@ -64,6 +64,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -98,7 +99,8 @@ fun BookmarkTagEditDialog(
     saving: Boolean = false,
     saveFailed: Boolean = false,
     pageTagCandidates: List<String> = emptyList(),
-    onPageTagClick: (String) -> Unit = {}
+    onPageTagClick: (String) -> Unit = {},
+    aliasNote: Pair<String, String>? = null
 ) {
     val context = LocalContext.current
     val remainingPageTags = remember(pageTagCandidates, selectedEntities) {
@@ -496,6 +498,16 @@ fun BookmarkTagEditDialog(
                                 }
                             }
                         }
+                    }
+
+                    aliasNote?.let { (from, to) ->
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = stringResource(R.string.detail_tag_alias_merged, from, to),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("tag_alias_note")
+                        )
                     }
 
                     if (remainingPageTags.isNotEmpty()) {

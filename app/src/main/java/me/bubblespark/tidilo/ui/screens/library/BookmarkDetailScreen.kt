@@ -769,7 +769,8 @@ internal fun BookmarkDetailScreen(
                     saving = isTagSaving,
                     saveFailed = edit.tagSaveFailed,
                     pageTagCandidates = pageTagCandidates,
-                    onPageTagClick = edit::adoptPageTag
+                    onPageTagClick = edit::adoptPageTag,
+                    aliasNote = edit.aliasNote
                 )
             }
 
@@ -787,7 +788,7 @@ internal fun BookmarkDetailScreen(
                     onRetry = { entityLibraryRetry++ },
                     candidates = suggestionCandidates,
                     onConfirm = { rawInput ->
-                        edit.submitEntityInput(libraryState.spellings, rawInput)
+                        edit.submitEntityInput(libraryState.spellings, rawInput, libraryState.aliases)
                     }
                 )
             }

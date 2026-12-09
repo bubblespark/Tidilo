@@ -616,6 +616,7 @@
     <string name="settings_tagging_none">キーワードが必要なブックマークはありません</string>
     <string name="settings_debug_tagging_prefix">タグ付けセッション: プレフィックスキャッシュを使う</string>
     <!-- Keywords (entity merges) -->
+    <string name="detail_tag_alias_merged">%1$s → %2$s（統合済み）</string>
     <string name="settings_keywords_title">キーワード</string>
     <string name="settings_keywords_subtitle">表記ゆれをまとめる</string>
     <string name="keywords_suggestions">統合の候補</string>

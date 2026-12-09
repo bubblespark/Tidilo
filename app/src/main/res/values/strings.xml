@@ -635,6 +635,7 @@
     <string name="settings_tagging_none">No bookmarks need keywords</string>
     <string name="settings_debug_tagging_prefix">Tagging session: use prefix caching</string>
     <!-- Keywords (entity merges) -->
+    <string name="detail_tag_alias_merged">%1$s → %2$s (merged)</string>
     <string name="settings_keywords_title">Keywords</string>
     <string name="settings_keywords_subtitle">Merge spelling variants</string>
     <string name="keywords_suggestions">Merge suggestions</string>

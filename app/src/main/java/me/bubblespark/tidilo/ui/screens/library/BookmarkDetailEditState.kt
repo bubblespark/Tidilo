@@ -93,6 +93,9 @@ internal class BookmarkDetailEditState(initialNote: String, noteEdited: Boolean 
         private set
     private var conflictInput by mutableStateOf<String?>(null)
     private var conflictExisting by mutableStateOf<String?>(null)
+    /** Typed spelling -> target spelling when the last entry was an alias source; shown as "A → B (merged)". */
+    var aliasNote by mutableStateOf<Pair<String, String>?>(null)
+        private set
 
     val pendingConflict: EntityTagConflict?
         get() {
@@ -114,7 +117,8 @@ internal class BookmarkDetailEditState(initialNote: String, noteEdited: Boolean 
         val tagSaveFailed: Boolean,
         val entityInput: String,
         val conflictInput: String?,
-        val conflictExisting: String?
+        val conflictExisting: String?,
+        val aliasNote: Pair<String, String>? = null
     )
 
     /** Records a user edit and returns the snapshot to autosave. */
@@ -145,6 +149,7 @@ internal class BookmarkDetailEditState(initialNote: String, noteEdited: Boolean 
         draftIsPrivate = isPrivate
         draftReplacements = emptyMap()
         tagSaveFailed = false
+        aliasNote = null
         showTagEditDialog = true
     }
 
@@ -189,6 +194,7 @@ internal class BookmarkDetailEditState(initialNote: String, noteEdited: Boolean 
         entityInput = ""
         conflictInput = null
         conflictExisting = null
+        aliasNote = null
     }
 
     fun openAddEntityDialog() {
@@ -210,17 +216,26 @@ internal class BookmarkDetailEditState(initialNote: String, noteEdited: Boolean 
 
     /**
      * Submits [rawInput] from the Add Entity dialog against [librarySpellings], either staging a
-     * pending spelling conflict or adding the normalized entity to [draftEntities].
+     * pending spelling conflict or adding the normalized entity to [draftEntities]. A spelling that is the
+     * source of an entry in [aliases] (source key -> target spelling) adds the target and sets [aliasNote].
      */
-    fun submitEntityInput(librarySpellings: Map<String, String> = emptyMap(), rawInput: String = entityInput) {
+    fun submitEntityInput(
+        librarySpellings: Map<String, String> = emptyMap(),
+        rawInput: String = entityInput,
+        aliases: Map<String, String> = emptyMap()
+    ) {
         showAddEntityDialog = false
+        val entered = EntityTagPolicy.clean(rawInput)
+        val target = entered?.let { aliases[entitySkeletonKey(it)] }
+        aliasNote = target?.let { entered to it }
+        val input = target ?: rawInput
         val draft = EntityTagDraft(draftEntities, draftReplacements)
-        val conflict = entityTagConflict(rawInput, draft, librarySpellings)
+        val conflict = entityTagConflict(input, draft, librarySpellings)
         if (conflict != null) {
-            conflictInput = rawInput
+            conflictInput = input
             conflictExisting = conflict.existing
         } else {
-            val next = applyEntityTagChoice(draft, rawInput, null, false)
+            val next = applyEntityTagChoice(draft, input, null, false)
             draftEntities = next.entities
         }
     }
@@ -285,7 +300,8 @@ internal class BookmarkDetailEditState(initialNote: String, noteEdited: Boolean 
         tagSaveFailed = tagSaveFailed,
         entityInput = entityInput,
         conflictInput = conflictInput,
-        conflictExisting = conflictExisting
+        conflictExisting = conflictExisting,
+        aliasNote = aliasNote
     )
 
     companion object {
@@ -303,6 +319,7 @@ internal class BookmarkDetailEditState(initialNote: String, noteEdited: Boolean 
                 entityInput = saved.entityInput
                 conflictInput = saved.conflictInput
                 conflictExisting = saved.conflictExisting
+                aliasNote = saved.aliasNote
             }
 
         val Saver = Saver<BookmarkDetailEditState, Bundle>(
@@ -321,6 +338,7 @@ internal class BookmarkDetailEditState(initialNote: String, noteEdited: Boolean 
                     putString("input", snapshot.entityInput)
                     putString("conflictInput", snapshot.conflictInput)
                     putString("conflictExisting", snapshot.conflictExisting)
+                    snapshot.aliasNote?.let { (from, to) -> putStringArray("aliasNote", arrayOf(from, to)) }
                 }
             },
             restore = { saved ->
@@ -337,7 +355,8 @@ internal class BookmarkDetailEditState(initialNote: String, noteEdited: Boolean 
                         tagSaveFailed = saved.getBoolean("tagSaveFailed"),
                         entityInput = saved.getString("input").orEmpty(),
                         conflictInput = saved.getString("conflictInput"),
-                        conflictExisting = saved.getString("conflictExisting")
+                        conflictExisting = saved.getString("conflictExisting"),
+                        aliasNote = saved.getStringArray("aliasNote")?.let { it[0] to it[1] }
                     )
                 )
             }

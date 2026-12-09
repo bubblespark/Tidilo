@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import me.bubblespark.tidilo.data.db.VocabularyHealthRow
 import org.junit.Assert.assertEquals
@@ -57,5 +58,39 @@ class VocabularyHealthTest {
             ),
             emissions
         )
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun mergeSuggestionsComeFromCounterAfterDebounce() = runTest {
+        val rows = MutableStateFlow(VocabularyHealthRow(10, 8, 5, 12, 4, 5))
+        val counted = mutableListOf<Boolean>()
+        val emissions = mutableListOf<VocabularyHealth>()
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) {
+            observeVocabularyHealth(MutableStateFlow(false), { showPrivate -> counted += showPrivate; 7 }) { rows }
+                .toList(emissions)
+        }
+        assertEquals(listOf(VocabularyHealth(10, 8, 5, 12, 4, 5)), emissions)
+        advanceTimeBy(MERGE_COUNT_DEBOUNCE_MS + 1)
+        assertEquals(VocabularyHealth(10, 8, 5, 12, 4, 5, mergeSuggestions = 7), emissions.last())
+        assertEquals(listOf(false), counted)
+        job.cancel()
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun counterRerunsOnlyAfterRowsSettle() = runTest {
+        val rows = MutableStateFlow(VocabularyHealthRow(10, 8, 5, 12, 4, 5))
+        var calls = 0
+        val emissions = mutableListOf<VocabularyHealth>()
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) {
+            observeVocabularyHealth(MutableStateFlow(true), { calls++; calls }) { rows }.toList(emissions)
+        }
+        advanceTimeBy(MERGE_COUNT_DEBOUNCE_MS / 2)
+        rows.value = VocabularyHealthRow(11, 8, 5, 12, 4, 5)
+        advanceTimeBy(MERGE_COUNT_DEBOUNCE_MS + 1)
+        assertEquals(1, calls)
+        assertEquals(VocabularyHealth(11, 8, 5, 12, 4, 5, mergeSuggestions = 1), emissions.last())
+        job.cancel()
     }
 }

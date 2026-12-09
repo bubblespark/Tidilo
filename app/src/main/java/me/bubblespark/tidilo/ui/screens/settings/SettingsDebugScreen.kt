@@ -71,6 +71,7 @@ import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.data.AiCoreAvailability
 import me.bubblespark.tidilo.data.AiCoreReadiness
+import me.bubblespark.tidilo.data.EntityMergeRepository
 import me.bubblespark.tidilo.data.VocabularyHealth
 import me.bubblespark.tidilo.data.VocabularyHealthFormatter
 import me.bubblespark.tidilo.data.db.AppDatabase
@@ -115,7 +116,7 @@ internal fun SettingsDebugScreen(
         vocabularyHealthFlow ?: observeVocabularyHealth(
             AppDatabase.getInstance(appContext).discoverDao(),
             AppConfig.isPrivateContentVisible
-        )
+        ) { showPrivate -> EntityMergeRepository.getInstance(appContext).suggestions(showPrivate).size }
     }
     val vocabularyHealth by resolvedHealthFlow.collectAsStateWithLifecycle(initialValue = null)
     var genAiState by remember { mutableStateOf<GenAiTestState>(GenAiTestState.Idle) }

@@ -634,4 +634,38 @@
     <string name="settings_tagging_subtitle">Review AI keywords for bookmarks that have none</string>
     <string name="settings_tagging_none">No bookmarks need keywords</string>
     <string name="settings_debug_tagging_prefix">Tagging session: use prefix caching</string>
+    <!-- Keywords (entity merges) -->
+    <string name="settings_keywords_title">Keywords</string>
+    <string name="settings_keywords_subtitle">Merge spelling variants</string>
+    <string name="keywords_suggestions">Merge suggestions</string>
+    <string name="keywords_no_suggestions">No suggestions</string>
+    <string name="keywords_list">Keywords</string>
+    <string name="keywords_no_keywords">No keywords</string>
+    <string name="keywords_filter">Filter keywords</string>
+    <string name="keywords_aliases">Aliases</string>
+    <string name="keywords_no_aliases">No aliases</string>
+    <string name="keywords_flip">Swap direction</string>
+    <string name="keywords_ai_check">Check with AI</string>
+    <string name="keywords_ai_failed">AI check failed</string>
+    <string name="keywords_ai_undecided">AI couldn\'t decide</string>
+    <string name="keywords_ai_running">Checking with AI…</string>
+    <string name="keywords_not_same">Not the same</string>
+    <string name="keywords_dismissed">Dismissed</string>
+    <string name="keywords_no_dismissed">No dismissed pairs</string>
+    <string name="keywords_dismissed_by_user">Declined by you</string>
+    <string name="keywords_dismissed_by_ai">AI: different</string>
+    <string name="keywords_restore">Restore</string>
+    <string name="keywords_merge">Merge</string>
+    <string name="keywords_merge_selected">Merge selected</string>
+    <string name="keywords_confirm_title">Merge keywords?</string>
+    <string name="keywords_confirm_body">“%1$s” will be replaced with “%2$s”, and “%1$s” will be saved as “%2$s” from now on.</string>
+    <string name="keywords_merged">Merged “%1$s” into “%2$s”</string>
+    <string name="keywords_undo">Undo</string>
+    <string name="keywords_undo_rejected">Couldn\'t undo this merge because keywords changed since</string>
+    <string name="keywords_delete_alias">Delete alias</string>
+    <string name="keywords_action_failed">Couldn\'t update keywords</string>
+    <plurals name="keywords_bookmark_count">
+        <item quantity="one">%1$d bookmark</item>
+        <item quantity="other">%1$d bookmarks</item>
+    </plurals>
 </resources>

@@ -1,0 +1,270 @@
+package me.bubblespark.tidilo.ui.screens.settings
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import me.bubblespark.tidilo.data.EntityMergeRepository
+import me.bubblespark.tidilo.data.MergeSide
+import me.bubblespark.tidilo.data.MergeSuggestion
+import me.bubblespark.tidilo.data.MergeUndo
+import me.bubblespark.tidilo.data.db.AliasRow
+import me.bubblespark.tidilo.data.db.DismissalRow
+import me.bubblespark.tidilo.data.db.EntityMergeDismissalEntity
+import me.bubblespark.tidilo.data.db.KeywordRow
+import me.bubblespark.tidilo.service.MergeChoice
+import me.bubblespark.tidilo.service.MergeChoiceModel
+import me.bubblespark.tidilo.service.chooseInBothOrders
+
+/** What the Keywords screen reads and changes; [RepositoryKeywordsSource] in the app, a fake in tests. */
+interface KeywordsSource {
+    suspend fun suggestions(showPrivate: Boolean): List<MergeSuggestion>
+    fun keywords(showPrivate: Boolean): Flow<List<KeywordRow>>
+    fun aliases(showPrivate: Boolean): Flow<List<AliasRow>>
+    fun dismissals(showPrivate: Boolean): Flow<List<DismissalRow>>
+    suspend fun merge(fromKey: String, fromValue: String, toKey: String): MergeUndo?
+    suspend fun undo(undo: MergeUndo): Boolean
+    suspend fun deleteAlias(fromKey: String)
+    suspend fun dismiss(a: String, b: String, reason: String)
+    suspend fun restoreDismissal(firstKey: String, secondKey: String)
+    /** Which of [a] and [b] to keep; null when AI could not answer. */
+    suspend fun askAi(a: MergeSide, b: MergeSide, showPrivate: Boolean): MergeChoice?
+}
+
+internal class RepositoryKeywordsSource(
+    private val repo: EntityMergeRepository,
+    private val openModel: suspend () -> MergeChoiceModel?
+) : KeywordsSource {
+    override suspend fun suggestions(showPrivate: Boolean) = repo.suggestions(showPrivate)
+    override fun keywords(showPrivate: Boolean) = repo.keywords(showPrivate)
+    override fun aliases(showPrivate: Boolean) = repo.aliases(showPrivate)
+    override fun dismissals(showPrivate: Boolean) = repo.dismissals(showPrivate)
+    override suspend fun merge(fromKey: String, fromValue: String, toKey: String) = repo.merge(fromKey, fromValue, toKey)
+    override suspend fun undo(undo: MergeUndo) = repo.undo(undo)
+    override suspend fun deleteAlias(fromKey: String) = repo.deleteAlias(fromKey)
+    override suspend fun dismiss(a: String, b: String, reason: String) = repo.dismiss(a, b, reason)
+    override suspend fun restoreDismissal(firstKey: String, secondKey: String) = repo.restoreDismissal(firstKey, secondKey)
+
+    override suspend fun askAi(a: MergeSide, b: MergeSide, showPrivate: Boolean): MergeChoice? {
+        val aTitles = repo.titlesFor(a.key, showPrivate, AI_TITLES)
+        val bTitles = repo.titlesFor(b.key, showPrivate, AI_TITLES)
+        val model = openModel() ?: return null
+        return try {
+            model.chooseInBothOrders(a.value, b.value, aTitles, bTitles)
+        } finally {
+            model.close()
+        }
+    }
+
+    private companion object { const val AI_TITLES = 3 }
+}
+
+sealed interface AiCheck {
+    data object Idle : AiCheck
+    data object Running : AiCheck
+    data class Answered(val choice: MergeChoice) : AiCheck
+    data object Failed : AiCheck
+}
+
+/** A suggestion as shown; [flipped] swaps its default direction. */
+data class SuggestionUi(val suggestion: MergeSuggestion, val flipped: Boolean = false, val ai: AiCheck = AiCheck.Idle) {
+    val from: MergeSide get() = if (flipped) suggestion.target else suggestion.source
+    val to: MergeSide get() = if (flipped) suggestion.source else suggestion.target
+}
+
+data class MergeRequest(val fromKey: String, val fromValue: String, val toKey: String, val toValue: String) {
+    fun flipped() = MergeRequest(toKey, toValue, fromKey, fromValue)
+}
+
+sealed interface KeywordsNotice {
+    data class Merged(val fromValue: String, val toValue: String, val undo: MergeUndo) : KeywordsNotice
+    data object Failed : KeywordsNotice
+    data object UndoRejected : KeywordsNotice
+}
+
+data class KeywordsUiState(
+    val loadingSuggestions: Boolean = true,
+    val suggestions: List<SuggestionUi> = emptyList(),
+    val keywords: List<KeywordRow> = emptyList(),
+    val aliases: List<AliasRow> = emptyList(),
+    val dismissals: List<DismissalRow> = emptyList(),
+    /** Keys checked for a manual merge, in the order they were checked; at most two. */
+    val selected: List<String> = emptyList(),
+    val confirm: MergeRequest? = null,
+    val notice: KeywordsNotice? = null,
+    val aiReady: Boolean = false,
+    /** A merge, Undo, alias delete, dismissal, or restore is running; new ones are ignored. */
+    val busy: Boolean = false
+) {
+    /** Plan Decisions 2–3: only when AI is ready and the text evidence could not choose the direction. */
+    fun canAskAi(row: SuggestionUi) = aiReady && row.suggestion.evidenceThin && row.ai != AiCheck.Running
+}
+
+private fun MergeSuggestion.pairKey() = setOf(source.key, target.key)
+
+/**
+ * The Keywords screen. One mutation runs at a time; each one drops the pending Undo, since Undo is refused once
+ * the alias, mute, or dismissal tables change. Suggestions are recomputed on start, on Private visibility change,
+ * and after every mutation.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class KeywordsViewModel(
+    private val source: KeywordsSource,
+    private val privateVisible: StateFlow<Boolean>,
+    aiReady: Flow<Boolean>
+) : ViewModel() {
+    private val _state = MutableStateFlow(KeywordsUiState())
+    val state: StateFlow<KeywordsUiState> = _state.asStateFlow()
+    private var pendingUndo: MergeUndo? = null
+
+    init {
+        viewModelScope.launch { privateVisible.collect { recompute() } }
+        viewModelScope.launch {
+            privateVisible.flatMapLatest { visible ->
+                combine(source.keywords(visible), source.aliases(visible), source.dismissals(visible), ::Triple)
+            }.collect { (keywords, aliases, dismissals) ->
+                val keys = keywords.mapTo(HashSet()) { it.key }
+                _state.update {
+                    it.copy(keywords = keywords, aliases = aliases, dismissals = dismissals, selected = it.selected.filter(keys::contains))
+                }
+            }
+        }
+        viewModelScope.launch { aiReady.collect { ready -> _state.update { it.copy(aiReady = ready) } } }
+    }
+
+    private suspend fun recompute() {
+        _state.update { it.copy(loadingSuggestions = true) }
+        val fresh = try {
+            source.suggestions(privateVisible.value)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
+        _state.update { current ->
+            val previous = current.suggestions.associateBy { it.suggestion.pairKey() }
+            val rows = fresh.map { s -> previous[s.pairKey()]?.copy(suggestion = s) ?: SuggestionUi(s) }
+            current.copy(loadingSuggestions = false, suggestions = rows)
+        }
+    }
+
+    private fun updateRow(suggestion: MergeSuggestion, change: (SuggestionUi) -> SuggestionUi) = _state.update { s ->
+        s.copy(suggestions = s.suggestions.map { if (it.suggestion.pairKey() == suggestion.pairKey()) change(it) else it })
+    }
+
+    private fun row(suggestion: MergeSuggestion) = _state.value.suggestions.firstOrNull { it.suggestion.pairKey() == suggestion.pairKey() }
+
+    /** Runs [block] as the only mutation; its result becomes the notice. Failures show [KeywordsNotice.Failed]. */
+    private fun mutate(block: suspend () -> KeywordsNotice?) {
+        if (_state.value.busy) return
+        pendingUndo = null
+        _state.update { it.copy(busy = true, confirm = null) }
+        viewModelScope.launch {
+            val notice = try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                KeywordsNotice.Failed
+            }
+            recompute()
+            _state.update { it.copy(busy = false, notice = notice ?: it.notice) }
+        }
+    }
+
+    fun flip(suggestion: MergeSuggestion) = updateRow(suggestion) { it.copy(flipped = !it.flipped) }
+
+    fun notTheSame(suggestion: MergeSuggestion) = mutate {
+        source.dismiss(suggestion.source.key, suggestion.target.key, EntityMergeDismissalEntity.USER)
+        null
+    }
+
+    fun restoreDismissal(row: DismissalRow) = mutate {
+        source.restoreDismissal(row.firstKey, row.secondKey)
+        null
+    }
+
+    fun deleteAlias(fromKey: String) = mutate {
+        source.deleteAlias(fromKey)
+        null
+    }
+
+    fun askAi(suggestion: MergeSuggestion) {
+        val shown = row(suggestion) ?: return
+        if (!_state.value.canAskAi(shown) || _state.value.busy) return
+        updateRow(suggestion) { it.copy(ai = AiCheck.Running) }
+        viewModelScope.launch {
+            val choice = try {
+                source.askAi(shown.from, shown.to, privateVisible.value)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            when (choice) {
+                null -> updateRow(suggestion) { it.copy(ai = AiCheck.Failed) }
+                MergeChoice.NEITHER -> mutate {
+                    source.dismiss(suggestion.source.key, suggestion.target.key, EntityMergeDismissalEntity.AI)
+                    null
+                }
+                // A names the shown source as the spelling to keep, so the shown direction turns around.
+                else -> updateRow(suggestion) {
+                    it.copy(flipped = if (choice == MergeChoice.A) !it.flipped else it.flipped, ai = AiCheck.Answered(choice))
+                }
+            }
+        }
+    }
+
+    fun requestMerge(suggestion: MergeSuggestion) {
+        if (_state.value.busy) return
+        val shown = row(suggestion) ?: return
+        _state.update { it.copy(confirm = MergeRequest(shown.from.key, shown.from.value, shown.to.key, shown.to.value)) }
+    }
+
+    fun toggleSelection(key: String) = _state.update {
+        when {
+            key in it.selected -> it.copy(selected = it.selected - key)
+            it.selected.size < 2 -> it.copy(selected = it.selected + key)
+            else -> it
+        }
+    }
+
+    /** The keyword with more visible bookmarks is the target; on a tie, the first one checked. */
+    fun requestManualMerge() {
+        val s = _state.value
+        if (s.busy || s.selected.size != 2) return
+        val (first, second) = s.selected.map { key -> s.keywords.firstOrNull { it.key == key } ?: return }
+        val (from, to) = if (second.count > first.count) first to second else second to first
+        _state.update { it.copy(confirm = MergeRequest(from.key, from.value, to.key, to.value)) }
+    }
+
+    fun flipConfirm() = _state.update { it.copy(confirm = it.confirm?.flipped()) }
+
+    fun dismissConfirm() = _state.update { it.copy(confirm = null) }
+
+    fun confirmMerge() {
+        val request = _state.value.confirm ?: return
+        mutate {
+            val undo = source.merge(request.fromKey, request.fromValue, request.toKey) ?: return@mutate KeywordsNotice.Failed
+            pendingUndo = undo
+            _state.update { it.copy(selected = emptyList()) }
+            KeywordsNotice.Merged(undo.fromValue, undo.toValue, undo)
+        }
+    }
+
+    /** Acts only on the merge still pending; a later mutation has already dropped older ones. */
+    fun undo(notice: KeywordsNotice.Merged) {
+        val undo = pendingUndo?.takeIf { it === notice.undo } ?: return
+        mutate { if (source.undo(undo)) null else KeywordsNotice.UndoRejected }
+    }
+
+    fun noticeShown() = _state.update { it.copy(notice = null) }
+}

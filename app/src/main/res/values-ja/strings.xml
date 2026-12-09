@@ -615,4 +615,37 @@
     <string name="settings_tagging_subtitle">キーワードのないブックマークにAIの提案を確認して付けます</string>
     <string name="settings_tagging_none">キーワードが必要なブックマークはありません</string>
     <string name="settings_debug_tagging_prefix">タグ付けセッション: プレフィックスキャッシュを使う</string>
+    <!-- Keywords (entity merges) -->
+    <string name="settings_keywords_title">キーワード</string>
+    <string name="settings_keywords_subtitle">表記ゆれをまとめる</string>
+    <string name="keywords_suggestions">統合の候補</string>
+    <string name="keywords_no_suggestions">候補はありません</string>
+    <string name="keywords_list">キーワード一覧</string>
+    <string name="keywords_no_keywords">キーワードはありません</string>
+    <string name="keywords_filter">キーワードを絞り込む</string>
+    <string name="keywords_aliases">別名</string>
+    <string name="keywords_no_aliases">別名はありません</string>
+    <string name="keywords_flip">向きを入れ替える</string>
+    <string name="keywords_ai_check">AIで確認</string>
+    <string name="keywords_ai_failed">AIで確認できませんでした</string>
+    <string name="keywords_ai_undecided">AIでは判断できませんでした</string>
+    <string name="keywords_ai_running">AIで確認しています…</string>
+    <string name="keywords_not_same">別のもの</string>
+    <string name="keywords_dismissed">断った候補</string>
+    <string name="keywords_no_dismissed">断った候補はありません</string>
+    <string name="keywords_dismissed_by_user">自分で断った</string>
+    <string name="keywords_dismissed_by_ai">AIが別のものと判断</string>
+    <string name="keywords_restore">元に戻す</string>
+    <string name="keywords_merge">統合</string>
+    <string name="keywords_merge_selected">選択した2件を統合</string>
+    <string name="keywords_confirm_title">キーワードを統合しますか？</string>
+    <string name="keywords_confirm_body">「%1$s」を「%2$s」に置き換え、今後も「%2$s」として保存します。</string>
+    <string name="keywords_merged">「%1$s」を「%2$s」に統合しました</string>
+    <string name="keywords_undo">元に戻す</string>
+    <string name="keywords_undo_rejected">その後キーワードが変わったため、統合を元に戻せませんでした</string>
+    <string name="keywords_delete_alias">別名を削除</string>
+    <string name="keywords_action_failed">キーワードを更新できませんでした</string>
+    <plurals name="keywords_bookmark_count">
+        <item quantity="other">%1$d件</item>
+    </plurals>
 </resources>

@@ -56,12 +56,13 @@ class SettingsRedesignTest {
         var ai = 0
         var privateContent = 0
         var rss = 0
+        var keywords = 0
         var summary = 0
         var debug = 0
         composeRule.setContent {
             TidiloTheme(blurEnabled = false, dynamicColor = false) {
                 SettingsScreen({}, { ai++ }, onNavigateToPrivateContent = { privateContent++ },
-                    onNavigateToRss = { rss++ }, onNavigateToStorage = { summary++ },
+                    onNavigateToRss = { rss++ }, onNavigateToKeywords = { keywords++ }, onNavigateToStorage = { summary++ },
                     onNavigateToDebug = { debug++ })
             }
         }
@@ -70,8 +71,9 @@ class SettingsRedesignTest {
             assertEquals(Role.Button, node.config[SemanticsProperties.Role])
         }
         listOf(R.string.settings_ai_analysis_title, R.string.settings_private_title, R.string.rss_title,
-            R.string.summary_title, R.string.settings_debug_title).forEach { row(string(it)).performScrollTo().performClick() }
-        assertEquals(listOf(1, 1, 1, 1, 1), listOf(ai, privateContent, rss, summary, debug))
+            R.string.settings_keywords_title, R.string.summary_title, R.string.settings_debug_title)
+            .forEach { row(string(it)).performScrollTo().performClick() }
+        assertEquals(listOf(1, 1, 1, 1, 1, 1), listOf(ai, privateContent, rss, keywords, summary, debug))
 
         // Scrolling back up re-shows the header over the top row, so the click goes through semantics.
         row(string(R.string.settings_language_title)).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)

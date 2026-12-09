@@ -491,6 +491,49 @@ class BookmarkDetailEditStateTest {
         assertEquals("コトリン" to "Kotlin", restored.aliasNote)
     }
 
+    private val hashAlias = mapOf("sharpc" to "#C")
+
+    @Test
+    fun aliasTargetKeepsLeadingHash() {
+        val edit = BookmarkDetailEditState("")
+        edit.openTagEditor(Tag("Article", "Tech", emptyList()), isPrivate = false)
+        edit.submitEntityInput(mapOf("#c" to "#C"), "SharpC", hashAlias)
+        assertEquals(listOf("#C"), edit.draftEntities)
+        assertEquals("SharpC" to "#C", edit.aliasNote)
+    }
+
+    @Test
+    fun aliasTargetConflictKeepsLeadingHashAndNotesOnResolve() {
+        val edit = BookmarkDetailEditState("")
+        edit.openTagEditor(Tag("Article", "Tech", emptyList()), isPrivate = false)
+        edit.submitEntityInput(mapOf("#c" to "#c"), "SharpC", hashAlias)
+        assertEquals(EntityTagConflict("#C", "#c", "#c"), edit.pendingConflict)
+        assertNull(edit.aliasNote)
+        val restored = BookmarkDetailEditState.fromSavedSnapshot(edit.toSavedSnapshot())
+        restored.resolveEntityConflict(replaceAcrossLibrary = false)
+        assertEquals(listOf("#c"), restored.draftEntities)
+        assertEquals("SharpC" to "#c", restored.aliasNote)
+    }
+
+    @Test
+    fun dismissingAliasConflictShowsNoNote() {
+        val edit = BookmarkDetailEditState("")
+        edit.openTagEditor(Tag("Article", "Tech", emptyList()), isPrivate = false)
+        edit.submitEntityInput(mapOf("kotlin" to "KOTLIN"), "コトリン", kotlinAlias)
+        edit.dismissEntityConflict()
+        assertNull(edit.aliasNote)
+        assertEquals(emptyList<String>(), edit.draftEntities)
+    }
+
+    @Test
+    fun aliasAtEntityLimitShowsNoNote() {
+        val edit = BookmarkDetailEditState("")
+        edit.openTagEditor(Tag("Article", "Tech", (1..10).map { "T$it" }), isPrivate = false)
+        edit.submitEntityInput(emptyMap(), "コトリン", kotlinAlias)
+        assertNull(edit.aliasNote)
+        assertFalse("Kotlin" in edit.draftEntities)
+    }
+
     @Test
     fun aliasTargetAlreadyInDraftAddsNothingButShowsNote() {
         val edit = BookmarkDetailEditState("")

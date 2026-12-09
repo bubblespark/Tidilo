@@ -17,8 +17,8 @@ private data class EntityTagDraft(val entities: List<String>, val replacements: 
 internal data class EntityTagConflict(val entered: String, val existing: String, val skeletonKey: String)
 internal data class TagCommit(val tag: Tag, val isPrivate: Boolean, val replacements: Map<String, String>)
 
-private fun entityTagConflict(input: String, draft: EntityTagDraft, library: Map<String, String>): EntityTagConflict? {
-    val entered = EntityTagPolicy.clean(input) ?: return null
+/** [entered] is a display spelling, already cleaned: alias targets must keep a leading '#' that cleaning would strip. */
+private fun entityTagConflict(entered: String, draft: EntityTagDraft, library: Map<String, String>): EntityTagConflict? {
     val key = entitySkeletonKey(entered)
     val existing = draft.replacements[key] ?: library[key]
         ?: draft.entities.firstOrNull { entitySkeletonKey(it) == key } ?: return null
@@ -27,11 +27,10 @@ private fun entityTagConflict(input: String, draft: EntityTagDraft, library: Map
 
 private fun applyEntityTagChoice(
     draft: EntityTagDraft,
-    input: String,
+    entered: String,
     existing: String?,
     replaceAcrossLibrary: Boolean
 ): EntityTagDraft {
-    val entered = EntityTagPolicy.clean(input) ?: return draft
     val key = entitySkeletonKey(entered)
     val containsKey = draft.entities.any { entitySkeletonKey(it) == key }
     if (!containsKey && draft.entities.size >= EntityTagPolicy.MAX_ENTITIES) return draft
@@ -91,17 +90,19 @@ internal class BookmarkDetailEditState(initialNote: String, noteEdited: Boolean 
         private set
     var entityInput by mutableStateOf("")
         private set
+    /** The display spelling that raised the pending conflict (cleaned input, or an alias target as stored). */
     private var conflictInput by mutableStateOf<String?>(null)
     private var conflictExisting by mutableStateOf<String?>(null)
+    /** The typed alias source whose target raised the pending conflict; its note shows only if the target is added. */
+    private var conflictAliasSource by mutableStateOf<String?>(null)
     /** Typed spelling -> target spelling when the last entry was an alias source; shown as "A → B (merged)". */
     var aliasNote by mutableStateOf<Pair<String, String>?>(null)
         private set
 
     val pendingConflict: EntityTagConflict?
         get() {
-            val raw = conflictInput ?: return null
+            val entered = conflictInput ?: return null
             val existing = conflictExisting ?: return null
-            val entered = EntityTagPolicy.clean(raw) ?: return null
             return EntityTagConflict(entered = entered, existing = existing, skeletonKey = entitySkeletonKey(entered))
         }
 
@@ -118,7 +119,8 @@ internal class BookmarkDetailEditState(initialNote: String, noteEdited: Boolean 
         val entityInput: String,
         val conflictInput: String?,
         val conflictExisting: String?,
-        val aliasNote: Pair<String, String>? = null
+        val aliasNote: Pair<String, String>? = null,
+        val conflictAliasSource: String? = null
     )
 
     /** Records a user edit and returns the snapshot to autosave. */
@@ -150,6 +152,7 @@ internal class BookmarkDetailEditState(initialNote: String, noteEdited: Boolean 
         draftReplacements = emptyMap()
         tagSaveFailed = false
         aliasNote = null
+        conflictAliasSource = null
         showTagEditDialog = true
     }
 
@@ -194,6 +197,7 @@ internal class BookmarkDetailEditState(initialNote: String, noteEdited: Boolean 
         entityInput = ""
         conflictInput = null
         conflictExisting = null
+        conflictAliasSource = null
         aliasNote = null
     }
 
@@ -225,39 +229,49 @@ internal class BookmarkDetailEditState(initialNote: String, noteEdited: Boolean 
         aliases: Map<String, String> = emptyMap()
     ) {
         showAddEntityDialog = false
-        val entered = EntityTagPolicy.clean(rawInput)
-        val target = entered?.let { aliases[entitySkeletonKey(it)] }
-        aliasNote = target?.let { entered to it }
-        val input = target ?: rawInput
+        aliasNote = null
+        val entered = EntityTagPolicy.clean(rawInput) ?: return
+        val target = aliases[entitySkeletonKey(entered)]
+        val value = target ?: entered
         val draft = EntityTagDraft(draftEntities, draftReplacements)
-        val conflict = entityTagConflict(input, draft, librarySpellings)
+        val conflict = entityTagConflict(value, draft, librarySpellings)
         if (conflict != null) {
-            conflictInput = input
+            conflictInput = value
             conflictExisting = conflict.existing
+            conflictAliasSource = target?.let { entered }
         } else {
-            val next = applyEntityTagChoice(draft, input, null, false)
-            draftEntities = next.entities
+            draftEntities = applyEntityTagChoice(draft, value, null, false).entities
+            if (target != null) aliasNote = noteIfAdded(entered, target)
         }
     }
 
+    /** "[source] → spelling in the draft", or null when the target did not make it in (for example at the limit). */
+    private fun noteIfAdded(source: String, target: String): Pair<String, String>? {
+        val key = entitySkeletonKey(target)
+        return draftEntities.firstOrNull { entitySkeletonKey(it) == key }?.let { source to it }
+    }
+
     fun resolveEntityConflict(replaceAcrossLibrary: Boolean) {
-        val raw = conflictInput ?: return
+        val entered = conflictInput ?: return
         val existing = conflictExisting
         val next = applyEntityTagChoice(
             draft = EntityTagDraft(draftEntities, draftReplacements),
-            input = raw,
+            entered = entered,
             existing = existing,
             replaceAcrossLibrary = replaceAcrossLibrary
         )
         draftEntities = next.entities
         draftReplacements = next.replacements
+        aliasNote = conflictAliasSource?.let { noteIfAdded(it, entered) }
         conflictInput = null
         conflictExisting = null
+        conflictAliasSource = null
     }
 
     fun dismissEntityConflict() {
         conflictInput = null
         conflictExisting = null
+        conflictAliasSource = null
     }
 
     fun openEntityPicker() {
@@ -301,7 +315,8 @@ internal class BookmarkDetailEditState(initialNote: String, noteEdited: Boolean 
         entityInput = entityInput,
         conflictInput = conflictInput,
         conflictExisting = conflictExisting,
-        aliasNote = aliasNote
+        aliasNote = aliasNote,
+        conflictAliasSource = conflictAliasSource
     )
 
     companion object {
@@ -320,6 +335,7 @@ internal class BookmarkDetailEditState(initialNote: String, noteEdited: Boolean 
                 conflictInput = saved.conflictInput
                 conflictExisting = saved.conflictExisting
                 aliasNote = saved.aliasNote
+                conflictAliasSource = saved.conflictAliasSource
             }
 
         val Saver = Saver<BookmarkDetailEditState, Bundle>(
@@ -339,6 +355,7 @@ internal class BookmarkDetailEditState(initialNote: String, noteEdited: Boolean 
                     putString("conflictInput", snapshot.conflictInput)
                     putString("conflictExisting", snapshot.conflictExisting)
                     snapshot.aliasNote?.let { (from, to) -> putStringArray("aliasNote", arrayOf(from, to)) }
+                    putString("conflictAlias", snapshot.conflictAliasSource)
                 }
             },
             restore = { saved ->
@@ -356,7 +373,8 @@ internal class BookmarkDetailEditState(initialNote: String, noteEdited: Boolean 
                         entityInput = saved.getString("input").orEmpty(),
                         conflictInput = saved.getString("conflictInput"),
                         conflictExisting = saved.getString("conflictExisting"),
-                        aliasNote = saved.getStringArray("aliasNote")?.let { it[0] to it[1] }
+                        aliasNote = saved.getStringArray("aliasNote")?.let { it[0] to it[1] },
+                        conflictAliasSource = saved.getString("conflictAlias")
                     )
                 )
             }

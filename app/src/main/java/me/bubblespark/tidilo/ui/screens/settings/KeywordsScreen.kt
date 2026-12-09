@@ -238,8 +238,9 @@ private fun LazyListScope.suggestionsSection(state: KeywordsUiState, actions: Ke
 private fun LazyListScope.keywordsSection(state: KeywordsUiState, filter: String, onFilter: (String) -> Unit, actions: KeywordsActions) {
     sectionTitle("keywords_title", R.string.keywords_list)
     item(key = "keywords_filter", contentType = "filter") {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(filter, onFilter, Modifier.weight(1f).testTag("keywords_filter"), singleLine = true,
+        // Stacked, so neither the field nor the button is squeezed at large font sizes.
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(filter, onFilter, Modifier.fillMaxWidth().testTag("keywords_filter"), singleLine = true,
                 label = { Text(stringResource(R.string.keywords_filter)) })
             Button(onClick = actions.requestManualMerge, enabled = state.selected.size == 2 && !state.busy) {
                 Text(stringResource(R.string.keywords_merge_selected))

@@ -34,7 +34,7 @@ abstract class BookmarkDao {
     @Query("SELECT (SELECT COUNT(*) FROM bookmarks) AS active, (SELECT COUNT(*) FROM trashed_bookmarks) AS trash")
     abstract fun observeCollectionCounts(): Flow<me.bubblespark.tidilo.data.CollectionCounts>
 
-    @RawQuery(observedEntities = [BookmarkEntity::class, BookmarkEntityOccurrence::class])
+    @RawQuery(observedEntities = [BookmarkEntity::class, BookmarkEntityOccurrence::class, EntityAliasEntity::class])
     abstract fun observeCount(query: SupportSQLiteQuery): Flow<Int>
 
     @Query("SELECT * FROM bookmarks WHERE id = :id LIMIT 1")
@@ -67,14 +67,46 @@ abstract class BookmarkDao {
     @Query("SELECT skeletonKey, value FROM bookmark_entities WHERE skeletonKey IN (:keys) ORDER BY bookmarkId, position")
     abstract suspend fun findSpellingsForKeys(keys: List<String>): List<BookmarkEntitySpelling>
 
-    /** Returns skeletonKey -> canonical display value; first row per key wins, like [canonicalEntityValue]. */
+    @Query("SELECT * FROM entity_aliases WHERE fromKey = :key")
+    abstract suspend fun aliasFor(key: String): EntityAliasEntity?
+
+    @Query("SELECT * FROM entity_aliases WHERE fromKey IN (:keys)")
+    abstract suspend fun aliasesFor(keys: List<String>): List<EntityAliasEntity>
+
+    @Query("UPDATE entity_aliases SET toValue = :value WHERE toKey = :key")
+    protected abstract suspend fun updateAliasTargetValue(key: String, value: String)
+
+    /**
+     * Returns input skeletonKey -> canonical display value; first row per key wins, like [canonicalEntityValue].
+     * An aliased key maps to its target's live spelling, or the alias's stored target spelling when no bookmark holds it.
+     */
     open suspend fun findCanonicalEntitySpellings(keys: Collection<String>): Map<String, String> {
         if (keys.isEmpty()) return emptyMap()
         val result = mutableMapOf<String, String>()
         keys.chunked(500).forEach { chunk ->
-            for (row in findSpellingsForKeys(chunk)) result.putIfAbsent(row.skeletonKey, row.value)
+            val aliases = aliasesFor(chunk).associateBy { it.fromKey }
+            val lookup = chunk.map { aliases[it]?.toKey ?: it }.distinct()
+            val spellings = mutableMapOf<String, String>()
+            for (row in findSpellingsForKeys(lookup)) spellings.putIfAbsent(row.skeletonKey, row.value)
+            for (key in chunk) {
+                val alias = aliases[key]
+                val spelling = if (alias != null) spellings[alias.toKey] ?: alias.toValue else spellings[key]
+                if (spelling != null) result.putIfAbsent(key, spelling)
+            }
         }
         return result
+    }
+
+    /** Maps each value whose key is aliased to its target spelling; other values are returned unchanged. */
+    open suspend fun resolveAliasSpellings(values: List<String>): List<String> {
+        if (values.isEmpty()) return values
+        val keys = values.map(::entitySkeletonKey).filter { it.isNotEmpty() }.distinct()
+        val aliases = keys.chunked(500).flatMap { aliasesFor(it) }.associateBy { it.fromKey }
+        if (aliases.isEmpty()) return values
+        return values.map { value ->
+            val alias = aliases[entitySkeletonKey(value)] ?: return@map value
+            canonicalEntityValue(alias.toKey) ?: alias.toValue
+        }
     }
 
     /** Resolves already-cleaned display values; never strip a canonical leading hash again. */
@@ -82,17 +114,29 @@ abstract class BookmarkDao {
     open suspend fun canonicalizeEntities(entities: List<String>): List<String> =
         resolveEntities(entities, mutableMapOf())
 
-    private suspend fun resolveEntities(entities: List<String>, canonical: MutableMap<String, String>): List<String> {
+    /**
+     * [canonical] caches source key -> resolved (key, spelling) for one transaction, and the target key -> its own
+     * resolution, so an aliased source and its target written in one bulk chunk share one spelling.
+     */
+    private suspend fun resolveEntities(entities: List<String>, canonical: MutableMap<String, Pair<String, String>>): List<String> {
         val seen = mutableSetOf<String>()
         val result = mutableListOf<String>()
         for (value in entities) {
-            val key = entitySkeletonKey(value)
-            if (key.isEmpty() || !seen.add(key)) continue
+            val sourceKey = entitySkeletonKey(value)
+            if (sourceKey.isEmpty()) continue
+            val (key, spelling) = canonical[sourceKey] ?: resolveEntity(sourceKey, value, canonical).also { canonical[sourceKey] = it }
+            if (!seen.add(key)) continue
             if (result.size == EntityTagPolicy.MAX_ENTITIES) break
-            val spelling = canonical[key] ?: (canonicalEntityValue(key) ?: value).also { canonical[key] = it }
             result += spelling
         }
         return result
+    }
+
+    private suspend fun resolveEntity(sourceKey: String, value: String, canonical: MutableMap<String, Pair<String, String>>): Pair<String, String> {
+        val alias = aliasFor(sourceKey)
+        val key = alias?.toKey ?: sourceKey
+        canonical[key]?.let { return it }
+        return (key to (canonicalEntityValue(key) ?: alias?.toValue ?: value)).also { canonical[key] = it }
     }
 
     @Transaction
@@ -105,7 +149,7 @@ abstract class BookmarkDao {
 
     @Transaction
     open suspend fun insertAll(bookmarks: List<BookmarkEntity>) {
-        val canonical = mutableMapOf<String, String>()
+        val canonical = mutableMapOf<String, Pair<String, String>>()
         bookmarks.chunked(500).forEach { chunk ->
             val normalized = chunk.associateBy { it.id }.values.map {
                 it.copy(entities = resolveEntities(it.entities, canonical)).withSearchFields()
@@ -153,29 +197,63 @@ abstract class BookmarkDao {
             }
         }
         for ((key, value) in replacements) {
-            var afterId: String? = null
-            while (true) {
-                val rows = entityRowsForReplacement(key, afterId)
-                if (rows.isEmpty()) break
-                val occurrences = mutableListOf<BookmarkEntityOccurrence>()
-                val updates = mutableListOf<BookmarkEntityTagUpdate>()
-                for (row in rows) {
-                    val entities = row.entities.map { if (entitySkeletonKey(it) == key) value else it }
-                        .distinctBy(::entitySkeletonKey)
-                    if (entities == row.entities) continue
-                    updates += BookmarkEntityTagUpdate(row.id, entities, updatedAt)
-                    entities.forEachIndexed { position, entity ->
-                        occurrences += BookmarkEntityOccurrence(row.id, position, entity, bookmarkSearchKey(entity))
-                    }
-                }
-                if (updates.isNotEmpty()) {
-                    updateEntityRows(updates)
-                    deleteOccurrencesForBookmarks(updates.map { it.id })
-                    insertOccurrences(occurrences)
-                }
-                afterId = rows.last().id
-            }
+            rewriteKey(key, value, updatedAt)
+            updateAliasTargetValue(key, value)
         }
+    }
+
+    /**
+     * Merges [fromKey] into [toValue]'s key on every active bookmark, hidden Private ones included, without
+     * resolving aliases. Returns each changed bookmark's entities before and after, for Undo.
+     */
+    @Transaction
+    open suspend fun rewriteEntityKey(fromKey: String, toValue: String, updatedAt: Long): List<EntityRewrite> {
+        require(fromKey.isNotEmpty() && entitySkeletonKey(toValue) != fromKey) { "A merge needs two different keys" }
+        return rewriteKey(fromKey, toValue, updatedAt)
+    }
+
+    /** Writes [EntityRewrite.before] back, without resolving aliases, only where entities still equal [EntityRewrite.after]. */
+    @Transaction
+    open suspend fun restoreEntities(rows: List<EntityRewrite>, updatedAt: Long): Int {
+        val restorable = rows.filter { getBookmarkById(it.id)?.entities == it.after }
+        restorable.chunked(500).forEach { chunk ->
+            updateEntityRows(chunk.map { BookmarkEntityTagUpdate(it.id, it.before, updatedAt) })
+            deleteOccurrencesForBookmarks(chunk.map { it.id })
+            val occurrences = chunk.flatMap { row ->
+                row.before.mapIndexed { position, entity -> BookmarkEntityOccurrence(row.id, position, entity, bookmarkSearchKey(entity)) }
+            }
+            if (occurrences.isNotEmpty()) insertOccurrences(occurrences)
+        }
+        return restorable.size
+    }
+
+    /** Respells [key] as [value] in bounded batches, deduplicating by key; returns the rewritten rows. */
+    private suspend fun rewriteKey(key: String, value: String, updatedAt: Long): List<EntityRewrite> {
+        val rewrites = mutableListOf<EntityRewrite>()
+        var afterId: String? = null
+        while (true) {
+            val rows = entityRowsForReplacement(key, afterId)
+            if (rows.isEmpty()) break
+            val occurrences = mutableListOf<BookmarkEntityOccurrence>()
+            val updates = mutableListOf<BookmarkEntityTagUpdate>()
+            for (row in rows) {
+                val entities = row.entities.map { if (entitySkeletonKey(it) == key) value else it }
+                    .distinctBy(::entitySkeletonKey)
+                if (entities == row.entities) continue
+                updates += BookmarkEntityTagUpdate(row.id, entities, updatedAt)
+                rewrites += EntityRewrite(row.id, row.entities, entities)
+                entities.forEachIndexed { position, entity ->
+                    occurrences += BookmarkEntityOccurrence(row.id, position, entity, bookmarkSearchKey(entity))
+                }
+            }
+            if (updates.isNotEmpty()) {
+                updateEntityRows(updates)
+                deleteOccurrencesForBookmarks(updates.map { it.id })
+                insertOccurrences(occurrences)
+            }
+            afterId = rows.last().id
+        }
+        return rewrites
     }
 
     @Transaction
@@ -251,8 +329,12 @@ abstract class BookmarkDao {
     @Query("SELECT * FROM bookmarks WHERE domain = :domain AND (:showPrivate OR NOT isPrivate) ORDER BY createdAt DESC, id DESC")
     abstract fun byDomain(domain: String, showPrivate: Boolean): PagingSource<Int, BookmarkEntity>
 
-    @RawQuery(observedEntities = [BookmarkEntity::class, BookmarkEntityOccurrence::class])
+    @RawQuery(observedEntities = [BookmarkEntity::class, BookmarkEntityOccurrence::class, EntityAliasEntity::class])
     abstract fun search(query: SupportSQLiteQuery): PagingSource<Int, BookmarkEntity>
+
+    /** Target keys of aliases whose source contains [key]; Private-only sources are skipped while Private is hidden. */
+    @Query("SELECT DISTINCT toKey FROM entity_aliases WHERE instr(fromKey, :key) > 0 AND (:showPrivate OR fromPrivateOnly = 0)")
+    abstract suspend fun aliasTargetsMatching(key: String, showPrivate: Boolean): List<String>
 
     @RawQuery(observedEntities = [BookmarkEntity::class, BookmarkEntityOccurrence::class])
     abstract fun tagCounts(query: SupportSQLiteQuery): Flow<List<TagCount>>
@@ -273,6 +355,9 @@ abstract class BookmarkDao {
     abstract suspend fun updateDomainPrivate(domain: String, isPrivate: Boolean)
 
 }
+
+/** One bookmark's entities before and after an entity merge, kept in memory for Undo. */
+data class EntityRewrite(val id: String, val before: List<String>, val after: List<String>)
 
 /** Narrow projection for targeted entity rewrites; no bookmark content is loaded. */
 data class BookmarkEntityTags(val id: String, val entities: List<String>)

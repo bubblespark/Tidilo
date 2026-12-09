@@ -244,7 +244,8 @@ class BookmarkRepository internal constructor(
                 val rssFeedId = bookmarkDao.getBookmarkById(id)?.rssFeedId
                 bookmarkDao.updateDescriptionAndTag(id, description, tag, clock()).also { updated ->
                     if (!updated) return@also
-                    if (tag != null) entityCandidateDao.deleteKeys(id, tag.entities.map(::entitySkeletonKey))
+                    // Stored entities are read back because aliases may have resolved a proposed spelling.
+                    if (tag != null) entityCandidateDao.deleteKeys(id, storedEntityKeys(id, tag.entities))
                     if (rssFeedId == null) EntityCandidateStore(entityCandidateDao, bookmarkDao, clock).collect(id, pageTags)
                 }
             }
@@ -261,10 +262,14 @@ class BookmarkRepository internal constructor(
                 val current = bookmarkDao.getBookmarkById(id) ?: return@run false
                 val tag = Tag.fromDisplayValues(category ?: current.category, subcategory ?: current.subcategory, entities)
                 bookmarkDao.updateDescriptionAndTag(id, null, tag, clock()).also { updated ->
-                    if (updated) entityCandidateDao.deleteKeys(id, entities.map(::entitySkeletonKey))
+                    if (updated) entityCandidateDao.deleteKeys(id, storedEntityKeys(id, entities))
                 }
             }
         }
+
+    /** Keys of [id]'s entities as stored after alias resolution; [fallback] when the bookmark is gone. */
+    private suspend fun storedEntityKeys(id: String, fallback: List<String>): List<String> =
+        (bookmarkDao.getBookmarkById(id)?.entities ?: fallback).map(::entitySkeletonKey)
 
     /** Page tag candidates of one bookmark that have not become entities, in page order. */
     fun entityCandidates(bookmarkId: String): Flow<List<String>> =
@@ -288,7 +293,8 @@ class BookmarkRepository internal constructor(
             val entities = tag.entities.map { replacements[entitySkeletonKey(it)] ?: it }
             bookmarkDao.updateTagAndPrivate(id, tag.category, tag.subcategory, entities, isPrivate, updatedAt)
             // An entity matching a page tag adopts that candidate; removing the entity later never restores it.
-            entityCandidateDao.deleteKeys(id, entities.map(::entitySkeletonKey))
+            // Stored entities are read back because aliases may have resolved a typed spelling to its target.
+            entityCandidateDao.deleteKeys(id, storedEntityKeys(id, entities))
         }
     }
 
@@ -376,7 +382,9 @@ class BookmarkRepository internal constructor(
             if (query.isBlank()) bookmarkDao.timeline(showPrivate)
             else bookmarkDao.search(BookmarkQueries.results(terms, showPrivate))
         }.flow.map { page ->
-            page.map { row -> BookmarkSearchResult(row.toBookmarkItem(), terms.matchingFields(row)) }
+            // Each generation re-reads aliases, since an alias change invalidates the search source.
+            val aliasTargets = terms.aliasKeys.flatMapTo(HashSet()) { bookmarkDao.aliasTargetsMatching(it, showPrivate) }
+            page.map { row -> BookmarkSearchResult(row.toBookmarkItem(), terms.matchingFields(row, aliasTargets)) }
         }
     }
 

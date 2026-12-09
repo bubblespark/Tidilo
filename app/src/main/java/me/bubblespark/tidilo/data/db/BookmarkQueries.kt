@@ -4,6 +4,7 @@ import androidx.sqlite.db.SimpleSQLiteQuery
 import me.bubblespark.tidilo.data.BookmarkSource
 import me.bubblespark.tidilo.data.Category
 import me.bubblespark.tidilo.data.Subcategory
+import me.bubblespark.tidilo.data.entitySkeletonKey
 
 /** Compiles bound, literal substring predicates shared by results and tag aggregates. */
 internal object BookmarkQueries {
@@ -55,6 +56,12 @@ internal object BookmarkQueries {
             val alternatives = mutableListOf("instr(b.searchCategory,?)>0", "instr(b.searchSubcategory,?)>0",
                 "EXISTS (SELECT 1 FROM bookmark_entities t WHERE t.bookmarkId=b.id AND instr(t.searchValue,?)>0)")
             repeat(3) { args.add(term.key) }
+            if (term.aliasKey != null) {
+                // An aliased spelling reaches its target; a Private-only source stays hidden with Private content.
+                val privacy = if (showPrivate) "" else " AND a.fromPrivateOnly=0"
+                alternatives.add("EXISTS (SELECT 1 FROM bookmark_entities t JOIN entity_aliases a ON a.toKey=t.skeletonKey WHERE t.bookmarkId=b.id AND instr(a.fromKey,?)>0$privacy)")
+                args.add(term.aliasKey)
+            }
             for (key in term.categoryAliases) {
                 alternatives.add("b.searchCategory=?")
                 args.add(key)
@@ -69,19 +76,26 @@ internal object BookmarkQueries {
     }
 }
 
-internal enum class BookmarkMatchField { TITLE, SUMMARY, URL, CLASSIFICATION, ENTITY_TAGS }
+internal enum class BookmarkMatchField { TITLE, SUMMARY, URL, CLASSIFICATION, ENTITY_TAGS, ALIAS }
 
 internal data class BookmarkSearchTerm(
     val key: String,
     val isTag: Boolean = false,
     val categoryAliases: Set<String> = emptySet(),
-    val subcategoryAliases: Set<String> = emptySet()
+    val subcategoryAliases: Set<String> = emptySet(),
+    /** `entitySkeletonKey` of a `#` term, matched by substring against alias sources. */
+    val aliasKey: String? = null
 )
 
 internal class BookmarkSearchTerms private constructor(val terms: List<BookmarkSearchTerm>) {
-    fun matchingFields(bookmark: BookmarkEntity): Set<BookmarkMatchField> {
+    /** Alias sources that `#` terms match by substring, resolved once per query. */
+    val aliasKeys: List<String> get() = terms.mapNotNull { it.aliasKey }.distinct()
+
+    /** [aliasTargets] are the target keys of the aliases whose source a `#` term matched. */
+    fun matchingFields(bookmark: BookmarkEntity, aliasTargets: Set<String> = emptySet()): Set<BookmarkMatchField> {
         if (terms.isEmpty()) return emptySet()
         val entityKeys = if (terms.any { it.isTag }) bookmark.entities.map(::bookmarkSearchKey) else emptyList()
+        val aliased = aliasTargets.isNotEmpty() && bookmark.entities.any { entitySkeletonKey(it) in aliasTargets }
         return buildSet {
             for (term in terms) {
                 if (term.isTag) {
@@ -93,6 +107,7 @@ internal class BookmarkSearchTerms private constructor(val terms: List<BookmarkS
                         add(BookmarkMatchField.CLASSIFICATION)
                     }
                     if (entityKeys.any { it.contains(term.key) }) add(BookmarkMatchField.ENTITY_TAGS)
+                    if (aliased) add(BookmarkMatchField.ALIAS)
                 } else {
                     if (bookmark.searchTitle.contains(term.key)) add(BookmarkMatchField.TITLE)
                     if (bookmark.searchDescription.contains(term.key)) add(BookmarkMatchField.SUMMARY)
@@ -116,7 +131,7 @@ internal class BookmarkSearchTerms private constructor(val terms: List<BookmarkS
                 val subcategories = Subcategory.entries.filter { it.enLabel.contains(tag, true) || it.jaLabel.contains(tag, true) }
                     .flatMap { listOf(it.id, it.enLabel, it.jaLabel) }
                     .mapTo(mutableSetOf(), ::bookmarkSearchKey)
-                BookmarkSearchTerm(bookmarkSearchKey(tag), true, categories, subcategories)
+                BookmarkSearchTerm(bookmarkSearchKey(tag), true, categories, subcategories, entitySkeletonKey(tag).ifEmpty { null })
             }
         )
     }

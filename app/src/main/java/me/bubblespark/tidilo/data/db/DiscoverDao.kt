@@ -35,6 +35,10 @@ interface DiscoverDao {
 
     // ---- Snapshot ----
 
+    /** Set by an entity merge or its Undo; every row, since refresh only reads today's day and this week. */
+    @Query("UPDATE discover_snapshot_meta SET stale = 1")
+    suspend fun markAllStale()
+
     @Query("SELECT * FROM discover_snapshot_meta WHERE scope = :scope AND day = :day")
     suspend fun meta(scope: Int, day: Long): DiscoverSnapshotMetaEntity?
 
@@ -88,8 +92,14 @@ interface DiscoverDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertMute(mute: RediscoveryTopicMuteEntity)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMutes(mutes: List<RediscoveryTopicMuteEntity>)
+
     @Query("DELETE FROM rediscovery_topic_mutes WHERE axis = :axis AND `key` = :key")
     suspend fun deleteMute(axis: Int, key: String)
+
+    @Query("SELECT EXISTS (SELECT 1 FROM rediscovery_topic_mutes WHERE axis = :axis AND `key` = :key)")
+    suspend fun hasMute(axis: Int, key: String): Boolean
 
     @Query("SELECT * FROM rediscovery_topic_mutes")
     suspend fun mutes(): List<RediscoveryTopicMuteEntity>

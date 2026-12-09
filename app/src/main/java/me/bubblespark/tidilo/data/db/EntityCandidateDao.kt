@@ -24,6 +24,9 @@ interface EntityCandidateDao {
     @Insert
     suspend fun insertAll(rows: List<EntityCandidateEntity>)
 
+    @Query("SELECT DISTINCT bookmarkId FROM entity_candidates WHERE skeletonKey = :key")
+    suspend fun bookmarksWithKey(key: String): List<String>
+
     @Query("DELETE FROM entity_candidates WHERE bookmarkId = :bookmarkId")
     suspend fun deleteForBookmark(bookmarkId: String)
 

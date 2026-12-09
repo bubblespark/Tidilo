@@ -55,6 +55,10 @@ internal open class StubBookmarkDao(
     override suspend fun insertOccurrences(rows: List<BookmarkEntityOccurrence>) = Unit
     override suspend fun deleteOccurrences(id: String) = Unit
     override suspend fun deleteOccurrencesForBookmarks(bookmarkIds: List<String>) = Unit
+    override suspend fun aliasTargetsMatching(key: String, showPrivate: Boolean): List<String> = emptyList()
+    override suspend fun aliasFor(key: String): me.bubblespark.tidilo.data.db.EntityAliasEntity? = null
+    override suspend fun aliasesFor(keys: List<String>): List<me.bubblespark.tidilo.data.db.EntityAliasEntity> = emptyList()
+    override suspend fun updateAliasTargetValue(key: String, value: String) = Unit
     override suspend fun canonicalEntityValue(skeletonKey: String): String? = null
     override suspend fun findSpellingsForKeys(keys: List<String>): List<BookmarkEntitySpelling> = emptyList()
     override suspend fun collectionsForReplacement(id: String, url: String): List<String> = emptyList()
@@ -155,6 +159,7 @@ internal fun fakeAppDatabase(
     override fun rssDao(): RssDao = unusedDaoProxy()
     override fun discoverDao(): DiscoverDao = unusedDaoProxy()
     override fun taggingSessionDao(): TaggingSessionDao = unusedDaoProxy()
+    override fun entityMergeDao(): me.bubblespark.tidilo.data.db.EntityMergeDao = unusedDaoProxy()
     override fun bookmarkDao(): BookmarkDao = bookmarkDao
     override fun trashDao(): TrashDao = trashDao
     override fun importTaskDao(): ImportTaskDao = unusedDaoProxy()
@@ -183,6 +188,8 @@ internal class InMemoryEntityCandidateDao : EntityCandidateDao {
     override suspend fun holders(key: String): List<CandidateHolder> = emptyList()
     override suspend fun entityPrivacy(key: String): List<Boolean> = emptyList()
     override suspend fun keysMatchingEntities(): List<String> = emptyList()
+    override suspend fun bookmarksWithKey(key: String): List<String> =
+        rows.value.filter { it.skeletonKey == key }.map { it.bookmarkId }.distinct()
 }
 
 /** In-memory [EngagementDao]; orphan pruning needs real tables and is covered by instrumentation tests. */

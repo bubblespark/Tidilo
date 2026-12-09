@@ -26,6 +26,10 @@ class BookmarkDaoUpdateFieldsTest {
         }
         override suspend fun deleteOccurrences(id: String) {}
         override suspend fun insertOccurrences(rows: List<BookmarkEntityOccurrence>) { insertedOccurrences += rows }
+        override suspend fun aliasTargetsMatching(key: String, showPrivate: Boolean): List<String> = emptyList()
+        override suspend fun aliasFor(key: String): me.bubblespark.tidilo.data.db.EntityAliasEntity? = null
+        override suspend fun aliasesFor(keys: List<String>): List<me.bubblespark.tidilo.data.db.EntityAliasEntity> = emptyList()
+        override suspend fun updateAliasTargetValue(key: String, value: String) = Unit
         override suspend fun canonicalEntityValue(skeletonKey: String): String? = null
         override suspend fun collectionsForReplacement(id: String, url: String): List<String> = emptyList()
         override suspend fun insertCollectionMembership(row: BookmarkCollectionCrossRef) {}

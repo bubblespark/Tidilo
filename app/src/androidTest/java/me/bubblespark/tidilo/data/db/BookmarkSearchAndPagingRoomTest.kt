@@ -45,6 +45,61 @@ class BookmarkSearchAndPagingRoomTest {
     }
 
     @Test
+    fun aliasCaptionFollowsAliasChangesWhileCollected() = runBlocking {
+        val db = inMemoryDatabase()
+        try {
+            db.bookmarkDao().insertAll(listOf(
+                BookmarkEntity("k", "Docs", "https://example.test/k", "", entities = listOf("Kotlin"), createdAt = 1, updatedAt = 1)
+            ))
+            val repository = me.bubblespark.tidilo.data.BookmarkRepository(db, autoInitialize = false)
+            withContext(Dispatchers.Main) {
+                val differ = AsyncPagingDataDiffer(
+                    object : DiffUtil.ItemCallback<me.bubblespark.tidilo.data.BookmarkSearchResult>() {
+                        override fun areItemsTheSame(a: me.bubblespark.tidilo.data.BookmarkSearchResult, b: me.bubblespark.tidilo.data.BookmarkSearchResult) =
+                            a.bookmark.id == b.bookmark.id
+                        override fun areContentsTheSame(a: me.bubblespark.tidilo.data.BookmarkSearchResult, b: me.bubblespark.tidilo.data.BookmarkSearchResult) = a == b
+                    },
+                    object : ListUpdateCallback {
+                        override fun onInserted(position: Int, count: Int) = Unit
+                        override fun onRemoved(position: Int, count: Int) = Unit
+                        override fun onMoved(fromPosition: Int, toPosition: Int) = Unit
+                        override fun onChanged(position: Int, count: Int, payload: Any?) = Unit
+                    }
+                )
+                val collection = launch { repository.pagedSearchResults("#コトリ", showPrivate = true).collectLatest { differ.submitData(it) } }
+                try {
+                    withTimeout(5000) { differ.loadStateFlow.first { it.refresh is LoadState.NotLoading } }
+                    assertEquals(0, differ.itemCount)
+                    db.entityMergeDao().upsertAlias(EntityAliasEntity("コトリン", "コトリン", false, "kotlin", "Kotlin", 1))
+                    withTimeout(5000) { differ.onPagesUpdatedFlow.first { differ.itemCount == 1 } }
+                    assertEquals(setOf(BookmarkMatchField.ALIAS), differ.snapshot().items.single().matchedFields)
+                } finally { collection.cancelAndJoin() }
+            }
+        } finally { db.close() }
+    }
+
+    @Test
+    fun hashTermsReachTargetsThroughAliasesOnly() = runBlocking {
+        val db = inMemoryDatabase()
+        try {
+            db.bookmarkDao().insertAll(listOf(
+                BookmarkEntity("k", "Docs", "https://example.test/k", "", entities = listOf("Kotlin"), createdAt = 1, updatedAt = 1),
+                BookmarkEntity("g", "Search", "https://example.test/g", "", entities = listOf("Google"), createdAt = 2, updatedAt = 2)
+            ))
+            val aliases = db.entityMergeDao()
+            aliases.upsertAlias(EntityAliasEntity("コトリン", "コトリン", false, "kotlin", "Kotlin", 1))
+            aliases.upsertAlias(EntityAliasEntity("グーグル", "グーグル", true, "google", "Google", 1))
+            assertEquals(listOf("k"), results(db, "#コトリ").map { it.id })
+            assertEquals(emptyList<String>(), results(db, "コトリン").map { it.id })
+            assertEquals(listOf("k"), results(db, "#Kot").map { it.id })
+            assertEquals(listOf("g"), results(db, "#グーグル", showPrivate = true).map { it.id })
+            assertEquals(emptyList<String>(), results(db, "#グーグル", showPrivate = false).map { it.id })
+            assertEquals(listOf("kotlin"), db.bookmarkDao().aliasTargetsMatching("コトリ", showPrivate = false))
+            assertEquals(emptyList<String>(), db.bookmarkDao().aliasTargetsMatching("グーグル", showPrivate = false))
+        } finally { db.close() }
+    }
+
+    @Test
     fun boundedPagesReloadInReverseAndOffPageDetailsRemainAvailable() = runBlocking {
         val db = inMemoryDatabase()
         try {

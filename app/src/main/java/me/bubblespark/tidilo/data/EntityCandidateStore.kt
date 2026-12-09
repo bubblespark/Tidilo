@@ -34,10 +34,14 @@ class EntityCandidateStore(
     constructor(database: AppDatabase, clock: () -> Long = System::currentTimeMillis) :
         this(database.entityCandidateDao(), database.bookmarkDao(), clock)
 
-    /** Replaces [bookmarkId]'s candidates with [pageTags] it does not already hold, then promotes them. Empty keeps them. */
-    suspend fun collect(bookmarkId: String, pageTags: List<String>) {
-        if (pageTags.isEmpty()) return
+    /**
+     * Replaces [bookmarkId]'s candidates with [rawPageTags] it does not already hold, then promotes them. Empty keeps them.
+     * Aliased tags are stored as their target, so promotion counts the target's evidence.
+     */
+    suspend fun collect(bookmarkId: String, rawPageTags: List<String>) {
+        if (rawPageTags.isEmpty()) return
         val bookmark = bookmarks.getBookmarkById(bookmarkId) ?: return
+        val pageTags = bookmarks.resolveAliasSpellings(rawPageTags)
         val owned = bookmark.entities.mapTo(mutableSetOf(), ::entitySkeletonKey)
         val rows = pageTags.filter { entitySkeletonKey(it).let { key -> key.isNotEmpty() && key !in owned } }
             .distinctBy(::entitySkeletonKey)

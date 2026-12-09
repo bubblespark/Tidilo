@@ -65,15 +65,16 @@ When Private content is hidden, Private items never enter any shelf, snapshot, d
 | Not now (`snooze`) | `SNOOZE` event + suppression until now + 30 days | Hidden from every Discover shelf |
 | Don't show again (`neverAgain`) | `NEVER_AGAIN` event + permanent suppression | Hidden from Discover; Library and Search are unaffected |
 | Undo (`unsuppress`) | Deletes the suppression | Visible again |
-| Mute topic (`muteTopic` / `unmuteTopic`) | `rediscovery_topic_mutes` row | Topic weight 0; map bubble hidden |
+| Mute topic (`muteTopic` / `unmuteTopic`) | `rediscovery_topic_mutes` row | Topic weight 0; map bubble hidden. An entity merge moves an ENTITY mute to the target key; its Undo moves it back |
 | Reset (`resetHistory`) | Clears events, suppressions, mutes, snapshots, maps | Today is recomputed |
 
 None of these change `lastInteractedAt`, so they never extend RSS retention.
 
 ## 6. Snapshot storage and concurrency
 
-- `discover_snapshot` stores the daily picks keyed by `(day, shelf, position)`. Rising rows use `position = group * 10 + index` and carry the entity in `topicKey`. `discover_map` stores the weekly map. `discover_snapshot_meta` records each snapshot's `dealCount`, the Private visibility it was computed for, and `computedAt`.
+- `discover_snapshot` stores the daily picks keyed by `(day, shelf, position)`. Rising rows use `position = group * 10 + index` and carry the entity in `topicKey`. `discover_map` stores the weekly map. `discover_snapshot_meta` records each snapshot's `dealCount`, the Private visibility it was computed for, `computedAt`, and `stale`.
 - `ensureToday`, `reDeal`, and `resetHistory` are serialized by one mutex. Each loads its input, computes on `Dispatchers.Default`, and replaces the rows and meta in one transaction. A failure keeps the previous snapshot.
+- An entity merge and its Undo run inside `withSnapshotLock` (the same mutex) and set `stale` on every meta row, so no refresh can load pre-merge input and then clear the mark. After commit they call `recomputeToday()`. A refresh treats a stale day or week like a missing one, recomputes it with the stored `dealCount` (same seed), and writes `stale = 0`; if that fails, the mark stays and the next refresh retries.
 - Reads join `bookmarks`, so Trash and purge take effect immediately. Suppressions, mutes, and Private visibility are also applied at read time, without recomputing.
 - Observed flows re-read the clock once a minute: a snapshot collector moves to the new Discover day after 04:00, expired snoozes reappear, the "Just saved" 48-hour window moves, and "Unread from RSS" expiry labels count down (within its selected rows). All of this happens without restarting collection.
 - Maintenance keeps 30 days of snapshots and the current and previous map weeks (see [library_maintenance.md](library_maintenance.md)).

@@ -32,9 +32,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         DiscoverMapEntity::class,
         DiscoverSnapshotMetaEntity::class,
         RediscoverySuppressionEntity::class,
-        RediscoveryTopicMuteEntity::class
+        RediscoveryTopicMuteEntity::class,
+        EntityAliasEntity::class,
+        EntityMergeDismissalEntity::class
     ],
-    version = 25,
+    version = 26,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -53,8 +55,19 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun engagementDao(): EngagementDao
     abstract fun discoverDao(): DiscoverDao
     abstract fun taggingSessionDao(): TaggingSessionDao
+    abstract fun entityMergeDao(): EntityMergeDao
 
     companion object {
+        /** Adds entity aliases, merge dismissals, and the Discover snapshot stale mark. Additive only. */
+        val MIGRATION_25_26 = object : Migration(25, 26) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `entity_aliases` (`fromKey` TEXT NOT NULL, `fromValue` TEXT NOT NULL, `fromPrivateOnly` INTEGER NOT NULL, `toKey` TEXT NOT NULL, `toValue` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`fromKey`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_entity_aliases_toKey` ON `entity_aliases` (`toKey`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `entity_merge_dismissals` (`firstKey` TEXT NOT NULL, `secondKey` TEXT NOT NULL, `reason` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`firstKey`, `secondKey`))")
+                db.execSQL("ALTER TABLE `discover_snapshot_meta` ADD COLUMN `stale` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         /** Adds page tag entity candidates and the page tags a prepared import task carries. Additive only. */
         val MIGRATION_24_25 = object : Migration(24, 25) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -325,7 +338,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26)
                     .addCallback(DERIVED_DATA_CALLBACK)
                     .build()
                     .also { INSTANCE = it }

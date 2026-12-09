@@ -517,13 +517,15 @@ private fun searchMatchFieldNames(): Map<BookmarkMatchField, String> {
     val url = stringResource(R.string.search_match_url)
     val classification = stringResource(R.string.search_match_classification)
     val entityTags = stringResource(R.string.search_match_entity_tags)
-    return remember(title, summary, url, classification, entityTags) {
+    val alias = stringResource(R.string.search_match_alias)
+    return remember(title, summary, url, classification, entityTags, alias) {
         mapOf(
             BookmarkMatchField.TITLE to title,
             BookmarkMatchField.SUMMARY to summary,
             BookmarkMatchField.URL to url,
             BookmarkMatchField.CLASSIFICATION to classification,
-            BookmarkMatchField.ENTITY_TAGS to entityTags
+            BookmarkMatchField.ENTITY_TAGS to entityTags,
+            BookmarkMatchField.ALIAS to alias
         )
     }
 }

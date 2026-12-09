@@ -112,7 +112,7 @@ class BookmarkMigrationTest {
             val after = openMigratedDatabase(context, name)
             try {
                 val readable = after.openHelper.readableDatabase
-                assertEquals(25, readable.version)
+                assertEquals(26, readable.version)
                 for (table in listOf("bookmarks", "trashed_bookmarks", "import_tasks", "domain_policies")) {
                     val cols = columns(readable, table)
                     assertTrue("Expected isPrivate column on $table, got $cols", "isPrivate" in cols)
@@ -148,7 +148,7 @@ class BookmarkMigrationTest {
             } finally { before.close() }
             val after = openMigratedDatabase(context, name)
             try {
-                assertEquals(25, after.openHelper.readableDatabase.version)
+                assertEquals(26, after.openHelper.readableDatabase.version)
                 val kept = after.bookmarkDao().getBookmarkById("kept")
                 assertNotNull(kept)
                 assertTrue(kept!!.isPrivate)
@@ -180,7 +180,7 @@ class BookmarkMigrationTest {
             } finally { before.close() }
             val after = openMigratedDatabase(context, name)
             try {
-                assertEquals(25, after.openHelper.readableDatabase.version)
+                assertEquals(26, after.openHelper.readableDatabase.version)
                 assertNotNull(after.bookmarkDao().getBookmarkById("kept"))
                 assertEquals(1, after.rssDao().cleanupItems().size)
                 after.rssDao().enqueueCleanup(RssImageCleanupEntity("https://images.invalid/shared.webp", "https://second.invalid/article"))
@@ -208,7 +208,7 @@ class BookmarkMigrationTest {
             } finally { before.close() }
             val after = openMigratedDatabase(context, name)
             try {
-                assertEquals(25, after.openHelper.readableDatabase.version)
+                assertEquals(26, after.openHelper.readableDatabase.version)
                 assertEquals(queued.copy(status = "QUEUED", statusText = ""), after.importTaskDao().getTaskById(queued.id))
             } finally { after.close() }
         } finally { context.deleteDatabase(name) }
@@ -342,12 +342,46 @@ class BookmarkMigrationTest {
             val after = openMigratedDatabase(context, name)
             try {
                 val sql = after.openHelper.readableDatabase
-                assertEquals(25, sql.version)
+                assertEquals(26, sql.version)
                 assertEquals(listOf("bookmarkId", "position", "value", "skeletonKey"), columns(sql, "entity_candidates"))
                 assertEquals(task, after.importTaskDao().getTaskById("task"))
                 after.entityCandidateDao().insertAll(listOf(EntityCandidateEntity("a", 0, "Kotlin")))
                 after.bookmarkDao().deleteById("a")
                 assertTrue(after.entityCandidateDao().forBookmark("a").isEmpty())
+            } finally { after.close() }
+        } finally { context.deleteDatabase(name) }
+    }
+
+    @Test
+    fun migration25To26AddsAliasesDismissalsAndStale() = runBlocking {
+        val name = "aliases-v26-${UUID.randomUUID()}.db"
+        try {
+            val bookmark = BookmarkEntity("a", "A", "https://example.com/a", "", entities = listOf("Kotlin"), createdAt = 1, updatedAt = 1)
+            val before = openMigratedDatabase(context, name)
+            try {
+                before.bookmarkDao().insertOrUpdate(bookmark)
+                before.discoverDao().upsertMeta(DiscoverSnapshotMetaEntity(DiscoverSnapshotMetaEntity.SCOPE_DAILY, 10, 2, true, 5))
+            } finally { before.close() }
+            android.database.sqlite.SQLiteDatabase.openDatabase(context.getDatabasePath(name).path, null, 0).use { sql ->
+                undoVersion26(sql::execSQL)
+                sql.version = 25
+            }
+            val after = openMigratedDatabase(context, name)
+            try {
+                val sql = after.openHelper.readableDatabase
+                assertEquals(26, sql.version)
+                assertEquals(listOf("fromKey", "fromValue", "fromPrivateOnly", "toKey", "toValue", "createdAt"), columns(sql, "entity_aliases"))
+                assertEquals(listOf("firstKey", "secondKey", "reason", "createdAt"), columns(sql, "entity_merge_dismissals"))
+                assertEquals(DiscoverSnapshotMetaEntity(DiscoverSnapshotMetaEntity.SCOPE_DAILY, 10, 2, true, 5, stale = false),
+                    after.discoverDao().meta(DiscoverSnapshotMetaEntity.SCOPE_DAILY, 10))
+                val alias = EntityAliasEntity("googlellc", "Google LLC", fromPrivateOnly = true, toKey = "google", toValue = "Google", createdAt = 7)
+                after.entityMergeDao().upsertAlias(alias)
+                assertEquals(listOf(alias), after.entityMergeDao().allAliases())
+                after.entityMergeDao().insertDismissals(listOf(EntityMergeDismissalEntity.of("java", "javascript", EntityMergeDismissalEntity.USER, 8)))
+                after.entityMergeDao().insertDismissals(listOf(EntityMergeDismissalEntity.of("javascript", "java", EntityMergeDismissalEntity.AI, 9)))
+                assertEquals(listOf(EntityMergeDismissalEntity("java", "javascript", EntityMergeDismissalEntity.USER, 8)),
+                    after.entityMergeDao().dismissedPairs())
+                assertEquals(bookmark.entities, after.bookmarkDao().getBookmarkById("a")!!.entities)
             } finally { after.close() }
         } finally { context.deleteDatabase(name) }
     }
@@ -395,7 +429,7 @@ class BookmarkMigrationTest {
                 var db = openMigratedDatabase(context, name)
                 try {
                     val sql = db.openHelper.writableDatabase
-                    assertEquals(25, sql.version)
+                    assertEquals(26, sql.version)
                     assertTrue(columns(sql, "bookmark_entities").contains("skeletonKey"))
                     sql.query("PRAGMA index_list(bookmark_entities)").use { cursor ->
                         val names = buildList { while (cursor.moveToNext()) add(cursor.getString(1)) }
@@ -467,7 +501,7 @@ class BookmarkMigrationTest {
                 } finally { helper.close() }
                 val db = openMigratedDatabase(context, name)
                 try {
-                    assertEquals(25, db.openHelper.readableDatabase.version)
+                    assertEquals(26, db.openHelper.readableDatabase.version)
                     val feed = db.rssDao().feed("feed")!!
                     assertEquals(if (feedMetadataVariant) "https://example.com/icon.png" else null, feed.iconUrl)
                     assertEquals(if (feedMetadataVariant) "https://publisher.example/" else null, feed.siteUrl)

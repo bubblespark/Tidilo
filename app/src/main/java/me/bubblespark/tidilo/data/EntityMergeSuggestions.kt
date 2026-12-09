@@ -91,10 +91,13 @@ fun rulePairs(entries: List<VocabularyEntry>): Map<Pair<String, String>, MergeRe
     val holders = entries.groupBy({ it.key }, { it.bookmarkId }).mapValues { it.value.toSet() }
     val keysByBookmark = entries.groupBy({ it.bookmarkId }, { it.key }).mapValues { it.value.toSet() }
     val domains = entries.groupBy({ it.key }, { it.domain }).mapValues { (_, d) -> d.filterNotNull().toSet() }
-    fun coTags(key: String) = holders[key].orEmpty().flatMapTo(HashSet()) { keysByBookmark[it].orEmpty() } - key
+    val coTags = HashMap<String, Set<String>>()
+    fun coTagsOf(key: String) = coTags.getOrPut(key) {
+        holders[key].orEmpty().flatMapTo(HashSet()) { keysByBookmark[it].orEmpty() } - key
+    }
     return found.filterKeys { (a, b) ->
         minOf(a.codePointCount(0, a.length), b.codePointCount(0, b.length)) >= MIN_SHORTER_KEY &&
-            ((coTags(a) - b).any { it in coTags(b) } || domains[a].orEmpty().any { it in domains[b].orEmpty() })
+            (domains[a].orEmpty().any { it in domains[b].orEmpty() } || coTagsOf(b).let { coB -> coTagsOf(a).any { it != b && it in coB } })
     }
 }
 

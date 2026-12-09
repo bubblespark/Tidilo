@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.update
@@ -127,9 +128,11 @@ class KeywordsViewModel(
     private val _state = MutableStateFlow(KeywordsUiState())
     val state: StateFlow<KeywordsUiState> = _state.asStateFlow()
     private var pendingUndo: MergeUndo? = null
+    // Only the most recently started recompute may publish; an older one finishing late is dropped.
+    private var recomputeGeneration = 0
 
     init {
-        viewModelScope.launch { privateVisible.collect { recompute() } }
+        viewModelScope.launch { privateVisible.collectLatest { recompute() } }
         viewModelScope.launch {
             privateVisible.flatMapLatest { visible ->
                 combine(source.keywords(visible), source.aliases(visible), source.dismissals(visible), ::Triple)
@@ -144,6 +147,7 @@ class KeywordsViewModel(
     }
 
     private suspend fun recompute() {
+        val generation = ++recomputeGeneration
         _state.update { it.copy(loadingSuggestions = true) }
         val fresh = try {
             source.suggestions(privateVisible.value)
@@ -152,6 +156,7 @@ class KeywordsViewModel(
         } catch (_: Exception) {
             emptyList()
         }
+        if (generation != recomputeGeneration) return
         _state.update { current ->
             val previous = current.suggestions.associateBy { it.suggestion.pairKey() }
             val rows = fresh.map { s -> previous[s.pairKey()]?.copy(suggestion = s) ?: SuggestionUi(s) }
@@ -214,13 +219,19 @@ class KeywordsViewModel(
             }
             when (choice) {
                 null -> updateRow(suggestion) { it.copy(ai = AiCheck.Failed) }
-                MergeChoice.NEITHER -> mutate {
-                    source.dismiss(suggestion.source.key, suggestion.target.key, EntityMergeDismissalEntity.AI)
-                    null
+                MergeChoice.UNDECIDED -> updateRow(suggestion) { it.copy(ai = AiCheck.Answered(choice)) }
+                // Dropped, never left running, when the pair is gone or another change is running; the user can ask again.
+                MergeChoice.NEITHER -> {
+                    updateRow(suggestion) { it.copy(ai = AiCheck.Idle) }
+                    if (row(suggestion) != null && !_state.value.busy) mutate {
+                        source.dismiss(suggestion.source.key, suggestion.target.key, EntityMergeDismissalEntity.AI)
+                        null
+                    }
                 }
-                // A names the shown source as the spelling to keep, so the shown direction turns around.
-                else -> updateRow(suggestion) {
-                    it.copy(flipped = if (choice == MergeChoice.A) !it.flipped else it.flipped, ai = AiCheck.Answered(choice))
+                // The asked sides are fixed, so the kept spelling sets the direction even if the user swapped meanwhile.
+                MergeChoice.A, MergeChoice.B -> {
+                    val keepKey = if (choice == MergeChoice.A) shown.from.key else shown.to.key
+                    updateRow(suggestion) { it.copy(flipped = it.suggestion.source.key == keepKey, ai = AiCheck.Answered(choice)) }
                 }
             }
         }

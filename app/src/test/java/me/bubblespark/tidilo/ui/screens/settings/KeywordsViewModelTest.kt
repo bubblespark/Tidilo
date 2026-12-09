@@ -49,8 +49,12 @@ class KeywordsViewModelTest {
         var aiGate: CompletableDeferred<Unit>? = null
         var mergeGate: CompletableDeferred<Unit>? = null
 
+        /** Gates for the next suggestion calls, in order; a null entry lets that call through. */
+        val suggestionGates = ArrayDeque<CompletableDeferred<Unit>?>()
+
         override suspend fun suggestions(showPrivate: Boolean): List<MergeSuggestion> {
             suggestionCalls += showPrivate
+            suggestionGates.removeFirstOrNull()?.await()
             return suggestionsByVisibility(showPrivate)
         }
         override fun keywords(showPrivate: Boolean): Flow<List<KeywordRow>> = keywordRows
@@ -277,5 +281,75 @@ class KeywordsViewModelTest {
         model.confirmMerge()
         assertEquals(KeywordsNotice.Failed, model.state.value.notice)
         assertFalse(model.state.value.busy)
+    }
+
+    @Test fun askAiAppliesChosenSpellingAfterSwapDuringCheck() {
+        val gate = CompletableDeferred<Unit>()
+        source.aiGate = gate
+        source.aiAnswer = { MergeChoice.A }
+        val model = model()
+        model.askAi(kotlin)                      // A = コトリン (shown source), B = Kotlin
+        model.flip(kotlin)                       // the user swaps while AI runs
+        gate.complete(Unit)
+        val row = model.state.value.suggestions[0]
+        assertEquals("コトリン", row.to.key)       // A was chosen: コトリン is kept
+        assertEquals(AiCheck.Answered(MergeChoice.A), row.ai)
+    }
+
+    @Test fun askAiNeitherWhileBusyIsDroppedAndNotLeftRunning() {
+        val aiGate = CompletableDeferred<Unit>()
+        val mergeGate = CompletableDeferred<Unit>()
+        source.aiGate = aiGate
+        source.mergeGate = mergeGate
+        source.aiAnswer = { MergeChoice.NEITHER }
+        val model = model()
+        model.askAi(kotlin)
+        model.requestMerge(compose)
+        model.confirmMerge()
+        aiGate.complete(Unit)
+        assertEquals(AiCheck.Idle, model.state.value.suggestions[0].ai)
+        assertFalse(source.calls.any { it.startsWith("dismiss") })
+        mergeGate.complete(Unit)
+        assertFalse(model.state.value.busy)
+    }
+
+    @Test fun askAiNeitherForRemovedPairWritesNothingAndKeepsUndo() {
+        val gate = CompletableDeferred<Unit>()
+        source.aiGate = gate
+        source.aiAnswer = { MergeChoice.NEITHER }
+        source.mergeResult = { undoOf("コトリン", "kotlin") }
+        val model = model()
+        model.askAi(kotlin)
+        source.suggestionsByVisibility = { listOf(compose) }
+        model.requestMerge(kotlin)
+        model.confirmMerge()
+        val notice = model.state.value.notice as KeywordsNotice.Merged
+        gate.complete(Unit)
+        assertFalse(source.calls.any { it.startsWith("dismiss") })
+        model.undo(notice)
+        assertEquals("undo コトリン", source.calls.last())
+    }
+
+    @Test fun staleRecomputeDoesNotOverwriteNewerSuggestions() {
+        val slow = CompletableDeferred<Unit>()
+        source.suggestionGates += slow           // the initial load (Private shown) is slow
+        source.suggestionsByVisibility = { if (it) listOf(kotlin, compose) else listOf(compose) }
+        val model = model()
+        model.deleteAlias("x")                   // a mutation recomputes while the first load still runs
+        visible.value = false
+        slow.complete(Unit)
+        assertEquals(listOf(compose), model.state.value.suggestions.map { it.suggestion })
+        assertFalse(model.state.value.loadingSuggestions)
+    }
+
+    @Test fun lateRecomputeFromMutationDoesNotOverwriteVisibilityChange() {
+        val model = model()
+        val slow = CompletableDeferred<Unit>()
+        source.suggestionGates += slow           // the mutation's recompute (Private shown) is slow
+        source.suggestionsByVisibility = { if (it) listOf(kotlin, compose) else listOf(compose) }
+        model.deleteAlias("x")
+        visible.value = false                    // Private hidden: recomputed at once
+        slow.complete(Unit)
+        assertEquals(listOf(compose), model.state.value.suggestions.map { it.suggestion })
     }
 }

@@ -220,6 +220,14 @@ class EntityMergeRoomTest {
         assertEquals("Google LLC" to "Google", dao.observeAliases(false).first().first().let { it.fromValue to it.toValue })
     }
 
+    @Test fun aliasListShowsLiveTargetSpelling() = runBlocking {
+        seed(row("a", "kotlin"))
+        db.entityMergeDao().upsertAlias(alias("コトリン", "コトリン", "kotlin", "Kotlin"))
+        assertEquals("kotlin", db.entityMergeDao().observeAliases(true).first().single().toValue)
+        db.bookmarkDao().deleteById("a")
+        assertEquals("Kotlin", db.entityMergeDao().observeAliases(true).first().single().toValue)
+    }
+
     @Test fun keywordCountsFollowPrivateVisibility() = runBlocking {
         seed(row("a", "Kotlin"), row("p", "Kotlin", isPrivate = true), row("q", "Swift", isPrivate = true))
         assertEquals(listOf(KeywordRow("kotlin", "Kotlin", 1)), repo.keywords(false).first())

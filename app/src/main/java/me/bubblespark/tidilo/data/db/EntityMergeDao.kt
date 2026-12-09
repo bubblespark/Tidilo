@@ -21,7 +21,7 @@ data class EvidenceText(
 /** One keyword on the Keywords screen: its canonical spelling and visible bookmark count. */
 data class KeywordRow(val key: String, val value: String, val count: Int)
 
-/** One alias as the Keywords screen shows it: `fromValue → toValue`. */
+/** One alias as the Keywords screen shows it: `fromValue → toValue`, the target's live spelling when a bookmark holds it. */
 data class AliasRow(val fromKey: String, val fromValue: String, val toValue: String)
 
 /** One dismissed pair with the live spelling of each key. */
@@ -52,7 +52,9 @@ interface EntityMergeDao {
 
     /** Hidden while Private is hidden: sources that were Private-only, and targets held only by Private bookmarks. */
     @Query(
-        """SELECT fromKey, fromValue, toValue FROM entity_aliases a
+        """SELECT fromKey, fromValue,
+            COALESCE((SELECT c.value FROM bookmark_entities c WHERE c.skeletonKey = a.toKey ORDER BY c.bookmarkId, c.position LIMIT 1), a.toValue) AS toValue
+            FROM entity_aliases a
             WHERE :showPrivate OR (a.fromPrivateOnly = 0 AND (
                 NOT EXISTS (SELECT 1 FROM bookmark_entities e WHERE e.skeletonKey = a.toKey)
                 OR EXISTS (SELECT 1 FROM bookmark_entities e JOIN bookmarks b ON b.id = e.bookmarkId WHERE e.skeletonKey = a.toKey AND b.isPrivate = 0)))

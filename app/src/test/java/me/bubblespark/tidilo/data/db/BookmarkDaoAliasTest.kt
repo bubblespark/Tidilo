@@ -11,6 +11,11 @@ class BookmarkDaoAliasTest {
         val spellings = mutableMapOf<String, String>()
         val aliases = mutableMapOf<String, EntityAliasEntity>()
         val aliasValueUpdates = mutableListOf<Pair<String, String>>()
+        val insertedRows = mutableListOf<BookmarkEntity>()
+
+        override suspend fun insertRows(bookmarks: List<BookmarkEntity>) {
+            insertedRows += bookmarks
+        }
 
         override suspend fun canonicalEntityValue(skeletonKey: String): String? = spellings[skeletonKey]
         override suspend fun findSpellingsForKeys(keys: List<String>): List<BookmarkEntitySpelling> =
@@ -58,6 +63,18 @@ class BookmarkDaoAliasTest {
     fun resolveAliasSpellingsLeavesOtherValuesUnchanged() = runBlocking {
         dao.spellings["kotlin"] = "Kotlin"
         assertEquals(listOf("Kotlin", "jetpack"), dao.resolveAliasSpellings(listOf("コトリン", "jetpack")))
+    }
+
+    @Test
+    fun bulkInsertSharesTargetSpellingAcrossAliasedAndDirectKeys() = runBlocking {
+        for (order in listOf(listOf("KOTLIN", "コトリン"), listOf("コトリン", "KOTLIN"))) {
+            val dao = AliasDao().apply { aliases["コトリン"] = alias("コトリン", "コトリン", "kotlin", "Kotlin") }
+            dao.insertAll(order.mapIndexed { i, value ->
+                BookmarkEntity("b$i", "B", "https://example.test/$i", "", entities = listOf(value), createdAt = 1, updatedAt = 1)
+            })
+            val spellings = dao.insertedRows.map { it.entities.single() }.toSet()
+            assertEquals("$order -> $spellings", 1, spellings.size)
+        }
     }
 
     @Test

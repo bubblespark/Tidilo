@@ -114,14 +114,17 @@ abstract class BookmarkDao {
     open suspend fun canonicalizeEntities(entities: List<String>): List<String> =
         resolveEntities(entities, mutableMapOf())
 
-    /** [canonical] caches source key -> resolved (key, spelling) for one transaction. */
+    /**
+     * [canonical] caches source key -> resolved (key, spelling) for one transaction, and the target key -> its own
+     * resolution, so an aliased source and its target written in one bulk chunk share one spelling.
+     */
     private suspend fun resolveEntities(entities: List<String>, canonical: MutableMap<String, Pair<String, String>>): List<String> {
         val seen = mutableSetOf<String>()
         val result = mutableListOf<String>()
         for (value in entities) {
             val sourceKey = entitySkeletonKey(value)
             if (sourceKey.isEmpty()) continue
-            val (key, spelling) = canonical[sourceKey] ?: resolveEntity(sourceKey, value).also { canonical[sourceKey] = it }
+            val (key, spelling) = canonical[sourceKey] ?: resolveEntity(sourceKey, value, canonical).also { canonical[sourceKey] = it }
             if (!seen.add(key)) continue
             if (result.size == EntityTagPolicy.MAX_ENTITIES) break
             result += spelling
@@ -129,9 +132,11 @@ abstract class BookmarkDao {
         return result
     }
 
-    private suspend fun resolveEntity(sourceKey: String, value: String): Pair<String, String> {
-        val alias = aliasFor(sourceKey) ?: return sourceKey to (canonicalEntityValue(sourceKey) ?: value)
-        return alias.toKey to (canonicalEntityValue(alias.toKey) ?: alias.toValue)
+    private suspend fun resolveEntity(sourceKey: String, value: String, canonical: MutableMap<String, Pair<String, String>>): Pair<String, String> {
+        val alias = aliasFor(sourceKey)
+        val key = alias?.toKey ?: sourceKey
+        canonical[key]?.let { return it }
+        return (key to (canonicalEntityValue(key) ?: alias?.toValue ?: value)).also { canonical[key] = it }
     }
 
     @Transaction

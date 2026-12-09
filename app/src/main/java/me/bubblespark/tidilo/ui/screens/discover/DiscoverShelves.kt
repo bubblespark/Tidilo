@@ -81,6 +81,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
@@ -162,13 +163,10 @@ internal fun HeroShelf(
         Column(Modifier.fillMaxWidth().clip(HeroBottomShape).background(bottomMat).discoverCard(item, DiscoverShelf.HERO, reasonLabel, actions)) {
             // Parallax (§7.4): the plate trails the scroll and slides under the caption mat below it.
             Box(Modifier.fillMaxWidth().graphicsLayer { translationY = parallax() }) {
+                // The feather is drawn inside the shared plate, so it stays on the plate while the plate
+                // morphs to and from Detail in the shared-transition overlay.
                 DiscoverPlateContent(item, ogState, visuals.domain, RectangleShape,
-                    Modifier.fillMaxWidth().discoverPlate(item, DiscoverShelf.HERO, actions))
-                // The plate's edges dissolve into the mats (13% top, 6% bottom).
-                Box(Modifier.fillMaxWidth().height(PlateSize.XL.height * 0.13f).align(Alignment.TopCenter)
-                    .background(Brush.verticalGradient(listOf(topMat, Color.Transparent))))
-                Box(Modifier.fillMaxWidth().height(PlateSize.XL.height * 0.06f).align(Alignment.BottomCenter)
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, bottomMat))))
+                    Modifier.fillMaxWidth().discoverPlate(item, DiscoverShelf.HERO, actions).plateFeather(topMat, bottomMat))
             }
             Column(Modifier.zIndex(1f).fillMaxWidth().background(bottomMat)
                 .padding(start = 20.dp + startInset, end = 20.dp + endInset, top = 16.dp, bottom = 16.dp),
@@ -187,6 +185,20 @@ internal fun HeroShelf(
                 }
             }
         }
+    }
+}
+
+/** The hero plate's edges dissolve into the mats (13% top, 6% bottom of the XL plate height). */
+private fun Modifier.plateFeather(topMat: Color, bottomMat: Color): Modifier = drawWithCache {
+    val topHeight = (PlateSize.XL.height * 0.13f).toPx()
+    val bottomHeight = (PlateSize.XL.height * 0.06f).toPx()
+    val top = Brush.verticalGradient(listOf(topMat, Color.Transparent), startY = 0f, endY = topHeight)
+    val bottomStart = size.height - bottomHeight
+    val bottom = Brush.verticalGradient(listOf(Color.Transparent, bottomMat), startY = bottomStart, endY = size.height)
+    onDrawWithContent {
+        drawContent()
+        drawRect(top, size = Size(size.width, topHeight))
+        drawRect(bottom, topLeft = Offset(0f, bottomStart), size = Size(size.width, bottomHeight))
     }
 }
 

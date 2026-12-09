@@ -122,15 +122,17 @@ class EntityMergeRepository internal constructor(
         // A reverse merge targets a key the earlier merge emptied; its alias row still knows the spelling.
         val toValue = bookmarks.canonicalEntityValue(toKey) ?: reverse?.fromValue ?: return null
         val holders = candidateDao.entityPrivacy(fromKey)
-        val sourceValue = bookmarks.canonicalEntityValue(fromKey) ?: fromValue
+        val replaced = dao.alias(fromKey)
+        // A source with no holder left keeps what its existing alias captured, so a Private-only spelling stays hidden.
+        val sourceValue = bookmarks.canonicalEntityValue(fromKey) ?: replaced?.fromValue ?: fromValue
+        val privateOnly = if (holders.isEmpty()) replaced?.fromPrivateOnly ?: false else holders.all { it }
         val now = nowMillis()
         val rewrites = bookmarks.rewriteEntityKey(fromKey, toValue, now)
 
-        val replaced = dao.alias(fromKey)
         if (reverse != null) dao.deleteAlias(toKey)
         val repointed = dao.aliasesPointingTo(fromKey)
         dao.repoint(fromKey, toKey, toValue)
-        dao.upsertAlias(EntityAliasEntity(fromKey, sourceValue, holders.isNotEmpty() && holders.all { it }, toKey, toValue, now))
+        dao.upsertAlias(EntityAliasEntity(fromKey, sourceValue, privateOnly, toKey, toValue, now))
 
         val candidates = mutableMapOf<String, Pair<List<EntityCandidateEntity>, List<EntityCandidateEntity>>>()
         for (id in candidateDao.bookmarksWithKey(fromKey)) {

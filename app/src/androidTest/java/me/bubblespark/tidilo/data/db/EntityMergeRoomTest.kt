@@ -228,6 +228,17 @@ class EntityMergeRoomTest {
         assertEquals("Kotlin", db.entityMergeDao().observeAliases(true).first().single().toValue)
     }
 
+    @Test fun mergingAnAliasedSourceWithoutHoldersKeepsPrivateOnly() = runBlocking {
+        seed(row("p", "Secret", isPrivate = true), row("a", "Alpha"), row("b", "Beta"))
+        repo.merge("secret", "Secret", "alpha")
+        assertNotNull(repo.merge("secret", "shown", "beta"))
+        val row = db.entityMergeDao().alias("secret")!!
+        assertEquals("beta", row.toKey)
+        assertTrue(row.fromPrivateOnly)
+        assertEquals("Secret", row.fromValue)
+        assertTrue(db.entityMergeDao().observeAliases(false).first().none { it.fromKey == "secret" })
+    }
+
     @Test fun keywordCountsFollowPrivateVisibility() = runBlocking {
         seed(row("a", "Kotlin"), row("p", "Kotlin", isPrivate = true), row("q", "Swift", isPrivate = true))
         assertEquals(listOf(KeywordRow("kotlin", "Kotlin", 1)), repo.keywords(false).first())

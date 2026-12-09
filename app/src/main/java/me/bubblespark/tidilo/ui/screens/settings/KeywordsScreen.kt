@@ -1,5 +1,28 @@
 package me.bubblespark.tidilo.ui.screens.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.Surface
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import me.bubblespark.tidilo.ui.components.TidiloSurface
+import me.bubblespark.tidilo.ui.theme.SurfaceRole
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +39,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -150,10 +172,27 @@ internal fun KeywordsContent(state: KeywordsUiState, onNavigateBack: () -> Unit,
         }
     }
 
+    // Selected rows in the order they were checked; kept while the bar slides out after the last one is cleared.
+    val selectedRows = state.selected.mapNotNull { key -> state.keywords.firstOrNull { it.key == key } }
+    var shownRows by remember { mutableStateOf(selectedRows) }
+    if (selectedRows.isNotEmpty() && selectedRows != shownRows) shownRows = selectedRows
+    val density = LocalDensity.current
+    var barHeight by remember { mutableStateOf(0.dp) }
+
     TidiloScreenScaffold(
         contentWindowInsets = screenSystemInsets(),
+        bottomContentPadding = if (selectedRows.isEmpty()) 0.dp else barHeight,
         header = { TidiloPageHeader(stringResource(R.string.settings_keywords_title), onNavigateBack, scrollState = listState) },
-        overlay = { SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).screenActionInsets()) }
+        overlay = {
+            Column(Modifier.align(Alignment.BottomCenter).screenActionInsets(), horizontalAlignment = Alignment.CenterHorizontally) {
+                SnackbarHost(snackbar)
+                AnimatedVisibility(selectedRows.isNotEmpty(), enter = slideInVertically { it } + fadeIn(),
+                    exit = slideOutVertically { it } + fadeOut()) {
+                    SelectionBar(shownRows, canMerge = selectedRows.size == MAX_MANUAL_SELECTION && !state.busy, actions,
+                        Modifier.onSizeChanged { barHeight = with(density) { it.height.toDp() } })
+                }
+            }
+        }
     ) { contentPadding ->
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
@@ -175,12 +214,17 @@ internal fun KeywordsContent(state: KeywordsUiState, onNavigateBack: () -> Unit,
             onDismissRequest = actions.dismissConfirm,
             title = { Text(stringResource(R.string.keywords_confirm_title), fontWeight = FontWeight.Bold) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.keywords_confirm_body, request.fromValue, request.toValue))
-                    TextButton(onClick = actions.flipConfirm, modifier = Modifier.testTag("keywords_confirm_flip")) {
-                        Icon(Icons.Default.SwapHoriz, contentDescription = null)
-                        Text(stringResource(R.string.keywords_flip), Modifier.padding(start = 8.dp))
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MergePill(stringResource(R.string.keywords_confirm_from), request.fromValue, emphasized = false)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.ArrowDownward, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        IconButton(onClick = actions.flipConfirm, modifier = Modifier.testTag("keywords_confirm_flip")) {
+                            Icon(Icons.Default.SwapVert, contentDescription = stringResource(R.string.keywords_flip))
+                        }
                     }
+                    MergePill(stringResource(R.string.keywords_confirm_into), request.toValue, emphasized = true)
+                    Text(stringResource(R.string.keywords_confirm_body, request.fromValue, request.toValue),
+                        Modifier.fillMaxWidth().padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium)
                 }
             },
             confirmButton = { TextButton(onClick = actions.confirmMerge) { Text(stringResource(R.string.keywords_merge)) } },
@@ -236,16 +280,13 @@ private fun LazyListScope.suggestionsSection(state: KeywordsUiState, actions: Ke
 }
 
 private fun LazyListScope.keywordsSection(state: KeywordsUiState, filter: String, onFilter: (String) -> Unit, actions: KeywordsActions) {
-    sectionTitle("keywords_title", R.string.keywords_list)
+    item(key = "keywords_title", contentType = "title") {
+        SettingsSectionTitle(stringResource(R.string.keywords_list), Modifier.padding(top = 16.dp),
+            description = stringResource(R.string.keywords_list_hint))
+    }
     item(key = "keywords_filter", contentType = "filter") {
-        // Stacked, so neither the field nor the button is squeezed at large font sizes.
-        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(filter, onFilter, Modifier.fillMaxWidth().testTag("keywords_filter"), singleLine = true,
-                label = { Text(stringResource(R.string.keywords_filter)) })
-            Button(onClick = actions.requestManualMerge, enabled = state.selected.size == 2 && !state.busy) {
-                Text(stringResource(R.string.keywords_merge_selected))
-            }
-        }
+        OutlinedTextField(filter, onFilter, Modifier.fillMaxWidth().testTag("keywords_filter"), singleLine = true,
+            label = { Text(stringResource(R.string.keywords_filter)) })
     }
     val key = entitySkeletonKey(filter)
     val shown = if (key.isEmpty()) state.keywords else state.keywords.filter { it.key.contains(key) || it.key in state.selected }
@@ -258,7 +299,7 @@ private fun KeywordItem(row: KeywordRow, state: KeywordsUiState, actions: Keywor
     val checked = row.key in state.selected
     SettingsGroup {
         Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked, { actions.toggleSelection(row.key) }, enabled = checked || state.selected.size < 2)
+            Checkbox(checked, { actions.toggleSelection(row.key) }, enabled = checked || state.selected.size < MAX_MANUAL_SELECTION)
             Text(row.value, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
             Text(pluralStringResource(R.plurals.keywords_bookmark_count, row.count, row.count), Modifier.padding(end = 12.dp),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -294,6 +335,60 @@ private fun LazyListScope.dismissedSection(rows: List<DismissalRow>, actions: Ke
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 TextButton(onClick = { actions.restoreDismissal(row) }) { Text(stringResource(R.string.keywords_restore)) }
+            }
+        }
+    }
+}
+
+/** One side of the confirm dialog: the source outlined and quiet, the target filled and bold. */
+@Composable
+private fun MergePill(label: String, value: String, emphasized: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = if (emphasized) colors.primaryContainer else Color.Transparent,
+        contentColor = if (emphasized) colors.onPrimaryContainer else colors.onSurface,
+        border = if (emphasized) null else BorderStroke(1.dp, colors.outline),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+            Text(label, style = MaterialTheme.typography.labelSmall,
+                color = if (emphasized) colors.onPrimaryContainer else colors.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                fontWeight = if (emphasized) FontWeight.Bold else FontWeight.Normal)
+        }
+    }
+}
+
+/** Shown while keywords are checked: the count with Merge selected, then one chip per keyword (tap to uncheck). */
+@Composable
+private fun SelectionBar(rows: List<KeywordRow>, canMerge: Boolean, actions: KeywordsActions, modifier: Modifier = Modifier) {
+    TidiloSurface(
+        role = SurfaceRole.TOOLBAR, // Fixed corners: the pill of FLOATING_BAR clips the count when the bar grows.
+        modifier = modifier.widthIn(max = SettingsContentMaxWidth).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+            .testTag("keywords_selection_bar")
+    ) {
+        // The count and Merge share the first row so the chips get the full width below them.
+        Column(Modifier.padding(horizontal = 24.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.keywords_selected_count, rows.size, MAX_MANUAL_SELECTION), Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.width(8.dp))
+                Button(onClick = actions.requestManualMerge, enabled = canMerge) {
+                    Text(stringResource(R.string.keywords_merge_selected))
+                }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (row in rows) {
+                    val remove = stringResource(R.string.keywords_unselect, row.value)
+                    InputChip(
+                        selected = false,
+                        onClick = { actions.toggleSelection(row.key) },
+                        label = { Text(row.value, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        trailingIcon = { Icon(Icons.Default.Close, contentDescription = null, Modifier.size(18.dp)) },
+                        modifier = Modifier.semantics { contentDescription = remove }
+                    )
+                }
             }
         }
     }

@@ -4,7 +4,10 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -99,6 +102,33 @@ class KeywordsScreenTest {
         composeRule.onNodeWithText(string(R.string.keywords_dismissed_by_ai)).assertExists()
         composeRule.onNodeWithText(string(R.string.keywords_restore)).performClick()
         assertEquals(row, restored)
+    }
+
+    private val twoKeywords = listOf(KeywordRow("kotlin", "Kotlin", 3), KeywordRow("コトリン", "コトリン", 1))
+
+    @Test fun selectionBarHiddenWithoutSelection() {
+        show(KeywordsUiState(loadingSuggestions = false, keywords = twoKeywords))
+        composeRule.onNodeWithTag("keywords_selection_bar").assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.keywords_list_hint)).assertExists()
+    }
+
+    @Test fun selectionBarShowsCountAndChipUnchecks() {
+        var unchecked: String? = null
+        show(KeywordsUiState(loadingSuggestions = false, keywords = twoKeywords, selected = listOf("コトリン")),
+            KeywordsActions(toggleSelection = { unchecked = it }))
+        composeRule.onNodeWithText(string(R.string.keywords_selected_count, 1, MAX_MANUAL_SELECTION)).assertExists()
+        composeRule.onNodeWithText(string(R.string.keywords_merge_selected)).assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription(string(R.string.keywords_unselect, "コトリン")).performClick()
+        assertEquals("コトリン", unchecked)
+    }
+
+    @Test fun selectionBarMergesWhenTwoAreSelected() {
+        var requested = 0
+        show(KeywordsUiState(loadingSuggestions = false, keywords = twoKeywords, selected = listOf("kotlin", "コトリン")),
+            KeywordsActions(requestManualMerge = { requested++ }))
+        composeRule.onNodeWithText(string(R.string.keywords_selected_count, 2, MAX_MANUAL_SELECTION)).assertExists()
+        composeRule.onNodeWithText(string(R.string.keywords_merge_selected)).assertIsEnabled().performClick()
+        assertEquals(1, requested)
     }
 
     @Test fun filterNarrowsKeywordList() {

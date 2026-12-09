@@ -640,7 +640,7 @@
     <string name="settings_keywords_subtitle">Merge spelling variants</string>
     <string name="keywords_suggestions">Merge suggestions</string>
     <string name="keywords_no_suggestions">No suggestions</string>
-    <string name="keywords_list">Keywords</string>
+    <string name="keywords_list">Merge any keywords</string>
     <string name="keywords_no_keywords">No keywords</string>
     <string name="keywords_filter">Filter keywords</string>
     <string name="keywords_aliases">Aliases</string>
@@ -657,9 +657,14 @@
     <string name="keywords_dismissed_by_ai">AI: different</string>
     <string name="keywords_restore">Restore</string>
     <string name="keywords_merge">Merge</string>
+    <string name="keywords_list_hint">Check two keywords to merge them</string>
+    <string name="keywords_selected_count">%1$d of %2$d selected</string>
+    <string name="keywords_unselect">Remove %1$s from selection</string>
+    <string name="keywords_confirm_from">From</string>
+    <string name="keywords_confirm_into">Into</string>
     <string name="keywords_merge_selected">Merge selected</string>
     <string name="keywords_confirm_title">Merge keywords?</string>
-    <string name="keywords_confirm_body">“%1$s” will be replaced with “%2$s”, and “%1$s” will be saved as “%2$s” from now on.</string>
+    <string name="keywords_confirm_body">“%1$s” will be saved as “%2$s” from now on.</string>
     <string name="keywords_merged">Merged “%1$s” into “%2$s”</string>
     <string name="keywords_undo">Undo</string>
     <string name="keywords_undo_rejected">Couldn\'t undo this merge because keywords changed since</string>

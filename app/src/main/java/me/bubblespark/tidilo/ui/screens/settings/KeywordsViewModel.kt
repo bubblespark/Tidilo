@@ -108,6 +108,9 @@ data class KeywordsUiState(
     fun canAskAi(row: SuggestionUi) = aiReady && row.suggestion.evidenceThin && row.ai != AiCheck.Running
 }
 
+/** A manual merge takes exactly two keywords. */
+const val MAX_MANUAL_SELECTION = 2
+
 private fun MergeSuggestion.pairKey() = setOf(source.key, target.key)
 
 /**
@@ -232,7 +235,7 @@ class KeywordsViewModel(
     fun toggleSelection(key: String) = _state.update {
         when {
             key in it.selected -> it.copy(selected = it.selected - key)
-            it.selected.size < 2 -> it.copy(selected = it.selected + key)
+            it.selected.size < MAX_MANUAL_SELECTION -> it.copy(selected = it.selected + key)
             else -> it
         }
     }

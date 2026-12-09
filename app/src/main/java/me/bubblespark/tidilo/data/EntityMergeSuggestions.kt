@@ -144,10 +144,15 @@ fun mentionCounts(a: String, b: String, evidence: List<EvidenceBookmark>): Pair<
 
 private val URL_SEPARATORS = Regex("[^\\p{L}\\p{N}]+")
 
-/** Vocabulary keys and every non-empty prefix of them, built once per suggestion run for [mentionedKeys]. */
+/** Vocabulary keys for [mentionedKeys], sorted once per suggestion run so prefix checks need no extra strings. */
 class VocabularyIndex(val keys: Set<String>) {
-    val prefixes: Set<String> = HashSet<String>().also { set ->
-        for (key in keys) for (end in 1..key.length) set.add(key.substring(0, end))
+    private val sorted: Array<String> = keys.toTypedArray().also { it.sort() }
+
+    /** True when some key starts with [prefix]: then the smallest key not below [prefix] does. */
+    fun hasKeyStartingWith(prefix: String): Boolean {
+        val found = sorted.binarySearch(prefix)
+        val index = if (found >= 0) found else -found - 1
+        return index < sorted.size && sorted[index].startsWith(prefix)
     }
 }
 

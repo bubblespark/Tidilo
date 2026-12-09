@@ -133,6 +133,15 @@ class EntityMergeSuggestionsTest {
         assertEquals(setOf("jetpackcompose", "compose"), keys)
     }
 
+    @Test fun veryLongKeyNeedsNoPrefixStrings() {
+        // Materializing every prefix of a 50,000-character key would retain about 1.25 billion characters.
+        val long = "x".repeat(50_000)
+        val index = VocabularyIndex(setOf(long, "kotlin"))
+        assertTrue(index.hasKeyStartingWith("xxx"))
+        assertFalse(index.hasKeyStartingWith("xy"))
+        assertEquals(setOf("kotlin"), mentionedKeys(extractor, "x".repeat(900) + " kotlin", "", "", index))
+    }
+
     @Test fun mentionsPastCandidateCapStillCount() {
         // 150 distinct words yield more than 500 window keys before the last word, within the section limits.
         val description = (1..150).joinToString(" ") { "w$it" } + " kotlin"

@@ -73,7 +73,7 @@ class EntityCandidateExtractor(
                 window.append(keys[end])
                 if (window.isEmpty()) continue
                 val key = window.toString()
-                if (key !in index.prefixes) break
+                if (!index.hasKeyStartingWith(key)) break
                 if (key in index.keys) into.add(key)
             }
         }

@@ -9,6 +9,7 @@ import me.bubblespark.tidilo.data.EntityCandidateStore
 import me.bubblespark.tidilo.data.TrashMutationResult
 import me.bubblespark.tidilo.ui.screens.library.Tag
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Every entity write path resolves an aliased spelling to its target. */
@@ -71,6 +72,17 @@ class EntityAliasRoomTest {
             createdAt = 1, updatedAt = 1, note = "", isPrivate = false, trashedAt = 2))
         assertEquals(TrashMutationResult.Restored, BookmarkRepository(db, autoInitialize = false).restoreFromTrash("t"))
         assertEquals(listOf("Kotlin"), db.entities("t"))
+    }
+
+    @Test fun aiApplyAndTaggingAcceptDeleteTargetCandidate() = withAlias(row("holder", "Kotlin"), row("ai"), row("session")) { db ->
+        db.entityCandidateDao().insertAll(listOf(EntityCandidateEntity("ai", 0, "kotlin"), EntityCandidateEntity("session", 0, "kotlin")))
+        val repository = BookmarkRepository(db, autoInitialize = false)
+        repository.applyAiProposal("ai", tag = Tag(null, null, listOf("コトリン")))
+        assertTrue(repository.acceptTaggingProposal("session", listOf("コトリン"), null, null))
+        assertEquals(listOf("Kotlin"), db.entities("ai"))
+        assertEquals(listOf("Kotlin"), db.entities("session"))
+        assertEquals(emptyList<EntityCandidateEntity>(), db.entityCandidateDao().forBookmark("ai"))
+        assertEquals(emptyList<EntityCandidateEntity>(), db.entityCandidateDao().forBookmark("session"))
     }
 
     @Test fun tagEditAliasedSpellingDeletesTargetCandidate() = withAlias(row("holder", "Kotlin"), row("a")) { db ->

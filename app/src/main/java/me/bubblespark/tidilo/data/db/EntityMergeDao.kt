@@ -62,6 +62,14 @@ interface EntityMergeDao {
     )
     fun observeAliases(showPrivate: Boolean): Flow<List<AliasRow>>
 
+    /** Titles of bookmarks holding [key], newest first; feeds the AI closed choice. */
+    @Query(
+        """SELECT b.title FROM bookmark_entities e JOIN bookmarks b ON b.id = e.bookmarkId
+            WHERE e.skeletonKey = :key AND (:showPrivate OR b.isPrivate = 0)
+            ORDER BY b.createdAt DESC LIMIT :limit"""
+    )
+    suspend fun titlesFor(key: String, showPrivate: Boolean, limit: Int): List<String>
+
     @Query("SELECT * FROM entity_aliases ORDER BY fromKey")
     suspend fun allAliases(): List<EntityAliasEntity>
 

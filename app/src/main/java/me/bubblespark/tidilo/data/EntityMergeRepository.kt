@@ -203,6 +203,9 @@ class EntityMergeRepository internal constructor(
         applied
     }
 
+    suspend fun titlesFor(key: String, showPrivate: Boolean, limit: Int): List<String> =
+        withContext(Dispatchers.IO) { dao.titlesFor(key, showPrivate, limit) }
+
     /** Stops future resolution of [fromKey]; stored entities stay as they are. */
     suspend fun deleteAlias(fromKey: String) = withContext(Dispatchers.IO) { dao.deleteAlias(fromKey) }
 

@@ -95,6 +95,9 @@ interface DiscoverDao {
     @Query("DELETE FROM rediscovery_topic_mutes WHERE axis = :axis AND `key` = :key")
     suspend fun deleteMute(axis: Int, key: String)
 
+    @Query("SELECT EXISTS (SELECT 1 FROM rediscovery_topic_mutes WHERE axis = :axis AND `key` = :key)")
+    suspend fun hasMute(axis: Int, key: String): Boolean
+
     @Query("SELECT * FROM rediscovery_topic_mutes")
     suspend fun mutes(): List<RediscoveryTopicMuteEntity>
 

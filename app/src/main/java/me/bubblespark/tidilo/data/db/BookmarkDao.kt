@@ -192,30 +192,63 @@ abstract class BookmarkDao {
             }
         }
         for ((key, value) in replacements) {
-            var afterId: String? = null
-            while (true) {
-                val rows = entityRowsForReplacement(key, afterId)
-                if (rows.isEmpty()) break
-                val occurrences = mutableListOf<BookmarkEntityOccurrence>()
-                val updates = mutableListOf<BookmarkEntityTagUpdate>()
-                for (row in rows) {
-                    val entities = row.entities.map { if (entitySkeletonKey(it) == key) value else it }
-                        .distinctBy(::entitySkeletonKey)
-                    if (entities == row.entities) continue
-                    updates += BookmarkEntityTagUpdate(row.id, entities, updatedAt)
-                    entities.forEachIndexed { position, entity ->
-                        occurrences += BookmarkEntityOccurrence(row.id, position, entity, bookmarkSearchKey(entity))
-                    }
-                }
-                if (updates.isNotEmpty()) {
-                    updateEntityRows(updates)
-                    deleteOccurrencesForBookmarks(updates.map { it.id })
-                    insertOccurrences(occurrences)
-                }
-                afterId = rows.last().id
-            }
+            rewriteKey(key, value, updatedAt)
             updateAliasTargetValue(key, value)
         }
+    }
+
+    /**
+     * Merges [fromKey] into [toValue]'s key on every active bookmark, hidden Private ones included, without
+     * resolving aliases. Returns each changed bookmark's entities before and after, for Undo.
+     */
+    @Transaction
+    open suspend fun rewriteEntityKey(fromKey: String, toValue: String, updatedAt: Long): List<EntityRewrite> {
+        require(fromKey.isNotEmpty() && entitySkeletonKey(toValue) != fromKey) { "A merge needs two different keys" }
+        return rewriteKey(fromKey, toValue, updatedAt)
+    }
+
+    /** Writes [EntityRewrite.before] back, without resolving aliases, only where entities still equal [EntityRewrite.after]. */
+    @Transaction
+    open suspend fun restoreEntities(rows: List<EntityRewrite>, updatedAt: Long): Int {
+        val restorable = rows.filter { getBookmarkById(it.id)?.entities == it.after }
+        restorable.chunked(500).forEach { chunk ->
+            updateEntityRows(chunk.map { BookmarkEntityTagUpdate(it.id, it.before, updatedAt) })
+            deleteOccurrencesForBookmarks(chunk.map { it.id })
+            val occurrences = chunk.flatMap { row ->
+                row.before.mapIndexed { position, entity -> BookmarkEntityOccurrence(row.id, position, entity, bookmarkSearchKey(entity)) }
+            }
+            if (occurrences.isNotEmpty()) insertOccurrences(occurrences)
+        }
+        return restorable.size
+    }
+
+    /** Respells [key] as [value] in bounded batches, deduplicating by key; returns the rewritten rows. */
+    private suspend fun rewriteKey(key: String, value: String, updatedAt: Long): List<EntityRewrite> {
+        val rewrites = mutableListOf<EntityRewrite>()
+        var afterId: String? = null
+        while (true) {
+            val rows = entityRowsForReplacement(key, afterId)
+            if (rows.isEmpty()) break
+            val occurrences = mutableListOf<BookmarkEntityOccurrence>()
+            val updates = mutableListOf<BookmarkEntityTagUpdate>()
+            for (row in rows) {
+                val entities = row.entities.map { if (entitySkeletonKey(it) == key) value else it }
+                    .distinctBy(::entitySkeletonKey)
+                if (entities == row.entities) continue
+                updates += BookmarkEntityTagUpdate(row.id, entities, updatedAt)
+                rewrites += EntityRewrite(row.id, row.entities, entities)
+                entities.forEachIndexed { position, entity ->
+                    occurrences += BookmarkEntityOccurrence(row.id, position, entity, bookmarkSearchKey(entity))
+                }
+            }
+            if (updates.isNotEmpty()) {
+                updateEntityRows(updates)
+                deleteOccurrencesForBookmarks(updates.map { it.id })
+                insertOccurrences(occurrences)
+            }
+            afterId = rows.last().id
+        }
+        return rewrites
     }
 
     @Transaction
@@ -313,6 +346,9 @@ abstract class BookmarkDao {
     abstract suspend fun updateDomainPrivate(domain: String, isPrivate: Boolean)
 
 }
+
+/** One bookmark's entities before and after an entity merge, kept in memory for Undo. */
+data class EntityRewrite(val id: String, val before: List<String>, val after: List<String>)
 
 /** Narrow projection for targeted entity rewrites; no bookmark content is loaded. */
 data class BookmarkEntityTags(val id: String, val entities: List<String>)

@@ -187,6 +187,8 @@ internal class InMemoryEntityCandidateDao : EntityCandidateDao {
     override suspend fun holders(key: String): List<CandidateHolder> = emptyList()
     override suspend fun entityPrivacy(key: String): List<Boolean> = emptyList()
     override suspend fun keysMatchingEntities(): List<String> = emptyList()
+    override suspend fun bookmarksWithKey(key: String): List<String> =
+        rows.value.filter { it.skeletonKey == key }.map { it.bookmarkId }.distinct()
 }
 
 /** In-memory [EngagementDao]; orphan pruning needs real tables and is covered by instrumentation tests. */

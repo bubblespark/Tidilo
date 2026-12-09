@@ -60,7 +60,7 @@ app/src/main/java/me/bubblespark/tidilo/
     │   ├── importscreen/                # ImportUrlDialog.kt, ImportViewModel.kt
     │   ├── library/                     # LibraryScreen, LibraryViewModel, SearchScreen, BookmarkDetailScreen, BookmarkAiReviewScreen, BookmarkCard, BookmarkItem, BookmarkTagEditDialog, EntityTagPickerBottomSheet, CollectionCard, CollectionEditorBottomSheet, CollectionMembershipBottomSheet, DomainCard, RssFeedCard, TagSelectionScreen, PagingFeedback
     │   ├── notifications/               # NotificationListItem.kt, NotificationScreen.kt
-    │   ├── settings/                    # SettingsScreen, AiAnalysisScreen, PrivateSettingsScreen, RssSettingsScreen, StorageScreen, GenerateContentRequestScreen, SettingsDebugScreen, SettingsComponents, ThemeBlurSetting
+    │   ├── settings/                    # SettingsScreen, AiAnalysisScreen, PrivateSettingsScreen, RssSettingsScreen, StorageScreen, KeywordsScreen, GenerateContentRequestScreen, SettingsDebugScreen, SettingsComponents, ThemeBlurSetting
     │   ├── tagging/                     # TaggingSessionScreen.kt, TaggingSessionViewModel.kt (foreground Tagging Session)
     │   └── trash/                       # TrashScreen.kt, TrashUiState.kt, TrashViewModel.kt
     │

@@ -56,6 +56,7 @@
 - **Dialog Transaction & Conflict Handling**:
   - Category, subcategory, entity, Private, and staged cross-bookmark replacement choices are a draft until the parent dialog's **OK**. OK persists the whole edit atomically (`updateBookmarkTags`: replacements across active/hidden bookmarks, excluding Trash, plus this bookmark's classification and Private columns) and then closes. While saving, OK shows progress and OK, Cancel, Back, and scrim are disabled. A failure keeps the dialog and draft open with an inline `common_save_failed` message, and nothing is partially applied, so OK retries.
   - **Cancel**, Back, or scrim discard the entire draft, including selections accepted in the nested picker and staged replacements. The picker edits only the parent draft; it never writes bookmark tags itself.
+  - **Alias note**: typing a spelling that is an [alias](data_models.md) source (looked up across hidden Private bookmarks, like conflicts) adds the target keyword instead and shows `detail_tag_alias_merged` ("コトリン → Kotlin (merged)") under the entity chips. The note is saved state; it clears on the next entry and when the dialog closes.
   - Library skeleton conflict lookup collects only while manual entry or picker is open (blocks confirmation while loading; offers Retry on failure). Conflicts prompt **Use existing tag** vs. **Replace across all bookmarks** and preserve pending edits cleanly across state restoration (`SaveableStateRegistry` verified) and incoming Room updates.
 
 ---

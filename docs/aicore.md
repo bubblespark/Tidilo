@@ -21,6 +21,15 @@ A Tagging Session (`ui/screens/tagging/`) reviews up to 10 bookmarks that have n
 - **Accept** writes only the selected chips as entities and only the classification axes left selected (an unselected axis keeps the stored value, read inside the write transaction) through `BookmarkRepository.acceptTaggingProposal`. Page tags the user did not select are neither stored as candidates nor promoted. An Accept without entities also records a skip. **Skip** writes nothing to the bookmark and records the skip date.
 - **Logging**: each inference logs `TaggingSession` (`latencyMs`, `structured`, `prefix`, `parsed`, outcome) without page content. Debug settings can turn prefix caching off for the next session to compare latency.
 
+### Merge closed choice
+
+`service/EntityMergeChoice.kt` backs the Keywords screen's **Check with AI** ([Settings](ui_settings.md)). It runs only on that tap, in the foreground (calls from the background fail), while AI is ready.
+
+- **Prompt** (`mergeChoicePrompt`): the two spellings as A and B, each with up to 3 titles of bookmarks holding it (newest first; Private titles only while Private content is shown). It asks for the letter of the subject's official spelling, or "neither" for different things or translations of a common noun.
+- **Output**: with `STRUCTURED_OUTPUT`, a typed request for the `@Generable` `EntityMergeAnswer` (`answer` limited to `A`, `B`, `neither`); otherwise the first word of the text (`parseMergeChoice`). `maxOutputTokens = 16`. Any failure gives no answer; usage is recorded as `NORMAL`.
+- **Both orders** (`chooseInBothOrders`): on-device answers lean toward one position, so the pair is asked again with A and B swapped and the result is used only when both agree. Disagreement is `UNDECIDED` and changes nothing.
+- **Client**: `openMergeChoiceModel` opens one client per check, inspects readiness and features, and closes it afterwards.
+
 ### Key Technical Attributes
 - **Library Coordinate**: `com.google.mlkit:genai-prompt:1.0.0-beta5`
 - **Underlying Engine**: Google AICore System Service powering **Gemini Nano**.
@@ -188,6 +197,8 @@ Manual review displays generation failures in the review UI. Acquisition and per
 - **Settings ➔ Debug**: Status inspection checks on entry and supports manual refresh. The ML Kit GenAI Prompt API Test card runs a single explicit prompt through `DebugPromptTester.kt` to inspect latency and output on supported physical devices.
 
 ### Release SDK initialization and shrinking
+
+Structured Output deserializes `@Generable` classes (`SessionTagging`, `EntityMergeAnswer`) by reflection, so `app/proguard-rules.pro` keeps every class annotated `@Generable`. R8 renames their KSP `*_GeneratedProvider` classes but rewrites the `ServiceLoader` registration to match.
 
 ML Kit discovers `CommonComponentRegistrar` from manifest metadata and instantiates it via its public no-argument constructor. Keep that constructor explicitly in `app/proguard-rules.pro` (keeping the class name alone is stripped by R8, causing `NoSuchMethodException` and a message-less `NullPointerException` in `Generation.getClient()`), while keeping R8 minification and resource shrinking enabled.
 

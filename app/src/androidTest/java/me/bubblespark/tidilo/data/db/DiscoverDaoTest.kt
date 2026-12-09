@@ -41,7 +41,7 @@ class DiscoverDaoTest {
             val after = openMigratedDatabase(context, name)
             try {
                 val db = after.openHelper.readableDatabase
-                assertEquals(25, db.version)
+                assertEquals(26, db.version)
                 assertEquals("kept", after.bookmarkDao().getBookmarkById("kept")?.id)
                 assertEquals(1, after.engagementDao().eventsFor("kept").size)
                 for (table in listOf("discover_snapshot", "discover_map", "discover_snapshot_meta", "rediscovery_suppressions", "rediscovery_topic_mutes")) {

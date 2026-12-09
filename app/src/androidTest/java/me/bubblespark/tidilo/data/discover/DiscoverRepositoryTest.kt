@@ -5,6 +5,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlin.random.Random
+import androidx.room.withTransaction
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -20,11 +22,14 @@ import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.db.BookmarkEntity
 import me.bubblespark.tidilo.data.db.CollectionEntity
 import me.bubblespark.tidilo.data.db.BookmarkCollectionCrossRef
+import me.bubblespark.tidilo.data.TransactionRunner
 import me.bubblespark.tidilo.data.db.DiscoverSnapshotMetaEntity.Companion.SCOPE_DAILY
+import me.bubblespark.tidilo.data.db.DiscoverSnapshotMetaEntity.Companion.SCOPE_WEEKLY_MAP
 import me.bubblespark.tidilo.data.engagement.EngagementSurface
 import me.bubblespark.tidilo.data.engagement.EngagementType
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -260,5 +265,63 @@ class DiscoverRepositoryTest {
         } finally {
             jobs.forEach { it.cancel() }
         }
+    }
+
+    private fun repoWith(runner: TransactionRunner) = DiscoverRepository(db, transactionRunner = runner, nowMillis = { clock },
+        zone = { zone }, privateVisible = visible, random = Random(1), clockTicks = ticks.map { })
+
+    private suspend fun stale(scope: Int, key: Long) = db.discoverDao().meta(scope, key)!!.stale
+
+    @Test fun staleDayRecomputesWithStoredDealCount() = runBlocking {
+        repo.ensureToday()
+        repo.reDeal()
+        val before = db.discoverDao().meta(SCOPE_DAILY, today)!!
+        db.discoverDao().markAllStale()
+        clock += 60_000
+        repo.ensureToday()
+        val after = db.discoverDao().meta(SCOPE_DAILY, today)!!
+        assertEquals(1, after.dealCount)
+        assertFalse(after.stale)
+        assertTrue(after.computedAt > before.computedAt)
+        assertFalse(stale(SCOPE_WEEKLY_MAP, weekStartDay(today)))
+    }
+
+    @Test fun failedRecomputeIsRetriedOnNextRefresh() = runBlocking {
+        repo.ensureToday()
+        db.discoverDao().markAllStale()
+        var calls = 0
+        val failing = repoWith(object : TransactionRunner {
+            override suspend fun <R> run(block: suspend () -> R): R {
+                if (calls++ == 0) error("recompute failed")
+                return db.withTransaction { block() }
+            }
+        })
+        assertTrue(runCatching { failing.ensureToday() }.isFailure)
+        assertTrue(stale(SCOPE_DAILY, today))
+        failing.ensureToday()
+        assertFalse(stale(SCOPE_DAILY, today))
+        assertFalse(stale(SCOPE_WEEKLY_MAP, weekStartDay(today)))
+    }
+
+    @Test fun mergeDuringRefreshKeepsStale() = runBlocking {
+        val writing = CompletableDeferred<Unit>()
+        val gate = CompletableDeferred<Unit>()
+        val gated = repoWith(object : TransactionRunner {
+            override suspend fun <R> run(block: suspend () -> R): R {
+                if (!writing.isCompleted) {
+                    writing.complete(Unit)
+                    gate.await()
+                }
+                return db.withTransaction { block() }
+            }
+        })
+        val refresh = async { gated.ensureToday() }
+        writing.await()
+        val merge = async { gated.withSnapshotLock { db.discoverDao().markAllStale() } }
+        gate.complete(Unit)
+        refresh.await()
+        merge.await()
+        assertTrue(stale(SCOPE_DAILY, today))
+        assertTrue(stale(SCOPE_WEEKLY_MAP, weekStartDay(today)))
     }
 }

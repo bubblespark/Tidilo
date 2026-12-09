@@ -39,6 +39,7 @@ data class DiscoverMapEntity(
 /**
  * When a snapshot was computed and for which inputs. [scope] is [SCOPE_DAILY] (keyed by Discover day)
  * or [SCOPE_WEEKLY_MAP] (keyed by week start). [dealCount] is the number of re-deals that day.
+ * [stale] is set by an entity merge or its Undo; the next refresh recomputes with the stored [dealCount].
  */
 @Entity(tableName = "discover_snapshot_meta", primaryKeys = ["scope", "day"])
 data class DiscoverSnapshotMetaEntity(
@@ -46,7 +47,8 @@ data class DiscoverSnapshotMetaEntity(
     val day: Long,
     val dealCount: Int,
     val privateVisible: Boolean,
-    val computedAt: Long
+    val computedAt: Long,
+    @ColumnInfo(defaultValue = "0") val stale: Boolean = false
 ) {
     companion object {
         const val SCOPE_DAILY = 0

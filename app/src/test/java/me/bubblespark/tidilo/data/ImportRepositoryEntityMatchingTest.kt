@@ -82,6 +82,9 @@ class ImportRepositoryEntityMatchingTest {
             bookmarks.values.removeIf { it.url == url }
         }
 
+        override suspend fun aliasFor(key: String): me.bubblespark.tidilo.data.db.EntityAliasEntity? = null
+        override suspend fun aliasesFor(keys: List<String>): List<me.bubblespark.tidilo.data.db.EntityAliasEntity> = emptyList()
+        override suspend fun updateAliasTargetValue(key: String, value: String) = Unit
         override suspend fun canonicalEntityValue(skeletonKey: String): String? =
             bookmarks.values.flatMap { it.entities }.firstOrNull { entitySkeletonKey(it) == skeletonKey }
 

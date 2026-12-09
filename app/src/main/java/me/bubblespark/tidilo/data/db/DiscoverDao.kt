@@ -35,6 +35,10 @@ interface DiscoverDao {
 
     // ---- Snapshot ----
 
+    /** Set by an entity merge or its Undo; every row, since refresh only reads today's day and this week. */
+    @Query("UPDATE discover_snapshot_meta SET stale = 1")
+    suspend fun markAllStale()
+
     @Query("SELECT * FROM discover_snapshot_meta WHERE scope = :scope AND day = :day")
     suspend fun meta(scope: Int, day: Long): DiscoverSnapshotMetaEntity?
 

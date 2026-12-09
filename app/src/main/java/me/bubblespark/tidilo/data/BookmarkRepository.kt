@@ -288,7 +288,9 @@ class BookmarkRepository internal constructor(
             val entities = tag.entities.map { replacements[entitySkeletonKey(it)] ?: it }
             bookmarkDao.updateTagAndPrivate(id, tag.category, tag.subcategory, entities, isPrivate, updatedAt)
             // An entity matching a page tag adopts that candidate; removing the entity later never restores it.
-            entityCandidateDao.deleteKeys(id, entities.map(::entitySkeletonKey))
+            // Stored entities are read back because aliases may have resolved a typed spelling to its target.
+            val stored = bookmarkDao.getBookmarkById(id)?.entities ?: entities
+            entityCandidateDao.deleteKeys(id, stored.map(::entitySkeletonKey))
         }
     }
 

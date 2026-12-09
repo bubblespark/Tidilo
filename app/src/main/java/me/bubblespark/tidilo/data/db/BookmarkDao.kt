@@ -67,14 +67,46 @@ abstract class BookmarkDao {
     @Query("SELECT skeletonKey, value FROM bookmark_entities WHERE skeletonKey IN (:keys) ORDER BY bookmarkId, position")
     abstract suspend fun findSpellingsForKeys(keys: List<String>): List<BookmarkEntitySpelling>
 
-    /** Returns skeletonKey -> canonical display value; first row per key wins, like [canonicalEntityValue]. */
+    @Query("SELECT * FROM entity_aliases WHERE fromKey = :key")
+    abstract suspend fun aliasFor(key: String): EntityAliasEntity?
+
+    @Query("SELECT * FROM entity_aliases WHERE fromKey IN (:keys)")
+    abstract suspend fun aliasesFor(keys: List<String>): List<EntityAliasEntity>
+
+    @Query("UPDATE entity_aliases SET toValue = :value WHERE toKey = :key")
+    protected abstract suspend fun updateAliasTargetValue(key: String, value: String)
+
+    /**
+     * Returns input skeletonKey -> canonical display value; first row per key wins, like [canonicalEntityValue].
+     * An aliased key maps to its target's live spelling, or the alias's stored target spelling when no bookmark holds it.
+     */
     open suspend fun findCanonicalEntitySpellings(keys: Collection<String>): Map<String, String> {
         if (keys.isEmpty()) return emptyMap()
         val result = mutableMapOf<String, String>()
         keys.chunked(500).forEach { chunk ->
-            for (row in findSpellingsForKeys(chunk)) result.putIfAbsent(row.skeletonKey, row.value)
+            val aliases = aliasesFor(chunk).associateBy { it.fromKey }
+            val lookup = chunk.map { aliases[it]?.toKey ?: it }.distinct()
+            val spellings = mutableMapOf<String, String>()
+            for (row in findSpellingsForKeys(lookup)) spellings.putIfAbsent(row.skeletonKey, row.value)
+            for (key in chunk) {
+                val alias = aliases[key]
+                val spelling = if (alias != null) spellings[alias.toKey] ?: alias.toValue else spellings[key]
+                if (spelling != null) result.putIfAbsent(key, spelling)
+            }
         }
         return result
+    }
+
+    /** Maps each value whose key is aliased to its target spelling; other values are returned unchanged. */
+    open suspend fun resolveAliasSpellings(values: List<String>): List<String> {
+        if (values.isEmpty()) return values
+        val keys = values.map(::entitySkeletonKey).filter { it.isNotEmpty() }.distinct()
+        val aliases = keys.chunked(500).flatMap { aliasesFor(it) }.associateBy { it.fromKey }
+        if (aliases.isEmpty()) return values
+        return values.map { value ->
+            val alias = aliases[entitySkeletonKey(value)] ?: return@map value
+            canonicalEntityValue(alias.toKey) ?: alias.toValue
+        }
     }
 
     /** Resolves already-cleaned display values; never strip a canonical leading hash again. */
@@ -82,17 +114,24 @@ abstract class BookmarkDao {
     open suspend fun canonicalizeEntities(entities: List<String>): List<String> =
         resolveEntities(entities, mutableMapOf())
 
-    private suspend fun resolveEntities(entities: List<String>, canonical: MutableMap<String, String>): List<String> {
+    /** [canonical] caches source key -> resolved (key, spelling) for one transaction. */
+    private suspend fun resolveEntities(entities: List<String>, canonical: MutableMap<String, Pair<String, String>>): List<String> {
         val seen = mutableSetOf<String>()
         val result = mutableListOf<String>()
         for (value in entities) {
-            val key = entitySkeletonKey(value)
-            if (key.isEmpty() || !seen.add(key)) continue
+            val sourceKey = entitySkeletonKey(value)
+            if (sourceKey.isEmpty()) continue
+            val (key, spelling) = canonical[sourceKey] ?: resolveEntity(sourceKey, value).also { canonical[sourceKey] = it }
+            if (!seen.add(key)) continue
             if (result.size == EntityTagPolicy.MAX_ENTITIES) break
-            val spelling = canonical[key] ?: (canonicalEntityValue(key) ?: value).also { canonical[key] = it }
             result += spelling
         }
         return result
+    }
+
+    private suspend fun resolveEntity(sourceKey: String, value: String): Pair<String, String> {
+        val alias = aliasFor(sourceKey) ?: return sourceKey to (canonicalEntityValue(sourceKey) ?: value)
+        return alias.toKey to (canonicalEntityValue(alias.toKey) ?: alias.toValue)
     }
 
     @Transaction
@@ -105,7 +144,7 @@ abstract class BookmarkDao {
 
     @Transaction
     open suspend fun insertAll(bookmarks: List<BookmarkEntity>) {
-        val canonical = mutableMapOf<String, String>()
+        val canonical = mutableMapOf<String, Pair<String, String>>()
         bookmarks.chunked(500).forEach { chunk ->
             val normalized = chunk.associateBy { it.id }.values.map {
                 it.copy(entities = resolveEntities(it.entities, canonical)).withSearchFields()
@@ -175,6 +214,7 @@ abstract class BookmarkDao {
                 }
                 afterId = rows.last().id
             }
+            updateAliasTargetValue(key, value)
         }
     }
 

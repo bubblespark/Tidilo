@@ -55,6 +55,9 @@ internal open class StubBookmarkDao(
     override suspend fun insertOccurrences(rows: List<BookmarkEntityOccurrence>) = Unit
     override suspend fun deleteOccurrences(id: String) = Unit
     override suspend fun deleteOccurrencesForBookmarks(bookmarkIds: List<String>) = Unit
+    override suspend fun aliasFor(key: String): me.bubblespark.tidilo.data.db.EntityAliasEntity? = null
+    override suspend fun aliasesFor(keys: List<String>): List<me.bubblespark.tidilo.data.db.EntityAliasEntity> = emptyList()
+    override suspend fun updateAliasTargetValue(key: String, value: String) = Unit
     override suspend fun canonicalEntityValue(skeletonKey: String): String? = null
     override suspend fun findSpellingsForKeys(keys: List<String>): List<BookmarkEntitySpelling> = emptyList()
     override suspend fun collectionsForReplacement(id: String, url: String): List<String> = emptyList()
@@ -155,6 +158,7 @@ internal fun fakeAppDatabase(
     override fun rssDao(): RssDao = unusedDaoProxy()
     override fun discoverDao(): DiscoverDao = unusedDaoProxy()
     override fun taggingSessionDao(): TaggingSessionDao = unusedDaoProxy()
+    override fun entityMergeDao(): me.bubblespark.tidilo.data.db.EntityMergeDao = unusedDaoProxy()
     override fun bookmarkDao(): BookmarkDao = bookmarkDao
     override fun trashDao(): TrashDao = trashDao
     override fun importTaskDao(): ImportTaskDao = unusedDaoProxy()

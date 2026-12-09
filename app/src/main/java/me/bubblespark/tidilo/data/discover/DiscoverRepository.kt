@@ -101,6 +101,12 @@ class DiscoverRepository internal constructor(
     /** Recomputes today's snapshot and this week's map even when metadata for today already exists. */
     suspend fun recomputeToday() = mutex.withLock { refresh(reDeal = false, force = true) }
 
+    /**
+     * Runs [block] while no snapshot writer runs, so an entity merge that marks meta stale cannot land between a
+     * refresh's input load and its meta write. Not reentrant: [block] must not call [ensureToday] or [recomputeToday].
+     */
+    suspend fun <R> withSnapshotLock(block: suspend () -> R): R = mutex.withLock { block() }
+
     /** Re-deals today's daily shelves with the next seed. "Just saved", "Unread from RSS", and the map are unchanged. */
     suspend fun reDeal() = mutex.withLock { refresh(reDeal = true) }
 
@@ -112,8 +118,8 @@ class DiscoverRepository internal constructor(
         val visible = privateVisible.value
         val daily = dao.meta(SCOPE_DAILY, day)
         val weekly = dao.meta(SCOPE_WEEKLY_MAP, week)
-        val needDaily = force || reDeal || daily == null || daily.privateVisible != visible
-        val needWeekly = force || weekly == null || weekly.privateVisible != visible
+        val needDaily = force || reDeal || daily == null || daily.stale || daily.privateVisible != visible
+        val needWeekly = force || weekly == null || weekly.stale || weekly.privateVisible != visible
         if (needDaily || needWeekly) {
             val input = loadInput(now, zone, day)
             if (needDaily) {

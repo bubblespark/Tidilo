@@ -57,9 +57,11 @@ suspend fun MergeChoiceModel.chooseInBothOrders(a: String, b: String, aTitles: L
     return if (first == second) first else MergeChoice.UNDECIDED
 }
 
-/** The first word of [text] as a [MergeChoice], ignoring case; null for anything else. */
+private val FIRST_WORD = Regex("\\p{L}+")
+
+/** The first word of [text] as a [MergeChoice], ignoring case and surrounding marks such as quotes or `**`; null otherwise. */
 fun parseMergeChoice(text: String?): MergeChoice? =
-    when (text?.trim()?.split(Regex("[^\\p{L}]+"))?.firstOrNull()?.lowercase()) {
+    when (text?.let(FIRST_WORD::find)?.value?.lowercase()) {
         "a" -> MergeChoice.A
         "b" -> MergeChoice.B
         "neither" -> MergeChoice.NEITHER

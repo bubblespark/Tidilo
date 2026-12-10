@@ -665,7 +665,10 @@ internal fun BookmarkDetailScreen(
                                         else MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(22.dp))
                             }
-                            TidiloIconToggleButton(role = SurfaceRole.LIKE_ACTION, checked = bookmark.isLiked, onCheckedChange = { viewModel.toggleLike(bookmark.id, EngagementSurface.DETAIL) }, modifier = Modifier.size(HeaderDefaults.DetailActionSize)) {
+                            TidiloIconToggleButton(role = SurfaceRole.LIKE_ACTION, checked = bookmark.isLiked, onCheckedChange = {
+                                // Like flips the stored flag; the seed's flag may be stale, so wait for Room's row.
+                                if (isStored) viewModel.toggleLike(bookmark.id, EngagementSurface.DETAIL)
+                            }, modifier = Modifier.size(HeaderDefaults.DetailActionSize)) {
                                 Icon(
                                     imageVector = if (bookmark.isLiked) Icons.Filled.Favorite else ImageVector.vectorResource(R.drawable.ic_favorite),
                                     contentDescription = stringResource(if (bookmark.isLiked) R.string.bookmark_unlike else R.string.bookmark_like),

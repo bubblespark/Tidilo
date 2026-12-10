@@ -125,7 +125,8 @@ val LocalAmbientLighting = compositionLocalOf { AmbientLightingState() }
  * With [keepOnDispose] the request outlives the composition, for a screen that stays on the back stack
  * under another page (Detail): when it comes back, the background already knows its light. Such an owner
  * must be shown only on its own destination (`TidiloBackground(ambientOwner)`), and clears its request by
- * publishing null or [Color.Transparent].
+ * publishing null or [Color.Transparent]. [Color.Unspecified] means "not known yet" (still loading) and
+ * leaves the current request in place.
  */
 @Composable
 fun AmbientLightingEffect(
@@ -135,7 +136,7 @@ fun AmbientLightingEffect(
 ) {
     val lightingState = LocalAmbientLighting.current
     DisposableEffect(lightingState, ownerId, color) {
-        lightingState.setAmbientColor(ownerId, color)
+        if (color != Color.Unspecified) lightingState.setAmbientColor(ownerId, color)
         onDispose {
             if (!keepOnDispose) lightingState.removeAmbientColor(ownerId)
         }

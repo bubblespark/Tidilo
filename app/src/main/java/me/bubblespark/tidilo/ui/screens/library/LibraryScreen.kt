@@ -284,7 +284,8 @@ fun LibraryScreen(
         (filterMode == LibraryFilterMode.RSS && selectedFeed != null) ||
         (filterMode == LibraryFilterMode.COLLECTION && selectedCollection != null)
     val activeDrillDownColor = when {
-        filterMode == LibraryFilterMode.COLLECTION && selectedCollection != null -> selectedCollection.accentColor
+        filterMode == LibraryFilterMode.COLLECTION && selectedCollectionId != null ->
+            collectionDrillDownLight(selectedCollection?.accentColor, collectionLoading)
         filterMode == LibraryFilterMode.RSS && selectedFeed != null -> {
             val publisherDomain = visualSource.feedPublisherDomain(selectedFeed).orEmpty()
             selectedFeedIcon?.color ?: visualSource.resolveInstantDomainAccentColor(publisherDomain)
@@ -779,3 +780,11 @@ private fun rememberDomainAccentColor(domain: String?): Color? {
     val visual by rememberDomainVisual(domain = domain?.takeIf { it.isNotBlank() })
     return visual.accentColor.takeIf { it != Color.Unspecified }
 }
+
+/**
+ * The light of the selected collection's drill-down. While the collection rows (re)load, for example after
+ * Detail covered Library long enough to stop their flow, the collection is not known yet: Unspecified keeps
+ * the light already shown instead of dropping it. Once loaded, a missing collection clears it (null).
+ */
+internal fun collectionDrillDownLight(accent: Color?, loading: Boolean): Color? =
+    accent ?: if (loading) Color.Unspecified else null

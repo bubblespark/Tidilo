@@ -29,6 +29,7 @@ import me.bubblespark.tidilo.ui.components.LocalAmbientLighting
 import me.bubblespark.tidilo.ui.components.TidiloBackground
 import me.bubblespark.tidilo.ui.navigation.PlateNavTransitions
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -123,6 +124,24 @@ class AmbientLightingFadeTest {
         composeRule.runOnUiThread { nav.navigate(OWN_LIGHT) }
         composeRule.waitForIdle()
         assertSteadyLight("return") { nav.popBackStack() }
+    }
+
+    @Test fun anUnknownColorKeepsAKeptRequest() {
+        // A screen whose color is still loading (a collection drill-down after Detail) passes Unspecified.
+        val lighting = AmbientLightingState()
+        val color = androidx.compose.runtime.mutableStateOf<Color?>(LIGHT)
+        composeRule.setContent {
+            CompositionLocalProvider(LocalAmbientLighting provides lighting) {
+                AmbientLightingEffect(color.value, AmbientLightingState.LIBRARY_DRILLDOWN_OWNER, keepOnDispose = true)
+            }
+        }
+        composeRule.waitForIdle()
+        color.value = Color.Unspecified
+        composeRule.waitForIdle()
+        assertEquals(LIGHT, lighting.colorOf(AmbientLightingState.LIBRARY_DRILLDOWN_OWNER))
+        color.value = null
+        composeRule.waitForIdle()
+        assertEquals(null, lighting.colorOf(AmbientLightingState.LIBRARY_DRILLDOWN_OWNER))
     }
 
     private companion object {

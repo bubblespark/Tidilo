@@ -115,7 +115,9 @@ fun DiscoverScreen(
     modifier: Modifier = Modifier,
     scrollToTopTrigger: Int = 0,
     onStartTagging: () -> Unit = {},
-    viewModel: DiscoverViewModel = viewModel()
+    viewModel: DiscoverViewModel = viewModel(),
+    // The system animator scale by default; tests pass it so the device setting does not decide the outcome.
+    reducedMotion: Boolean = rememberReducedMotion()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     // New RSS arrivals join "Unread from RSS" only when Discover starts, never while it is on screen.
@@ -182,7 +184,6 @@ fun DiscoverScreen(
     val scrolled by remember(listState, scrimThresholdPx) {
         derivedStateOf { listState.isScrolledPast(scrimThresholdPx) }
     }
-    val reducedMotion = rememberReducedMotion()
     val shelfPlacement = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>().takeUnless { reducedMotion }
     val shelfFadeOut = MaterialTheme.motionScheme.defaultEffectsSpec<Float>().takeUnless { reducedMotion }
     val dateText = rememberDiscoverDateText()

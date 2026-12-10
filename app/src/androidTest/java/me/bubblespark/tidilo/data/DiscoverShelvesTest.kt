@@ -465,13 +465,15 @@ class DiscoverShelvesTest {
 
     @Test fun discoverKeepsItsLightWhileDetailCoversIt() {
         // Detail takes Discover out of composition; its light must stay known so the return never goes dark.
+        // Reduced motion is pinned off: the ambient bleed is off under it, and CI runs with animations off.
         val shown = mutableStateOf(true)
+        val reduced = mutableStateOf(false)
         val lighting = AmbientLightingState()
         val model = DiscoverViewModel(FakeSource(fullSnapshot()))
         composeRule.setContent {
             TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) {
                 CompositionLocalProvider(LocalCacheVisualSource provides caches.source, LocalAmbientLighting provides lighting) {
-                    if (shown.value) DiscoverScreen({}, { _, _ -> }, {}, {}, {}, viewModel = model)
+                    if (shown.value) DiscoverScreen({}, { _, _ -> }, {}, {}, {}, viewModel = model, reducedMotion = reduced.value)
                 }
             }
         }
@@ -486,11 +488,19 @@ class DiscoverShelvesTest {
         // Coming back, the light holds through the frames before the list is laid out again.
         composeRule.mainClock.autoAdvance = false
         shown.value = true
-        repeat(5) {
-            composeRule.mainClock.advanceTimeByFrame()
-            assertEquals(lit, lighting.colorOf(owner))
+        try {
+            repeat(5) {
+                composeRule.mainClock.advanceTimeByFrame()
+                assertEquals(lit, lighting.colorOf(owner))
+            }
+        } finally {
+            composeRule.mainClock.autoAdvance = true
         }
-        composeRule.mainClock.autoAdvance = true
+
+        // Reduced motion turns the bleed off, which also clears the kept light.
+        reduced.value = true
+        composeRule.waitForIdle()
+        assertEquals(null, lighting.colorOf(owner))
     }
 
     @Test fun recreationDoesNotTriggerSpuriousScrollToTop() {

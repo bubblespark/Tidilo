@@ -10,6 +10,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalConfiguration
@@ -501,6 +502,40 @@ class DiscoverShelvesTest {
         reduced.value = true
         composeRule.waitForIdle()
         assertEquals(null, lighting.colorOf(owner))
+    }
+
+    @Test fun scrolledDiscoverShowsTheScrimOnTheFirstFrameBack() {
+        // Detail's Back button recreates Discover; the list has no layout on its first frame back.
+        val shown = mutableStateOf(true)
+        val model = DiscoverViewModel(FakeSource(fullSnapshot()))
+        composeRule.setContent {
+            TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) {
+                CompositionLocalProvider(LocalCacheVisualSource provides caches.source) {
+                    val holder = rememberSaveableStateHolder()
+                    if (shown.value) holder.SaveableStateProvider("discover") {
+                        DiscoverScreen({}, { _, _ -> }, {}, {}, {}, viewModel = model)
+                    }
+                }
+            }
+        }
+        val scrim = tag("discover_status_bar_scrim")
+        await(tag("discover_list"))
+        assertTrue("No scrim before scrolling", nodes(scrim).isEmpty())
+        composeRule.onNodeWithTag("discover_list", useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.ScrollBy) { assertTrue(it(0f, 600f)) }
+        await(scrim)
+
+        shown.value = false
+        composeRule.waitForIdle()
+
+        composeRule.mainClock.autoAdvance = false
+        shown.value = true
+        try {
+            composeRule.mainClock.advanceTimeByFrame()
+            assertTrue("Scrim must be on the first frame back", nodes(scrim).isNotEmpty())
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
     }
 
     @Test fun recreationDoesNotTriggerSpuriousScrollToTop() {

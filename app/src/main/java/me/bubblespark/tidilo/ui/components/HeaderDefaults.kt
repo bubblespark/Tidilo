@@ -85,10 +85,14 @@ internal fun calculateIsScrolledPast(
  * Reads `layoutInfo.visibleItemsInfo` rather than `firstVisibleItemIndex`: Compose keeps items
  * intersecting `-beforeContentPadding` in `visibleItemsInfo`, so item 0 remains first across a
  * `beforeContentPadding >= headerHeight` span even when item 0 is shorter than the header.
+ * Before the first layout (a screen recreated by a Back return) it falls back to the restored
+ * scroll position, so the scrim and header offset are right on the first frame.
  */
 private fun ScrollableState.firstLayoutItemIndexAndOffset(): Pair<Int?, Int> = when (this) {
-    is LazyListState -> layoutInfo.visibleItemsInfo.firstOrNull()?.let { it.index to it.offset } ?: (null to 0)
-    is LazyGridState -> layoutInfo.visibleItemsInfo.firstOrNull()?.let { it.index to it.offset.y } ?: (null to 0)
+    is LazyListState -> layoutInfo.visibleItemsInfo.firstOrNull()?.let { it.index to it.offset }
+        ?: (firstVisibleItemIndex to -firstVisibleItemScrollOffset)
+    is LazyGridState -> layoutInfo.visibleItemsInfo.firstOrNull()?.let { it.index to it.offset.y }
+        ?: (firstVisibleItemIndex to -firstVisibleItemScrollOffset)
     else -> null to 0
 }
 

@@ -300,7 +300,8 @@ fun LibraryScreen(
     val showTabs = !isDrillDown
     val headerExtraHeight = if (showTabs) LibraryTabsHeight else 0.dp
     val headerHeight = HeaderDefaults.inlineBodyTopPadding(headerExtraHeight)
-    val activeListShown = remember { mutableStateOf(false) }
+    // Saveable: a Back return from Detail recreates this screen, and the scrim must be on from its first frame.
+    val activeListShown = rememberSaveable { mutableStateOf(false) }
     fun clearCollectionFilter() {
         when (filterMode) {
             LibraryFilterMode.RSS -> viewModel.selectRssFeedFilter(null)

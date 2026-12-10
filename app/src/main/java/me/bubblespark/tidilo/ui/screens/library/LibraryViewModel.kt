@@ -3,6 +3,10 @@ package me.bubblespark.tidilo.ui.screens.library
 import androidx.paging.LoadState
 import androidx.paging.LoadStates
 import androidx.paging.PagingData
+import androidx.paging.PagingDataEvent
+import androidx.paging.PagingDataPresenter
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.onStart
 import androidx.paging.cachedIn
 import kotlinx.coroutines.flow.flatMapLatest
@@ -271,7 +275,14 @@ class LibraryViewModel internal constructor(
         val cacheScope: CoroutineScope
     ) : LibraryPages {
         var users: Int = 0
+        /** Loads generations created while no screen shows this window, e.g. by the write that opening Detail makes. */
+        var detachedLoader: Job? = null
         override val isActive: Boolean get() = cacheScope.isActive
+    }
+
+    /** Collects pages without showing them, so the `cachedIn` replay holds loaded pages for the return. */
+    private class DetachedPagesPresenter : PagingDataPresenter<BookmarkItem>(EmptyCoroutineContext) {
+        override suspend fun presentPagingDataEvent(event: PagingDataEvent<BookmarkItem>) = Unit
     }
 
     private var currentLibrarySession: LibraryPagingSession? = null
@@ -302,7 +313,10 @@ class LibraryViewModel internal constructor(
 
     /** Called when a composition starts showing [pages]. */
     internal fun retainLibraryPages(pages: LibraryPages) {
-        (pages as LibraryPagingSession).users++
+        val session = pages as LibraryPagingSession
+        session.users++
+        session.detachedLoader?.cancel()
+        session.detachedLoader = null
     }
 
     /** Called when a composition showing [pages] is disposed. */
@@ -320,6 +334,10 @@ class LibraryViewModel internal constructor(
         if (session.users == 0 && (session.key != selectedKey || currentLibrarySession !== session)) {
             session.cacheScope.cancel()
             if (currentLibrarySession === session) currentLibrarySession = null
+        } else if (session.users == 0 && session.detachedLoader == null) {
+            session.detachedLoader = session.cacheScope.launch {
+                session.flow.collectLatest { DetachedPagesPresenter().collectFrom(it) }
+            }
         }
     }
 

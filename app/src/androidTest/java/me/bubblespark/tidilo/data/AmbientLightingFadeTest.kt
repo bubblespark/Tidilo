@@ -91,9 +91,14 @@ class AmbientLightingFadeTest {
     private fun assertSteadyLight(direction: String, action: () -> Unit) {
         val start = lightBlue()
         composeRule.mainClock.autoAdvance = false
-        composeRule.runOnUiThread(action)
-        val frames = (1..40).map { composeRule.mainClock.advanceTimeByFrame(); lightBlue() }
-        composeRule.mainClock.autoAdvance = true
+        // 16 frames (~270 ms) cover the page fade (defaultEffectsSpec); with both ends that is 18 captures,
+        // inside the per-test pixel capture budget.
+        val frames = try {
+            composeRule.runOnUiThread(action)
+            (1..FRAMES).map { composeRule.mainClock.advanceTimeByFrame(); lightBlue() }
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
         composeRule.waitForIdle()
         val end = lightBlue()
         val peak = frames.max()
@@ -126,5 +131,6 @@ class AmbientLightingFadeTest {
         val LIGHT = Color(0xFF2266FF)
         /** Alpha blending is not additive, so an even crossfade still dips about 9/255 below the ends. */
         const val TOLERANCE = 0.04f
+        const val FRAMES = 16
     }
 }

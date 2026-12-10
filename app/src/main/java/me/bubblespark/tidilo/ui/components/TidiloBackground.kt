@@ -55,9 +55,10 @@ fun TidiloBackground(
     // Turning the light on or off happens when the destination changes, so it follows the page fade
     // (PlateNavTransitions): a page that paints its own light (Detail) fades it in exactly as this one
     // fades out, and the screen is never lit twice. Color changes on a lit screen keep their slow crossfade.
-    var shownLit by remember { mutableStateOf(lit) }
-    val switching = lit != shownLit
-    SideEffect { shownLit = lit }
+    // A plain holder: the committed value is only compared here, so recording it must not recompose.
+    val shownLit = remember { booleanArrayOf(lit) }
+    val switching = lit != shownLit[0]
+    SideEffect { shownLit[0] = lit }
     val animatedColor = animateColorAsState(
         targetValue = targetColor,
         animationSpec = if (switching) MaterialTheme.motionScheme.defaultEffectsSpec() else tween(350, easing = EaseInOutCubic),

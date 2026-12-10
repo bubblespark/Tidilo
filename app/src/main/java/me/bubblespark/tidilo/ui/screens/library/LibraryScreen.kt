@@ -78,6 +78,7 @@ import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.data.DomainPolicyManager
 import me.bubblespark.tidilo.ui.components.HeaderDefaults
 import me.bubblespark.tidilo.ui.components.LocalCacheVisualSource
+import me.bubblespark.tidilo.ui.components.AmbientLightingState
 import me.bubblespark.tidilo.ui.components.RememberAmbientLighting
 import me.bubblespark.tidilo.ui.components.TidiloHeaderRow
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
@@ -293,7 +294,8 @@ fun LibraryScreen(
         }
         else -> null
     }
-    RememberAmbientLighting(activeDrillDownColor, ownerId = "library_drilldown")
+    // Kept while Detail covers the drill-down, so the light comes back with the page (see AmbientLightingEffect).
+    RememberAmbientLighting(activeDrillDownColor, ownerId = AmbientLightingState.LIBRARY_DRILLDOWN_OWNER, keepOnDispose = true)
     val showTabs = !isDrillDown
     val headerExtraHeight = if (showTabs) LibraryTabsHeight else 0.dp
     val headerHeight = HeaderDefaults.inlineBodyTopPadding(headerExtraHeight)

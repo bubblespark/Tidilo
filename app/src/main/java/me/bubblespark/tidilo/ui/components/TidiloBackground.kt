@@ -32,12 +32,18 @@ import me.bubblespark.tidilo.ui.theme.currentThemeSurfaces
 @Composable
 fun TidiloBackground(
     modifier: Modifier = Modifier,
-    isDestinationAllowed: Boolean = true
+    isDestinationAllowed: Boolean = true,
+    ambientOwner: String? = null
 ) {
     val themeStyle = currentThemeSurfaces().preset
     val lightingState = LocalAmbientLighting.current
     var lastActiveColor by remember { mutableStateOf(Color.Transparent) }
-    val rawColor = if (isDestinationAllowed) lightingState.effectiveActiveColor else null
+    // A destination shows only its own owner's light, so requests kept for back-stack screens never leak.
+    val rawColor = when {
+        !isDestinationAllowed -> null
+        ambientOwner != null -> lightingState.colorOf(ambientOwner)
+        else -> lightingState.effectiveActiveColor
+    }
     val lit = rawColor != null && rawColor != Color.Transparent
     val targetColor = if (lit) {
         val resolved = themeStyle.resolveAmbient(MaterialTheme.colorScheme, rawColor)

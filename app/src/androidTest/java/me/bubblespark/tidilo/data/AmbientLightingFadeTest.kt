@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.Color
@@ -21,6 +23,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import me.bubblespark.tidilo.ui.components.AmbientLightingEffect
 import me.bubblespark.tidilo.ui.components.AmbientLightingState
 import me.bubblespark.tidilo.ui.components.LocalAmbientLighting
 import me.bubblespark.tidilo.ui.components.TidiloBackground
@@ -42,16 +45,16 @@ class AmbientLightingFadeTest {
     private lateinit var nav: NavHostController
 
     private fun show() {
-        val lighting = AmbientLightingState().apply { setAmbientColor("discover", LIGHT) }
+        val lighting = AmbientLightingState()
         composeRule.setContent {
             TidiloTheme(darkTheme = true, dynamicColor = false, blurEnabled = false) {
                 CompositionLocalProvider(LocalAmbientLighting provides lighting) {
                     nav = rememberNavController()
                     val entry by nav.currentBackStackEntryAsState()
-                    // Like MainActivity: only the lit screen allows the root light.
+                    // Like MainActivity: only the lit screen allows the root light, and only its own request.
                     val allowed = (entry?.destination?.route ?: LIT) == LIT
                     Box(Modifier.fillMaxSize().testTag("screen")) {
-                        TidiloBackground(Modifier.fillMaxSize(), isDestinationAllowed = allowed)
+                        TidiloBackground(Modifier.fillMaxSize(), isDestinationAllowed = allowed, ambientOwner = AmbientLightingState.DISCOVER_OWNER)
                         // The page transitions TidiloNavGraph uses between plate screens and Detail.
                         val plate = PlateNavTransitions(MaterialTheme.motionScheme.defaultEffectsSpec(), reducedMotion = false)
                         NavHost(nav, LIT, Modifier.fillMaxSize(),
@@ -60,7 +63,11 @@ class AmbientLightingFadeTest {
                             popEnterTransition = { plate.enter },
                             popExitTransition = { plate.popExit }
                         ) {
-                            composable(LIT) { Box(Modifier.fillMaxSize()) }
+                            composable(LIT) {
+                                // Like Discover: the screen publishes its light while it is composed.
+                                AmbientLightingEffect(remember { mutableStateOf(LIGHT) }, AmbientLightingState.DISCOVER_OWNER, keepOnDispose = true)
+                                Box(Modifier.fillMaxSize())
+                            }
                             // Detail paints its own light inside its page, so the light fades with the page.
                             composable(OWN_LIGHT) { Box(Modifier.fillMaxSize().background(LIGHT.copy(alpha = 0.4f))) }
                         }

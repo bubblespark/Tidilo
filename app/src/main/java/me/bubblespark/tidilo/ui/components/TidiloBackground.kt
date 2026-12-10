@@ -2,6 +2,7 @@ package me.bubblespark.tidilo.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.EaseInOutCubic
+import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -37,7 +38,8 @@ fun TidiloBackground(
     val lightingState = LocalAmbientLighting.current
     var lastActiveColor by remember { mutableStateOf(Color.Transparent) }
     val rawColor = if (isDestinationAllowed) lightingState.effectiveActiveColor else null
-    val targetColor = if (rawColor != null && rawColor != Color.Transparent) {
+    val lit = rawColor != null && rawColor != Color.Transparent
+    val targetColor = if (lit) {
         val resolved = themeStyle.resolveAmbient(MaterialTheme.colorScheme, rawColor)
         lastActiveColor = resolved
         resolved
@@ -46,7 +48,9 @@ fun TidiloBackground(
     }
     val animatedColor = animateColorAsState(
         targetValue = targetColor,
-        animationSpec = tween(350, easing = EaseInOutCubic),
+        // Lighting up eases out, so the light is already strong while a leaving page (Detail) fades its
+        // own light out; going dark keeps the slow start, so it overlaps the page fading in.
+        animationSpec = tween(350, easing = if (lit) EaseOutCubic else EaseInOutCubic),
         label = "ambientLightingColor"
     )
 

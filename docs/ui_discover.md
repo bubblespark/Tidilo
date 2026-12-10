@@ -57,7 +57,7 @@ Header (`TidiloHeaderRow`, aligned optically with Library and Search): the date 
 
 ## 6. Motion and reduced motion
 
-- **Ambient bleed**: the shelf nearest the viewport center lights the app background with its first plate's domain color (owner `discover`; `MainActivity` allows ambient light on the Discover route). The background layer crossfades it (350 ms) and reads it in its draw phase.
+- **Ambient bleed**: the shelf nearest the viewport center lights the app background with its first plate's domain color (owner `discover`; `MainActivity` allows ambient light on the Discover route). The background layer crossfades it (350 ms) and reads it in its draw phase. The light comes up with an ease-out curve and goes out with ease-in-out, so returning from Detail brings it back while Detail's own light fades out, and opening Detail keeps it on while Detail's light fades in.
 - **Hero parallax**: the Today's pick plate trails the scroll at 0.32× (capped at 200dp) and slides under the caption mat.
 - **First-open entrance**: on the first open of a Discover day (stored as `discover_entrance_day` in `tidilo_library_prefs`), the shelves rise 24dp and fade in, staggered 40 ms. Returning to Discover later that day does not replay it.
 - **Leaving rows**: an Unread from RSS row that leaves fades out (`fastEffectsSpec`) and collapses toward its top (`defaultSpatialSpec`), so the rows below slide up into its slot. A shelf that empties fades out while the shelves below move up (`animateItem`).

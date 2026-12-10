@@ -50,6 +50,8 @@ import me.bubblespark.tidilo.data.discover.OnThisDayPeriod
 import me.bubblespark.tidilo.data.discover.RisingGroup
 import me.bubblespark.tidilo.data.engagement.EngagementSurface
 import me.bubblespark.tidilo.ui.components.LocalCacheVisualSource
+import me.bubblespark.tidilo.ui.components.AmbientLightingState
+import me.bubblespark.tidilo.ui.components.LocalAmbientLighting
 import me.bubblespark.tidilo.ui.screens.discover.DiscoverScreen
 import me.bubblespark.tidilo.ui.screens.discover.DiscoverSource
 import me.bubblespark.tidilo.ui.screens.discover.DiscoverViewModel
@@ -459,6 +461,46 @@ class DiscoverShelvesTest {
         assertEquals(heroMenu.top, noHeroMenu.top, 1f)
         assertEquals(heroMenu.width, noHeroMenu.width, 1f)
         assertEquals(heroMenu.height, noHeroMenu.height, 1f)
+    }
+
+    @Test fun discoverKeepsItsLightWhileDetailCoversIt() {
+        // Detail takes Discover out of composition; its light must stay known so the return never goes dark.
+        // Reduced motion is pinned off: the ambient bleed is off under it, and CI runs with animations off.
+        val shown = mutableStateOf(true)
+        val reduced = mutableStateOf(false)
+        val lighting = AmbientLightingState()
+        val model = DiscoverViewModel(FakeSource(fullSnapshot()))
+        composeRule.setContent {
+            TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) {
+                CompositionLocalProvider(LocalCacheVisualSource provides caches.source, LocalAmbientLighting provides lighting) {
+                    if (shown.value) DiscoverScreen({}, { _, _ -> }, {}, {}, {}, viewModel = model, reducedMotion = reduced.value)
+                }
+            }
+        }
+        val owner = AmbientLightingState.DISCOVER_OWNER
+        composeRule.waitUntil(5_000) { lighting.colorOf(owner) != null }
+        val lit = lighting.colorOf(owner)
+
+        shown.value = false
+        composeRule.waitForIdle()
+        assertEquals(lit, lighting.colorOf(owner))
+
+        // Coming back, the light holds through the frames before the list is laid out again.
+        composeRule.mainClock.autoAdvance = false
+        shown.value = true
+        try {
+            repeat(5) {
+                composeRule.mainClock.advanceTimeByFrame()
+                assertEquals(lit, lighting.colorOf(owner))
+            }
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+
+        // Reduced motion turns the bleed off, which also clears the kept light.
+        reduced.value = true
+        composeRule.waitForIdle()
+        assertEquals(null, lighting.colorOf(owner))
     }
 
     @Test fun recreationDoesNotTriggerSpuriousScrollToTop() {

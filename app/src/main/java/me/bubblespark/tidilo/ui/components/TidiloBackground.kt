@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,22 +32,36 @@ import me.bubblespark.tidilo.ui.theme.currentThemeSurfaces
 @Composable
 fun TidiloBackground(
     modifier: Modifier = Modifier,
-    isDestinationAllowed: Boolean = true
+    isDestinationAllowed: Boolean = true,
+    ambientOwner: String? = null
 ) {
     val themeStyle = currentThemeSurfaces().preset
     val lightingState = LocalAmbientLighting.current
     var lastActiveColor by remember { mutableStateOf(Color.Transparent) }
-    val rawColor = if (isDestinationAllowed) lightingState.effectiveActiveColor else null
-    val targetColor = if (rawColor != null && rawColor != Color.Transparent) {
+    // A destination shows only its own owner's light, so requests kept for back-stack screens never leak.
+    val rawColor = when {
+        !isDestinationAllowed -> null
+        ambientOwner != null -> lightingState.colorOf(ambientOwner)
+        else -> lightingState.effectiveActiveColor
+    }
+    val lit = rawColor != null && rawColor != Color.Transparent
+    val targetColor = if (lit) {
         val resolved = themeStyle.resolveAmbient(MaterialTheme.colorScheme, rawColor)
         lastActiveColor = resolved
         resolved
     } else {
         lastActiveColor.copy(alpha = 0f)
     }
+    // Turning the light on or off happens when the destination changes, so it follows the page fade
+    // (PlateNavTransitions): a page that paints its own light (Detail) fades it in exactly as this one
+    // fades out, and the screen is never lit twice. Color changes on a lit screen keep their slow crossfade.
+    // A plain holder: the committed value is only compared here, so recording it must not recompose.
+    val shownLit = remember { booleanArrayOf(lit) }
+    val switching = lit != shownLit[0]
+    SideEffect { shownLit[0] = lit }
     val animatedColor = animateColorAsState(
         targetValue = targetColor,
-        animationSpec = tween(350, easing = EaseInOutCubic),
+        animationSpec = if (switching) MaterialTheme.motionScheme.defaultEffectsSpec() else tween(350, easing = EaseInOutCubic),
         label = "ambientLightingColor"
     )
 

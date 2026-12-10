@@ -78,6 +78,7 @@ import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.data.DomainPolicyManager
 import me.bubblespark.tidilo.ui.components.HeaderDefaults
 import me.bubblespark.tidilo.ui.components.LocalCacheVisualSource
+import me.bubblespark.tidilo.ui.components.AmbientLightingState
 import me.bubblespark.tidilo.ui.components.RememberAmbientLighting
 import me.bubblespark.tidilo.ui.components.TidiloHeaderRow
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
@@ -283,7 +284,8 @@ fun LibraryScreen(
         (filterMode == LibraryFilterMode.RSS && selectedFeed != null) ||
         (filterMode == LibraryFilterMode.COLLECTION && selectedCollection != null)
     val activeDrillDownColor = when {
-        filterMode == LibraryFilterMode.COLLECTION && selectedCollection != null -> selectedCollection.accentColor
+        filterMode == LibraryFilterMode.COLLECTION && selectedCollectionId != null ->
+            collectionDrillDownLight(selectedCollection?.accentColor, collectionLoading)
         filterMode == LibraryFilterMode.RSS && selectedFeed != null -> {
             val publisherDomain = visualSource.feedPublisherDomain(selectedFeed).orEmpty()
             selectedFeedIcon?.color ?: visualSource.resolveInstantDomainAccentColor(publisherDomain)
@@ -293,7 +295,8 @@ fun LibraryScreen(
         }
         else -> null
     }
-    RememberAmbientLighting(activeDrillDownColor, ownerId = "library_drilldown")
+    // Kept while Detail covers the drill-down, so the light comes back with the page (see AmbientLightingEffect).
+    RememberAmbientLighting(activeDrillDownColor, ownerId = AmbientLightingState.LIBRARY_DRILLDOWN_OWNER, keepOnDispose = true)
     val showTabs = !isDrillDown
     val headerExtraHeight = if (showTabs) LibraryTabsHeight else 0.dp
     val headerHeight = HeaderDefaults.inlineBodyTopPadding(headerExtraHeight)
@@ -777,3 +780,11 @@ private fun rememberDomainAccentColor(domain: String?): Color? {
     val visual by rememberDomainVisual(domain = domain?.takeIf { it.isNotBlank() })
     return visual.accentColor.takeIf { it != Color.Unspecified }
 }
+
+/**
+ * The light of the selected collection's drill-down. While the collection rows (re)load, for example after
+ * Detail covered Library long enough to stop their flow, the collection is not known yet: Unspecified keeps
+ * the light already shown instead of dropping it. Once loaded, a missing collection clears it (null).
+ */
+internal fun collectionDrillDownLight(accent: Color?, loading: Boolean): Color? =
+    accent ?: if (loading) Color.Unspecified else null

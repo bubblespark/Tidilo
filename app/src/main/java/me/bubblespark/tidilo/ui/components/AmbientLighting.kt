@@ -89,6 +89,9 @@ class AmbientLightingState(initialColor: Color? = null) {
         setAmbientColor(DEFAULT_OWNER, color)
     }
 
+    /** The color requested by [ownerId], or null when it has no request. */
+    fun colorOf(ownerId: String): Color? = _requests.firstOrNull { it.ownerId == ownerId }?.color
+
     /**
      * Removes the ambient lighting request associated with [ownerId].
      */
@@ -108,6 +111,8 @@ class AmbientLightingState(initialColor: Color? = null) {
 
     companion object {
         const val DEFAULT_OWNER = "default"
+        const val DISCOVER_OWNER = "discover"
+        const val LIBRARY_DRILLDOWN_OWNER = "library_drilldown"
     }
 }
 
@@ -116,17 +121,24 @@ val LocalAmbientLighting = compositionLocalOf { AmbientLightingState() }
 /**
  * Publishes an ambient lighting [color] for [ownerId] to [LocalAmbientLighting] while in composition,
  * and safely removes only this owner's request upon leaving composition.
+ *
+ * With [keepOnDispose] the request outlives the composition, for a screen that stays on the back stack
+ * under another page (Detail): when it comes back, the background already knows its light. Such an owner
+ * must be shown only on its own destination (`TidiloBackground(ambientOwner)`), and clears its request by
+ * publishing null or [Color.Transparent]. [Color.Unspecified] means "not known yet" (still loading) and
+ * leaves the current request in place.
  */
 @Composable
 fun AmbientLightingEffect(
     color: Color?,
-    ownerId: String = AmbientLightingState.DEFAULT_OWNER
+    ownerId: String = AmbientLightingState.DEFAULT_OWNER,
+    keepOnDispose: Boolean = false
 ) {
     val lightingState = LocalAmbientLighting.current
     DisposableEffect(lightingState, ownerId, color) {
-        lightingState.setAmbientColor(ownerId, color)
+        if (color != Color.Unspecified) lightingState.setAmbientColor(ownerId, color)
         onDispose {
-            lightingState.removeAmbientColor(ownerId)
+            if (!keepOnDispose) lightingState.removeAmbientColor(ownerId)
         }
     }
 }
@@ -135,21 +147,24 @@ fun AmbientLightingEffect(
  * Publishes an ambient lighting [colorState] for [ownerId] to [LocalAmbientLighting] without reading
  * the animated value in composition. Updates are collected via [snapshotFlow] to prevent recompositions,
  * while disposal is keyed strictly on [ownerId] to prevent animation frame unregistration churn.
+ * [Color.Unspecified] means "not known yet" and leaves the current request in place; see the other
+ * overload for [keepOnDispose].
  */
 @Composable
 fun AmbientLightingEffect(
     colorState: State<Color>,
-    ownerId: String = AmbientLightingState.DEFAULT_OWNER
+    ownerId: String = AmbientLightingState.DEFAULT_OWNER,
+    keepOnDispose: Boolean = false
 ) {
     val lightingState = LocalAmbientLighting.current
     DisposableEffect(lightingState, ownerId) {
         onDispose {
-            lightingState.removeAmbientColor(ownerId)
+            if (!keepOnDispose) lightingState.removeAmbientColor(ownerId)
         }
     }
     LaunchedEffect(lightingState, ownerId, colorState) {
         snapshotFlow { colorState.value }.collect { color ->
-            lightingState.setAmbientColor(ownerId, color)
+            if (color != Color.Unspecified) lightingState.setAmbientColor(ownerId, color)
         }
     }
 }
@@ -160,8 +175,9 @@ fun AmbientLightingEffect(
 @Composable
 fun RememberAmbientLighting(
     color: Color?,
-    ownerId: String = AmbientLightingState.DEFAULT_OWNER
-) = AmbientLightingEffect(color, ownerId)
+    ownerId: String = AmbientLightingState.DEFAULT_OWNER,
+    keepOnDispose: Boolean = false
+) = AmbientLightingEffect(color, ownerId, keepOnDispose)
 
 /**
  * Backward compatibility alias for [AmbientLightingEffect].

@@ -8,6 +8,22 @@ import org.junit.Test
 class AmbientLightingTest {
 
     @Test
+    fun colorOf_returnsOnlyThatOwnersColor() {
+        val state = AmbientLightingState()
+        state.setAmbientColor(AmbientLightingState.DISCOVER_OWNER, Color.Blue)
+        state.setAmbientColor(AmbientLightingState.LIBRARY_DRILLDOWN_OWNER, Color.Red)
+
+        // A kept request never answers for another owner, whatever is on top of the stack.
+        assertEquals(Color.Blue, state.colorOf(AmbientLightingState.DISCOVER_OWNER))
+        assertEquals(Color.Red, state.colorOf(AmbientLightingState.LIBRARY_DRILLDOWN_OWNER))
+        assertNull(state.colorOf("search"))
+
+        state.removeAmbientColor(AmbientLightingState.LIBRARY_DRILLDOWN_OWNER)
+        assertNull(state.colorOf(AmbientLightingState.LIBRARY_DRILLDOWN_OWNER))
+        assertEquals(Color.Blue, state.colorOf(AmbientLightingState.DISCOVER_OWNER))
+    }
+
+    @Test
     fun initialState_defaultsToNull() {
         val state = AmbientLightingState()
         assertNull(state.activeColor)

@@ -25,6 +25,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import me.bubblespark.tidilo.ui.components.AmbientLightingState
 import me.bubblespark.tidilo.ui.components.AmbientLightingEffect
 import me.bubblespark.tidilo.ui.screens.library.CollectionEditorBottomSheet
 import me.bubblespark.tidilo.ui.screens.library.CollectionMembershipBottomSheet
@@ -114,7 +115,9 @@ fun DiscoverScreen(
     modifier: Modifier = Modifier,
     scrollToTopTrigger: Int = 0,
     onStartTagging: () -> Unit = {},
-    viewModel: DiscoverViewModel = viewModel()
+    viewModel: DiscoverViewModel = viewModel(),
+    // The system animator scale by default; tests pass it so the device setting does not decide the outcome.
+    reducedMotion: Boolean = rememberReducedMotion()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     // New RSS arrivals join "Unread from RSS" only when Discover starts, never while it is on screen.
@@ -181,7 +184,6 @@ fun DiscoverScreen(
     val scrolled by remember(listState, scrimThresholdPx) {
         derivedStateOf { listState.isScrolledPast(scrimThresholdPx) }
     }
-    val reducedMotion = rememberReducedMotion()
     val shelfPlacement = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>().takeUnless { reducedMotion }
     val shelfFadeOut = MaterialTheme.motionScheme.defaultEffectsSpec<Float>().takeUnless { reducedMotion }
     val dateText = rememberDiscoverDateText()
@@ -238,17 +240,22 @@ fun DiscoverScreen(
 
     // Ambient bleed (§7.1): the shelf nearest the viewport center lights the background. The background
     // layer crossfades and reads the color in its draw phase; reduced motion turns the bleed off.
+    // The request is kept while Detail covers Discover, so the light comes back with the page instead of
+    // after Discover lays out again; Unspecified (list not laid out yet) keeps it until the real color is known.
     val ambient = remember { DiscoverAmbient() }
     val leadIds = rememberUpdatedState(remember(state) { state.leadIds() })
+    val ambientOff = rememberUpdatedState(reducedMotion)
     val ambientColor = remember(listState, ambient) {
         derivedStateOf {
+            if (ambientOff.value) return@derivedStateOf Color.Transparent
             val info = listState.layoutInfo
             val key = centerItemKey(info.viewportStartOffset, info.viewportEndOffset,
                 info.visibleItemsInfo.map { VisibleItem(it.key, it.offset, it.size) })
-            key?.let { leadIds.value[it] }?.let { ambient.colors[it] } ?: Color.Transparent
+                ?: return@derivedStateOf Color.Unspecified
+            leadIds.value[key]?.let { ambient.colors[it] } ?: Color.Transparent
         }
     }
-    if (!reducedMotion) AmbientLightingEffect(ambientColor, ownerId = "discover")
+    AmbientLightingEffect(ambientColor, ownerId = AmbientLightingState.DISCOVER_OWNER, keepOnDispose = true)
 
     // Re-deal flip (§7.3): snapshot cards turn face-down while the re-deal runs, then deal in.
     val dealFlip = remember { DealFlipState() }

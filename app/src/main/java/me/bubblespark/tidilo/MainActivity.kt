@@ -309,7 +309,12 @@ fun TidiloApp(
                 // Stationary centralized background layer
                 TidiloBackground(
                     modifier = Modifier.fillMaxSize(),
-                    isDestinationAllowed = isAmbientRoute
+                    isDestinationAllowed = isAmbientRoute,
+                    ambientOwner = when (currentRoute) {
+                        Screen.Discover.route -> AmbientLightingState.DISCOVER_OWNER
+                        Screen.Library.route -> AmbientLightingState.LIBRARY_DRILLDOWN_OWNER
+                        else -> null
+                    }
                 )
 
                 // Full-screen content layer extending edge-to-edge

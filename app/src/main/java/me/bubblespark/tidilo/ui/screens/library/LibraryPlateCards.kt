@@ -53,6 +53,7 @@ private fun Modifier.libraryCard(
     onPeek: (BookmarkItem) -> Unit
 ): Modifier {
     val haptic = LocalHapticFeedback.current
+    val detailSeed = LocalDetailSeed.current
     val rss = stringResource(R.string.rss_title)
     val description = listOfNotNull(item.title, domain, time, rss.takeIf { showRssSource })
         .filter { it.isNotBlank() }.joinToString(", ")
@@ -66,7 +67,10 @@ private fun Modifier.libraryCard(
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 onPeek(item)
             },
-            onClick = { onOpen(item.id) }
+            onClick = {
+                detailSeed?.put(item)
+                onOpen(item.id)
+            }
         )
         .semantics(mergeDescendants = true) { contentDescription = description }
 }

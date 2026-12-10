@@ -390,14 +390,21 @@ internal fun BookmarkDetailScreen(
     val detailFlow = remember(viewModel, bookmarkId, detailRetry) { viewModel.bookmarkDetails(bookmarkId) }
     val detailState = detailFlow.collectAsStateWithLifecycle(initialValue = BookmarkDetailState()).value
     // Retain the last loaded bookmark across transient loading re-emissions on STARTED lifecycle restarts.
-    var retainedBookmark by remember(viewModel, bookmarkId) { mutableStateOf<BookmarkItem?>(null) }
+    // Until Room's first emission it holds the opening card's bookmark, so the page never fades in empty.
+    var retainedBookmark by remember(viewModel, bookmarkId) { mutableStateOf(viewModel.detailSeed.take(bookmarkId)) }
+    var storedOnce by remember(viewModel, bookmarkId) { mutableStateOf(false) }
     if (!detailState.loading) {
-        SideEffect { retainedBookmark = detailState.bookmark }
+        SideEffect {
+            retainedBookmark = detailState.bookmark
+            storedOnce = true
+        }
     }
     val bookmark = detailState.bookmark ?: if (detailState.loading) retainedBookmark else null
+    // False while the page shows the card's seed: nothing may be edited or recorded from it.
+    val isStored = storedOnce || !detailState.loading
     var detailRecorded by rememberSaveable(bookmarkId) { mutableStateOf(false) }
-    LaunchedEffect(bookmarkId, bookmark?.id) {
-        if (bookmark != null && !detailRecorded) {
+    LaunchedEffect(bookmarkId, bookmark?.id, isStored) {
+        if (bookmark != null && isStored && !detailRecorded) {
             detailRecorded = true
             viewModel.recordDetailView(bookmarkId, openSurface)
         }
@@ -569,7 +576,8 @@ internal fun BookmarkDetailScreen(
     val surfaces = currentThemeSurfaces()
     val darkLighting = surfaces.isDark
 
-    fun openTagEditorDialog() = edit.openTagEditor(storedTag, storedIsPrivate)
+    // A seeded tag may be stale, so the editor opens only from Room's data.
+    fun openTagEditorDialog() { if (isStored) edit.openTagEditor(storedTag, storedIsPrivate) }
 
     fun cancelTagEditor() = edit.dismissTagEditor(isTagSaving)
 
@@ -657,7 +665,10 @@ internal fun BookmarkDetailScreen(
                                         else MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(22.dp))
                             }
-                            TidiloIconToggleButton(role = SurfaceRole.LIKE_ACTION, checked = bookmark.isLiked, onCheckedChange = { viewModel.toggleLike(bookmark.id, EngagementSurface.DETAIL) }, modifier = Modifier.size(HeaderDefaults.DetailActionSize)) {
+                            TidiloIconToggleButton(role = SurfaceRole.LIKE_ACTION, checked = bookmark.isLiked, onCheckedChange = {
+                                // Like flips the stored flag; the seed's flag may be stale, so wait for Room's row.
+                                if (isStored) viewModel.toggleLike(bookmark.id, EngagementSurface.DETAIL)
+                            }, modifier = Modifier.size(HeaderDefaults.DetailActionSize)) {
                                 Icon(
                                     imageVector = if (bookmark.isLiked) Icons.Filled.Favorite else ImageVector.vectorResource(R.drawable.ic_favorite),
                                     contentDescription = stringResource(if (bookmark.isLiked) R.string.bookmark_unlike else R.string.bookmark_like),
@@ -1214,6 +1225,8 @@ internal fun BookmarkDetailScreen(
 
                     OutlinedTextField(
                         value = noteText,
+                        // A seeded note may be stale; typing waits for Room's note.
+                        readOnly = !isStored,
                         onValueChange = { input ->
                             val limited = if (input.length > 200) input.take(200) else input
                             noteAutosaver.submit(edit.onNoteTyped(limited))

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.RssFeed
+import androidx.compose.material.icons.filled.Tag
 import me.bubblespark.tidilo.ui.components.TidiloAlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -76,6 +77,7 @@ fun SettingsScreen(
     onNavigateToDebug: () -> Unit = {},
     onNavigateToStorage: () -> Unit = {},
     onNavigateToRss: () -> Unit = {},
+    onNavigateToKeywords: () -> Unit = {},
     onResetDiscoverHistory: (suspend () -> Unit)? = null
 ) {
     val currentLanguage by AppConfig.currentLanguage.collectAsStateWithLifecycle()
@@ -133,6 +135,9 @@ fun SettingsScreen(
                     SettingsDivider()
                     SettingsNavigationRow(stringResource(R.string.rss_title), stringResource(R.string.rss_subtitle),
                         Icons.Default.RssFeed, onNavigateToRss)
+                    SettingsDivider()
+                    SettingsNavigationRow(stringResource(R.string.settings_keywords_title),
+                        stringResource(R.string.settings_keywords_subtitle), Icons.Default.Tag, onNavigateToKeywords)
                     SettingsDivider()
                     SettingsNavigationRow(stringResource(R.string.settings_discover_reset_title),
                         stringResource(R.string.settings_discover_reset_subtitle), Icons.Default.History,

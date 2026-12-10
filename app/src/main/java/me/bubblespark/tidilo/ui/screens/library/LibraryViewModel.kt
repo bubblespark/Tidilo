@@ -428,8 +428,9 @@ class LibraryViewModel internal constructor(
     fun entityCandidates(bookmarkId: String): Flow<List<String>> =
         store.entityCandidates(bookmarkId).catch { emit(emptyList()) }
 
-    fun entityLibrary(): Flow<EntityLibraryState> = store.observeEntityLibrary()
-        .map { EntityLibraryState(it, loading = false) }
+    fun entityLibrary(): Flow<EntityLibraryState> = combine(store.observeEntityLibrary(), store.observeEntityAliases()) { spellings, aliases ->
+        EntityLibraryState(spellings, aliases, loading = false)
+    }
         .catch { emit(EntityLibraryState(loading = false, error = it)) }
         .onStart { emit(EntityLibraryState()) }
 
@@ -581,7 +582,13 @@ class LibraryViewModel internal constructor(
 data class BookmarkDetailState(val bookmark: BookmarkItem? = null, val loading: Boolean = true, val error: Throwable? = null)
 
 /** A missing lookup is distinct from a successfully loaded empty library. */
-data class EntityLibraryState(val spellings: Map<String, String> = emptyMap(), val loading: Boolean = true, val error: Throwable? = null)
+/** [aliases] maps an alias source key to its target spelling, so the tag editor can say a typed spelling was merged. */
+data class EntityLibraryState(
+    val spellings: Map<String, String> = emptyMap(),
+    val aliases: Map<String, String> = emptyMap(),
+    val loading: Boolean = true,
+    val error: Throwable? = null
+)
 
 data class CollectionLibraryState(val rows: List<me.bubblespark.tidilo.data.db.CollectionWithCount> = emptyList(), val loading: Boolean = true, val error: Throwable? = null)
 

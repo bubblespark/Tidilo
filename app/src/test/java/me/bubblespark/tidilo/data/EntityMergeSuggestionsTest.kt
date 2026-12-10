@@ -26,7 +26,7 @@ class EntityMergeSuggestionsTest {
 
     private fun evidenceOf(bookmarks: List<BookmarkEntity>, vocabulary: Set<String>) = bookmarks.map { b ->
         EvidenceBookmark(b.id, b.isPrivate, b.entities.mapTo(HashSet(), ::entitySkeletonKey),
-            mentionedKeys(extractor, b.title, b.description, b.url, vocabulary))
+            mentionedKeys(extractor, b.title, b.description, b.url, VocabularyIndex(vocabulary)))
     }
 
     private val libraryPairs by lazy { rulePairs(entriesOf(library).filterNot { it.isPrivate }) }
@@ -113,8 +113,41 @@ class EntityMergeSuggestionsTest {
     }
 
     @Test fun mentionCountsIncludeUrlAfterLongDescription() {
-        val keys = mentionedKeys(extractor, "A title", "word ".repeat(400), "https://kotlinlang.org/docs", setOf("kotlinlang"))
+        val keys = mentionedKeys(extractor, "A title", "word ".repeat(400), "https://kotlinlang.org/docs", VocabularyIndex(setOf("kotlinlang")))
         assertEquals(setOf("kotlinlang"), keys)
+    }
+
+    @Test fun prunedMentionsEqualWindowExtraction() {
+        val vocabulary = entriesOf(library).mapTo(HashSet()) { it.key }
+        val index = VocabularyIndex(vocabulary)
+        for (b in library) {
+            val windows = (extractor.extractCandidateKeys(b.title, b.description) +
+                extractor.extractCandidateKeys(b.url.replace(Regex("[^\\p{L}\\p{N}]+"), " "), null))
+                .filterTo(HashSet()) { it in vocabulary }
+            assertEquals(b.id, windows, mentionedKeys(extractor, b.title, b.description, b.url, index))
+        }
+    }
+
+    @Test fun prunedMentionsMatchMultiTokenKeys() {
+        val keys = mentionedKeys(extractor, "Jetpack Compose tips", "", "", VocabularyIndex(setOf("jetpackcompose", "compose", "kotlin")))
+        assertEquals(setOf("jetpackcompose", "compose"), keys)
+    }
+
+    @Test fun veryLongKeyNeedsNoPrefixStrings() {
+        // Materializing every prefix of a 50,000-character key would retain about 1.25 billion characters.
+        val long = "x".repeat(50_000)
+        val index = VocabularyIndex(setOf(long, "kotlin"))
+        assertTrue(index.hasKeyStartingWith("xxx"))
+        assertFalse(index.hasKeyStartingWith("xy"))
+        assertEquals(setOf("kotlin"), mentionedKeys(extractor, "x".repeat(900) + " kotlin", "", "", index))
+    }
+
+    @Test fun mentionsPastCandidateCapStillCount() {
+        // 150 distinct words yield more than 500 window keys before the last word, within the section limits.
+        val description = (1..150).joinToString(" ") { "w$it" } + " kotlin"
+        assertTrue(description.length < EntityCandidateExtractor.MAX_DESCRIPTION_CHARS)
+        assertFalse("kotlin" in extractor.extractCandidateKeys("", description))
+        assertEquals(setOf("kotlin"), mentionedKeys(extractor, "", description, "", VocabularyIndex(setOf("kotlin"))))
     }
 
     private fun suggestionsOf(entries: List<VocabularyEntry>, evidence: List<EvidenceBookmark>, showPrivate: Boolean = true,

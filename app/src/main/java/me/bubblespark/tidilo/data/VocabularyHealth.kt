@@ -5,14 +5,16 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.transformLatest
 import me.bubblespark.tidilo.data.db.DiscoverDao
 import me.bubblespark.tidilo.data.db.VocabularyHealthRow
 
 /**
  * Snapshot of active-library entity vocabulary health metrics, filtered by Private visibility.
  *
- * [mergeSuggestions] stays `null` (rendered as `"—"`) until P3 merge suggestions exist.
+ * [mergeSuggestions] is the number of merge suggestions (dismissed pairs excluded); `null` (rendered as `"—"`)
+ * while it is being counted or when no counter is given.
  */
 data class VocabularyHealth(
     val totalBookmarks: Int,
@@ -35,26 +37,44 @@ object VocabularyHealthFormatter {
     fun formatMergeSuggestions(count: Int?): String = count?.toString() ?: "—"
 }
 
-/** Observes [VocabularyHealth] from [dao], switching SQL filtering whenever [privateVisible] changes. */
-fun observeVocabularyHealth(dao: DiscoverDao, privateVisible: Flow<Boolean>): Flow<VocabularyHealth> =
-    observeVocabularyHealth(privateVisible, dao::observeVocabularyHealth)
+/**
+ * Observes [VocabularyHealth] from [dao], switching SQL filtering whenever [privateVisible] changes.
+ * [countMergeSuggestions] runs [MERGE_COUNT_DEBOUNCE_MS] after the rows settle, since it reads the whole library.
+ */
+fun observeVocabularyHealth(
+    dao: DiscoverDao,
+    privateVisible: Flow<Boolean>,
+    countMergeSuggestions: (suspend (Boolean) -> Int)? = null
+): Flow<VocabularyHealth> =
+    observeVocabularyHealth(privateVisible, countMergeSuggestions, dao::observeVocabularyHealth)
+
+internal const val MERGE_COUNT_DEBOUNCE_MS = 500L
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal fun observeVocabularyHealth(
     privateVisible: Flow<Boolean>,
+    countMergeSuggestions: (suspend (Boolean) -> Int)? = null,
     observeRows: (Boolean) -> Flow<VocabularyHealthRow>
 ): Flow<VocabularyHealth> =
     privateVisible
         .distinctUntilChanged()
-        .flatMapLatest { showPrivate -> observeRows(showPrivate) }
-        .map { row ->
-            VocabularyHealth(
-                totalBookmarks = row.totalBookmarks,
-                bookmarksWithAtLeast1Entity = row.bookmarksWithAtLeast1Entity,
-                bookmarksWithAtLeast2Entities = row.bookmarksWithAtLeast2Entities,
-                totalEntities = row.totalEntities,
-                connectionsPoolEntities = row.connectionsPoolEntities,
-                singletonEntities = row.singletonEntities
-            )
+        .flatMapLatest { showPrivate ->
+            observeRows(showPrivate).transformLatest { row ->
+                val health = row.toHealth()
+                emit(health)
+                if (countMergeSuggestions != null) {
+                    delay(MERGE_COUNT_DEBOUNCE_MS)
+                    emit(health.copy(mergeSuggestions = countMergeSuggestions(showPrivate)))
+                }
+            }
         }
         .distinctUntilChanged()
+
+private fun VocabularyHealthRow.toHealth(): VocabularyHealth = VocabularyHealth(
+    totalBookmarks = totalBookmarks,
+    bookmarksWithAtLeast1Entity = bookmarksWithAtLeast1Entity,
+    bookmarksWithAtLeast2Entities = bookmarksWithAtLeast2Entities,
+    totalEntities = totalEntities,
+    connectionsPoolEntities = connectionsPoolEntities,
+    singletonEntities = singletonEntities
+)

@@ -61,6 +61,11 @@ sealed class Screen(
         selectedIcon = Icons.Filled.CollectionsBookmark, unselectedIcon = Icons.Outlined.CollectionsBookmark
     )
 
+    data object Keywords : Screen(
+        route = "settings_keywords", title = "Keywords", titleRes = R.string.settings_keywords_title,
+        selectedIcon = Icons.Filled.CollectionsBookmark, unselectedIcon = Icons.Outlined.CollectionsBookmark
+    )
+
     data object Storage : Screen(
         route = "settings_storage",
         title = "Storage",

@@ -14,8 +14,8 @@
 
 # ML Kit GenAI (AICore)
 -dontwarn com.google.mlkit.genai.**
-# Structured Output deserializes this @Generable class by reflection.
--keep class me.bubblespark.tidilo.service.SessionTagging { *; }
+# Structured Output deserializes @Generable classes by reflection.
+-keep @com.google.mlkit.genai.schema.annotations.Generable class * { *; }
 
 # ML Kit discovers this registrar through manifest metadata and reflection.
 # Retain its constructor so SharedPrefManager is registered before client creation.

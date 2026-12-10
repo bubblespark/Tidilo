@@ -321,6 +321,13 @@ class EntityMergeRoomTest {
         assertEquals(listOf("Coroutines"), entities("a"))
     }
 
+    @Test fun titlesForHidesPrivateAndLimits() = runBlocking {
+        seed(row("a", "Kotlin").copy(createdAt = 1), row("b", "Kotlin").copy(createdAt = 3),
+            row("c", "Kotlin").copy(createdAt = 2), row("p", "Kotlin", isPrivate = true).copy(createdAt = 4))
+        assertEquals(listOf("b", "c"), repo.titlesFor("kotlin", showPrivate = false, limit = 2))
+        assertEquals(listOf("p", "b", "c"), repo.titlesFor("kotlin", showPrivate = true, limit = 3))
+    }
+
     @Test fun keywordCountsFollowPrivateVisibility() = runBlocking {
         seed(row("a", "Kotlin"), row("p", "Kotlin", isPrivate = true), row("q", "Swift", isPrivate = true))
         assertEquals(listOf(KeywordRow("kotlin", "Kotlin", 1)), repo.keywords(false).first())

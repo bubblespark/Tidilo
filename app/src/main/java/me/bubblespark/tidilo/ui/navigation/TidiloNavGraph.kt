@@ -277,6 +277,9 @@ fun TidiloNavGraph(
                         navController.navigate(Screen.PrivateContent.route) { launchSingleTop = true }
                     },
                     onNavigateToRss = { navController.navigate(Screen.RssSettings.route) },
+                    onNavigateToKeywords = dropUnlessResumed {
+                        navController.navigate(Screen.Keywords.route) { launchSingleTop = true }
+                    },
                     onNavigateToStorage = { navController.navigate(Screen.Storage.route) },
                     onNavigateToDebug = {
                         navController.navigate(Screen.SettingsDebug.route)
@@ -299,6 +302,9 @@ fun TidiloNavGraph(
             }
             composable(Screen.RssSettings.route) {
                 me.bubblespark.tidilo.ui.screens.settings.RssSettingsScreen(onNavigateBack = { navController.popBackStack() })
+            }
+            composable(Screen.Keywords.route) {
+                me.bubblespark.tidilo.ui.screens.settings.KeywordsScreen(onNavigateBack = dropUnlessResumed { navController.popBackStack() })
             }
             composable(Screen.Storage.route) {
                 me.bubblespark.tidilo.ui.screens.settings.StorageScreen(

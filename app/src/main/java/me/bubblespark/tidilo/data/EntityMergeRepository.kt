@@ -95,13 +95,14 @@ class EntityMergeRepository internal constructor(
             val vocabulary = entries.mapTo(HashSet()) { it.key }
             if (!cacheVocabulary.containsAll(vocabulary)) mentionCache.clear()
             cacheVocabulary = vocabulary
+            val index by lazy { VocabularyIndex(vocabulary) }
             val keysById = entries.groupBy({ it.bookmarkId }, { it.key }).mapValues { it.value.toSet() }
             val live = texts.mapTo(HashSet()) { it.id }
             mentionCache.keys.retainAll(live)
             texts.map { text ->
                 val cached = mentionCache[text.id]?.takeIf { it.first == text.updatedAt }?.second
                 val mentioned = cached?.filterTo(HashSet()) { it in vocabulary }
-                    ?: mentionedKeys(extractor, text.title, text.description, text.url, vocabulary)
+                    ?: mentionedKeys(extractor, text.title, text.description, text.url, index)
                 mentionCache[text.id] = text.updatedAt to mentioned
                 EvidenceBookmark(text.id, text.isPrivate, keysById[text.id].orEmpty(), mentioned)
             }
@@ -202,6 +203,9 @@ class EntityMergeRepository internal constructor(
         applied
     }
 
+    suspend fun titlesFor(key: String, showPrivate: Boolean, limit: Int): List<String> =
+        withContext(Dispatchers.IO) { dao.titlesFor(key, showPrivate, limit) }
+
     /** Stops future resolution of [fromKey]; stored entities stay as they are. */
     suspend fun deleteAlias(fromKey: String) = withContext(Dispatchers.IO) { dao.deleteAlias(fromKey) }
 
@@ -226,7 +230,14 @@ class EntityMergeRepository internal constructor(
     companion object {
         private const val TAG = "EntityMergeRepository"
 
-        fun create(context: Context): EntityMergeRepository {
+        @Volatile private var INSTANCE: EntityMergeRepository? = null
+
+        /** Process-wide, so the mention cache survives screen visits. */
+        fun getInstance(context: Context): EntityMergeRepository = INSTANCE ?: synchronized(this) {
+            INSTANCE ?: create(context.applicationContext).also { INSTANCE = it }
+        }
+
+        private fun create(context: Context): EntityMergeRepository {
             val database = AppDatabase.getInstance(context)
             val discover = DiscoverRepository.getInstance(context)
             return EntityMergeRepository(

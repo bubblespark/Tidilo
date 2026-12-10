@@ -53,6 +53,7 @@ internal interface LibraryStore {
     fun observeBookmark(id: String): Flow<BookmarkItem?>
     fun observeTagCounts(selected: Set<String>, showPrivate: Boolean, kind: TagKind): Flow<List<TagCount>>
     fun observeEntityLibrary(): Flow<Map<String, String>>
+    fun observeEntityAliases(): Flow<Map<String, String>> = kotlinx.coroutines.flow.flowOf(emptyMap())
 
     suspend fun toggleLike(id: String, surface: EngagementSurface)
     suspend fun recordBrowserOpen(id: String, surface: EngagementSurface)
@@ -117,6 +118,7 @@ internal class RepositoryLibraryStore(
     override fun observeTagCounts(selected: Set<String>, showPrivate: Boolean, kind: TagKind) =
         bookmarks.observeTagCounts(selected, showPrivate, kind)
     override fun observeEntityLibrary() = bookmarks.observeEntityLibrary()
+    override fun observeEntityAliases() = bookmarks.observeEntityAliases()
 
     override suspend fun toggleLike(id: String, surface: EngagementSurface) = logged { bookmarks.toggleLike(id, System.currentTimeMillis(), surface) }
     override suspend fun recordBrowserOpen(id: String, surface: EngagementSurface) = logged { bookmarks.recordBrowserOpen(id, System.currentTimeMillis(), surface) }

@@ -58,6 +58,7 @@ import me.bubblespark.tidilo.data.ImportTask
 import me.bubblespark.tidilo.data.discover.DiscoverReason
 import me.bubblespark.tidilo.data.discover.DiscoverShelf
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
+import me.bubblespark.tidilo.ui.screens.library.LocalDetailSeed
 import me.bubblespark.tidilo.ui.util.TimeFormatter
 
 /** Callbacks shared by every Discover card. Stable so shelves skip recomposition when only data changes. */
@@ -112,6 +113,7 @@ internal fun Modifier.discoverCard(
     val pressed by interaction.collectIsPressedAsState()
     val lift = animateFloatAsState(if (pressed) 1.03f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "cardLift")
     val peekFocus = LocalPeekFocus.current
+    val detailSeed = LocalDetailSeed.current
     return this
         .testTag("discover_card_${item.id}")
         .then(if (peekFocus?.id == item.id) Modifier.focusRequester(peekFocus.requester) else Modifier)
@@ -132,7 +134,10 @@ internal fun Modifier.discoverCard(
             },
             onDoubleClick = onDoubleClick,
             onClickLabel = stringResource(R.string.discover_open),
-            onClick = { actions.onOpen(item.id, shelf) }
+            onClick = {
+                detailSeed?.put(item)
+                actions.onOpen(item.id, shelf)
+            }
         )
         .semantics(mergeDescendants = true) { contentDescription = description }
 }

@@ -27,6 +27,7 @@ import me.bubblespark.tidilo.ui.screens.importscreen.ImportViewModel
 
 import androidx.lifecycle.viewmodel.compose.viewModel
 import me.bubblespark.tidilo.ui.screens.library.LibraryViewModel
+import me.bubblespark.tidilo.ui.screens.library.LocalDetailSeed
 import me.bubblespark.tidilo.ui.screens.library.SearchScreen
 import me.bubblespark.tidilo.ui.screens.library.TagSelectionScreen
 
@@ -358,5 +359,8 @@ fun TidiloNavGraph(
             }
         }
     }
-    PlateTransitionLayout(modifier, reducedMotion, content = host)
+    // Cards hand their bookmark to the Detail they open (DetailSeed).
+    CompositionLocalProvider(LocalDetailSeed provides libraryViewModel.detailSeed) {
+        PlateTransitionLayout(modifier, reducedMotion, content = host)
+    }
 }

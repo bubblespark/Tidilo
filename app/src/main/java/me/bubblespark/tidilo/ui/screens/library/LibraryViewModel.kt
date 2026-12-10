@@ -440,6 +440,9 @@ class LibraryViewModel internal constructor(
      */
     internal val noteWriteLock = Mutex()
 
+    /** The card's bookmark handed to the next Detail; see [DetailSeed]. */
+    val detailSeed = DetailSeed()
+
     suspend fun saveNote(id: String, note: String) = store.saveNote(id, note)
 
     private val mutableTagSaves = MutableStateFlow<Map<String, TagSaveStatus>>(emptyMap())

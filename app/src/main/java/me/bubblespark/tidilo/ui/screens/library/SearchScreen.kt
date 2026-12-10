@@ -489,6 +489,7 @@ fun SearchScreen(
                                     viewModel.addSearchHistory(searchQuery)
                                     focusManager.clearFocus()
                                     keyboardController?.hide()
+                                    viewModel.detailSeed.put(item)
                                     onNavigateToDetail(item.id)
                                 },
                                 onLongClick = {

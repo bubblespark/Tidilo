@@ -2,13 +2,13 @@ package me.bubblespark.tidilo.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.EaseInOutCubic
-import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,11 +46,15 @@ fun TidiloBackground(
     } else {
         lastActiveColor.copy(alpha = 0f)
     }
+    // Turning the light on or off happens when the destination changes, so it follows the page fade
+    // (PlateNavTransitions): a page that paints its own light (Detail) fades it in exactly as this one
+    // fades out, and the screen is never lit twice. Color changes on a lit screen keep their slow crossfade.
+    var shownLit by remember { mutableStateOf(lit) }
+    val switching = lit != shownLit
+    SideEffect { shownLit = lit }
     val animatedColor = animateColorAsState(
         targetValue = targetColor,
-        // Lighting up eases out, so the light is already strong while a leaving page (Detail) fades its
-        // own light out; going dark keeps the slow start, so it overlaps the page fading in.
-        animationSpec = tween(350, easing = if (lit) EaseOutCubic else EaseInOutCubic),
+        animationSpec = if (switching) MaterialTheme.motionScheme.defaultEffectsSpec() else tween(350, easing = EaseInOutCubic),
         label = "ambientLightingColor"
     )
 

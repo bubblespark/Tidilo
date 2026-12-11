@@ -368,7 +368,7 @@ class BookmarkRepository internal constructor(
 
     /** Each input generation owns a Pager; callers switch generations before caching in the ViewModel. */
     fun pagedBookmarks(query: String, domain: String?, showPrivate: Boolean, source: BookmarkSource = BookmarkSource.ALL, rssFeedId: String? = null): Flow<PagingData<BookmarkItem>> =
-        bookmarkPager {
+        bookmarkPager(placeholders = true) {
             when {
                 query.isNotBlank() || source != BookmarkSource.ALL || rssFeedId != null -> bookmarkDao.search(BookmarkQueries.results(query, showPrivate, domain, source, rssFeedId))
                 domain != null -> bookmarkDao.byDomain(domain, showPrivate)
@@ -378,7 +378,7 @@ class BookmarkRepository internal constructor(
 
     internal fun pagedSearchResults(query: String, showPrivate: Boolean): Flow<PagingData<BookmarkSearchResult>> {
         val terms = BookmarkSearchTerms.parse(query)
-        return bookmarkPager {
+        return bookmarkPager(placeholders = false) {
             if (query.isBlank()) bookmarkDao.timeline(showPrivate)
             else bookmarkDao.search(BookmarkQueries.results(terms, showPrivate))
         }.flow.map { page ->
@@ -388,11 +388,15 @@ class BookmarkRepository internal constructor(
         }
     }
 
-    private fun bookmarkPager(source: () -> PagingSource<Int, BookmarkEntity>) =
+    /**
+     * [placeholders] keeps list indices absolute, so a Room invalidation (such as the view record Detail writes)
+     * reloads around the same rows instead of shifting the restored scroll position.
+     */
+    private fun bookmarkPager(placeholders: Boolean, source: () -> PagingSource<Int, BookmarkEntity>) =
         Pager(
             config = PagingConfig(
                 pageSize = 30, prefetchDistance = 10, initialLoadSize = 60,
-                maxSize = 150, enablePlaceholders = false
+                maxSize = 150, enablePlaceholders = placeholders
             ),
             pagingSourceFactory = source
         )

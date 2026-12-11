@@ -33,7 +33,7 @@ class CollectionRepository(
     fun observeCount(collectionId: String, showPrivate: Boolean) = dao.observeCount(collectionId, showPrivate)
     fun pagedBookmarks(collectionId: String, showPrivate: Boolean) =
         Pager(PagingConfig(pageSize = 30, prefetchDistance = 10, initialLoadSize = 60,
-            maxSize = 150, enablePlaceholders = false)) { dao.bookmarks(collectionId, showPrivate) }
+            maxSize = 150, enablePlaceholders = true)) { dao.bookmarks(collectionId, showPrivate) }
             .flow.map { page -> page.map { it.toBookmarkItem() } }
 
     private fun entityFor(id: String, draft: CollectionDraft, now: Long): CollectionEntity {

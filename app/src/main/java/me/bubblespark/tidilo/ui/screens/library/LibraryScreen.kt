@@ -750,7 +750,7 @@ private fun LibraryPlates(
                     }
                 }
                 items(count = bookmarks.itemCount, key = bookmarks.itemKey { it.id }, contentType = { "library_plate_card" }) { index ->
-                    val item = bookmarks[index] ?: return@items
+                    val item = bookmarks[index] ?: return@items LibraryPlatePlaceholder(grid = true)
                     LibraryPlateCard(item, includeRss && item.rssFeedId != null, onOpen, onPeek, plateTransition = branchTransition)
                 }
             }
@@ -765,7 +765,7 @@ private fun LibraryPlates(
                     item(key = NewestFirstScopeKey, contentType = NewestFirstScopeKey) { leadingContent() }
                 }
                 items(count = bookmarks.itemCount, key = bookmarks.itemKey { it.id }, contentType = { "library_plate_row" }) { index ->
-                    val item = bookmarks[index] ?: return@items
+                    val item = bookmarks[index] ?: return@items LibraryPlatePlaceholder(grid = false)
                     LibraryPlateRow(item, includeRss && item.rssFeedId != null, onOpen, onPeek, plateTransition = branchTransition)
                 }
             }

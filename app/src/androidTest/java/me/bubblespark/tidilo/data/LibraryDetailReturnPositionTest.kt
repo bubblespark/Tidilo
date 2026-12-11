@@ -82,9 +82,12 @@ class LibraryDetailReturnPositionTest {
             }
         }
         val watchScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val oldPrivateVisible = AppConfig.isPrivateContentVisible.value
         try {
             val model = library.viewModel()
             composeRule.runOnUiThread {
+                // The fixture ViewModel shows Private content; the screen's window key reads the app-wide flag.
+                AppConfig.setPrivateContentVisible(true)
                 model.setFilterMode(mode)
                 collectionId?.let(model::selectCollectionFilter)
                 model.setViewMode(viewMode)
@@ -102,6 +105,8 @@ class LibraryDetailReturnPositionTest {
             for (step in (10 until target step 10) + target) scrollToBookmark("return-$step")
             composeRule.onNodeWithTag(tag, useUnmergedTree = true).assertIsDisplayed()
             val generations = watchGenerations(model, mode, collectionId, watchScope)
+            // The watcher runs off the UI thread; count the pre-write generation before the write.
+            composeRule.waitUntil(10_000) { generations.value.first > 0 }
 
             composeRule.runOnUiThread { shown = false }
             composeRule.waitForIdle()
@@ -131,6 +136,7 @@ class LibraryDetailReturnPositionTest {
             assertTrue("$tag at ${node.boundsInRoot.top} of ${viewport.height}",
                 node.boundsInRoot.top - viewport.top < viewport.height / 3)
         } finally {
+            composeRule.runOnUiThread { AppConfig.setPrivateContentVisible(oldPrivateVisible) }
             watchScope.cancel()
             library.close()
         }

@@ -4,6 +4,7 @@ import me.bubblespark.tidilo.data.engagement.EngagementSurface
 import me.bubblespark.tidilo.ui.theme.modernRaisedTextStyle
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.LazyPagingItems
+import androidx.paging.compose.itemContentType
 import androidx.paging.compose.itemKey
 import androidx.paging.PagingData
 import androidx.paging.LoadState
@@ -749,7 +750,7 @@ private fun LibraryPlates(
                         leadingContent()
                     }
                 }
-                items(count = bookmarks.itemCount, key = bookmarks.itemKey { it.id }, contentType = { "library_plate_card" }) { index ->
+                items(count = bookmarks.itemCount, key = bookmarks.itemKey { it.id }, contentType = bookmarks.itemContentType { "library_plate_card" }) { index ->
                     val item = bookmarks[index] ?: return@items LibraryPlatePlaceholder(grid = true)
                     LibraryPlateCard(item, includeRss && item.rssFeedId != null, onOpen, onPeek, plateTransition = branchTransition)
                 }
@@ -764,7 +765,7 @@ private fun LibraryPlates(
                 if (leadingContent != null) {
                     item(key = NewestFirstScopeKey, contentType = NewestFirstScopeKey) { leadingContent() }
                 }
-                items(count = bookmarks.itemCount, key = bookmarks.itemKey { it.id }, contentType = { "library_plate_row" }) { index ->
+                items(count = bookmarks.itemCount, key = bookmarks.itemKey { it.id }, contentType = bookmarks.itemContentType { "library_plate_row" }) { index ->
                     val item = bookmarks[index] ?: return@items LibraryPlatePlaceholder(grid = false)
                     LibraryPlateRow(item, includeRss && item.rssFeedId != null, onOpen, onPeek, plateTransition = branchTransition)
                 }

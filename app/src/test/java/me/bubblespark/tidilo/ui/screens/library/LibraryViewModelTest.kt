@@ -1,7 +1,11 @@
 package me.bubblespark.tidilo.ui.screens.library
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.paging.Pager
+import androidx.paging.PagingConfig
 import androidx.paging.PagingData
+import androidx.paging.PagingSource
+import androidx.paging.PagingState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -63,9 +67,10 @@ class LibraryViewModelTest {
         var engagementFailure: Throwable? = null
 
         override fun retryInitialization() = Unit
+        var pagedFlow: Flow<PagingData<BookmarkItem>>? = null
         override fun pagedBookmarks(domain: String?, showPrivate: Boolean, source: BookmarkSource, rssFeedId: String?): Flow<PagingData<BookmarkItem>> {
             pagedBookmarkCalls++
-            return flowOf(PagingData.empty())
+            return pagedFlow ?: flowOf(PagingData.empty())
         }
         override fun pagedCollectionBookmarks(collectionId: String, showPrivate: Boolean): Flow<PagingData<BookmarkItem>> {
             pagedCollectionCalls++
@@ -405,6 +410,38 @@ class LibraryViewModelTest {
             assertTrue(retained.isActive)
             f.model.libraryPages(LibraryFilterMode.NEWEST_FIRST, null, null, false)
             assertFalse("Replacement while the screen is absent must not leak the retained cache", retained.isActive)
+        }
+    }
+
+    private class CountingSource(private val onLoad: () -> Unit) : PagingSource<Int, BookmarkItem>() {
+        override suspend fun load(params: LoadParams<Int>): LoadResult<Int, BookmarkItem> {
+            onLoad()
+            return LoadResult.Page(emptyList(), prevKey = null, nextKey = null)
+        }
+        override fun getRefreshKey(state: PagingState<Int, BookmarkItem>): Int? = null
+    }
+
+    @Test fun detachedRetainedWindowKeepsLoadingNewGenerations() = runTest {
+        // Opening Detail writes the bookmark, so Room invalidates the list while Library is out of composition.
+        var loads = 0
+        var source: CountingSource? = null
+        val store = FakeLibraryStore().apply {
+            pagedFlow = Pager(PagingConfig(pageSize = 10)) { CountingSource { loads++ }.also { source = it } }.flow
+        }
+        fixture(store) { f ->
+            val pages = f.model.libraryPages(LibraryFilterMode.NEWEST_FIRST, null, null, true)
+            f.model.retainLibraryPages(pages)
+            f.model.releaseLibraryPages(pages)
+            runCurrent()
+            assertEquals("The detached window must load its pages", 1, loads)
+            source!!.invalidate()
+            runCurrent()
+            assertEquals("A generation created while Detail is shown must load before the return", 2, loads)
+
+            f.model.retainLibraryPages(pages)
+            source!!.invalidate()
+            runCurrent()
+            assertEquals("Once the screen retains the window again, it does the loading", 2, loads)
         }
     }
 

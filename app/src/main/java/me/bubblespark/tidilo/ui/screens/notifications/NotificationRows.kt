@@ -142,7 +142,7 @@ private fun FailureDiagnostic(key: String, itemTitle: String, text: String) {
     // A restored expanded state has no collapsed measurement yet, so keep the toggle while expanded.
     if (expanded || overflows) {
         val state = stringResource(
-            if (expanded) R.string.notification_details_expanded else R.string.notification_details_collapsed)
+            if (expanded) R.string.common_expanded else R.string.common_collapsed)
         val label = stringResource(
             if (expanded) R.string.notification_details_hide_item else R.string.notification_details_show_item, itemTitle)
         TextButton(onClick = { expanded = !expanded }, modifier = Modifier.semantics {

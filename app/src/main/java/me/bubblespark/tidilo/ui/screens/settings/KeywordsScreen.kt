@@ -6,21 +6,28 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.Surface
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import me.bubblespark.tidilo.ui.components.TidiloSurface
 import me.bubblespark.tidilo.ui.theme.SurfaceRole
 import androidx.compose.foundation.layout.WindowInsets
@@ -71,6 +78,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -81,8 +90,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.coroutines.coroutineContext
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.data.AiCoreStatusStore
@@ -156,6 +169,45 @@ fun KeywordsScreen(onNavigateBack: () -> Unit) {
 internal fun KeywordsContent(state: KeywordsUiState, onNavigateBack: () -> Unit, actions: KeywordsActions) {
     val listState = rememberLazyListState()
     var filter by rememberSaveable { mutableStateOf("") }
+    var aliasesExpanded by rememberSaveable { mutableStateOf(false) }
+    var dismissedExpanded by rememberSaveable { mutableStateOf(false) }
+    var filterFocused by remember { mutableStateOf(false) }
+    val shownKeywords = remember(state.keywords, state.selected, filter) {
+        val key = entitySkeletonKey(filter)
+        if (key.isEmpty()) state.keywords else state.keywords.filter { it.key.contains(key) || it.key in state.selected }
+    }
+    // Bring the filter to the top on focus, and again if the IME shrinks the viewport after focus arrives.
+    LaunchedEffect(filterFocused) {
+        if (!filterFocused) return@LaunchedEffect
+        var targetIndex = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == FILTER_ITEM_KEY }?.index
+        suspend fun scrollFilterToTop() {
+            // Wait a frame so TextField's BringIntoView settles first and does not cancel our scroll.
+            withFrameNanos {}
+            val index = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == FILTER_ITEM_KEY }?.index
+                ?: targetIndex ?: return
+            targetIndex = index
+            repeat(2) {
+                try {
+                    listState.animateScrollToItem(index)
+                    return
+                } catch (e: CancellationException) {
+                    if (!coroutineContext.isActive) throw e
+                    withFrameNanos {}
+                }
+            }
+        }
+        var lastHeight = listState.layoutInfo.viewportSize.height
+        scrollFilterToTop()
+        snapshotFlow { listState.layoutInfo.viewportSize.height }
+            .collectLatest { height ->
+                if (height > 0 && lastHeight > 0 && height < lastHeight) {
+                    lastHeight = height
+                    scrollFilterToTop()
+                } else if (height > 0) {
+                    lastHeight = height
+                }
+            }
+    }
 
     // One snackbar at a time; a new mutation dismisses it because its Undo no longer applies.
     val snackbar = remember { SnackbarHostState() }
@@ -173,8 +225,10 @@ internal fun KeywordsContent(state: KeywordsUiState, onNavigateBack: () -> Unit,
         if (notice == null || noticeText == null) return@LaunchedEffect
         actions.noticeShown()
         snackbarScope.launch {
-            val action = if (notice is KeywordsNotice.Merged) undoLabel else null
-            if (snackbar.showSnackbar(noticeText, action, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed &&
+            val isMerged = notice is KeywordsNotice.Merged
+            val action = if (isMerged) undoLabel else null
+            val duration = if (isMerged) SnackbarDuration.Long else SnackbarDuration.Short
+            if (snackbar.showSnackbar(noticeText, action, duration = duration) == SnackbarResult.ActionPerformed &&
                 notice is KeywordsNotice.Merged) {
                 actions.undo(notice)
             }
@@ -216,9 +270,9 @@ internal fun KeywordsContent(state: KeywordsUiState, onNavigateBack: () -> Unit,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 suggestionsSection(state, actions)
-                keywordsSection(state, filter, { filter = it }, actions)
-                aliasesSection(state.aliases, actions)
-                dismissedSection(state.dismissals, actions)
+                aliasesSection(state.aliases, aliasesExpanded, { aliasesExpanded = !aliasesExpanded }, actions)
+                dismissedSection(state.dismissals, dismissedExpanded, { dismissedExpanded = !dismissedExpanded }, actions)
+                keywordsSection(state, filter, { filter = it }, shownKeywords, { filterFocused = it }, actions)
             }
         }
     }
@@ -260,7 +314,9 @@ private fun LazyListScope.emptyRow(key: String, text: Int) = item(key = key, con
 private fun LazyListScope.suggestionsSection(state: KeywordsUiState, actions: KeywordsActions) {
     sectionTitle("suggestions_title", R.string.keywords_suggestions)
     if (state.loadingSuggestions && state.suggestions.isEmpty()) {
-        item(key = "suggestions_loading") { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
+        item(key = "suggestions_loading", contentType = "loading") {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        }
         return
     }
     if (state.suggestions.isEmpty()) emptyRow("suggestions_empty", R.string.keywords_no_suggestions)
@@ -293,17 +349,27 @@ private fun LazyListScope.suggestionsSection(state: KeywordsUiState, actions: Ke
     }
 }
 
-private fun LazyListScope.keywordsSection(state: KeywordsUiState, filter: String, onFilter: (String) -> Unit, actions: KeywordsActions) {
+private fun LazyListScope.keywordsSection(
+    state: KeywordsUiState,
+    filter: String,
+    onFilter: (String) -> Unit,
+    shown: List<KeywordRow>,
+    onFilterFocusChange: (Boolean) -> Unit,
+    actions: KeywordsActions
+) {
     item(key = "keywords_title", contentType = "title") {
         SettingsSectionTitle(stringResource(R.string.keywords_list), Modifier.padding(top = 16.dp),
             description = stringResource(R.string.keywords_list_hint))
     }
-    item(key = "keywords_filter", contentType = "filter") {
-        OutlinedTextField(filter, onFilter, Modifier.fillMaxWidth().testTag("keywords_filter"), singleLine = true,
-            label = { Text(stringResource(R.string.keywords_filter)) })
+    item(key = FILTER_ITEM_KEY, contentType = "filter") {
+        OutlinedTextField(
+            value = filter,
+            onValueChange = onFilter,
+            modifier = Modifier.fillMaxWidth().onFocusChanged { onFilterFocusChange(it.hasFocus) }.testTag(FILTER_ITEM_KEY),
+            singleLine = true,
+            label = { Text(stringResource(R.string.keywords_filter)) }
+        )
     }
-    val key = entitySkeletonKey(filter)
-    val shown = if (key.isEmpty()) state.keywords else state.keywords.filter { it.key.contains(key) || it.key in state.selected }
     if (shown.isEmpty()) emptyRow("keywords_empty", R.string.keywords_no_keywords)
     items(shown, key = { "k:${it.key}" }, contentType = { "keyword" }) { row -> KeywordItem(row, state, actions) }
 }
@@ -326,8 +392,45 @@ private fun KeywordItem(row: KeywordRow, state: KeywordsUiState, actions: Keywor
     }
 }
 
-private fun LazyListScope.aliasesSection(aliases: List<AliasRow>, actions: KeywordsActions) {
-    sectionTitle("aliases_title", R.string.keywords_aliases)
+private fun LazyListScope.collapsibleSectionHeader(
+    toggleKey: String,
+    titleRes: Int,
+    count: Int,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    topPadding: Dp = 0.dp
+) = item(key = toggleKey, contentType = "collapsible_header") {
+    val stateLabel = stringResource(if (expanded) R.string.common_expanded else R.string.common_collapsed)
+    SettingsGroup(Modifier.padding(top = topPadding)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 48.dp)
+                .clickable(role = Role.Button, onClick = onToggle)
+                .semantics {
+                    heading()
+                    stateDescription = stateLabel
+                }
+                .testTag(toggleKey)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(stringResource(titleRes), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.width(8.dp))
+            Text(count.toString(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(4.dp))
+            Icon(
+                imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+private fun LazyListScope.aliasesSection(aliases: List<AliasRow>, expanded: Boolean, onToggle: () -> Unit, actions: KeywordsActions) {
+    collapsibleSectionHeader("keywords_aliases_toggle", R.string.keywords_aliases, aliases.size, expanded, onToggle, topPadding = 8.dp)
+    if (!expanded) return
     if (aliases.isEmpty()) emptyRow("aliases_empty", R.string.keywords_no_aliases)
     items(aliases, key = { "a:${it.fromKey}" }, contentType = { "alias" }) { row ->
         SettingsGroup {
@@ -341,8 +444,9 @@ private fun LazyListScope.aliasesSection(aliases: List<AliasRow>, actions: Keywo
     }
 }
 
-private fun LazyListScope.dismissedSection(rows: List<DismissalRow>, actions: KeywordsActions) {
-    sectionTitle("dismissed_title", R.string.keywords_dismissed)
+private fun LazyListScope.dismissedSection(rows: List<DismissalRow>, expanded: Boolean, onToggle: () -> Unit, actions: KeywordsActions) {
+    collapsibleSectionHeader("keywords_dismissed_toggle", R.string.keywords_dismissed, rows.size, expanded, onToggle)
+    if (!expanded) return
     if (rows.isEmpty()) emptyRow("dismissed_empty", R.string.keywords_no_dismissed)
     items(rows, key = { "d:${it.firstKey}:${it.secondKey}" }, contentType = { "dismissed" }) { row ->
         SettingsGroup {
@@ -358,6 +462,8 @@ private fun LazyListScope.dismissedSection(rows: List<DismissalRow>, actions: Ke
         }
     }
 }
+
+private const val FILTER_ITEM_KEY = "keywords_filter"
 
 /** One side of the confirm dialog: the source outlined and quiet, the target filled and bold. */
 @Composable

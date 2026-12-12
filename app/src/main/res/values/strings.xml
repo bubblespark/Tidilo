@@ -79,6 +79,8 @@
     <string name="common_retry">Retry</string>
     <string name="common_back">Back</string>
     <string name="common_remove">Remove</string>
+    <string name="common_expanded">Expanded</string>
+    <string name="common_collapsed">Collapsed</string>
 
     <!-- Import Screen -->
     <string name="import_dialog_title">Import URL</string>
@@ -116,8 +118,6 @@
     <string name="notification_clear_history">Clear history</string>
     <string name="notification_details_show">Show details</string>
     <string name="notification_details_hide">Hide details</string>
-    <string name="notification_details_expanded">Expanded</string>
-    <string name="notification_details_collapsed">Collapsed</string>
     <string name="notification_status_import_failed">Couldn’t save page</string>
     <string name="notification_status_feed_disabled">Feed turned off</string>
     <string name="notification_feed_retry_hint">Retry turns the feed back on.</string>

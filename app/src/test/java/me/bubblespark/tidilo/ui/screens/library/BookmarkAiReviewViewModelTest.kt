@@ -153,7 +153,23 @@ class BookmarkAiReviewViewModelTest {
         assertNull(review(proposal("React" to false), tag).entitiesToApply)
         val backAndForth = review(proposal("React" to false), tag) { repeat(2) { toggleKeyword("Kotlin") }; repeat(2) { toggleKeyword("React") } }
         assertNull(backAndForth.entitiesToApply)
-        assertEquals(emptyList<String>(), backAndForth.declined)
+        assertEquals(listOf("React"), backAndForth.declined)
+    }
+
+    @Test fun deselectingEveryProposalClearsKeywordsEvenWhenNoneWereStored() = runTest {
+        val cleared = review(proposal("A" to true), Tag("Tool", "Tech")) { toggleKeyword("A") }
+        assertEquals(emptyList<String>(), cleared.entitiesToApply)
+        assertNull(review(proposal("A" to false), Tag("Tool", "Tech")).entitiesToApply)
+    }
+
+    @Test fun aProposalTurnedOnAndOffAgainIsDeclined() = runTest {
+        // "A" starts unselected because ten keywords are stored, "B" because the page does not mention it.
+        val review = review(proposal("A" to true, "B" to false), keywords(10)) {
+            toggleKeyword("E9"); repeat(2) { toggleKeyword("A") }; toggleKeyword("E9")
+        }
+        assertEquals(listOf("A"), review.declined)
+        assertNull(review.entitiesToApply)
+        assertEquals(emptyList<String>(), review(proposal("A" to false), tag) { repeat(3) { toggleKeyword("A") } }.declined)
     }
 
     @Test fun aChipKeepsItsGroupAndPositionWhenTurnedOff() = runTest {

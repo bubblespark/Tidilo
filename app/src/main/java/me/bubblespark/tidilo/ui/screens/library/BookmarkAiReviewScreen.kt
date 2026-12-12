@@ -135,6 +135,8 @@ internal data class AiReview(
     val category: AxisChoice?,
     val subcategory: AxisChoice?,
     val keywords: List<TagChip> = initial,
+    /** Keywords the user turned off and left off, unlike those that only started unselected. */
+    val declined: List<String> = emptyList(),
     /** The last tap was refused because the limit was reached. */
     val limitReached: Boolean = false
 ) {
@@ -142,13 +144,19 @@ internal data class AiReview(
     val proposedChips get() = keywords.drop(current.size)
     val selectedCount get() = keywords.count { it.selected }
 
-    /** Null when the selection is the current keywords, so a newer edit made elsewhere is kept. */
+    /**
+     * Null when the chips are as they started and that is the current keywords, so a newer edit made elsewhere is kept.
+     * A changed selection is written as shown, also when it ends up equal to [current]: clearing every chip must clear.
+     */
     val entitiesToApply: List<String>?
-        get() = keywords.filter { it.selected }.map { it.value }.takeIf { it != current }
+        get() = keywords.filter { it.selected }.map { it.value }.takeIf { it != current || keywords != initial }
 
-    /** Keywords the user turned off, unlike those that only started unselected. */
-    val declined: List<String>
-        get() = initial.zip(keywords).filter { (before, now) -> before.selected && !now.selected }.map { (_, now) -> now.value }
+    fun toggleKeyword(value: String): AiReview {
+        val next = keywords.toggled(value)
+        if (next == keywords) return copy(limitReached = true)
+        val turnedOn = next.any { it.value == value && it.selected }
+        return copy(keywords = next, declined = if (turnedOn) declined - value else declined + value, limitReached = false)
+    }
 }
 
 /** Every current keyword starts selected; proposals found in the text take the places left, in order. */
@@ -210,10 +218,7 @@ internal class BookmarkAiReviewViewModel(private val savedState: SavedStateHandl
         }
     }
 
-    fun toggleKeyword(value: String) = updateReview {
-        val next = it.keywords.toggled(value)
-        it.copy(keywords = next, limitReached = next == it.keywords)
-    }
+    fun toggleKeyword(value: String) = updateReview { it.toggleKeyword(value) }
 
     fun toggleCategory() = updateReview { it.copy(category = it.category?.let { axis -> axis.copy(selected = !axis.selected) }) }
 

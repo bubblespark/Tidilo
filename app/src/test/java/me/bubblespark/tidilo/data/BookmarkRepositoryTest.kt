@@ -18,6 +18,9 @@ import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
 import me.bubblespark.tidilo.data.db.EntityCandidateEntity
 import me.bubblespark.tidilo.ui.screens.library.Tag
 import me.bubblespark.tidilo.ui.screens.library.TrashedBookmarkItem
+import me.bubblespark.tidilo.service.ProposedKeyword
+import me.bubblespark.tidilo.service.TaggingResult
+import me.bubblespark.tidilo.ui.screens.library.reviewOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -824,6 +827,23 @@ class BookmarkRepositoryTest {
         repository.updateBookmarkTags("b1", Tag("Tool", "Game", listOf("Android")), isPrivate = false, updatedAt = 2L)
         repository.applyAiProposal("b1", subcategory = "Tech")
         assertEquals(Tag("Tool", "Tech", listOf("Android")), dao.rows.getValue("b1").toBookmarkItem().tag)
+    }
+
+    /** A review of a bookmark without keywords, in which one is added elsewhere before Apply. */
+    @Test
+    fun onlyATouchedKeywordSelectionReplacesANewerEdit() {
+        fun review(inText: Boolean) =
+            reviewOf(TaggingResult(null, null, null, listOf(ProposedKeyword("Gemini", inText))), Tag("Article", "Tech"))
+        for ((review, expected) in listOf(
+            review(inText = true).toggleKeyword("Gemini") to emptyList(),
+            review(inText = false) to listOf("Android")
+        )) {
+            withStoredBookmark { repository, dao ->
+                repository.updateBookmarkTags("b1", Tag("Article", "Tech", listOf("Android")), isPrivate = false, updatedAt = 2L)
+                repository.applyAiProposal("b1", entities = review.entitiesToApply, declined = review.declined)
+                assertEquals(expected, dao.rows.getValue("b1").entities)
+            }
+        }
     }
 
     @Test

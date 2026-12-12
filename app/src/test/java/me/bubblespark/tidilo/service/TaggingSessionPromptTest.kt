@@ -104,6 +104,19 @@ class TaggingSessionPromptTest {
     }
 
     @Test
+    fun joinedKeywordsBecomeSeparateProposals() {
+        val joined = "Linux」「macOS」「FreeBSD」「OpenBSD」「NetBSD"
+        val parts = listOf("Linux", "macOS", "FreeBSD", "OpenBSD", "NetBSD")
+        assertEquals(listOf("PostgreSQL") + parts, parseTaggingJson("{\"entities\":[\"PostgreSQL\",\"$joined\"]}")!!.entities)
+        assertEquals(listOf("PostgreSQL") + parts, SessionTagging(listOf("PostgreSQL", joined)).toProposal().entities)
+        assertEquals(listOf("PostgreSQL") + parts, DetailTagging(listOf("PostgreSQL", joined)).toProposal().entities)
+
+        val nine = ('A'..'I').map(Char::toString)
+        assertEquals(nine + "Linux", SessionTagging(nine + joined).toProposal().entities)
+        assertEquals(listOf("「A", "B」"), SessionTagging(listOf("「A", "B」")).toProposal().entities)
+    }
+
+    @Test
     fun structuredPromptOmitsOutputFormat() {
         assertFalse("[Output Format]" in buildTaggingPrompt(emptyList(), article(), structured = true).prefix)
         assertTrue("[Output Format]" in buildTaggingPrompt(emptyList(), article(), structured = false).prefix)

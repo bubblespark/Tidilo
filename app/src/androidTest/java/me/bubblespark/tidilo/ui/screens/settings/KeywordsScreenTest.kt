@@ -129,8 +129,8 @@ class KeywordsScreenTest {
         val dismissedToggle = composeRule.onNodeWithTag("keywords_dismissed_toggle")
         val keywordsTitle = composeRule.onNodeWithText(string(R.string.keywords_list))
 
-        aliasesToggle.assert(hasText("2")).assertHeightIsAtLeast(48.dp)
-        dismissedToggle.assert(hasText("0")).assertHeightIsAtLeast(48.dp)
+        aliasesToggle.assert(hasText("2")).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertHeightIsAtLeast(48.dp)
+        dismissedToggle.assert(hasText("0")).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertHeightIsAtLeast(48.dp)
         assertEquals(string(R.string.keywords_collapsed),
             aliasesToggle.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
         assertEquals(string(R.string.keywords_collapsed),

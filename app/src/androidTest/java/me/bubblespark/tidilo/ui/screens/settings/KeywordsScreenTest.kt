@@ -131,9 +131,9 @@ class KeywordsScreenTest {
 
         aliasesToggle.assert(hasText("2")).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertHeightIsAtLeast(48.dp)
         dismissedToggle.assert(hasText("0")).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertHeightIsAtLeast(48.dp)
-        assertEquals(string(R.string.keywords_collapsed),
+        assertEquals(string(R.string.common_collapsed),
             aliasesToggle.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
-        assertEquals(string(R.string.keywords_collapsed),
+        assertEquals(string(R.string.common_collapsed),
             dismissedToggle.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
         // Aliases and Dismissed appear above Merge any keywords without scrolling past the keyword list.
         assertTrue(aliasesToggle.fetchSemanticsNode().boundsInRoot.top < dismissedToggle.fetchSemanticsNode().boundsInRoot.top)
@@ -141,17 +141,17 @@ class KeywordsScreenTest {
         composeRule.onNodeWithText("Google LLC → Google").assertDoesNotExist()
 
         aliasesToggle.performClick()
-        assertEquals(string(R.string.keywords_expanded),
+        assertEquals(string(R.string.common_expanded),
             aliasesToggle.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
         composeRule.onNodeWithText("Google LLC → Google").assertExists()
 
         aliasesToggle.performClick()
-        assertEquals(string(R.string.keywords_collapsed),
+        assertEquals(string(R.string.common_collapsed),
             aliasesToggle.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
         composeRule.onNodeWithText("Google LLC → Google").assertDoesNotExist()
 
         dismissedToggle.performClick()
-        assertEquals(string(R.string.keywords_expanded),
+        assertEquals(string(R.string.common_expanded),
             dismissedToggle.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
         composeRule.onNodeWithText(string(R.string.keywords_no_dismissed)).assertExists()
     }
@@ -173,9 +173,9 @@ class KeywordsScreenTest {
 
         restoration.emulateSavedInstanceStateRestore()
 
-        assertEquals(string(R.string.keywords_expanded),
+        assertEquals(string(R.string.common_expanded),
             composeRule.onNodeWithTag("keywords_aliases_toggle").fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
-        assertEquals(string(R.string.keywords_expanded),
+        assertEquals(string(R.string.common_expanded),
             composeRule.onNodeWithTag("keywords_dismissed_toggle").fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
         composeRule.onNodeWithText("Google LLC → Google").assertExists()
         composeRule.onNodeWithText("Apple / りんご").assertExists()

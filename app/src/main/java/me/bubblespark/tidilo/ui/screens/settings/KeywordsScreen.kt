@@ -400,7 +400,7 @@ private fun LazyListScope.collapsibleSectionHeader(
     onToggle: () -> Unit,
     topPadding: Dp = 0.dp
 ) = item(key = toggleKey, contentType = "collapsible_header") {
-    val stateLabel = stringResource(if (expanded) R.string.keywords_expanded else R.string.keywords_collapsed)
+    val stateLabel = stringResource(if (expanded) R.string.common_expanded else R.string.common_collapsed)
     SettingsGroup(Modifier.padding(top = topPadding)) {
         Row(
             modifier = Modifier

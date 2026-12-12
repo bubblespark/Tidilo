@@ -74,6 +74,8 @@
     <string name="common_retry">再試行</string>
     <string name="common_back">戻る</string>
     <string name="common_remove">削除</string>
+    <string name="common_expanded">展開済み</string>
+    <string name="common_collapsed">折りたたみ済み</string>
 
     <!-- Import Screen -->
     <string name="import_dialog_title">URLの登録</string>
@@ -111,8 +113,6 @@
     <string name="notification_clear_history">履歴を消去</string>
     <string name="notification_details_show">詳細を表示</string>
     <string name="notification_details_hide">詳細を閉じる</string>
-    <string name="notification_details_expanded">展開済み</string>
-    <string name="notification_details_collapsed">折りたたみ済み</string>
     <string name="notification_status_import_failed">ページを保存できませんでした</string>
     <string name="notification_status_feed_disabled">フィードが停止しました</string>
     <string name="notification_feed_retry_hint">再試行するとフィードが再開します。</string>
@@ -649,8 +649,6 @@
     <string name="keywords_undo">元に戻す</string>
     <string name="keywords_undo_rejected">その後キーワードが変わったため、統合を元に戻せませんでした</string>
     <string name="keywords_delete_alias">別名を削除</string>
-    <string name="keywords_expanded">展開済み</string>
-    <string name="keywords_collapsed">折りたたみ済み</string>
     <string name="keywords_action_failed">キーワードを更新できませんでした</string>
     <plurals name="keywords_bookmark_count">
         <item quantity="other">%1$d件</item>

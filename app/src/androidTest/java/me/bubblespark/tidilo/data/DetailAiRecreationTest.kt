@@ -143,7 +143,7 @@ private fun AiFlow(
                 }
                 composable("review") {
                     BookmarkAiReviewScreen(id, viewModel, { nav.popBackStack() },
-                        generateProposal = { _, _, _ -> generate() })
+                        generateProposal = { _, _ -> generate() })
                 }
                 composable("settings") {
                     AiAnalysisScreen({ nav.popBackStack() }, {}, checkAiCoreReadiness = {

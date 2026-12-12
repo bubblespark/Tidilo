@@ -7,7 +7,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
-import me.bubblespark.tidilo.config.AppLanguage
 import me.bubblespark.tidilo.data.db.BookmarkEntity
 import me.bubblespark.tidilo.data.db.BookmarkEntityOccurrence
 import me.bubblespark.tidilo.data.db.BookmarkEntityTagUpdate
@@ -15,11 +14,12 @@ import me.bubblespark.tidilo.data.db.BookmarkEntityTags
 import me.bubblespark.tidilo.data.db.TrashedBookmarkEntity
 import me.bubblespark.tidilo.data.engagement.EngagementSurface
 import me.bubblespark.tidilo.data.engagement.EngagementType
-import me.bubblespark.tidilo.service.GeminiTaggingService
+import me.bubblespark.tidilo.service.TaggingResult
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
 import me.bubblespark.tidilo.data.db.EntityCandidateEntity
 import me.bubblespark.tidilo.ui.screens.library.Tag
 import me.bubblespark.tidilo.ui.screens.library.TrashedBookmarkItem
+import me.bubblespark.tidilo.ui.screens.library.withProposal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -62,25 +62,10 @@ class BookmarkRepositoryTest {
     }
 
     @Test
-    fun fallbackSiteNameIsCleanedExactlyOnceBeforeDisplayTagConstruction() {
-        val parsed = me.bubblespark.tidilo.parser.WebArticleExtractor.extractHtml("https://example.com", """<html><head><meta property="og:site_name" content=" ##C "></head><body>Body</body></html>""").article
-        val result = GeminiTaggingService.parseAiResponse("Invalid JSON", "Title", parsed)
-        assertEquals(listOf("#C"), Tag.fromDisplayValues(result.category, result.subcategory, result.entities).entities)
-    }
-
-    @Test
     fun serializedCanonicalHashAndPlainCRemainDistinct() {
         val original = BookmarkItem("hash", "Hash", "https://example.com/hash", "", Tag("Tool", "Tech", listOf("#C", "C")))
         val restored = BookmarkRepository.parseBookmarkFromObj(BookmarkRepository.serializeBookmarkToObj(original))
         assertEquals(listOf("#C", "C"), restored.tag.entities)
-    }
-
-    @Test
-    fun aiParserDeduplicatesKeysBeforeTenEntityLimit() {
-        val result = GeminiTaggingService.parseAiResponse(
-            rawOutput = """{"summary":"Summary","category":"Tool","subcategory":"Tech","entities":["GitHub","git-hub","git_hub","git.hub","Git Hub","A","B","C","D","E","F","G","H","I"]}""",
-            fallbackTitle = "Title", article = null)
-        assertEquals(listOf("GitHub", "A", "B", "C", "D", "E", "F", "G", "H", "I"), result.entities)
     }
 
     @Test
@@ -176,97 +161,6 @@ class BookmarkRepositoryTest {
         assertFalse(remainingIds.contains("b-3"))
         assertFalse(remainingIds.contains("b-4"))
         assertFalse(remainingIds.contains("b-5"))
-    }
-
-    @Test
-    fun testGeminiTaggingPromptSummaryInstructionFocusesOnPageIntroduction() {
-        val promptJa = GeminiTaggingService.buildPrompt(
-            url = "https://developer.android.com/compose",
-            article = null,
-            language = AppLanguage.JAPANESE
-        )
-        assertTrue(
-            "Prompt should contain web page introduction focus instruction",
-            promptJa.contains("Focus on what this web page introduces, explains, or provides, NOT the dictionary definition of the subject.")
-        )
-
-        val promptEn = GeminiTaggingService.buildPrompt(
-            url = "https://developer.android.com/compose",
-            article = null,
-            language = AppLanguage.ENGLISH
-        )
-        assertTrue(
-            "Prompt should contain web page introduction focus instruction",
-            promptEn.contains("Focus on what this web page introduces, explains, or provides, NOT the dictionary definition of the subject.")
-        )
-    }
-
-    @Test
-    fun testGeminiTaggingPromptContainsDetailedSubcategoryRules() {
-        val prompt = GeminiTaggingService.buildPrompt(
-            url = "https://developer.android.com/compose",
-            article = null,
-            language = AppLanguage.JAPANESE
-        )
-        val expectedSubcategories = listOf(
-            "- Tech: Software, hardware, AI, programming, IT gadgets, engineering, internet infrastructure.",
-            "- Business: Startups, finance, marketing, corporate management, careers, economy, B2B services.",
-            "- Society: News, politics, law, environmental issues, social phenomena, culture, public affairs.",
-            "- Life: Daily living, housing, health, wellness, relationships, parenting, personal finance, self-care.",
-            "- Food: Recipes, cooking, restaurants, gourmet reviews, beverages, food culture, dining guides.",
-            "- Travel: Tourism, local guides, hotels, transport, outdoor adventures, destination tips, sightseeing.",
-            "- Game: Video games, board games, esports, gameplay guides, gaming news, game development.",
-            "- Entertainment: Movies, TV shows, anime, manga, pop music, celebrity news, theater, humor.",
-            "- Hobby: Crafts, photography, DIY, fitness, collecting, pet care, cars, personal creative pursuits.",
-            "- Adult: NSFW content, pornography, mature dating services, erotic illustrations, age-restricted themes (18+).",
-            "- Education: Academic subjects, language learning, tutorials, study resources, qualifications, courses."
-        )
-
-        for (subcategoryRule in expectedSubcategories) {
-            assertTrue(
-                "Prompt should contain subcategory rule: $subcategoryRule",
-                prompt.contains(subcategoryRule)
-            )
-        }
-    }
-
-    @Test
-    fun testGeminiTaggingPromptContainsUpdatedEntitiesTagRules() {
-        val prompt = GeminiTaggingService.buildPrompt(
-            url = "https://developer.android.com/compose",
-            article = null,
-            language = AppLanguage.JAPANESE
-        )
-        assertTrue(
-            "Prompt should specify extracting between 2 to 10 entities",
-            prompt.contains("Extract between 2 to 10 specific noun keywords")
-        )
-    }
-
-    @Test
-    fun testGeminiTaggingServiceParseAiResponseSupportsUpTo10Entities() {
-        val rawAiOutput = """
-        {
-          "summary": "Jetpack Compose is Android's modern toolkit for building native UI.",
-          "category": "Tool",
-          "subcategory": "Tech",
-          "entities": ["Compose", "Kotlin", "Android", "UI", "Google", "Jetpack", "Declarative", "Compiler", "Material3", "Canvas", "Extra11"]
-        }
-        """.trimIndent()
-
-        val result = GeminiTaggingService.parseAiResponse(
-            rawOutput = rawAiOutput,
-            fallbackTitle = "Jetpack Compose",
-            article = null
-        )
-
-        assertEquals("Tool", result.category)
-        assertEquals("Tech", result.subcategory)
-        assertEquals(10, result.entities.size)
-        assertEquals(
-            listOf("Compose", "Kotlin", "Android", "UI", "Google", "Jetpack", "Declarative", "Compiler", "Material3", "Canvas"),
-            result.entities
-        )
     }
 
     @Test
@@ -792,7 +686,7 @@ class BookmarkRepositoryTest {
             repository.saveNote("b1", "Note draft")
             repository.toggleLike("b1", 5L)
             repository.updateBookmarkTags("b1", Tag("Tool", "Tech", listOf("Android")), isPrivate = true, updatedAt = 10L)
-            repository.applyAiProposal("b1", description = "AI summary", tag = null)
+            repository.applyAiProposal("b1", description = "AI summary")
             repository.saveNote("b1", "Final note")
 
             val row = bookmarkDao.rows.getValue("b1")
@@ -821,7 +715,7 @@ class BookmarkRepositoryTest {
                 createdAt = 1L, updatedAt = 1L, note = "Keep me", isPrivate = true
             )))
 
-            repository.applyAiProposal("b1", description = null, tag = Tag("Tool", "Tech", listOf("Gemini")))
+            repository.applyAiProposal("b1", category = "Tool", subcategory = "Tech", entities = listOf("Gemini"))
             val tagOnly = bookmarkDao.rows.getValue("b1")
             assertEquals("Stored summary", tagOnly.description)
             assertEquals("Tool", tagOnly.category)
@@ -830,7 +724,7 @@ class BookmarkRepositoryTest {
             assertEquals("Keep me", tagOnly.note)
             assertTrue(tagOnly.isPrivate)
 
-            repository.applyAiProposal("b1", description = "New summary", tag = null)
+            repository.applyAiProposal("b1", description = "New summary")
             val summaryOnly = bookmarkDao.rows.getValue("b1")
             assertEquals("New summary", summaryOnly.description)
             assertEquals(listOf("Gemini"), summaryOnly.entities)
@@ -853,22 +747,74 @@ class BookmarkRepositoryTest {
             bookmarkDao.insertAll(listOf(BookmarkEntity(id = "b1", title = "One", url = "https://example.com/1",
                 description = "", entities = listOf("Kotlin"), createdAt = 1L, updatedAt = 1L)))
 
-            repository.applyAiProposal("b1", description = "Summary", tag = null, pageTags = listOf("kotlin", "Rust", "Go"))
+            repository.applyAiProposal("b1", description = "Summary", pageTags = listOf("kotlin", "Rust", "Go"))
             assertEquals(1, transactions)
             assertEquals(listOf("Rust", "Go"), candidates.forBookmark("b1").map { it.value })
 
-            repository.applyAiProposal("b1", description = "Again", tag = null)
+            repository.applyAiProposal("b1", description = "Again")
             assertEquals(listOf("Rust", "Go"), candidates.forBookmark("b1").map { it.value })
 
             repository.updateBookmarkTags("b1", Tag("Tool", "Tech", listOf("Kotlin", "rust")), isPrivate = false, updatedAt = 5L)
             assertEquals(listOf("Go"), repository.entityCandidates("b1").first())
 
             // An applied tag that adopts a candidate deletes it even when the page has no tags.
-            repository.applyAiProposal("b1", description = null, tag = Tag("Tool", "Tech", listOf("Kotlin", "GO")))
+            repository.applyAiProposal("b1", category = "Tool", subcategory = "Tech", entities = listOf("Kotlin", "GO"))
             assertEquals(emptyList<String>(), repository.entityCandidates("b1").first())
         } finally {
             scope.coroutineContext[Job]?.cancelAndJoin()
         }
+    }
+
+    private fun withStoredBookmark(
+        block: suspend (BookmarkRepository, InMemoryBookmarkDao) -> Unit
+    ) = runBlocking {
+        val bookmarkDao = InMemoryBookmarkDao()
+        val scope = CoroutineScope(coroutineContext + SupervisorJob())
+        try {
+            bookmarkDao.insertAll(listOf(BookmarkEntity(id = "b1", title = "One", url = "https://example.com/1",
+                description = "Stored", category = "Article", subcategory = "Tech", entities = listOf("Kotlin"),
+                createdAt = 1L, updatedAt = 1L)))
+            block(testRepository(bookmarkDao, InMemoryTrashDao(), scope), bookmarkDao)
+        } finally {
+            scope.coroutineContext[Job]?.cancelAndJoin()
+        }
+    }
+
+    /** Each proposal is applied to the same stored row: what it leaves null stays, and the review card shows the result. */
+    @Test
+    fun nullFieldsKeepStoredValuesAsTheProposalCardShows() {
+        val stored = Tag("Article", "Tech", listOf("Kotlin"))
+        mapOf(
+            TaggingResult(null, null, null, null) to ("Stored" to stored),
+            TaggingResult(null, "Tool", null, null) to ("Stored" to stored.copy(category = "Tool")),
+            TaggingResult(null, null, "Game", null) to ("Stored" to stored.copy(subcategory = "Game")),
+            TaggingResult(null, null, null, listOf("Gemini")) to ("Stored" to stored.copy(entities = listOf("Gemini"))),
+            TaggingResult("New", null, null, null) to ("New" to stored),
+            TaggingResult("New", "Tool", "Game", listOf("Gemini")) to ("New" to Tag("Tool", "Game", listOf("Gemini")))
+        ).forEach { (proposal, expected) ->
+            withStoredBookmark { repository, dao ->
+                val card = dao.rows.getValue("b1").toBookmarkItem().withProposal(proposal)
+                assertTrue(repository.applyAiProposal("b1", proposal.summary, proposal.category, proposal.subcategory, proposal.entities))
+                val row = dao.rows.getValue("b1").toBookmarkItem()
+                assertEquals(expected, row.description to row.tag)
+                assertEquals(expected, card.description to card.tag)
+            }
+        }
+    }
+
+    @Test
+    fun nullFieldsKeepValuesWrittenAfterTheReviewOpened() = withStoredBookmark { repository, dao ->
+        repository.updateBookmarkTags("b1", Tag("Tool", "Game", listOf("Android")), isPrivate = false, updatedAt = 2L)
+        repository.applyAiProposal("b1", subcategory = "Tech")
+        assertEquals(Tag("Tool", "Tech", listOf("Android")), dao.rows.getValue("b1").toBookmarkItem().tag)
+    }
+
+    @Test
+    fun anEmptyEntityListClearsKeywords() = withStoredBookmark { repository, dao ->
+        repository.applyAiProposal("b1", entities = emptyList())
+        val row = dao.rows.getValue("b1").toBookmarkItem()
+        assertEquals("Stored" to Tag("Article", "Tech", emptyList()), row.description to row.tag)
+        assertTrue(dao.occurrences["b1"].orEmpty().isEmpty())
     }
 
     @Test
@@ -957,7 +903,7 @@ class BookmarkRepositoryTest {
             bookmarkDao.insertAll(listOf(BookmarkEntity(id = "rss", title = "Feed item", url = "https://example.com/rss",
                 description = "", createdAt = 1L, updatedAt = 1L, rssFeedId = "feed")))
 
-            repository.applyAiProposal("rss", description = "Summary", tag = Tag("Article", "Tech", listOf("Kotlin")), pageTags = listOf("Rust"))
+            repository.applyAiProposal("rss", description = "Summary", category = "Article", subcategory = "Tech", entities = listOf("Kotlin"), pageTags = listOf("Rust"))
 
             val row = bookmarkDao.rows.getValue("rss")
             assertEquals("Summary", row.description)

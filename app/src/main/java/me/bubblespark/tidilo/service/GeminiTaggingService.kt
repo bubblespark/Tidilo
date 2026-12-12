@@ -2,10 +2,13 @@ package me.bubblespark.tidilo.service
 
 import com.google.mlkit.genai.common.GenAiException
 import com.google.mlkit.genai.common.FeatureStatus
+import com.google.mlkit.genai.prompt.GenerateContentRequest
+import com.google.mlkit.genai.prompt.GenerateTypedContentRequest
 import com.google.mlkit.genai.prompt.Generation
 import com.google.mlkit.genai.prompt.GenerativeModel
 import com.google.mlkit.genai.prompt.TextPart
 import com.google.mlkit.genai.prompt.generateContentRequest
+import com.google.mlkit.genai.prompt.generateTypedContentRequest
 import me.bubblespark.tidilo.data.AiCoreUsageRepository
 import me.bubblespark.tidilo.data.AiUsageSource
 import me.bubblespark.tidilo.TidiloApplication
@@ -14,10 +17,11 @@ import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.config.AppLanguage
 import me.bubblespark.tidilo.data.AiCoreAvailability
 import me.bubblespark.tidilo.data.AiCoreReadiness
-import me.bubblespark.tidilo.data.Category
 import me.bubblespark.tidilo.data.DomainIconManager
 import me.bubblespark.tidilo.data.DomainPolicyManager
-import me.bubblespark.tidilo.data.Subcategory
+import me.bubblespark.tidilo.data.SessionVocabulary
+import me.bubblespark.tidilo.data.TaggingSessionRepository
+import me.bubblespark.tidilo.data.entitySkeletonKey
 import me.bubblespark.tidilo.data.selectPageTags
 import me.bubblespark.tidilo.parser.ArticleHttpFailure
 import me.bubblespark.tidilo.parser.ArticleNetwork
@@ -30,7 +34,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 import java.net.URI
 
 open class AiCoreExecutionException(
@@ -108,23 +111,43 @@ private suspend fun <T> withManualAiCoreClient(
     }
 }
 
+/** What Detail AI review proposes. A null field is "no proposal" and keeps the stored value; an empty list clears. */
 data class TaggingResult(
-    val title: String,
-    val summary: String,
-    val category: String,
-    val subcategory: String,
-    val entities: List<String>,
-    val rawAiOutput: String? = null,
+    val summary: String?,
+    val category: String?,
+    val subcategory: String?,
+    val entities: List<String>?,
     /** Selected page tags of the reviewed page; written as entity candidates only when the review is applied. */
     val pageTags: List<String> = emptyList()
 )
 
+internal const val DETAIL_MAX_OUTPUT_TOKENS = 256
+
+/**
+ * One inference for Detail AI review, without retry; null when the response cannot be parsed. [generateText] and
+ * [generateTyped] are the SDK calls, as in [GeminiSessionModel].
+ */
+internal suspend fun requestDetailTagging(
+    prompt: TaggingPrompt,
+    structured: Boolean,
+    generateText: suspend (GenerateContentRequest) -> String?,
+    generateTyped: suspend (GenerateTypedContentRequest<DetailTagging>) -> DetailTagging?
+): TaggingProposal? {
+    val request = generateContentRequest(TextPart(prompt.full)) { maxOutputTokens = DETAIL_MAX_OUTPUT_TOKENS }
+    return if (structured) generateTyped(generateTypedContentRequest(request, DetailTagging::class))?.toProposal()
+    else generateText(request)?.let(::parseTaggingJson)
+}
+
 object GeminiTaggingService {
 
-    internal data class ProposalInput(val page: WebArticle, val prompt: String)
+    internal data class ProposalInput(val page: WebArticle, val vocabulary: SessionVocabulary)
 
     /** Acquires the page the way Direct save does and maps every page failure to [AiProposalPageException]. */
-    internal suspend fun prepareProposal(url: String, language: AppLanguage, network: ArticleNetwork): ProposalInput {
+    internal suspend fun prepareProposal(
+        url: String,
+        network: ArticleNetwork,
+        vocabulary: suspend () -> SessionVocabulary
+    ): ProposalInput {
         val page = try {
             WebArticleExtractor.extract(url, network)
         } catch (e: CancellationException) {
@@ -136,32 +159,31 @@ object GeminiTaggingService {
         } catch (e: Exception) {
             throw AiProposalPageException("Could not fetch the bookmark page", e)
         }
-        return ProposalInput(page, buildPrompt(url = page.article.url, article = page.article, language = language))
+        return ProposalInput(page, vocabulary())
     }
 
     /**
-     * Parses the URL and generates summary and tag proposal using Gemini Nano without adding to Library.
+     * Fetches the page and generates a summary and tag proposal using Gemini Nano without writing to the Library.
      */
     suspend fun generateProposal(
         url: String,
-        language: AppLanguage,
-        preferredTitle: String? = null
+        language: AppLanguage
     ): Result<TaggingResult> = withContext(Dispatchers.IO) {
         runCatching {
             val readMode = { AppConfig.aiAnalysisMode.value }
-            val (input, aiOutput) = runWithAvailableAiCore(
+            val (input, proposal) = runWithAvailableAiCore(
                 readMode = readMode,
                 openModel = { Generation.getClient() },
                 prepare = {
-                    prepareProposal(url, language, DirectArticleNetwork.shared(TidiloApplication.instance))
+                    prepareProposal(url, DirectArticleNetwork.shared(TidiloApplication.instance)) {
+                        TaggingSessionRepository.getInstance().vocabulary(AppConfig.isPrivateContentVisible.value)
+                    }
                 }
             ) { model, prepared ->
-                runNanoInference(model, prepared.prompt, readMode)
+                runNanoInference(model, prepared, language, readMode)
             }
             val page = input.page
             val realUrl = page.article.url
-
-            val result = proposalResult(page, aiOutput, preferredTitle)
 
             // Domain registration and icon check
             val domain = DomainIconManager.extractDomain(realUrl)
@@ -177,21 +199,20 @@ object GeminiTaggingService {
                 )
             }
 
-            result
+            proposalResult(input, proposal)
         }.onFailure { if (it is CancellationException) throw it }
     }
 
-    /** Parses the model output for [page] and attaches the page's selected tags, which never depend on the model. */
-    internal fun proposalResult(page: WebArticle, aiOutput: String, preferredTitle: String?): TaggingResult =
-        parseAiResponse(aiOutput, proposalTitle(page.article, preferredTitle), page.article)
-            .copy(pageTags = selectPageTags(page.pageTagSources))
-
-    /** The page's own title first, then the saved bookmark title, then the host. */
-    internal fun proposalTitle(article: PreparedArticle, preferredTitle: String?): String {
-        val host = extractHost(article.url)
-        return article.title.takeUnless { it == host }
-            ?: preferredTitle?.trim()?.takeIf { it.isNotBlank() && !isRawUrlOrHost(it, article.url) }
-            ?: article.title
+    /** Keeps the proposed entities found in the text the model read, and adds the page's tags, which never depend on it. */
+    internal fun proposalResult(input: ProposalInput, proposal: TaggingProposal): TaggingResult {
+        val grounded = input.vocabulary.keysIn(input.page.article, proposal.entities)
+        return TaggingResult(
+            summary = proposal.summary,
+            category = proposal.category,
+            subcategory = proposal.subcategory,
+            entities = proposal.entities.filter { entitySkeletonKey(it) in grounded }.ifEmpty { null },
+            pageTags = selectPageTags(input.page.pageTagSources)
+        )
     }
 
     /** `og:site_name`, without the host fallback that [PreparedArticle.siteName] applies. */
@@ -199,193 +220,26 @@ object GeminiTaggingService {
     internal fun publisherSiteName(article: PreparedArticle): String? =
         article.siteName.takeUnless { it == extractHost(article.url) }
 
-    private fun isRawUrlOrHost(title: String, url: String): Boolean {
-        return title.equals(url, ignoreCase = true) ||
-                title.equals(extractHost(url), ignoreCase = true) ||
-                title.startsWith("http://", ignoreCase = true) ||
-                title.startsWith("https://", ignoreCase = true)
-    }
-
-    /**
-     * Constructs the prompt payload sent to Gemini Nano from an extracted article.
-     */
-    fun buildPrompt(
-        url: String,
-        article: PreparedArticle?,
-        language: AppLanguage
-    ): String {
-        return buildPromptWithSnippets(
-            url = article?.url ?: url,
-            siteName = article?.siteName ?: extractHost(url),
-            title = article?.title ?: extractHost(url),
-            description = article?.description.orEmpty(),
-            bodySnippet = article?.bodySnippet.orEmpty(),
-            language = language
-        )
-    }
-
-    /**
-     * Constructs the prompt payload directly from raw snippet values without needing a ParsedWebPage instance.
-     */
-    fun buildPromptWithSnippets(
-        url: String,
-        siteName: String,
-        title: String,
-        description: String,
-        bodySnippet: String,
-        language: AppLanguage
-    ): String {
-        val summaryInstruction = if (language.isJapanese) {
-            """
-            - Language: Japanese.
-            - Length: One or two concise sentences (approximately 50-100 characters).
-            - Focus on what this web page introduces, explains, or provides, NOT the dictionary definition of the subject.
-            - State objective facts; do NOT include promotional hype, sales talk, or subjective opinions.
-            """.trimIndent()
-        } else {
-            """
-            - Language: English.
-            - Length: One or two concise sentences (under 200 characters, approx. 15-40 words).
-            - Focus on what this web page introduces, explains, or provides, NOT the dictionary definition of the subject.
-            - State objective facts; do NOT include promotional hype, sales talk, or subjective opinions.
-            """.trimIndent()
-        }
-
-        return """
-        You are a Web Content Tagging and Categorization Assistant.
-        Analyze the provided web page information, write a one- or two-sentence summary, accurately classify categories, extract entity tags, and respond with ONLY a pure JSON string.
-
-        [1. Summary Rules]
-        $summaryInstruction
-
-        [2. Category Guidelines]
-        Select EXACTLY 1 most suitable category from the following 7 choices (use exact English key):
-        - Article: Articles, blog posts, editorials, news, technical explainers, opinions.
-        - Media: Illustrations, artwork, photos, videos, music (e.g., Pixiv, YouTube, portfolios).
-        - Tool: Web applications, utilities, SaaS, code repositories, productivity tools (e.g., GitHub, Figma, online tools).
-        - Commerce: E-commerce, online stores, product sales, pricing pages (e.g., Amazon, shopping sites).
-        - Community: Social networks, discussion forums, Q&A, online communities (e.g., X/Twitter, Reddit, Discord).
-        - Official: Company official portals, product landing pages, corporate overviews.
-        - Reference: Official documentation, API references, dictionaries, wikis, specifications (e.g., MDN, Android Docs, Wikipedia).
-
-        [3. Subcategory Rules]
-        Select EXACTLY 1 most relevant subcategory from the following 11 choices (use exact English key):
-        - Tech: Software, hardware, AI, programming, IT gadgets, engineering, internet infrastructure.
-        - Business: Startups, finance, marketing, corporate management, careers, economy, B2B services.
-        - Society: News, politics, law, environmental issues, social phenomena, culture, public affairs.
-        - Life: Daily living, housing, health, wellness, relationships, parenting, personal finance, self-care.
-        - Food: Recipes, cooking, restaurants, gourmet reviews, beverages, food culture, dining guides.
-        - Travel: Tourism, local guides, hotels, transport, outdoor adventures, destination tips, sightseeing.
-        - Game: Video games, board games, esports, gameplay guides, gaming news, game development.
-        - Entertainment: Movies, TV shows, anime, manga, pop music, celebrity news, theater, humor.
-        - Hobby: Crafts, photography, DIY, fitness, collecting, pet care, cars, personal creative pursuits.
-        - Adult: NSFW content, pornography, mature dating services, erotic illustrations, age-restricted themes (18+).
-        - Education: Academic subjects, language learning, tutorials, study resources, qualifications, courses.
-
-        [4. Entities Tag Rules]
-        - Extract between 2 to 10 specific noun keywords (e.g., tool/product names, company/brand names, technologies, creative work titles).
-        - STRICTLY PROHIBIT the following noise expressions:
-          * Dates, years, and temporal terms (e.g., "2026", "2025", "latest", "October", "spring", "today").
-          * Subjective or exaggerated words (e.g., "best", "greatest", "ultimate", "recommended", "useful").
-          * Ambiguous modifiers, annotations, or generic formats (e.g., "guide (latest)", "summary", "for beginners", "how-to", "tutorial").
-          * Generic abstract nouns (e.g., "settings", "features", "methods", "list").
-        - Keep the original or canonical notation as used in the content (e.g., keep "Android" as "Android", do NOT transliterate into Katakana "アンドロイド", and keep Japanese terms like "イラスト" in Japanese). Do NOT force translation.
-
-        [Output Format]
-        Respond with ONLY a valid JSON object. Do not include any explanations, markdown code blocks (such as ```json), or backticks.
-        {
-          "summary": "one- or two-sentence summary",
-          "category": "One of the 7 Category keys",
-          "subcategory": "One of the 11 Subcategory keys",
-          "entities": ["entity1", "entity2", "entity3"]
-        }
-
-        [Input Web Page Info]
-        URL: $url
-        Site: $siteName
-        Title: $title
-        Description: $description
-        Content: $bodySnippet
-        """.trimIndent()
-    }
-
-    /**
-     * Executes AICore Gemini Nano inference.
-     */
+    /** Executes AICore Gemini Nano inference. An unreadable response throws after the SDK call is accounted for. */
     private suspend fun runNanoInference(
         model: GenerativeModel,
-        prompt: String,
+        input: ProposalInput,
+        language: AppLanguage,
         readMode: () -> AiAnalysisMode
-    ): String {
-        val request = generateContentRequest(TextPart(prompt)) {
-            // Set max output tokens to 256, sufficient for concise summary and JSON
-            maxOutputTokens = 256
-        }
-        val response = AiCoreUsageRepository.getInstance(TidiloApplication.instance).track(
+    ): TaggingProposal {
+        val article = input.page.article
+        val structured = model.taggingFeatures().structuredOutput
+        val prompt = buildTaggingPrompt(input.vocabulary.spellingsIn(article), article, structured, language)
+        return AiCoreUsageRepository.getInstance(TidiloApplication.instance).track(
             AiUsageSource.NORMAL,
             beforeSdk = { if (readMode() == AiAnalysisMode.DISABLE) throw AiGenerationBlocked(null) }
         ) {
-            model.generateContent(request)
-        }
-        return response.candidates.firstOrNull()?.text?.trim().orEmpty()
-    }
-
-    /**
-     * Parses JSON from AI response text and safely extracts TaggingResult.
-     */
-    fun parseAiResponse(
-        rawOutput: String,
-        fallbackTitle: String,
-        article: PreparedArticle?,
-        fallbackDescription: String? = null
-    ): TaggingResult {
-        val cleanJson = extractJsonSubstring(rawOutput)
-
-        if (cleanJson.isNotBlank()) {
-            try {
-                val json = JSONObject(cleanJson)
-                val summary = json.optString("summary").trim().ifBlank {
-                    article?.description?.takeIf { it.isNotBlank() }
-                        ?: fallbackDescription?.takeIf { it.isNotBlank() }
-                        ?: fallbackTitle
-                }
-
-                val rawCategory = json.optString("category").trim()
-                val validCategory = validateCategory(rawCategory)
-
-                val rawSubcategory = json.optString("subcategory").trim()
-                val validSubcategory = validateSubcategory(rawSubcategory)
-
-                val safeEntities = json.optJSONArray("entities")?.let { arr ->
-                    me.bubblespark.tidilo.data.EntityTagPolicy.filterAutomatic((0 until arr.length()).map(arr::optString))
-                }.orEmpty()
-
-                return TaggingResult(
-                    title = fallbackTitle,
-                    summary = summary,
-                    category = validCategory,
-                    subcategory = validSubcategory,
-                    entities = safeEntities,
-                    rawAiOutput = rawOutput
-                )
-            } catch (_: Exception) {
-                // Fallback on JSON parsing failure
-            }
-        }
-
-        // Fallback
-        val fallbackSummary = article?.description?.takeIf { it.isNotBlank() }
-            ?: fallbackDescription?.takeIf { it.isNotBlank() }
-            ?: fallbackTitle
-
-        return TaggingResult(
-            title = fallbackTitle,
-            summary = fallbackSummary,
-            category = Category.entries.first().id,
-            subcategory = Subcategory.entries.first().id,
-            entities = me.bubblespark.tidilo.data.EntityTagPolicy.filterAutomatic(listOfNotNull(article?.let(::publisherSiteName))),
-            rawAiOutput = rawOutput
-        )
+            requestDetailTagging(
+                prompt, structured,
+                generateText = { model.generateContent(it).candidates.firstOrNull()?.text },
+                generateTyped = { model.generateContent(it).candidates.firstOrNull()?.response }
+            )
+        } ?: throw IllegalStateException("The model response could not be parsed")
     }
 
     /**
@@ -399,16 +253,6 @@ object GeminiTaggingService {
         } else {
             ""
         }
-    }
-
-    private fun validateCategory(input: String): String {
-        return Category.entries.firstOrNull { it.id.equals(input, ignoreCase = true) }?.id
-            ?: Category.entries.first().id
-    }
-
-    private fun validateSubcategory(input: String): String {
-        return Subcategory.entries.firstOrNull { it.id.equals(input, ignoreCase = true) }?.id
-            ?: Subcategory.entries.first().id
     }
 
     private fun extractHost(url: String): String {

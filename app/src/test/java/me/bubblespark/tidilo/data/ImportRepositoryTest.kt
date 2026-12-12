@@ -528,23 +528,6 @@ class ImportRepositoryTest {
         assertEquals("A concise article description", item.description)
         assertEquals("This is the extracted body text snippet used for instant AI tagging.", item.bodySnippet)
         assertEquals(false, item.isPrivate)
-
-        // Verify prompt construction with precomputed snippets
-        val promptJa = me.bubblespark.tidilo.service.GeminiTaggingService.buildPromptWithSnippets(
-            url = item.url,
-            siteName = item.siteName,
-            title = item.title,
-            description = item.description,
-            bodySnippet = item.bodySnippet,
-            language = me.bubblespark.tidilo.config.AppLanguage.JAPANESE
-        )
-
-        assertTrue(promptJa.contains("URL: https://example.com/article"))
-        assertTrue(promptJa.contains("Site: Example Blog"))
-        assertTrue(promptJa.contains("Title: Example Article Title"))
-        assertTrue(promptJa.contains("Description: A concise article description"))
-        assertTrue(promptJa.contains("Content: This is the extracted body text snippet used for instant AI tagging."))
-        assertTrue(promptJa.contains("Language: Japanese."))
     }
 
     @Test

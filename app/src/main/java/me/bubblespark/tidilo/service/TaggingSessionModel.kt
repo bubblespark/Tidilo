@@ -138,6 +138,21 @@ internal class GeminiSessionModel(
     }
 }
 
+/** A failed lookup means neither feature. */
+internal suspend fun GenerativeModel.taggingFeatures(): TaggingFeatures {
+    val available = try {
+        getAvailableFeatures()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        emptyList()
+    }
+    return TaggingFeatures(
+        structuredOutput = Feature.STRUCTURED_OUTPUT in available,
+        prefixCaching = Feature.PREFIX_CACHING in available
+    )
+}
+
 /** Opens and checks the session's client; null when AI cannot run. The client is closed on every other path. */
 internal suspend fun openSessionModel(
     readMode: () -> AiAnalysisMode,
@@ -163,19 +178,8 @@ private suspend fun openOnCaller(
     var opened = false
     try {
         if (!AiCoreAvailability.inspect(model).isAvailable) return null
-        val available = try {
-            model.getAvailableFeatures()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            emptyList()
-        }
-        val features = TaggingFeatures(
-            structuredOutput = Feature.STRUCTURED_OUTPUT in available,
-            prefixCaching = Feature.PREFIX_CACHING in available
-        )
         return GeminiSessionModel(
-            features = features,
+            features = model.taggingFeatures(),
             usage = usage,
             readMode = readMode,
             generateText = { model.generateContent(it).candidates.firstOrNull()?.text },

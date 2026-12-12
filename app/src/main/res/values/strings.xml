@@ -243,7 +243,7 @@
     <string name="ai_review_no_summary">(No summary)</string>
     <string name="ai_review_section_tags">Category &amp; Tags</string>
     <string name="ai_review_select_tags">Select categories and tags to apply</string>
-    <string name="ai_review_uncategorized">AI Skipped (Uncategorized)</string>
+    <string name="ai_review_uncategorized">Uncategorized</string>
     <string name="ai_review_note_notice">* Note is preserved as-is</string>
     <string name="ai_review_apply_changes">Apply changes</string>
     <string name="ai_review_applied_toast">Applied AI proposal</string>

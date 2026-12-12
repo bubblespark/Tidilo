@@ -106,7 +106,7 @@ class SecondaryHeaderNavigationTest {
         val vm = library.viewModel()
         show {
             Box(Modifier.size(360.dp, 450.dp)) {
-                BookmarkAiReviewScreen("header-review", vm, { returned = true }, generateProposal = { _, _, _ -> calls++; generated.await() })
+                BookmarkAiReviewScreen("header-review", vm, { returned = true }, generateProposal = { _, _ -> calls++; generated.await() })
             }
         }
         val loadingTitle = context.getString(R.string.ai_review_loading_title)
@@ -115,7 +115,7 @@ class SecondaryHeaderNavigationTest {
             .fetchSemanticsNodes().let { assertTrue("Review status icon should be absent", it.isEmpty()) }
         val label = context.getString(R.string.common_back)
         val before = backBounds(label)
-        generated.complete(Result.success(TaggingResult("Proposal", "Proposal summary ".repeat(60), "Article", "Tech", listOf("Android"))))
+        generated.complete(Result.success(TaggingResult("Proposal summary ".repeat(60), "Article", "Tech", listOf("Android"))))
         await(hasText("Header review"), unmerged = true)
         scroll(6000f)
         assertEquals(before.top, backBounds(label).top, 1f)

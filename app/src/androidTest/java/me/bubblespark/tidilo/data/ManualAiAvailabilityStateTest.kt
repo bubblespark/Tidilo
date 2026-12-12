@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -45,6 +46,7 @@ import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.db.BookmarkEntity
 import me.bubblespark.tidilo.service.AiCoreExecutionException
 import me.bubblespark.tidilo.service.AiGenerationBlocked
+import me.bubblespark.tidilo.service.TaggingResult
 import me.bubblespark.tidilo.ui.screens.library.AI_REVIEW_STATUS_ERROR_TAG
 import me.bubblespark.tidilo.ui.screens.library.AI_REVIEW_STATUS_INFO_TAG
 import me.bubblespark.tidilo.ui.screens.library.AiReviewUiState
@@ -117,6 +119,34 @@ class ManualAiAvailabilityStateTest {
         }
     }
 
+    @Test fun applyWithoutAProposalKeepsStoredValues() = withReviewFixture { library, id ->
+        val stored = BookmarkEntity(id, "Review fixture", "https://example.invalid/$id", "Stored summary",
+            category = "Tool", entities = listOf("Kotlin"), createdAt = 1, updatedAt = 1)
+        withContext(Dispatchers.IO) { library.db.bookmarkDao().insertOrUpdate(stored) }
+        val model = library.viewModel()
+        var returnedToDetail = false
+        val context = localized(variants.first())
+        composeRule.setContent {
+            Localized(context) {
+                Surface {
+                    BookmarkAiReviewScreen(id, model, onNavigateBack = { returnedToDetail = true },
+                        generateProposal = { _, _ -> Result.success(TaggingResult(null, null, null, null)) })
+                }
+            }
+        }
+        val category = hasText(context.getString(R.string.category_tool))
+        await(category)
+        for (value in listOf(category, hasText("Stored summary"), hasText("Kotlin"))) {
+            composeRule.onAllNodes(value, useUnmergedTree = true).assertCountEquals(2)
+        }
+        composeRule.onAllNodes(hasText(context.getString(R.string.ai_review_uncategorized)), useUnmergedTree = true).assertCountEquals(0)
+
+        click(await(hasContentDescription(context.getString(R.string.ai_review_apply_changes))))
+        composeRule.waitUntil(5_000) { returnedToDetail }
+        val row = withContext(Dispatchers.IO) { library.db.bookmarkDao().getBookmarkById(id)!! }
+        assertEquals(stored.copy(updatedAt = row.updatedAt).toBookmarkItem(), row.toBookmarkItem())
+    }
+
     @Test fun blockedReviewRestoresWithRetryAndManualRecovery() = withReviewFixture { library, id ->
         val savedState = SavedStateHandle()
         composeRule.runOnUiThread {
@@ -133,7 +163,7 @@ class ManualAiAvailabilityStateTest {
                 Surface {
                     BookmarkAiReviewScreen(
                         id, model, onNavigateBack = { returnedToDetail = true },
-                        generateProposal = { _, _, _ ->
+                        generateProposal = { _, _ ->
                             throw AssertionError("Restoring the screen must not generate automatically")
                         }
                     )
@@ -177,7 +207,7 @@ class ManualAiAvailabilityStateTest {
                 Surface {
                     BookmarkAiReviewScreen(
                         id, model, onNavigateBack = { returnedToDetail = true },
-                        generateProposal = { _, _, _ ->
+                        generateProposal = { _, _ ->
                             calls++
                             val failure = if (blocked) AiGenerationBlocked(null)
                             else AiCoreExecutionException(ErrorCode.BUSY, "SDK busy")

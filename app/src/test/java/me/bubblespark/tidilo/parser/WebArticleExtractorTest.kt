@@ -3,6 +3,7 @@ package me.bubblespark.tidilo.parser
 import kotlinx.coroutines.runBlocking
 import me.bubblespark.tidilo.data.Category
 import me.bubblespark.tidilo.data.DomainPolicyManager
+import me.bubblespark.tidilo.service.buildTaggingPrompt
 import org.jsoup.Jsoup
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -167,6 +168,71 @@ class WebArticleExtractorTest {
         assertEquals("https://example.com/favicon.ico", result.faviconUrl)
         assertTrue(assertNotNullList(result.iconCandidates).isNotEmpty())
         assertEquals(Category.ARTICLE, result.classification.category)
+    }
+
+    @Test fun wikipediaSiteLinesAreRemovedFromBodySnippetAndAiPrompt() {
+        val enHtml = """<!doctype html><html lang="en"><head><title>Hexagonal architecture (software) - Wikipedia</title></head>
+            <body><main id="content" class="mw-body"><div id="bodyContent" class="vector-body">
+            <div id="siteSub" class="noprint">From Wikipedia, the free encyclopedia</div>
+            <div id="mw-content-text" class="mw-body-content"><div class="mw-content-ltr mw-parser-output">
+            <div class="shortdescription nomobile noexcerpt noprint searchaux" style="display:none">Software design pattern</div>
+            <p>The <b>hexagonal architecture</b>, or <b>ports and adapters architecture</b>, is an architectural style used in software design. It aims at creating loosely coupled application components that can be easily connected to their software environment by means of ports and adapters.</p>
+            <p>This makes components exchangeable at any level and facilitates test automation.</p>
+            </div></div></div></main></body></html>"""
+        val jaHtml = """<!doctype html><html lang="ja"><head><title>Kotlin - Wikipedia</title></head>
+            <body><main id="content" class="mw-body"><div id="bodyContent" class="vector-body">
+            <div id="siteSub" class="noprint">出典: フリー百科事典『ウィキペディア（Wikipedia）』</div>
+            <div id="mw-content-text" class="mw-body-content"><div class="mw-content-ltr mw-parser-output">
+            <p><b>Kotlin</b>（コトリン）は、ジェットブレインズが開発した静的型付けのオブジェクト指向プログラミング言語である。Java仮想マシン上で動作するほか、JavaScriptやネイティブコードへのコンパイルにも対応している。</p>
+            <p>Androidの公式開発言語としても採用されている。</p>
+            </div></div></div></main></body></html>"""
+
+        val en = WebArticleExtractor.extractHtml("https://en.wikipedia.org/wiki/Hexagonal_architecture_(software)", enHtml).article
+        assertEquals("", en.description)
+        assertTrue(en.bodySnippet.startsWith("The hexagonal architecture, or ports and adapters architecture"))
+        val enPrompt = buildTaggingPrompt(emptyList(), en, structured = false).full
+        assertFalse(enPrompt.contains("From Wikipedia, the free encyclopedia"))
+        assertFalse(enPrompt.contains("Software design pattern"))
+        assertTrue(enPrompt.contains("Content: The hexagonal architecture"))
+
+        val ja = WebArticleExtractor.extractHtml("https://ja.wikipedia.org/wiki/Kotlin", jaHtml).article
+        assertEquals("", ja.description)
+        assertTrue(ja.bodySnippet.startsWith("Kotlin（コトリン）は、ジェットブレインズが開発した"))
+        val jaPrompt = buildTaggingPrompt(emptyList(), ja, structured = false).full
+        assertFalse(jaPrompt.contains("出典: フリー百科事典『ウィキペディア（Wikipedia）』"))
+        assertTrue(jaPrompt.contains("Content: Kotlin（コトリン）は、"))
+    }
+
+    @Test fun wikipediaSiteLinesAreRemovedOnJsoupFallbackAndEmptyBodyThrows() {
+        val html = """<html><head><title>Kotlin - Wikipedia</title></head><body><main>
+            <div id="siteSub">From Wikipedia, the free encyclopedia</div>
+            <div class="shortdescription">Programming language</div>
+            <p>Kotlin is a cross-platform programming language.</p></main></body></html>"""
+        val fallback = WebArticleExtractor.extractDocument(
+            "https://en.wikipedia.org/wiki/Kotlin",
+            Jsoup.parse(html, "https://en.wikipedia.org/wiki/Kotlin")
+        ) { _, _ -> null }.article
+        assertTrue(fallback.bodySnippet.startsWith("Kotlin is a cross-platform"))
+        assertFalse(fallback.bodySnippet.contains("From Wikipedia"))
+        assertFalse(fallback.bodySnippet.contains("Programming language"))
+
+        val onlyBoilerplate = """<html><head><title>Stub</title></head><body>
+            <div id="siteSub">From Wikipedia, the free encyclopedia</div>
+            <div class="shortdescription">Software design pattern</div></body></html>"""
+        assertThrows(ArticleContentUnavailable::class.java) {
+            WebArticleExtractor.extractHtml("https://en.wikipedia.org/wiki/Stub", onlyBoilerplate)
+        }
+    }
+
+    @Test fun protectedRootWithShortdescriptionClassAndOtherPagesRemainUnchanged() {
+        val protectedRoot = """<html><head><title>Protected</title></head><body>
+            <article class="shortdescription"><p>Kept body paragraph.</p></article></body></html>"""
+        assertTrue(WebArticleExtractor.extractHtml("https://example.com/protected", protectedRoot).article.bodySnippet.contains("Kept body paragraph."))
+
+        val publisherHtml = javaClass.getResourceAsStream("/article-ingestion/publisher.html")!!.bufferedReader().use { it.readText() }
+        val publisher = WebArticleExtractor.extractHtml("https://example.com/articles/canonical", publisherHtml).article
+        assertEquals("A description from the article HTML.", publisher.description)
+        assertTrue(publisher.bodySnippet.contains("This is the full article content"))
     }
 
     private fun <T> assertNotNullList(value: List<T>?): List<T> {

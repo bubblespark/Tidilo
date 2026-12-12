@@ -113,12 +113,13 @@ object WebPageParser {
             }
         }
 
-    /** Removes common ad blocks after metadata extraction, before preparing the body. Returns whether any were removed. */
+    /** Removes common ad blocks and MediaWiki site lines after metadata extraction, before preparing the body. Returns whether any were removed. */
     internal fun removeAdBlocks(doc: Document): Boolean {
         val adElements = doc.body().select("[class], [id]")
             .filter { element ->
                 element.normalName() !in PROTECTED_CONTENT_TAGS &&
                     (element.hasClass("af_box") || element.id() == "af_box" ||
+                        element.id() == "siteSub" || element.hasClass("shortdescription") ||
                         AD_MARKER_REGEX.containsMatchIn(element.className()) ||
                         AD_MARKER_REGEX.containsMatchIn(element.id()))
             }

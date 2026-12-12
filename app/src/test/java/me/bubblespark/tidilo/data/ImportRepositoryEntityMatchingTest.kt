@@ -27,9 +27,11 @@ import me.bubblespark.tidilo.data.db.TagCount
 import me.bubblespark.tidilo.parser.PageTagSource
 import me.bubblespark.tidilo.parser.StandardClassification
 import me.bubblespark.tidilo.parser.WebArticle
+import me.bubblespark.tidilo.parser.WebArticleExtractor
 import me.bubblespark.tidilo.parser.preparedArticle
 import me.bubblespark.tidilo.service.AiCoreExecutionException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -303,6 +305,49 @@ class ImportRepositoryEntityMatchingTest {
 
         assertEquals(listOf(saved.bookmarkId to listOf("Kotlin", "Rust")), collector.calls.toList())
         assertEquals("Body text. Second sentence.", bookmarks.getBookmarkById(saved.bookmarkId)!!.description)
+    }
+
+    @Test
+    fun directSaveStoresWikipediaArticleLeadWithoutSiteLines() = runBlocking {
+        val fixtures = mapOf(
+            "https://en.wikipedia.org/wiki/Hexagonal_architecture_(software)" to """<!doctype html><html lang="en">
+                <head><title>Hexagonal architecture (software) - Wikipedia</title></head>
+                <body><main id="content" class="mw-body"><div id="bodyContent" class="vector-body">
+                <div id="siteSub" class="noprint">From Wikipedia, the free encyclopedia</div>
+                <div id="mw-content-text" class="mw-body-content"><div class="mw-content-ltr mw-parser-output">
+                <div class="shortdescription nomobile noexcerpt noprint searchaux" style="display:none">Software design pattern</div>
+                <p>The <b>hexagonal architecture</b>, or <b>ports and adapters architecture</b>, is an architectural style used in software design. It aims at creating loosely coupled application components.</p>
+                </div></div></div></main></body></html>""",
+            "https://ja.wikipedia.org/wiki/Kotlin" to """<!doctype html><html lang="ja">
+                <head><title>Kotlin - Wikipedia</title></head>
+                <body><main id="content" class="mw-body"><div id="bodyContent" class="vector-body">
+                <div id="siteSub" class="noprint">出典: フリー百科事典『ウィキペディア（Wikipedia）』</div>
+                <div id="mw-content-text" class="mw-body-content"><div class="mw-content-ltr mw-parser-output">
+                <p><b>Kotlin</b>（コトリン）は、ジェットブレインズが開発した静的型付けのオブジェクト指向プログラミング言語である。Java仮想マシン上で動作する。</p>
+                </div></div></div></main></body></html>"""
+        )
+        val bookmarks = TestBookmarkDao()
+        val repository = ImportRepository(
+            taskDao = TestImportTaskDao(),
+            bookmarkDao = bookmarks,
+            repositoryScope = CoroutineScope(Dispatchers.Unconfined),
+            articleAcquirer = { url -> WebArticleExtractor.extractHtml(url, fixtures.getValue(url)) }
+        )
+
+        val enOutcome = CompletableDeferred<Result<ImportOutcome>>()
+        repository.importUrl("https://en.wikipedia.org/wiki/Hexagonal_architecture_(software)") { enOutcome.complete(it) }
+        val enSaved = withTimeout(5000) { enOutcome.await() }.getOrThrow() as ImportOutcome.BookmarkSaved
+        val enDescription = bookmarks.getBookmarkById(enSaved.bookmarkId)!!.description
+        assertTrue(enDescription.startsWith("The hexagonal architecture, or ports and adapters architecture"))
+        assertFalse(enDescription.contains("From Wikipedia"))
+        assertFalse(enDescription.contains("Software design pattern"))
+
+        val jaOutcome = CompletableDeferred<Result<ImportOutcome>>()
+        repository.importUrl("https://ja.wikipedia.org/wiki/Kotlin") { jaOutcome.complete(it) }
+        val jaSaved = withTimeout(5000) { jaOutcome.await() }.getOrThrow() as ImportOutcome.BookmarkSaved
+        val jaDescription = bookmarks.getBookmarkById(jaSaved.bookmarkId)!!.description
+        assertTrue(jaDescription.startsWith("Kotlin（コトリン）は、ジェットブレインズが開発した"))
+        assertFalse(jaDescription.contains("出典: フリー百科事典"))
     }
 
     @Test

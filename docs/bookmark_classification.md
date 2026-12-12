@@ -49,6 +49,6 @@ Publisher keywords never become entities directly. They seed **entity candidates
 
 ## Body lead for pages without a description
 
-When a Direct save finds no page description, it stores a body lead as the description: whole sentences from the start of the ad-filtered body (`java.text.BreakIterator` sentence instance), at most two, while they fit in 200 characters. A first sentence longer than 200 characters is cut at a word boundary and ends with `…`. The lead is computed only when the save is persisted, so AI review prompts never send the same text twice. RSS articles keep their feed description.
+When a Direct save finds no page description, it stores a body lead as the description: whole sentences from the start of the filtered body (`java.text.BreakIterator` sentence instance), at most two, while they fit in 200 characters. Before extracting the article body, `WebArticleExtractor` also removes MediaWiki site-line elements (`#siteSub` and `.shortdescription`) alongside ad blocks so both the stored body lead and on-device AI input start with the article text. A first sentence longer than 200 characters is cut at a word boundary and ends with `…`. The lead is computed only when the save is persisted, so AI review prompts never send the same text twice. RSS articles keep their feed description.
 
 See also [Import task and Room models](data_models.md), [RSS imports](rss.md), and [AICore fallback](aicore.md).

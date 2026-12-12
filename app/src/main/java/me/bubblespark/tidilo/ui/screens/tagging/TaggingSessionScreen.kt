@@ -11,8 +11,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,15 +19,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -43,12 +37,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -65,7 +57,8 @@ import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.Category
 import me.bubblespark.tidilo.data.Subcategory
 import me.bubblespark.tidilo.data.db.SessionBookmarkRow
-import me.bubblespark.tidilo.data.isEmptyAxis
+import me.bubblespark.tidilo.ui.components.AxisRow
+import me.bubblespark.tidilo.ui.components.KeywordChips
 import me.bubblespark.tidilo.ui.components.TidiloPageHeader
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
 import me.bubblespark.tidilo.ui.screens.discover.DiscoverPlate
@@ -244,33 +237,16 @@ private fun SectionLabel(text: String) {
         modifier = Modifier.semantics { heading() })
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Suggestions(card: SessionCard.Ready, actions: TaggingSessionActions, enabled: Boolean) {
     if (card.chips.isEmpty() && card.category == null && card.subcategory == null) {
         Message(stringResource(R.string.tagging_no_suggestions))
         return
     }
-    val fromPage = stringResource(R.string.tagging_from_page)
     if (card.chips.isNotEmpty()) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionLabel(stringResource(R.string.tagging_keywords_label))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                card.chips.forEach { chip ->
-                    FilterChip(
-                        selected = chip.selected,
-                        onClick = { actions.onToggleChip(chip.value) },
-                        enabled = enabled,
-                        label = { Text(chip.value) },
-                        leadingIcon = when {
-                            chip.selected -> { { Icon(Icons.Filled.Check, null, Modifier.size(FilterChipDefaults.IconSize)) } }
-                            chip.fromPage -> { { Icon(Icons.Outlined.Public, null, Modifier.size(FilterChipDefaults.IconSize)) } }
-                            else -> null
-                        },
-                        modifier = if (chip.fromPage) Modifier.semantics { contentDescription = "${chip.value}, $fromPage" } else Modifier
-                    )
-                }
-            }
+            KeywordChips(card.chips, enabled, actions.onToggleChip)
             if (card.chips.any { it.fromPage }) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(Icons.Outlined.Public, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -292,31 +268,6 @@ private fun Suggestions(card: SessionCard.Ready, actions: TaggingSessionActions,
                     { Subcategory.fromId(it)?.labelRes }, enabled, actions.onToggleSubcategory)
             }
         }
-    }
-}
-
-/** One classification axis: the stored value, then the proposal the user can take. */
-@Composable
-@OptIn(ExperimentalLayoutApi::class)
-private fun AxisRow(label: String, stored: String?, axis: AxisChoice, labelOf: (String) -> Int?, enabled: Boolean, onToggle: () -> Unit) {
-    val resources = LocalResources.current
-    fun display(value: String) = labelOf(value)?.let(resources::getString) ?: value
-    val current = if (isEmptyAxis(stored)) stringResource(R.string.tagging_axis_not_set) else display(stored.orEmpty())
-    val proposed = display(axis.value)
-    val description = stringResource(R.string.tagging_axis_change, proposed, current)
-    // Wraps so the proposal chip stays on screen with long labels and large font scales.
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(current, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-        Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        FilterChip(
-            selected = axis.selected,
-            onClick = onToggle,
-            enabled = enabled,
-            label = { Text(proposed) },
-            leadingIcon = if (axis.selected) { { Icon(Icons.Filled.Check, null, Modifier.size(FilterChipDefaults.IconSize)) } } else null,
-            modifier = Modifier.semantics { contentDescription = description }
-        )
     }
 }
 

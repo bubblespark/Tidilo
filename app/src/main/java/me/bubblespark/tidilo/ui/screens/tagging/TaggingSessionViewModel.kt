@@ -26,7 +26,6 @@ import kotlinx.coroutines.withContext
 import me.bubblespark.tidilo.TidiloApplication
 import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.data.AiCoreUsageRepository
-import me.bubblespark.tidilo.data.EntityTagPolicy
 import me.bubblespark.tidilo.data.KEY_USE_PREFIX_CACHING
 import me.bubblespark.tidilo.data.SessionVocabulary
 import me.bubblespark.tidilo.data.TAGGING_PREFS_NAME
@@ -34,7 +33,6 @@ import me.bubblespark.tidilo.data.TaggingSessionRepository
 import me.bubblespark.tidilo.data.bodyLead
 import me.bubblespark.tidilo.data.db.SessionBookmarkRow
 import me.bubblespark.tidilo.data.entitySkeletonKey
-import me.bubblespark.tidilo.data.isEmptyAxis
 import me.bubblespark.tidilo.data.selectPageTags
 import me.bubblespark.tidilo.parser.ArticleAccessBlocked
 import me.bubblespark.tidilo.parser.ArticleHttpFailure
@@ -45,6 +43,10 @@ import me.bubblespark.tidilo.service.InferenceOutcome
 import me.bubblespark.tidilo.service.SessionModel
 import me.bubblespark.tidilo.service.buildTaggingPrompt
 import me.bubblespark.tidilo.service.openSessionModel
+import me.bubblespark.tidilo.ui.components.AxisChoice
+import me.bubblespark.tidilo.ui.components.TagChip
+import me.bubblespark.tidilo.ui.components.axisChoice
+import me.bubblespark.tidilo.ui.components.toggled
 
 internal const val SESSION_LIMIT = 10
 internal const val MAX_CONSECUTIVE_FAILURES = 3
@@ -60,12 +62,6 @@ internal interface TaggingSessionSource {
     suspend fun accept(id: String, entities: List<String>, category: String?, subcategory: String?): Boolean
     fun skip(id: String)
 }
-
-@Immutable
-data class TagChip(val value: String, val fromPage: Boolean, val selected: Boolean)
-
-@Immutable
-data class AxisChoice(val value: String, val selected: Boolean)
 
 enum class CardFailure { HTTP, OFFLINE, BLOCKED, EXTRACTION, AI_BUSY, AI_FAILED }
 
@@ -156,18 +152,11 @@ class TaggingSessionViewModel internal constructor(
         if (foreground && _state.value.card is SessionCard.Paused) runCard()
     }
 
-    fun toggleChip(value: String) = updateReady { card ->
-        val selectedCount = card.chips.count { it.selected }
-        card.copy(chips = card.chips.map { chip ->
-            if (chip.value != value) chip
-            else if (!chip.selected && selectedCount >= EntityTagPolicy.MAX_ENTITIES) chip
-            else chip.copy(selected = !chip.selected)
-        })
-    }
+    fun toggleChip(value: String) = updateReady { it.copy(chips = it.chips.toggled(value)) }
 
-    fun toggleCategory() = updateReady { it.copy(category = it.category?.let { axis -> axis.copy(selected = !axis.selected) }) }
+    fun toggleCategory() = updateReady { it.copy(category = it.category?.toggled()) }
 
-    fun toggleSubcategory() = updateReady { it.copy(subcategory = it.subcategory?.let { axis -> axis.copy(selected = !axis.selected) }) }
+    fun toggleSubcategory() = updateReady { it.copy(subcategory = it.subcategory?.toggled()) }
 
     fun accept() {
         val current = _state.value
@@ -357,12 +346,6 @@ internal fun readyCard(
     val excerpt = page.article.description.ifBlank { bodyLead(page.article.bodySnippet) }
     return SessionCard.Ready(bookmark, excerpt, chips, axisChoice(proposal.category, bookmark.category),
         axisChoice(proposal.subcategory, bookmark.subcategory), outcome.parsed)
-}
-
-internal fun axisChoice(proposed: String?, stored: String?): AxisChoice? = when {
-    proposed == null -> null
-    !isEmptyAxis(stored) && stored.equals(proposed, ignoreCase = true) -> null
-    else -> AxisChoice(proposed, selected = isEmptyAxis(stored))
 }
 
 internal fun failureOf(error: Exception): CardFailure = when (error) {

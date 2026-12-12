@@ -8,6 +8,9 @@ import kotlinx.coroutines.runBlocking
 import me.bubblespark.tidilo.data.BookmarkRepository
 import me.bubblespark.tidilo.data.EntityCandidateStore
 import me.bubblespark.tidilo.ui.screens.library.Tag
+import me.bubblespark.tidilo.service.ProposedKeyword
+import me.bubblespark.tidilo.service.TaggingResult
+import me.bubblespark.tidilo.ui.screens.library.reviewOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -73,6 +76,27 @@ class EntityCandidateRoomTest {
             assertEquals(listOf("Kotlin"), db.entities("a"))
             assertEquals(listOf("Rust"), db.candidates("a"))
             assertEquals(listOf("Rust"), db.entities("c"))
+        }
+
+    @Test fun aKeywordTurnedOffDuringReviewIsNotPromotedAgain() =
+        withDatabase(row("a", "Kotlin"), row("b", "Kotlin")) { db, store ->
+            assertTrue(BookmarkRepository(db, autoInitialize = false).applyAiProposal("a", entities = emptyList(),
+                pageTags = listOf("Kotlin", "Rust"), declined = listOf("Kotlin")))
+            assertEquals(listOf("Rust"), db.candidates("a"))
+            store.promoteMatchingEntities()
+            assertEquals(emptyList<String>(), db.entities("a"))
+        }
+
+    @Test fun aProposalTurnedOnAndOffAgainIsNotPromoted() =
+        withDatabase(row("a", *Array(10) { "E$it" }), row("b", "Rust")) { db, store ->
+            val current = Tag("Tool", "Tech", List(10) { "E$it" })
+            val review = reviewOf(TaggingResult(null, null, null, listOf(ProposedKeyword("Rust", inText = true))), current)
+                .toggleKeyword("E9").toggleKeyword("Rust").toggleKeyword("Rust")
+            assertTrue(BookmarkRepository(db, autoInitialize = false).applyAiProposal("a", entities = review.entities, added = review.added,
+                pageTags = listOf("Rust", "Go"), declined = review.declined))
+            assertEquals(listOf("Go"), db.candidates("a"))
+            store.promoteMatchingEntities()
+            assertEquals(List(9) { "E$it" }, db.entities("a"))
         }
 
     @Test fun privateOnlyEvidenceNeverPromotesNonPrivate() =

@@ -68,6 +68,6 @@ class AiProposalPageTest {
     @Test fun proposalCarriesSelectedPageTagsIndependentOfTheModel() {
         val input = prepare(network("""<html><head><title>T</title>
             <meta name="keywords" content="Kotlin, News, Compose"></head><body><p>Body</p></body></html>"""))
-        assertEquals(listOf("Kotlin", "Compose"), GeminiTaggingService.proposalResult(input, TaggingProposal.EMPTY).pageTags)
+        assertEquals(listOf("Kotlin", "Compose"), GeminiTaggingService.proposalResult(input, TaggingProposal.EMPTY, emptyMap()).pageTags)
     }
 }

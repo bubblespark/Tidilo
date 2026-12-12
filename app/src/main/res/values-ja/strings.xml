@@ -240,7 +240,6 @@
     <string name="ai_review_no_summary">(要約なし)</string>
     <string name="ai_review_section_tags">分類 &amp; タグ</string>
     <string name="ai_review_select_tags">適用する分類とタグを選択してください</string>
-    <string name="ai_review_uncategorized">未分類</string>
     <string name="ai_review_note_notice">※ メモはそのまま保持されます</string>
     <string name="ai_review_apply_changes">変更を適用</string>
     <string name="ai_review_applied_toast">AI提案を反映しました</string>

@@ -232,12 +232,19 @@ class BookmarkRepository internal constructor(
     private suspend fun recordEvent(id: String, type: EngagementType, surface: EngagementSurface, at: Long) =
         engagementDao.insert(EngagementEventEntity(bookmarkId = id, type = type.code, surface = surface.code, at = at))
 
+    /** Skeleton key of each of [values] -> the library spelling a write would store; absent when the library has none. */
+    suspend fun canonicalSpellings(values: List<String>): Map<String, String> =
+        bookmarkDao.findCanonicalEntitySpellings(values.map(::entitySkeletonKey))
+
     /**
      * Applies a chosen AI proposal in one transaction. A null field keeps the value stored at write time, so fields
      * the user did not take are never rewritten from a stale snapshot; an empty [entities] clears the keywords.
+     * With null [entities], [declined] is removed from and [added] appended to the keywords stored at write time; the
+     * last of [added] are left out beyond the limit.
      * Candidates the applied [entities] adopt are deleted, and non-empty [pageTags] from the reviewed page replace the
      * candidates of a non-RSS bookmark (RSS keeps feed categories as its source) without becoming its entities here.
-     * False when the bookmark is gone.
+     * The candidates of [declined], the keywords the user turned off, are deleted, or the daily maintenance run could add
+     * them again. False when the bookmark is gone.
      */
     suspend fun applyAiProposal(
         id: String,
@@ -245,19 +252,26 @@ class BookmarkRepository internal constructor(
         category: String? = null,
         subcategory: String? = null,
         entities: List<String>? = null,
-        pageTags: List<String> = emptyList()
+        pageTags: List<String> = emptyList(),
+        added: List<String> = emptyList(),
+        declined: List<String> = emptyList()
     ): Boolean = withContext(NonCancellable + Dispatchers.IO) {
         transactionRunner.run {
             val current = bookmarkDao.getBookmarkById(id) ?: return@run false
-            val tag = if (category == null && subcategory == null && entities == null) null
-            else Tag.fromDisplayValues(category ?: current.category, subcategory ?: current.subcategory, entities ?: current.entities)
+            val declinedKeys = declined.map(::entitySkeletonKey)
+            val newEntities = entities
+                ?: (current.entities.filterNot { entitySkeletonKey(it) in declinedKeys } + added).takeIf { it != current.entities }
+            val tag = if (category == null && subcategory == null && newEntities == null) null
+            else Tag.fromDisplayValues(category ?: current.category, subcategory ?: current.subcategory, newEntities ?: current.entities)
             bookmarkDao.updateDescriptionAndTag(id, description, tag, clock()).also { updated ->
                 if (!updated) return@also
                 // Stored entities are read back because aliases may have resolved a proposed spelling.
-                if (entities != null) entityCandidateDao.deleteKeys(id, storedEntityKeys(id, entities))
+                if (newEntities != null) entityCandidateDao.deleteKeys(id, storedEntityKeys(id, newEntities))
                 if (current.rssFeedId == null) {
                     EntityCandidateStore(entityCandidateDao, bookmarkDao, clock).collect(id, pageTags, promoteSelf = false)
                 }
+                // After collect, which stores a declined page tag again; outside its branch, because old candidates count too.
+                if (declinedKeys.isNotEmpty()) entityCandidateDao.deleteKeys(id, declinedKeys)
             }
         }
     }

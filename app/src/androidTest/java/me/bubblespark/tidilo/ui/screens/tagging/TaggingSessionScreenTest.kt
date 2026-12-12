@@ -35,6 +35,8 @@ import me.bubblespark.tidilo.service.SessionModel
 import me.bubblespark.tidilo.service.TaggingFeatures
 import me.bubblespark.tidilo.service.TaggingPrompt
 import me.bubblespark.tidilo.service.TaggingProposal
+import me.bubblespark.tidilo.ui.components.AxisChoice
+import me.bubblespark.tidilo.ui.components.TagChip
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

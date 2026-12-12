@@ -14,12 +14,13 @@ import me.bubblespark.tidilo.data.db.BookmarkEntityTags
 import me.bubblespark.tidilo.data.db.TrashedBookmarkEntity
 import me.bubblespark.tidilo.data.engagement.EngagementSurface
 import me.bubblespark.tidilo.data.engagement.EngagementType
-import me.bubblespark.tidilo.service.TaggingResult
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
 import me.bubblespark.tidilo.data.db.EntityCandidateEntity
 import me.bubblespark.tidilo.ui.screens.library.Tag
 import me.bubblespark.tidilo.ui.screens.library.TrashedBookmarkItem
-import me.bubblespark.tidilo.ui.screens.library.withProposal
+import me.bubblespark.tidilo.service.ProposedKeyword
+import me.bubblespark.tidilo.service.TaggingResult
+import me.bubblespark.tidilo.ui.screens.library.reviewOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -765,6 +766,26 @@ class BookmarkRepositoryTest {
         }
     }
 
+    /** `collect` does not run for RSS and returns at once without page tags; a turned-off keyword must still lose its candidate. */
+    @Test
+    fun declinedCandidatesAreDeletedWithoutCollecting() = runBlocking {
+        listOf("feed" to listOf("Kotlin", "Go"), null to emptyList()).forEach { (feedId, pageTags) ->
+            val bookmarkDao = InMemoryBookmarkDao()
+            val candidates = InMemoryEntityCandidateDao()
+            val scope = CoroutineScope(coroutineContext + SupervisorJob())
+            try {
+                bookmarkDao.insertAll(listOf(BookmarkEntity(id = "b1", title = "One", url = "https://example.com/1",
+                    description = "", rssFeedId = feedId, createdAt = 1L, updatedAt = 1L)))
+                candidates.insertAll(listOf(EntityCandidateEntity("b1", 0, "Kotlin"), EntityCandidateEntity("b1", 1, "Rust")))
+                testRepository(bookmarkDao, InMemoryTrashDao(), scope, candidateDao = candidates)
+                    .applyAiProposal("b1", pageTags = pageTags, declined = listOf("kotlin"))
+                assertEquals("rssFeedId=$feedId", listOf("Rust"), candidates.forBookmark("b1").map { it.value })
+            } finally {
+                scope.coroutineContext[Job]?.cancelAndJoin()
+            }
+        }
+    }
+
     private fun withStoredBookmark(
         block: suspend (BookmarkRepository, InMemoryBookmarkDao) -> Unit
     ) = runBlocking {
@@ -780,24 +801,23 @@ class BookmarkRepositoryTest {
         }
     }
 
-    /** Each proposal is applied to the same stored row: what it leaves null stays, and the review card shows the result. */
+    /** Each case is applied to the same stored row: what it leaves null stays. */
     @Test
-    fun nullFieldsKeepStoredValuesAsTheProposalCardShows() {
+    fun nullFieldsKeepStoredValues() {
+        data class Case(val summary: String?, val category: String?, val subcategory: String?, val entities: List<String>?)
         val stored = Tag("Article", "Tech", listOf("Kotlin"))
         mapOf(
-            TaggingResult(null, null, null, null) to ("Stored" to stored),
-            TaggingResult(null, "Tool", null, null) to ("Stored" to stored.copy(category = "Tool")),
-            TaggingResult(null, null, "Game", null) to ("Stored" to stored.copy(subcategory = "Game")),
-            TaggingResult(null, null, null, listOf("Gemini")) to ("Stored" to stored.copy(entities = listOf("Gemini"))),
-            TaggingResult("New", null, null, null) to ("New" to stored),
-            TaggingResult("New", "Tool", "Game", listOf("Gemini")) to ("New" to Tag("Tool", "Game", listOf("Gemini")))
-        ).forEach { (proposal, expected) ->
+            Case(null, null, null, null) to ("Stored" to stored),
+            Case(null, "Tool", null, null) to ("Stored" to stored.copy(category = "Tool")),
+            Case(null, null, "Game", null) to ("Stored" to stored.copy(subcategory = "Game")),
+            Case(null, null, null, listOf("Gemini")) to ("Stored" to stored.copy(entities = listOf("Gemini"))),
+            Case("New", null, null, null) to ("New" to stored),
+            Case("New", "Tool", "Game", listOf("Gemini")) to ("New" to Tag("Tool", "Game", listOf("Gemini")))
+        ).forEach { (case, expected) ->
             withStoredBookmark { repository, dao ->
-                val card = dao.rows.getValue("b1").toBookmarkItem().withProposal(proposal)
-                assertTrue(repository.applyAiProposal("b1", proposal.summary, proposal.category, proposal.subcategory, proposal.entities))
+                assertTrue(repository.applyAiProposal("b1", case.summary, case.category, case.subcategory, case.entities))
                 val row = dao.rows.getValue("b1").toBookmarkItem()
                 assertEquals(expected, row.description to row.tag)
-                assertEquals(expected, card.description to card.tag)
             }
         }
     }
@@ -807,6 +827,35 @@ class BookmarkRepositoryTest {
         repository.updateBookmarkTags("b1", Tag("Tool", "Game", listOf("Android")), isPrivate = false, updatedAt = 2L)
         repository.applyAiProposal("b1", subcategory = "Tech")
         assertEquals(Tag("Tool", "Tech", listOf("Android")), dao.rows.getValue("b1").toBookmarkItem().tag)
+    }
+
+    /** The bookmark holds Kotlin when the review opens; Android is added elsewhere before Apply. */
+    @Test
+    fun aKeywordAddedDuringTheReviewSurvivesUnlessEverythingIsTurnedOff() {
+        val opened = reviewOf(TaggingResult(null, null, null, listOf(ProposedKeyword("Gemini", inText = true))),
+            Tag("Article", "Tech", listOf("Kotlin")))
+        for ((review, expected) in listOf(
+            opened to listOf("Kotlin", "Android", "Gemini"),
+            opened.toggleKeyword("Gemini") to listOf("Kotlin", "Android"),
+            opened.toggleKeyword("Kotlin") to listOf("Android", "Gemini"),
+            opened.toggleKeyword("Kotlin").toggleKeyword("Gemini") to emptyList()
+        )) {
+            withStoredBookmark { repository, dao ->
+                repository.updateBookmarkTags("b1", Tag("Article", "Tech", listOf("Kotlin", "Android")), isPrivate = false, updatedAt = 2L)
+                repository.applyAiProposal("b1", entities = review.entities, added = review.added, declined = review.declined)
+                assertEquals(expected, dao.rows.getValue("b1").entities)
+            }
+        }
+    }
+
+    @Test
+    fun aKeywordAddedDuringTheReviewTakesThePlaceOfTheLastProposal() = withStoredBookmark { repository, dao ->
+        val review = reviewOf(TaggingResult(null, null, null, List(9) { ProposedKeyword("P$it", inText = true) }),
+            Tag("Article", "Tech", listOf("Kotlin")))
+        assertEquals(10, review.selectedCount)
+        repository.updateBookmarkTags("b1", Tag("Article", "Tech", listOf("Kotlin", "Android")), isPrivate = false, updatedAt = 2L)
+        repository.applyAiProposal("b1", entities = review.entities, added = review.added, declined = review.declined)
+        assertEquals(listOf("Kotlin", "Android") + List(8) { "P$it" }, dao.rows.getValue("b1").entities)
     }
 
     @Test

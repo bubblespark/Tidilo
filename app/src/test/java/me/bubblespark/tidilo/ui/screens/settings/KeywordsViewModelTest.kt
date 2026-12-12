@@ -352,11 +352,4 @@ class KeywordsViewModelTest {
         slow.complete(Unit)
         assertEquals(listOf(compose), model.state.value.suggestions.map { it.suggestion })
     }
-
-    @Test fun keywordsFilterItemIndexAccountsForAllSections() {
-        assertEquals(5, keywordsFilterItemIndex(suggestionCount = 0, aliasesCount = 0, aliasesExpanded = false, dismissalsCount = 0, dismissedExpanded = false))
-        assertEquals(6, keywordsFilterItemIndex(suggestionCount = 2, aliasesCount = 3, aliasesExpanded = false, dismissalsCount = 4, dismissedExpanded = false))
-        assertEquals(10, keywordsFilterItemIndex(suggestionCount = 2, aliasesCount = 3, aliasesExpanded = true, dismissalsCount = 0, dismissedExpanded = true))
-        assertEquals(8, keywordsFilterItemIndex(suggestionCount = 0, aliasesCount = 0, aliasesExpanded = true, dismissalsCount = 2, dismissedExpanded = true))
-    }
 }

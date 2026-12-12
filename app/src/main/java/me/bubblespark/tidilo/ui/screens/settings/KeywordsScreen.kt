@@ -75,10 +75,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -89,9 +89,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.coroutines.coroutineContext
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.data.AiCoreStatusStore
@@ -172,24 +175,33 @@ internal fun KeywordsContent(state: KeywordsUiState, onNavigateBack: () -> Unit,
         val key = entitySkeletonKey(filter)
         if (key.isEmpty()) state.keywords else state.keywords.filter { it.key.contains(key) || it.key in state.selected }
     }
-    val filterIndex = keywordsFilterItemIndex(
-        suggestionCount = state.suggestions.size,
-        aliasesCount = state.aliases.size,
-        aliasesExpanded = aliasesExpanded,
-        dismissalsCount = state.dismissals.size,
-        dismissedExpanded = dismissedExpanded
-    )
-    val currentFilterIndex by rememberUpdatedState(filterIndex)
     // Bring the filter to the top on focus, and again if the IME shrinks the viewport after focus arrives.
     LaunchedEffect(filterFocused) {
         if (!filterFocused) return@LaunchedEffect
+        var targetIndex = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == FILTER_ITEM_KEY }?.index
+        suspend fun scrollFilterToTop() {
+            // Wait a frame so TextField's BringIntoView settles first and does not cancel our scroll.
+            withFrameNanos {}
+            val index = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == FILTER_ITEM_KEY }?.index
+                ?: targetIndex ?: return
+            targetIndex = index
+            repeat(2) {
+                try {
+                    listState.animateScrollToItem(index)
+                    return
+                } catch (e: CancellationException) {
+                    if (!coroutineContext.isActive) throw e
+                    withFrameNanos {}
+                }
+            }
+        }
         var lastHeight = listState.layoutInfo.viewportSize.height
-        listState.animateScrollToItem(currentFilterIndex)
+        scrollFilterToTop()
         snapshotFlow { listState.layoutInfo.viewportSize.height }
             .collectLatest { height ->
                 if (height > 0 && lastHeight > 0 && height < lastHeight) {
                     lastHeight = height
-                    listState.animateScrollToItem(currentFilterIndex)
+                    scrollFilterToTop()
                 } else if (height > 0) {
                     lastHeight = height
                 }
@@ -348,11 +360,11 @@ private fun LazyListScope.keywordsSection(
         SettingsSectionTitle(stringResource(R.string.keywords_list), Modifier.padding(top = 16.dp),
             description = stringResource(R.string.keywords_list_hint))
     }
-    item(key = "keywords_filter", contentType = "filter") {
+    item(key = FILTER_ITEM_KEY, contentType = "filter") {
         OutlinedTextField(
             value = filter,
             onValueChange = onFilter,
-            modifier = Modifier.fillMaxWidth().onFocusChanged { onFilterFocusChange(it.isFocused) }.testTag("keywords_filter"),
+            modifier = Modifier.fillMaxWidth().onFocusChanged { onFilterFocusChange(it.hasFocus) }.testTag(FILTER_ITEM_KEY),
             singleLine = true,
             label = { Text(stringResource(R.string.keywords_filter)) }
         )
@@ -447,19 +459,7 @@ private fun LazyListScope.dismissedSection(rows: List<DismissalRow>, expanded: B
     }
 }
 
-/** LazyColumn item index of `"keywords_filter"` given the sections rendered above it. */
-internal fun keywordsFilterItemIndex(
-    suggestionCount: Int,
-    aliasesCount: Int,
-    aliasesExpanded: Boolean,
-    dismissalsCount: Int,
-    dismissedExpanded: Boolean
-): Int {
-    val suggestions = 1 + maxOf(1, suggestionCount)
-    val aliases = 1 + if (aliasesExpanded) maxOf(1, aliasesCount) else 0
-    val dismissed = 1 + if (dismissedExpanded) maxOf(1, dismissalsCount) else 0
-    return suggestions + aliases + dismissed + 1
-}
+private const val FILTER_ITEM_KEY = "keywords_filter"
 
 /** One side of the confirm dialog: the source outlined and quiet, the target filled and bold. */
 @Composable

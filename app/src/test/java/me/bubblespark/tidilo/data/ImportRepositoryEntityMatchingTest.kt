@@ -729,4 +729,58 @@ class ImportRepositoryEntityMatchingTest {
         assertNotNull(bookmarks.getBookmarkById(promoSaved.bookmarkId))
         assertEquals(1, bookmarks.findCanonicalEntitySpellingsInvocations)
     }
+
+    @Test
+    fun stagedDirectAndRssTasksFilterAutomaticNoiseOnSave() = runBlocking {
+        val bookmarks = TestBookmarkDao()
+        val tasks = TestImportTaskDao()
+        val collected = mutableMapOf<String, List<String>>()
+
+        tasks.insertOrUpdate(
+            ImportTaskEntity.fromImportTask(
+                ImportTask(
+                    id = "direct-staged",
+                    url = "https://example.com/direct-staged",
+                    title = "Direct Staged",
+                    status = TaskStatus.QUEUED,
+                    statusText = "Waiting",
+                    pageTags = listOf("engineering", "Kotlin"),
+                    articlePrepared = true
+                )
+            )
+        )
+        tasks.insertOrUpdate(
+            ImportTaskEntity.fromImportTask(
+                ImportTask(
+                    id = "rss-staged",
+                    url = "https://example.com/rss-staged",
+                    title = "RSS Staged",
+                    status = TaskStatus.QUEUED,
+                    statusText = "Waiting",
+                    assignedTags = listOf("engineering", "Design Patterns"),
+                    rssFeedId = "feed-1",
+                    articlePrepared = true
+                )
+            )
+        )
+
+        val repository = ImportRepository(
+            taskDao = tasks,
+            bookmarkDao = bookmarks,
+            repositoryScope = CoroutineScope(Dispatchers.Unconfined),
+            collectPageTags = { id, tags -> collected[id] = tags },
+            candidateExtractor = EntityCandidateExtractor(StandardTextSegmenter())
+        )
+
+        repository.onAppBecameActive()
+
+        withTimeout(5000) {
+            while (tasks.getCount() != 0) {
+                kotlinx.coroutines.delay(10)
+            }
+        }
+
+        assertEquals(listOf("Kotlin"), collected["direct-staged"])
+        assertEquals(listOf("Design Patterns"), bookmarks.getBookmarkById("rss-staged")!!.entities)
+    }
 }

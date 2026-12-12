@@ -289,7 +289,9 @@ class BookmarkRepository internal constructor(
 
     /** Page tag candidates of one bookmark that have not become entities, in page order. */
     fun entityCandidates(bookmarkId: String): Flow<List<String>> =
-        entityCandidateDao.observeForBookmark(bookmarkId).map { rows -> rows.map { it.value } }
+        entityCandidateDao.observeForBookmark(bookmarkId).map { rows ->
+            rows.map { it.value }.filterNot(EntityTagPolicy::isAutomaticNoise)
+        }
 
     /**
      * Commits a tag-dialog edit: classification, Private status, and staged cross-bookmark spelling

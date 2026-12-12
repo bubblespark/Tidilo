@@ -142,5 +142,19 @@ class RssIngestionStoreTest {
         } finally { db.close() }
     }
 
+    @Test fun stagedGenericCategoriesAreDroppedOnCompletion() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(InstrumentationRegistry.getInstrumentation().targetContext, AppDatabase::class.java).build()
+        try {
+            val feed = RssFeedEntity("feed", "https://example.com/feed", "Feed")
+            db.rssDao().putFeed(feed)
+            val store = RssIngestionStore(db)
+            assertTrue(store.stage(feed, listOf(RssEntry("key", "https://example.com/staged", "Post", "", "", null, null,
+                listOf("engineering", "Design Patterns"))), 100))
+            val task = db.importTaskDao().getAllTasks().single()
+            assertTrue(store.complete(feed, task, article(task.url)))
+            assertEquals(listOf("Design Patterns"), db.bookmarkDao().getBookmarkByUrl(task.url)!!.entities)
+        } finally { db.close() }
+    }
+
     private fun article(url: String) = PreparedArticle(url, "HTML title", "Publisher", "Description", "Body", null, false)
 }

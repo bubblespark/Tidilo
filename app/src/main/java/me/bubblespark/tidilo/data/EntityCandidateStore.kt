@@ -56,7 +56,7 @@ class EntityCandidateStore(
     /** Promotes every corroborated holder of [keys]; promoted rows are deleted, rows skipped at the limit and rows of [except] stay. */
     suspend fun promote(keys: Collection<String>, except: String? = null) {
         for (key in keys.distinct()) {
-            val holders = candidates.holders(key)
+            val holders = candidates.holders(key).filterNot { EntityTagPolicy.isAutomaticNoise(it.value) }
             if (holders.isEmpty()) continue
             for (id in promotionTargets(holders, candidates.entityPrivacy(key))) {
                 if (id == except) continue

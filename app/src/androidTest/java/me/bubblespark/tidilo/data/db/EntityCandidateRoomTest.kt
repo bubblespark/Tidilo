@@ -153,4 +153,19 @@ class EntityCandidateRoomTest {
             assertEquals(listOf("Kotlin"), db.entities("a"))
             assertEquals(listOf("Swift"), db.candidates("a"))
         }
+
+    @Test fun preExistingGenericCandidatesAreNotPromotedOrOfferedAndStoredEntitiesStay() =
+        withDatabase(row("a"), row("b", "engineering", "Kotlin")) { db, store ->
+            db.entityCandidateDao().insertAll(
+                listOf(
+                    EntityCandidateEntity("a", 0, "engineering"),
+                    EntityCandidateEntity("a", 1, "Kotlin")
+                )
+            )
+            db.withTransaction { store.promoteMatchingEntities() }
+            assertEquals(listOf("Kotlin"), db.entities("a"))
+            assertEquals(listOf("engineering", "Kotlin"), db.entities("b"))
+            val repository = BookmarkRepository(db, autoInitialize = false)
+            assertEquals(emptyList<String>(), repository.entityCandidates("a").first())
+        }
 }

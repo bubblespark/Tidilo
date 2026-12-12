@@ -204,7 +204,27 @@ class EntityTagPolicyTest {
     }
 
     @Test
+    fun automaticEntitiesDropGenericFieldAndFillerLabelsButKeepLongerNames() = assertAutomatic(
+        dropped = listOf(
+            "engineering", "Engineering", "software", "development", "Development",
+            "software development", "software-development", "programming",
+            "pattern", "patterns", "practice", "practices",
+            "user", "users", "type", "types", "module", "modules",
+            "documentation", "specification", "website"
+        ),
+        kept = listOf(
+            "Design Patterns", "Software Engineering at Google", "Material Design",
+            "Web Development", "Functional Programming", "Best Practices",
+            "User Interface", "TypeScript", "ES Modules",
+            "API Documentation", "OpenAPI Specification", "Static Website"
+        )
+    )
+
+    @Test
     fun manualNormalizationKeepsAutomaticNoise() {
-        assertEquals(listOf("News", "2026"), EntityTagPolicy.normalizeEntities(listOf("News", "2026")))
+        assertEquals(
+            listOf("News", "2026", "engineering", "patterns", "software development"),
+            EntityTagPolicy.normalizeEntities(listOf("News", "2026", "engineering", "patterns", "software development"))
+        )
     }
 }

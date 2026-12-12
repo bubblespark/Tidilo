@@ -20,8 +20,10 @@ class RssFeedParserTest {
         val xml = """<rss><channel><item><link>https://example.com/post</link>
             <category>Uncategorized</category><category>Android</category>
             <category>pagetype:stream</category><category>Hacker News</category>
+            <category>engineering</category><category>practices</category>
+            <category>Design Patterns</category>
             </item></channel></rss>"""
-        assertEquals(listOf("Android", "Hacker News"),
+        assertEquals(listOf("Android", "Hacker News", "Design Patterns"),
             RssFeedParser.parse(xml, "https://example.com/feed").entries.single().categories)
     }
 

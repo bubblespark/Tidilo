@@ -237,7 +237,8 @@ class BookmarkRepository internal constructor(
      * the user did not take are never rewritten from a stale snapshot; an empty [entities] clears the keywords.
      * Candidates the applied [entities] adopt are deleted, and non-empty [pageTags] from the reviewed page replace the
      * candidates of a non-RSS bookmark (RSS keeps feed categories as its source) without becoming its entities here.
-     * False when the bookmark is gone.
+     * [declined] are keywords the user turned off: their candidates are deleted, or the daily maintenance run could add
+     * them again. False when the bookmark is gone.
      */
     suspend fun applyAiProposal(
         id: String,
@@ -245,7 +246,8 @@ class BookmarkRepository internal constructor(
         category: String? = null,
         subcategory: String? = null,
         entities: List<String>? = null,
-        pageTags: List<String> = emptyList()
+        pageTags: List<String> = emptyList(),
+        declined: List<String> = emptyList()
     ): Boolean = withContext(NonCancellable + Dispatchers.IO) {
         transactionRunner.run {
             val current = bookmarkDao.getBookmarkById(id) ?: return@run false
@@ -258,6 +260,8 @@ class BookmarkRepository internal constructor(
                 if (current.rssFeedId == null) {
                     EntityCandidateStore(entityCandidateDao, bookmarkDao, clock).collect(id, pageTags, promoteSelf = false)
                 }
+                // After collect, which stores a declined page tag again; outside its branch, because old candidates count too.
+                if (declined.isNotEmpty()) entityCandidateDao.deleteKeys(id, declined.map(::entitySkeletonKey))
             }
         }
     }

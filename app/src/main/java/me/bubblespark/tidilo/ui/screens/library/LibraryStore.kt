@@ -63,7 +63,8 @@ internal interface LibraryStore {
     suspend fun updateBookmarkTags(id: String, tag: Tag, isPrivate: Boolean, replacements: Map<String, String>)
     /** Returns `false` only when no bookmark has [id]; `true` otherwise, including the no-op when both values are null. */
     suspend fun applyAiProposal(
-        id: String, description: String?, category: String?, subcategory: String?, entities: List<String>?, pageTags: List<String>
+        id: String, description: String?, category: String?, subcategory: String?, entities: List<String>?, pageTags: List<String>,
+        declined: List<String>
     ): Boolean
     /** Page tag candidates of [id] that the tag editor offers for adoption. */
     fun entityCandidates(id: String): Flow<List<String>> = flowOf(emptyList())
@@ -136,8 +137,9 @@ internal class RepositoryLibraryStore(
     }
 
     override suspend fun applyAiProposal(
-        id: String, description: String?, category: String?, subcategory: String?, entities: List<String>?, pageTags: List<String>
-    ): Boolean = bookmarks.applyAiProposal(id, description, category, subcategory, entities, pageTags)
+        id: String, description: String?, category: String?, subcategory: String?, entities: List<String>?, pageTags: List<String>,
+        declined: List<String>
+    ): Boolean = bookmarks.applyAiProposal(id, description, category, subcategory, entities, pageTags, declined)
 
     override fun entityCandidates(id: String): Flow<List<String>> = bookmarks.entityCandidates(id)
 

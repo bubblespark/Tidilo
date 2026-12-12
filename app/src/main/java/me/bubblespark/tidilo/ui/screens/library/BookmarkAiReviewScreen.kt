@@ -291,7 +291,8 @@ fun BookmarkAiReviewScreen(
                                         category = proposal.category.takeIf { takesTags },
                                         subcategory = proposal.subcategory.takeIf { takesTags },
                                         entities = proposal.entities.takeIf { takesTags },
-                                        pageTags = proposal.pageTags
+                                        pageTags = proposal.pageTags,
+                                        declined = emptyList()
                                     )
 
                                     Toast.makeText(

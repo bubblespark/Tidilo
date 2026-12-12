@@ -765,6 +765,26 @@ class BookmarkRepositoryTest {
         }
     }
 
+    /** `collect` does not run for RSS and returns at once without page tags; a turned-off keyword must still lose its candidate. */
+    @Test
+    fun declinedCandidatesAreDeletedWithoutCollecting() = runBlocking {
+        listOf("feed" to listOf("Kotlin", "Go"), null to emptyList()).forEach { (feedId, pageTags) ->
+            val bookmarkDao = InMemoryBookmarkDao()
+            val candidates = InMemoryEntityCandidateDao()
+            val scope = CoroutineScope(coroutineContext + SupervisorJob())
+            try {
+                bookmarkDao.insertAll(listOf(BookmarkEntity(id = "b1", title = "One", url = "https://example.com/1",
+                    description = "", rssFeedId = feedId, createdAt = 1L, updatedAt = 1L)))
+                candidates.insertAll(listOf(EntityCandidateEntity("b1", 0, "Kotlin"), EntityCandidateEntity("b1", 1, "Rust")))
+                testRepository(bookmarkDao, InMemoryTrashDao(), scope, candidateDao = candidates)
+                    .applyAiProposal("b1", pageTags = pageTags, declined = listOf("kotlin"))
+                assertEquals("rssFeedId=$feedId", listOf("Rust"), candidates.forBookmark("b1").map { it.value })
+            } finally {
+                scope.coroutineContext[Job]?.cancelAndJoin()
+            }
+        }
+    }
+
     private fun withStoredBookmark(
         block: suspend (BookmarkRepository, InMemoryBookmarkDao) -> Unit
     ) = runBlocking {

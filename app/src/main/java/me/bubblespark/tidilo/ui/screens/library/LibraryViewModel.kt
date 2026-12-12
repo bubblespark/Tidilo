@@ -491,8 +491,9 @@ class LibraryViewModel internal constructor(
 
     /** A null field keeps the stored value. */
     suspend fun applyAiProposal(
-        id: String, description: String?, category: String?, subcategory: String?, entities: List<String>?, pageTags: List<String>
-    ): Boolean = store.applyAiProposal(id, description, category, subcategory, entities, pageTags)
+        id: String, description: String?, category: String?, subcategory: String?, entities: List<String>?, pageTags: List<String>,
+        declined: List<String>
+    ): Boolean = store.applyAiProposal(id, description, category, subcategory, entities, pageTags, declined)
 
 
     suspend fun deleteBookmark(id: String): Boolean = store.moveToTrash(id)

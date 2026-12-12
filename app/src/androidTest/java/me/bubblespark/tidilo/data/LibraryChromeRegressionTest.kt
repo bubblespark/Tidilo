@@ -99,7 +99,7 @@ class LibraryChromeRegressionTest {
         override suspend fun saveNote(id: String, note: String) = Unit
         override suspend fun updateBookmarkTags(id: String, tag: Tag, isPrivate: Boolean, replacements: Map<String, String>) = Unit
         override suspend fun applyAiProposal(id: String, description: String?, category: String?, subcategory: String?,
-            entities: List<String>?, pageTags: List<String>) = true
+            entities: List<String>?, pageTags: List<String>, declined: List<String>) = true
         override suspend fun moveToTrash(id: String) = true
         override fun loadFilterMode() = LibraryFilterMode.NEWEST_FIRST
         override suspend fun saveFilterMode(mode: LibraryFilterMode) = Unit

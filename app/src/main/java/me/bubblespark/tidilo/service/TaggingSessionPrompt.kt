@@ -27,11 +27,13 @@ data class SessionTagging(
     val subcategory: String = ""
 )
 
-/** Structured Output result of one Detail AI review: [SessionTagging] plus a summary. Kept by R8 (see proguard-rules.pro). */
+/**
+ * Structured Output result of one Detail AI review: [SessionTagging] plus a summary. The summary comes last, because
+ * generating it first makes the model pad the entity list with words that are not on the page. Kept by R8 (see
+ * proguard-rules.pro).
+ */
 @Generable("Summary, entity tags, and classification of one web page")
 data class DetailTagging(
-    @Guide(description = "One- or two-sentence summary of the page")
-    val summary: String = "",
     @Guide(description = "2 to 10 specific noun keywords from the page", maxItems = 10)
     val entities: List<String> = emptyList(),
     @Guide(
@@ -44,7 +46,9 @@ data class DetailTagging(
         enumValues = ["Tech", "Business", "Society", "Life", "Food", "Travel", "Game", "Entertainment",
             "Hobby", "Adult", "Education"]
     )
-    val subcategory: String = ""
+    val subcategory: String = "",
+    @Guide(description = "One- or two-sentence summary of the page")
+    val summary: String = ""
 )
 
 /** [prefix] is identical for every page of one caller; [suffix] carries the page and its preferred spellings. */
@@ -91,6 +95,7 @@ Select EXACTLY 1 most relevant subcategory from the following 11 choices (use ex
 
 [Entities Tag Rules]
 - Extract between 2 to 10 specific noun keywords (e.g., tool/product names, company/brand names, technologies, creative work titles).
+- Copy each keyword exactly as it is written in the page. Do NOT combine, shorten, or invent names. Fewer than 10 is fine.
 - STRICTLY PROHIBIT the following noise expressions:
   * Dates, years, and temporal terms (e.g., "2026", "2025", "latest", "October", "spring", "today").
   * Subjective or exaggerated words (e.g., "best", "greatest", "ultimate", "recommended", "useful").
@@ -139,17 +144,17 @@ fun buildTaggingPrompt(
             appendLine("[Output Format]")
             appendLine("Respond with ONLY a valid JSON object. Do not include any explanations, markdown code blocks (such as ```json), or backticks.")
             appendLine("{")
-            if (summaryLanguage != null) appendLine("  \"summary\": \"one- or two-sentence summary\",")
             appendLine("  \"category\": \"One of the 7 Category keys\",")
             appendLine("  \"subcategory\": \"One of the 11 Subcategory keys\",")
-            appendLine("  \"entities\": [\"entity1\", \"entity2\", \"entity3\"]")
+            appendLine("  \"entities\": [\"entity1\", \"entity2\", \"entity3\"]" + if (summaryLanguage != null) "," else "")
+            if (summaryLanguage != null) appendLine("  \"summary\": \"one- or two-sentence summary\"")
             appendLine("}")
         }
         appendLine()
     }
     val suffix = buildString {
         if (vocabulary.isNotEmpty()) {
-            appendLine("Preferred spellings: when the page is about one of these, reuse it exactly: ${vocabulary.joinToString(", ")}")
+            appendLine("Preferred spellings: these keywords occur in the page. Put every one that is a subject of the page first, spelled exactly like this: ${vocabulary.joinToString(", ")}")
             appendLine()
         }
         appendLine("[Web Page]")

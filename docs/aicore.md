@@ -91,6 +91,8 @@ To fit within the limited context window of on-device LLMs and minimize inferenc
 
 The preferred spellings line names up to 30 library entities found in the page text, most frequent first. It is left out when none is found. It belongs to the page part, so the instructions stay the same for every page.
 
+The model writes the summary last. Generated first, it makes the model pad the keyword list with words that are not on the page. The preferred spellings line stays before the page and does not ask for every entity: measured variants that came after the page or asked for every entity made the model copy the list and drop the page's own names.
+
 ### Complete Prompt Structure
 
 ```
@@ -126,6 +128,7 @@ Select EXACTLY 1 most relevant subcategory from the following 11 choices (use ex
 
 [Entities Tag Rules]
 - Extract between 2 to 10 specific noun keywords (e.g., tool/product names, company/brand names, technologies, creative work titles).
+- Copy each keyword exactly as it is written in the page. Do NOT combine, shorten, or invent names. Fewer than 10 is fine.
 - STRICTLY PROHIBIT the following noise expressions:
   * Dates, years, and temporal terms (e.g., "2026", "2025", "latest", "October", "spring", "today").
   * Subjective or exaggerated words (e.g., "best", "greatest", "ultimate", "recommended", "useful").
@@ -136,13 +139,13 @@ Select EXACTLY 1 most relevant subcategory from the following 11 choices (use ex
 [Output Format]                      <without Structured Output only>
 Respond with ONLY a valid JSON object. Do not include any explanations, markdown code blocks (such as ```json), or backticks.
 {
-  "summary": "one- or two-sentence summary",   <Detail only>
   "category": "One of the 7 Category keys",
   "subcategory": "One of the 11 Subcategory keys",
-  "entities": ["entity1", "entity2", "entity3"]
+  "entities": ["entity1", "entity2", "entity3"],
+  "summary": "one- or two-sentence summary"   <Detail only>
 }
 
-Preferred spellings: when the page is about one of these, reuse it exactly: <entity>, <entity>
+Preferred spellings: these keywords occur in the page. Put every one that is a subject of the page first, spelled exactly like this: <entity>, <entity>
 
 [Web Page]
 URL: <url>

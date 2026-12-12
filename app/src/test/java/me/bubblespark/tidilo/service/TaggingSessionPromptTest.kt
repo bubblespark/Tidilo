@@ -89,9 +89,9 @@ class TaggingSessionPromptTest {
         listOf("{}", "{\"summary\":\"  \"}", "{\"summary\":null}").forEach { assertNull(it, parseTaggingJson(it)!!.summary) }
         assertEquals(
             TaggingProposal(listOf("Kotlin"), "Reference", "Tech", "S"),
-            DetailTagging("S", listOf("Kotlin"), "reference", "TECH").toProposal()
+            DetailTagging(listOf("Kotlin"), "reference", "TECH", "S").toProposal()
         )
-        assertNull(DetailTagging(" ").toProposal().summary)
+        assertNull(DetailTagging(summary = " ").toProposal().summary)
     }
 
     @Test

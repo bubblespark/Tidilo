@@ -34,7 +34,7 @@ class DetailTaggingTest {
 
     @Test
     fun structuredOutputUsesTheDetailSchema() {
-        assertEquals(proposal, request(structured = true, typed = { DetailTagging("S", listOf("Kotlin"), "Reference", "Tech") }))
+        assertEquals(proposal, request(structured = true, typed = { DetailTagging(listOf("Kotlin"), "Reference", "Tech", "S") }))
         assertEquals(DetailTagging::class, typedRequests.single().outputClass)
         assertTrue(textRequests.isEmpty())
     }

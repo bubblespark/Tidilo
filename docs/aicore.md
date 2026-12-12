@@ -8,7 +8,7 @@ This document details optional on-device AI integration (AI Analysis can be disa
 
 Manual URL entry, sharing, and RSS acquisition save directly ([direct import & metadata preparation](bookmark_classification.md)). From Bookmark Detail, the user can trigger on-demand AI review (`BookmarkAiReviewScreen`) when AI Analysis is enabled and the model is ready. The generation service checks the saved mode and the model before fetching the page. It acquires the page through `WebArticleExtractor` over the same `DirectArticleNetwork` instance as manual imports, so HTTP status, size, content-type, challenge-page, and empty-content failures match Direct save and reach the review screen as `AiProposalPageException`. It closes the check client before page acquisition and opens a separate client after prompt preparation. It checks the mode and model again before inference and closes the inference client on exit. It checks the mode again after reserving usage, at the SDK call boundary. A blocked request releases its unused usage reservation. Closing review preserves the stored record.
 
-The review shares its prompt (§4) and response parsing (§7) with Tagging Sessions, and adds a summary. Only proposed entities found in the text the model read are offered (page matching below). Every field can be without a proposal, and Apply keeps the stored value of such a field ([AI Proposal Review](ui_bookmark_detail.md)). A failed inference is never retried automatically, unlike in a session.
+The review shares its prompt (§4) and response parsing (§7) with Tagging Sessions, and adds a summary. Every proposed entity is offered as a chip, and the ones found in the text the model read can start selected (page matching below). Every field can be without a proposal, and Apply keeps the stored value of such a field ([AI Proposal Review](ui_bookmark_detail.md)). A failed inference is never retried automatically, unlike in a session.
 
 ### Tagging Session
 
@@ -197,7 +197,7 @@ Both response paths end in one `TaggingProposal`, in which a missing value means
 
 1. **Structured Output**: `SessionTagging` (sessions) and `DetailTagging` (Detail, with a summary) are mapped by `toProposal()`.
 2. **Text**: on-device SLMs can emit conversational preambles or markdown fences, so `extractJsonSubstring` takes the text between the first `'{'` and the last `'}'`, and `parseTaggingJson` reads it.
-3. **Guards**: an unknown category or subcategory and a blank summary become null. They are never replaced with a default, the page description, or the title. Entities pass `EntityTagPolicy.filterAutomatic()`, the noise policy shared by every automatic entity source (AI proposals, RSS categories, and page tags; manual tags never pass it). Before deduplicating and capping at ten, it drops an entry when:
+3. **Guards**: an unknown category or subcategory and a blank summary become null. They are never replaced with a default, the page description, or the title. The model sometimes joins several keywords into one (`Linux」「macOS」「FreeBSD`), so each entity is first split at `」「`. Entities then pass `EntityTagPolicy.filterAutomatic()`, the noise policy shared by every automatic entity source (AI proposals, RSS categories, and page tags; manual tags never pass it). Before deduplicating and capping at ten, it drops an entry when:
    - the whole entry is a year from 1900 to 2099 (`2026`); entries that only contain a number stay (`Cyberpunk 2077`, `ISO 27001`);
    - its skeleton key exactly equals a listed word: `latest`, `最新`, `最強`, `まとめ`, `入門`, `おすすめ`, `guide`, or a generic label (`News`, `Tech`, `Technology`, `App`, `Apps`, `Blog`, `Blogs`, `Article`, `Articles`, `Post`, `Posts`, `General`, `Misc`, `Other`, `Uncategorized`, `ニュース`, `ブログ`, `記事`, `その他`, `未分類`); names that contain one stay (`Hacker News`, `Guidepost`, `General Motors`);
    - it is a lowercase ASCII `key:value` token (`pagetype:stream`); `Re:Zero` stays;
@@ -206,7 +206,7 @@ Both response paths end in one `TaggingProposal`, in which a missing value means
    Stored entities are never rewritten by this policy.
 4. **Unreadable response**: no JSON object, an empty response, or a Structured Output error (-105 response, -106 token limit). Detail shows its error state with Retry and writes nothing; a session shows page tags only.
 
-`GeminiTaggingService.proposalResult` turns the proposal into Detail's `TaggingResult`. It keeps only the entities found in the text. If none is left, `entities` is null (keep the stored keywords), which differs from an empty list (clear them).
+`GeminiTaggingService.proposalResult` turns the proposal into Detail's `TaggingResult`. Each entity becomes a `ProposedKeyword`: the spelling the library would store (`BookmarkRepository.canonicalSpellings`, aliases included) and whether the text mentions the word the model returned. Presence is decided on that word before it is resolved, so a page that only says `コトリン` still supports `Kotlin`. Entities that resolve to one spelling are merged.
 
 ## 8. Error Handling & Rate Limiting
 

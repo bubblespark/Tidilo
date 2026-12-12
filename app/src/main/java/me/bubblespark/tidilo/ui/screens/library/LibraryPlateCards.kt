@@ -4,7 +4,10 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -34,6 +37,7 @@ import me.bubblespark.tidilo.ui.navigation.PlateKey
 import me.bubblespark.tidilo.ui.navigation.PlateTransition
 import me.bubblespark.tidilo.ui.navigation.sharedPlate
 import me.bubblespark.tidilo.ui.screens.discover.DiscoverPlate
+import me.bubblespark.tidilo.ui.screens.discover.PLATE_RATIO
 import me.bubblespark.tidilo.ui.screens.discover.PlateSize
 import me.bubblespark.tidilo.ui.screens.discover.rememberDomainLabel
 import me.bubblespark.tidilo.ui.util.TimeFormatter
@@ -139,6 +143,16 @@ internal fun LibraryPlateRow(
             SourceTime(listOf(domain, time).filter { it.isNotBlank() }.joinToString(" · "), showRssSource)
         }
     }
+}
+
+/** A blank slot for a bookmark that is not loaded yet, about the size of the plate it stands for. */
+@Composable
+internal fun LibraryPlatePlaceholder(grid: Boolean, modifier: Modifier = Modifier) {
+    // shortcut: approximate plate height (grid omits the caption); measure real rows if the fill-in jump is noticeable.
+    Spacer(
+        if (grid) modifier.fillMaxWidth().aspectRatio(PLATE_RATIO)
+        else modifier.fillMaxWidth().padding(vertical = 6.dp).height(PlateSize.XS.height)
+    )
 }
 
 @Composable

@@ -75,10 +75,13 @@ class TaggingSessionPromptTest {
             val session = buildTaggingPrompt(listOf("Kotlin"), article(), structured).full
             assertFalse("[Summary Rules]" in session)
             assertFalse("\"summary\":" in session)
+            assertTrue(session.endsWith("Content: Flows are cold streams."))
             mapOf(AppLanguage.JAPANESE to "Language: Japanese.", AppLanguage.ENGLISH to "Language: English.").forEach { (language, line) ->
                 val detail = buildTaggingPrompt(listOf("Kotlin"), article(), structured, language).full
                 listOf("[Summary Rules]", line, "NOT the dictionary definition of the subject").forEach { assertTrue(it, it in detail) }
                 assertEquals(!structured, "\"summary\":" in detail)
+                val reminder = "Write the summary in ${line.substringAfter(": ").removeSuffix(".")},"
+                assertTrue(reminder, reminder in detail.substringAfter("Content: Flows are cold streams."))
             }
         }
     }

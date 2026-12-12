@@ -91,7 +91,7 @@ To fit within the limited context window of on-device LLMs and minimize inferenc
 
 The preferred spellings line names up to 30 library entities found in the page text, most frequent first. It is left out when none is found. It belongs to the page part, so the instructions stay the same for every page.
 
-The model writes the summary last. Generated first, it makes the model pad the keyword list with words that are not on the page. The preferred spellings line stays before the page and does not ask for every entity: measured variants that came after the page or asked for every entity made the model copy the list and drop the page's own names.
+The model writes the summary last. Generated first, it makes the model pad the keyword list with words that are not on the page. The preferred spellings line stays before the page and does not ask for every entity: measured variants that came after the page or asked for every entity made the model copy the list and drop the page's own names. The summary language is repeated after the page, because a summary written last otherwise follows the language of the page more often.
 
 ### Complete Prompt Structure
 
@@ -153,6 +153,8 @@ Site: <siteName>
 Title: <title>
 Description: <description>
 Content: <bodySnippet (up to 800 chars)>
+
+Write the summary in <language>, even if the page is in another language. Keep the keywords as they are written in the page.   <Detail only>
 ```
 
 ## 5. Summary Rules Design (JA vs. EN)

@@ -104,13 +104,13 @@ Select EXACTLY 1 most relevant subcategory from the following 11 choices (use ex
 - Keep the original or canonical notation as used in the content (e.g., keep "Android" as "Android", do NOT transliterate into Katakana "アンドロイド", and keep Japanese terms like "イラスト" in Japanese). Do NOT force translation.
 """.trim()
 
+private val AppLanguage.promptName: String get() = if (isJapanese) "Japanese" else "English"
+
 private fun summaryRules(language: AppLanguage): String {
-    val (name, length) =
-        if (language.isJapanese) "Japanese" to "approximately 50-100 characters"
-        else "English" to "under 200 characters, approx. 15-40 words"
+    val length = if (language.isJapanese) "approximately 50-100 characters" else "under 200 characters, approx. 15-40 words"
     return """
         [Summary Rules]
-        - Language: $name.
+        - Language: ${language.promptName}.
         - Length: One or two concise sentences ($length).
         - Focus on what this web page introduces, explains, or provides, NOT the dictionary definition of the subject.
         - State objective facts; do NOT include promotional hype, sales talk, or subjective opinions.
@@ -163,6 +163,11 @@ fun buildTaggingPrompt(
         appendLine("Title: ${article.title}")
         appendLine("Description: ${article.description}")
         append("Content: ${article.bodySnippet}")
+        // Repeated after the page: the summary is written last, and otherwise follows the page's language more often.
+        if (summaryLanguage != null) {
+            append("\n\nWrite the summary in ${summaryLanguage.promptName}, even if the page is in another language. ")
+            append("Keep the keywords as they are written in the page.")
+        }
     }
     return TaggingPrompt(prefix, suffix)
 }

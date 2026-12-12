@@ -242,7 +242,7 @@ class DetailAiAvailabilityTest {
                         }
                         composable("review") {
                             BookmarkAiReviewScreen(id, viewModel, { nav.popBackStack() },
-                                generateProposal = { _, _, _ -> error("This flow must never start a proposal") })
+                                generateProposal = { _, _ -> error("This flow must never start a proposal") })
                         }
                         composable("settings") {
                             AiAnalysisScreen({ nav.popBackStack() }, {}, checkAiCoreReadiness = {

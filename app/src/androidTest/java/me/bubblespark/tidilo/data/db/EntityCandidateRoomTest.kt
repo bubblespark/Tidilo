@@ -66,6 +66,15 @@ class EntityCandidateRoomTest {
         assertEquals(emptyList<String>(), db.candidates("b"))
     }
 
+    @Test fun aiApplyStoresPageTagsWithoutPromotingThemOntoItsBookmark() =
+        withDatabase(row("a", "Kotlin"), row("b", "Rust"), row("c")) { db, _ ->
+            db.entityCandidateDao().insertAll(listOf(EntityCandidateEntity("c", 0, "Rust")))
+            assertTrue(BookmarkRepository(db, autoInitialize = false).applyAiProposal("a", description = "New", pageTags = listOf("Rust")))
+            assertEquals(listOf("Kotlin"), db.entities("a"))
+            assertEquals(listOf("Rust"), db.candidates("a"))
+            assertEquals(listOf("Rust"), db.entities("c"))
+        }
+
     @Test fun privateOnlyEvidenceNeverPromotesNonPrivate() =
         withDatabase(row("public"), row("hidden", isPrivate = true), row("hiddenEntity", "Swift", isPrivate = true)) { db, store ->
             db.collect(store, "public", "Kotlin", "Swift")

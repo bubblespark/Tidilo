@@ -1,7 +1,6 @@
 package me.bubblespark.tidilo.data
 
-import me.bubblespark.tidilo.config.AppLanguage
-import me.bubblespark.tidilo.service.GeminiTaggingService
+import me.bubblespark.tidilo.service.buildTaggingPrompt
 import org.junit.Assert.*
 import org.junit.Test
 import kotlinx.coroutines.runBlocking
@@ -60,7 +59,7 @@ class SharedArticleRegressionTest {
             <meta name="description" content="Actual description">
             <article><p>Actual article content for analysis.</p></article>
         """.trimIndent()).article
-        val prompt = GeminiTaggingService.buildPrompt(article.url, article, AppLanguage.ENGLISH)
+        val prompt = buildTaggingPrompt(emptyList(), article, structured = false).full
         assertTrue(prompt.contains("Title: Article title"))
         assertTrue(prompt.contains("Description: Actual description"))
         assertTrue(prompt.contains("Site: example.com"))

@@ -27,7 +27,7 @@ class BookmarkAiReviewViewModelTest {
 
     @Test fun restoredAttemptWaitsForAnExplicitRetry() = runTest {
         val model = BookmarkAiReviewViewModel(SavedStateHandle(mapOf("attemptStarted" to true)))
-        val proposal = TaggingResult("Page", "Summary", "", "", emptyList())
+        val proposal = TaggingResult("Summary", null, null, null)
 
         model.generate { throw AssertionError("Restoring review must not start generation") }
         assertEquals(AiReviewUiState.RestoredAttempt, model.state.value)
@@ -38,7 +38,7 @@ class BookmarkAiReviewViewModelTest {
 
     @Test fun completedAttemptRestoresWithoutStartingAnotherProposal() = runTest {
         val savedState = SavedStateHandle()
-        val proposal = TaggingResult("Page", "Summary", "", "", emptyList())
+        val proposal = TaggingResult("Summary", null, null, null)
         val original = BookmarkAiReviewViewModel(savedState)
         original.generate { Result.success(proposal) }
         assertEquals(AiReviewUiState.Success(proposal), original.state.value)
@@ -71,6 +71,7 @@ class BookmarkAiReviewViewModelTest {
             ErrorCode.BUSY to R.string.ai_review_busy,
             ErrorCode.PER_APP_BATTERY_USE_QUOTA_EXCEEDED to R.string.ai_review_quota,
             ErrorCode.BACKGROUND_USE_BLOCKED to R.string.ai_review_background,
+            ErrorCode.STRUCTURED_OUTPUT_MAX_TOKENS_ERROR to R.string.ai_review_try_again,
             ErrorCode.UNKNOWN to R.string.ai_review_try_again
         )
         for ((code, message) in cases) {

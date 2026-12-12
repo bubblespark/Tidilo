@@ -98,6 +98,7 @@ import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.data.Category
 import me.bubblespark.tidilo.data.AiCoreReadiness
 import me.bubblespark.tidilo.data.Subcategory
+import me.bubblespark.tidilo.data.isEmptyAxis
 import me.bubblespark.tidilo.service.AiGenerationBlocked
 import me.bubblespark.tidilo.service.AiProposalPageException
 import me.bubblespark.tidilo.service.AiCoreExecutionException
@@ -165,6 +166,16 @@ internal class BookmarkAiReviewViewModel(private val savedState: SavedStateHandl
     }
 }
 
+/** This bookmark as Apply would store [proposal]: the current value where nothing is proposed. */
+internal fun BookmarkItem.withProposal(proposal: TaggingResult): BookmarkItem = copy(
+    description = proposal.summary ?: description,
+    tag = Tag(
+        category = proposal.category ?: tag.category,
+        subcategory = proposal.subcategory ?: tag.subcategory,
+        entities = proposal.entities ?: tag.entities
+    )
+)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BookmarkAiReviewScreen(
@@ -172,7 +183,7 @@ fun BookmarkAiReviewScreen(
     viewModel: LibraryViewModel,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
-    generateProposal: suspend (String, me.bubblespark.tidilo.config.AppLanguage, String?) -> Result<TaggingResult> = GeminiTaggingService::generateProposal
+    generateProposal: suspend (String, me.bubblespark.tidilo.config.AppLanguage) -> Result<TaggingResult> = GeminiTaggingService::generateProposal
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -213,7 +224,7 @@ fun BookmarkAiReviewScreen(
     }
 
     LaunchedEffect(bookmarkId, reviewModel) {
-        reviewModel.generate { generateProposal(bookmark.url, currentLanguage, bookmark.title) }
+        reviewModel.generate { generateProposal(bookmark.url, currentLanguage) }
     }
 
     TidiloScreenScaffold(contentWindowInsets = screenSystemInsets(), 
@@ -270,28 +281,16 @@ fun BookmarkAiReviewScreen(
                             isSaving = true
                             // Only fields taken from the proposal are written; null keeps the stored value,
                             // so a concurrently saved edit is never reverted from this screen's snapshot.
-                            val finalSummary = if (selectedSummarySource == ProposalSource.PROPOSAL) {
-                                proposal.summary
-                            } else {
-                                null
-                            }
-
-                            val finalTag = if (selectedTagSource == ProposalSource.PROPOSAL) {
-                                me.bubblespark.tidilo.ui.screens.library.Tag.fromDisplayValues(
-                                    category = proposal.category,
-                                    subcategory = proposal.subcategory,
-                                    entities = proposal.entities
-                                )
-                            } else {
-                                null
-                            }
+                            val takesTags = selectedTagSource == ProposalSource.PROPOSAL
 
                             persistenceScope.launch {
                                 try {
                                     viewModel.applyAiProposal(
                                         id = bookmark.id,
-                                        description = finalSummary,
-                                        tag = finalTag,
+                                        description = proposal.summary.takeIf { selectedSummarySource == ProposalSource.PROPOSAL },
+                                        category = proposal.category.takeIf { takesTags },
+                                        subcategory = proposal.subcategory.takeIf { takesTags },
+                                        entities = proposal.entities.takeIf { takesTags },
                                         pageTags = proposal.pageTags
                                     )
 
@@ -406,7 +405,7 @@ fun BookmarkAiReviewScreen(
                                 onClick = {
                                     if (blocked) onNavigateBack()
                                     else reviewModel.generate(retry = true) {
-                                        generateProposal(bookmark.url, currentLanguage, bookmark.title)
+                                        generateProposal(bookmark.url, currentLanguage)
                                     }
                                 },
                                 shape = themeCorner(ThemeCorner.FIELD)
@@ -425,7 +424,7 @@ fun BookmarkAiReviewScreen(
             }
 
             is AiReviewUiState.Success -> {
-                val proposal = state.proposal
+                val proposed = bookmark.withProposal(state.proposal)
                 val scrollState = rememberScrollState()
 
                 Column(
@@ -494,7 +493,9 @@ fun BookmarkAiReviewScreen(
                     // Option 1: AI Proposal
                     SummaryComparisonCard(
                         title = stringResource(R.string.ai_review_proposal_badge),
-                        text = proposal.summary,
+                        text = proposed.description.ifBlank {
+                            stringResource(R.string.ai_review_no_summary)
+                        },
                         isSelected = selectedSummarySource == ProposalSource.PROPOSAL,
                         isAi = true,
                         onClick = { selectedSummarySource = ProposalSource.PROPOSAL }
@@ -543,9 +544,9 @@ fun BookmarkAiReviewScreen(
                     // Option 1: AI Proposal
                     TagComparisonCard(
                         title = stringResource(R.string.ai_review_proposal_badge),
-                        category = proposal.category,
-                        subcategory = proposal.subcategory,
-                        entities = proposal.entities,
+                        category = proposed.tag.category,
+                        subcategory = proposed.tag.subcategory,
+                        entities = proposed.tag.entities,
                         isSelected = selectedTagSource == ProposalSource.PROPOSAL,
                         isAi = true,
                         onClick = { selectedTagSource = ProposalSource.PROPOSAL }
@@ -715,8 +716,10 @@ private fun TagComparisonCard(
         MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
     }
 
-    val localizedCategory = category?.let { Category.toLocalized(it, context) } ?: ""
-    val localizedSubcategory = subcategory?.let { Subcategory.toLocalized(it, context) } ?: ""
+    val classification = listOfNotNull(
+        category?.takeUnless(::isEmptyAxis)?.let { Category.toLocalized(it, context) },
+        subcategory?.takeUnless(::isEmptyAxis)?.let { Subcategory.toLocalized(it, context) }
+    ).joinToString(" › ")
 
     Card(
         modifier = Modifier
@@ -748,14 +751,14 @@ private fun TagComparisonCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (localizedCategory.isNotBlank() && localizedSubcategory.isNotBlank()) {
+                if (classification.isNotEmpty()) {
                     Surface(
                         shape = themeCorner(ThemeCorner.SMALL),
                         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                     ) {
                         Text(
-                            text = "$localizedCategory › $localizedSubcategory",
+                            text = classification,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)

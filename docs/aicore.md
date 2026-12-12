@@ -6,7 +6,9 @@ This document details optional on-device AI integration (AI Analysis can be disa
 
 ### Manual analysis
 
-Manual URL entry, sharing, and RSS acquisition save directly ([direct import & metadata preparation](bookmark_classification.md)). From Bookmark Detail, the user can trigger on-demand AI review (`BookmarkAiReviewScreen`) when AI Analysis is enabled and the model is ready. The generation service checks the saved mode and the model before fetching the page. It acquires the page through `WebArticleExtractor` over the same `DirectArticleNetwork` instance as manual imports, so HTTP status, size, content-type, challenge-page, and empty-content failures match Direct save and reach the review screen as `AiProposalPageException`. It closes the check client before page acquisition and opens a separate client after prompt preparation. It checks the mode and model again before inference and closes the inference client on exit. It checks the mode again after reserving usage, at the SDK call boundary. A blocked request releases its unused usage reservation. Applying a proposal updates the bookmark. Closing review preserves the stored record.
+Manual URL entry, sharing, and RSS acquisition save directly ([direct import & metadata preparation](bookmark_classification.md)). From Bookmark Detail, the user can trigger on-demand AI review (`BookmarkAiReviewScreen`) when AI Analysis is enabled and the model is ready. The generation service checks the saved mode and the model before fetching the page. It acquires the page through `WebArticleExtractor` over the same `DirectArticleNetwork` instance as manual imports, so HTTP status, size, content-type, challenge-page, and empty-content failures match Direct save and reach the review screen as `AiProposalPageException`. It closes the check client before page acquisition and opens a separate client after prompt preparation. It checks the mode and model again before inference and closes the inference client on exit. It checks the mode again after reserving usage, at the SDK call boundary. A blocked request releases its unused usage reservation. Closing review preserves the stored record.
+
+The review shares its prompt (§4) and response parsing (§7) with Tagging Sessions, and adds a summary. Only proposed entities found in the text the model read are offered (page matching below). Every field can be without a proposal, and Apply keeps the stored value of such a field ([AI Proposal Review](ui_bookmark_detail.md)). A failed inference is never retried automatically, unlike in a session.
 
 ### Tagging Session
 
@@ -14,8 +16,8 @@ A Tagging Session (`ui/screens/tagging/`) reviews up to 10 bookmarks that have n
 
 - **Eligibility** (`TaggingSessionDao`, `TaggingSessionRepository`): active bookmarks with no entities, excluding RSS articles, bookmarks hidden from Discover (Not now while it lasts, Don't show again), bookmarks skipped in a session within 30 days (`tidilo_tagging_session_prefs`, key `skips`; filtered in Kotlin, never bound as SQL variables), and Private bookmarks while Private content is hidden. Never-opened bookmarks (`lastInteractedAt IS NULL`) come first, then the oldest. The entry count re-reads the clock every minute while observed, so expired snoozes and skips count again.
 - **One client per session**: `openSessionModel` checks the mode and status, reads `getAvailableFeatures()` once (a failed lookup means neither feature), and closes the client on every path that does not return it. The session closes it when it ends or its ViewModel is cleared.
-- **Prompt** (`TaggingSessionPrompt.kt`): entities and category/subcategory only, never a summary. The static instructions form `promptPrefix` when `PREFIX_CACHING` is available, so it is identical for every page; the suffix holds the page (URL, site, title, description, body snippet), preceded by the preferred spellings: up to 30 library entities found in that text, most frequent first, and no line when none is found. Without prefix caching the full prompt is sent as one text part. With `STRUCTURED_OUTPUT`, the request is a `generateTypedContentRequest` for the `@Generable` `SessionTagging` class (schema included in the prompt, so the prefix omits the JSON format block); without it, the JSON text is parsed by `parseTaggingJson`. Entities pass `EntityTagPolicy.filterAutomatic`; an unknown category or subcategory becomes no proposal.
-- **Page matching** (`SessionVocabulary`): one matcher picks the preferred spellings and decides the initial selection. Entities and aliases are read at session start; those that exist only on Private bookmarks are left out while Private content is hidden. An alias found in the text counts as its target, and only while a visible bookmark holds that target. Keys are skeleton keys, matched over the whole of each field:
+- **Prompt**: the shared prompt (§4) without the summary section. The static instructions form `promptPrefix` when `PREFIX_CACHING` is available, so it is identical for every page. Without prefix caching, and always in Detail (one inference per visit), the full prompt is sent as one text part.
+- **Page matching** (`SessionVocabulary`): one matcher, shared with Detail AI review, picks the preferred spellings and decides which proposed entities are in the text. Entities and aliases are read at session or review start; those that exist only on Private bookmarks are left out while Private content is hidden. An alias found in the text counts as its target, and only while a visible bookmark holds that target. Keys are skeleton keys, matched over the whole of each field:
   - Letters and digits only, except a single ASCII letter or digit: whole tokens (`Java` is not in `JavaScript`, `本` is not in `日本語`).
   - Any key with a symbol (`C++`, `AT&T`, names with `・`): text search, because word segmentation drops symbols. A match whose alphanumeric (ASCII) end touches another alphanumeric is rejected (`R&D` is not in `BEAR&DOG`); a Japanese neighbor is accepted.
   - One ASCII letter or digit (`C`, `R`): text search, rejected beside an alphanumeric, `+`, `#`, or `&` (`C` is in `C/C++` but not in `C++`).
@@ -72,8 +74,7 @@ To fit within the limited context window of on-device LLMs and minimize inferenc
 1. **Title & OGP Extraction**:
    - Priority 1: `og:title` from `<meta property="og:title">`.
    - Priority 2: `<title>` element.
-   - Priority 3: AI review only: the saved bookmark title, unless it is a raw URL or host.
-   - Priority 4: Fallback to host domain (e.g. `github.com`).
+   - Priority 3: Fallback to host domain (e.g. `github.com`).
 2. **Metadata Description**:
    - `og:description` or `<meta name="description">`.
 3. **Body Text Normalization**:
@@ -83,18 +84,23 @@ To fit within the limited context window of on-device LLMs and minimize inferenc
 
 ## 4. Prompt Engineering Architecture
 
-The prompt is constructed dynamically by `GeminiTaggingService.buildPrompt()`. It uses a strict system instruction structure comprising four rule sets, an explicit JSON schema, and the input payload.
+`buildTaggingPrompt` (`TaggingSessionPrompt.kt`) builds the prompt of Detail AI review and Tagging Sessions. The rules are identical for both. Two parts are optional:
+
+- **Summary section**: only Detail passes a `summaryLanguage`.
+- **Output format**: only without `STRUCTURED_OUTPUT`. With it, the request is a `generateTypedContentRequest` whose schema is added by the SDK.
+
+The preferred spellings line names up to 30 library entities found in the page text, most frequent first. It is left out when none is found. It belongs to the page part, so the instructions stay the same for every page.
 
 ### Complete Prompt Structure
 
 ```
 You are a Web Content Tagging and Categorization Assistant.
-Analyze the provided web page information, write a one- or two-sentence summary, accurately classify categories, extract entity tags, and respond with ONLY a pure JSON string.
+Analyze the provided web page information, <Detail: write a one- or two-sentence summary,> accurately classify categories, and extract entity tags.
 
-[1. Summary Rules]
+[Summary Rules]                      <Detail only>
 <Language-specific summary instruction>
 
-[2. Category Guidelines]
+[Category Guidelines]
 Select EXACTLY 1 most suitable category from the following 7 choices (use exact English key):
 - Article: Articles, blog posts, editorials, news, technical explainers, opinions.
 - Media: Illustrations, artwork, photos, videos, music (e.g., Pixiv, YouTube, portfolios).
@@ -104,7 +110,7 @@ Select EXACTLY 1 most suitable category from the following 7 choices (use exact 
 - Official: Company official portals, product landing pages, corporate overviews.
 - Reference: Official documentation, API references, dictionaries, wikis, specifications (e.g., MDN, Android Docs, Wikipedia).
 
-[3. Subcategory Rules]
+[Subcategory Rules]
 Select EXACTLY 1 most relevant subcategory from the following 11 choices (use exact English key):
 - Tech: Software, hardware, AI, programming, IT gadgets, engineering, internet infrastructure.
 - Business: Startups, finance, marketing, corporate management, careers, economy, B2B services.
@@ -118,7 +124,7 @@ Select EXACTLY 1 most relevant subcategory from the following 11 choices (use ex
 - Adult: NSFW content, pornography, mature dating services, erotic illustrations, age-restricted themes (18+).
 - Education: Academic subjects, language learning, tutorials, study resources, qualifications, courses.
 
-[4. Entities Tag Rules]
+[Entities Tag Rules]
 - Extract between 2 to 10 specific noun keywords (e.g., tool/product names, company/brand names, technologies, creative work titles).
 - STRICTLY PROHIBIT the following noise expressions:
   * Dates, years, and temporal terms (e.g., "2026", "2025", "latest", "October", "spring", "today").
@@ -127,16 +133,18 @@ Select EXACTLY 1 most relevant subcategory from the following 11 choices (use ex
   * Generic abstract nouns (e.g., "settings", "features", "methods", "list").
 - Keep the original or canonical notation as used in the content (e.g., keep "Android" as "Android", do NOT transliterate into Katakana "アンドロイド", and keep Japanese terms like "イラスト" in Japanese). Do NOT force translation.
 
-[Output Format]
+[Output Format]                      <without Structured Output only>
 Respond with ONLY a valid JSON object. Do not include any explanations, markdown code blocks (such as ```json), or backticks.
 {
-  "summary": "one- or two-sentence summary",
+  "summary": "one- or two-sentence summary",   <Detail only>
   "category": "One of the 7 Category keys",
   "subcategory": "One of the 11 Subcategory keys",
   "entities": ["entity1", "entity2", "entity3"]
 }
 
-[Input Web Page Info]
+Preferred spellings: when the page is about one of these, reuse it exactly: <entity>, <entity>
+
+[Web Page]
 URL: <url>
 Site: <siteName>
 Title: <title>
@@ -146,7 +154,7 @@ Content: <bodySnippet (up to 800 chars)>
 
 ## 5. Summary Rules Design (JA vs. EN)
 
-The summary instruction adapts to `AppConfig.currentLanguage`, focusing strictly on what the page introduces, explains, or provides (no dictionary definitions, sales talk, or subjective opinions):
+Only Detail AI review asks for a summary. The instruction adapts to `AppConfig.currentLanguage`, focusing strictly on what the page introduces, explains, or provides (no dictionary definitions, sales talk, or subjective opinions):
 
 | Language | Length Guidance |
 | :--- | :--- |
@@ -158,39 +166,42 @@ The summary instruction adapts to `AppConfig.currentLanguage`, focusing strictly
 Inference is dispatched via `generateContentRequest`:
 
 ```kotlin
-val request = generateContentRequest(TextPart(prompt)) {
-    maxOutputTokens = 256
+val request = generateContentRequest(TextPart(prompt.full)) {
+    maxOutputTokens = DETAIL_MAX_OUTPUT_TOKENS
 }
-val response = model.generateContent(request)
+val typed = model.generateContent(generateTypedContentRequest(request, DetailTagging::class)) // Structured Output
+val text = model.generateContent(request)                                                     // otherwise
 ```
 
 ### Parameter Reference & Production Settings
 
 | Parameter | Production Value | Debug Configurable (`GenerateContentRequestViewModel`) | Purpose & Rationale |
 | :--- | :--- | :--- | :--- |
-| **`maxOutputTokens`** | `256` | Yes (`Int`, default `4096`, disabled, numeric) | Production sets `256` for the summary and structured tags; debug screen overrides without UI range clamping. |
+| **`maxOutputTokens`** | `256` | Yes (`Int`, default `4096`, disabled, numeric) | Detail (`DETAIL_MAX_OUTPUT_TOKENS`) and sessions (`SESSION_MAX_OUTPUT_TOKENS`) have separate limits, because only Detail writes a summary; debug screen overrides without UI range clamping. |
 | **`temperature`** | *Unset (SDK default)* | Yes (`Float`, default `0.0`, enabled, slider `0.0..1.0`, `0.1` step) | Greedy deterministic decoding (`0.0` default in debug) enforces JSON formatting and taxonomy adherence. |
 | **`topK`** | *Unset (SDK default)* | Yes (`Int`, default `3`, disabled, numeric) | Restricts candidate tokens when enabled in debug diagnostics. |
 | **`candidateCount`** | *Unset (SDK default)* | Yes (`Int`, default `1`, enabled, numeric) | Single candidate minimizes memory pressure and execution time on mobile NPUs. |
 | **`seed`** | *Unset* | Yes (`Int`, default `0`, disabled, numeric) | Optional seed for reproducible debug diagnostic testing. |
 | **`cachedContextName`** | *Unset* | Yes (`String`, default `""`, disabled) | Context caching identifier when provided in debug diagnostics. |
 
-`GenerateContentRequestViewModel` also persists `enableThinking` (`Boolean`, default `false`, disabled), which `DebugPromptTester` does not currently forward to `generateContentRequest`. Production tagging (`GeminiTaggingService.runNanoInference`) sets only `maxOutputTokens = 256`.
+`GenerateContentRequestViewModel` also persists `enableThinking` (`Boolean`, default `false`, disabled), which `DebugPromptTester` does not currently forward to `generateContentRequest`. Production tagging sets only `maxOutputTokens`, plus `promptPrefix` in sessions.
 
 ## 7. Output Parsing & Error Resilience Pipeline
 
-On-device SLMs can occasionally emit conversational preambles or markdown fences. `GeminiTaggingService` applies four defensive stages:
+Both response paths end in one `TaggingProposal`, in which a missing value means "no proposal":
 
-1. **`extractJsonSubstring`**: Extracts between the first `'{'` and last `'}'`.
-2. **`JSONObject` Parsing**: Extracts `"summary"`, `"category"`, `"subcategory"`, and `"entities"`.
-3. **Taxonomy & Entity Guards**: `validateCategory()` (fallback: `Article`), `validateSubcategory()` (fallback: `Tech`), and `EntityTagPolicy.filterAutomatic()`, the noise policy shared by every automatic entity source (AI proposals, RSS categories, and page tags; manual tags never pass it). Before deduplicating and capping at ten, it drops an entry when:
+1. **Structured Output**: `SessionTagging` (sessions) and `DetailTagging` (Detail, with a summary) are mapped by `toProposal()`.
+2. **Text**: on-device SLMs can emit conversational preambles or markdown fences, so `extractJsonSubstring` takes the text between the first `'{'` and the last `'}'`, and `parseTaggingJson` reads it.
+3. **Guards**: an unknown category or subcategory and a blank summary become null. They are never replaced with a default, the page description, or the title. Entities pass `EntityTagPolicy.filterAutomatic()`, the noise policy shared by every automatic entity source (AI proposals, RSS categories, and page tags; manual tags never pass it). Before deduplicating and capping at ten, it drops an entry when:
    - the whole entry is a year from 1900 to 2099 (`2026`); entries that only contain a number stay (`Cyberpunk 2077`, `ISO 27001`);
    - its skeleton key exactly equals a listed word: `latest`, `最新`, `最強`, `まとめ`, `入門`, `おすすめ`, `guide`, or a generic label (`News`, `Tech`, `Technology`, `App`, `Apps`, `Blog`, `Blogs`, `Article`, `Articles`, `Post`, `Posts`, `General`, `Misc`, `Other`, `Uncategorized`, `ニュース`, `ブログ`, `記事`, `その他`, `未分類`); names that contain one stay (`Hacker News`, `Guidepost`, `General Motors`);
    - it is a lowercase ASCII `key:value` token (`pagetype:stream`); `Re:Zero` stays;
    - it is longer than 40 code points.
 
    Stored entities are never rewritten by this policy.
-4. **Full Metadata Fallback**: On any JSON or runtime error, falls back to `og:description`, `og:site_name` (as the only entity, after the same automatic noise policy), and default taxonomy keys.
+4. **Unreadable response**: no JSON object, an empty response, or a Structured Output error (-105 response, -106 token limit). Detail shows its error state with Retry and writes nothing; a session shows page tags only.
+
+`GeminiTaggingService.proposalResult` turns the proposal into Detail's `TaggingResult`. It keeps only the entities found in the text. If none is left, `entities` is null (keep the stored keywords), which differs from an empty list (clear them).
 
 ## 8. Error Handling & Rate Limiting
 
@@ -203,7 +214,7 @@ Manual review displays generation failures in the review UI. Acquisition and per
 
 ### Release SDK initialization and shrinking
 
-Structured Output deserializes `@Generable` classes (`SessionTagging`, `EntityMergeAnswer`) by reflection, so `app/proguard-rules.pro` keeps every class annotated `@Generable`. R8 renames their KSP `*_GeneratedProvider` classes but rewrites the `ServiceLoader` registration to match.
+Structured Output deserializes `@Generable` classes (`SessionTagging`, `DetailTagging`, `EntityMergeAnswer`) by reflection, so `app/proguard-rules.pro` keeps every class annotated `@Generable`. R8 renames their KSP `*_GeneratedProvider` classes but rewrites the `ServiceLoader` registration to match.
 
 ML Kit discovers `CommonComponentRegistrar` from manifest metadata and instantiates it via its public no-argument constructor. Keep that constructor explicitly in `app/proguard-rules.pro` (keeping the class name alone is stripped by R8, causing `NoSuchMethodException` and a message-less `NullPointerException` in `Generation.getClient()`), while keeping R8 minification and resource shrinking enabled.
 

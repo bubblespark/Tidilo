@@ -489,8 +489,10 @@ class LibraryViewModel internal constructor(
         mutableTagSaves.update { it - id }
     }
 
-    suspend fun applyAiProposal(id: String, description: String? = null, tag: Tag? = null, pageTags: List<String> = emptyList()) =
-        store.applyAiProposal(id, description, tag, pageTags)
+    /** A null field keeps the stored value. */
+    suspend fun applyAiProposal(
+        id: String, description: String?, category: String?, subcategory: String?, entities: List<String>?, pageTags: List<String>
+    ): Boolean = store.applyAiProposal(id, description, category, subcategory, entities, pageTags)
 
 
     suspend fun deleteBookmark(id: String): Boolean = store.moveToTrash(id)

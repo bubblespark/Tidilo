@@ -1,5 +1,6 @@
 package me.bubblespark.tidilo.service
 
+import me.bubblespark.tidilo.config.AppLanguage
 import me.bubblespark.tidilo.data.Category
 import me.bubblespark.tidilo.data.Subcategory
 import me.bubblespark.tidilo.parser.PreparedArticle
@@ -35,6 +36,10 @@ class TaggingSessionPromptTest {
                 buildTaggingPrompt(listOf("Android"), article(), structured).prefix,
                 buildTaggingPrompt(emptyList(), article("https://other.example/x", "Other"), structured).prefix
             )
+            assertEquals(
+                buildTaggingPrompt(listOf("Android"), article(), structured, AppLanguage.JAPANESE).prefix,
+                buildTaggingPrompt(emptyList(), article("https://other.example/x", "Other"), structured, AppLanguage.JAPANESE).prefix
+            )
         }
     }
 
@@ -44,10 +49,55 @@ class TaggingSessionPromptTest {
     }
 
     @Test
-    fun promptNeverAsksForASummary() {
+    fun detailAndSessionShareTheirRules() {
+        fun rules(structured: Boolean, language: AppLanguage?) =
+            buildTaggingPrompt(emptyList(), article(), structured, language).prefix
+                .substringAfter("[Category Guidelines]").substringBefore("[Output Format]")
         listOf(true, false).forEach { structured ->
-            assertFalse(buildTaggingPrompt(listOf("Kotlin"), article(), structured).full.contains("summary", ignoreCase = true))
+            AppLanguage.entries.forEach { assertEquals(rules(structured, null), rules(structured, it)) }
         }
+    }
+
+    @Test
+    fun rulesKeepTheDetailedGuidance() {
+        val rules = buildTaggingPrompt(emptyList(), article(), structured = true).prefix
+        listOf(
+            "- Tech: Software, hardware, AI, programming, IT gadgets, engineering, internet infrastructure.",
+            "- Education: Academic subjects, language learning, tutorials, study resources, qualifications, courses.",
+            "- Extract between 2 to 10 specific noun keywords",
+            "STRICTLY PROHIBIT the following noise expressions"
+        ).forEach { assertTrue(it, it in rules) }
+    }
+
+    @Test
+    fun onlyDetailAsksForASummary() {
+        listOf(true, false).forEach { structured ->
+            val session = buildTaggingPrompt(listOf("Kotlin"), article(), structured).full
+            assertFalse("[Summary Rules]" in session)
+            assertFalse("\"summary\":" in session)
+            mapOf(AppLanguage.JAPANESE to "Language: Japanese.", AppLanguage.ENGLISH to "Language: English.").forEach { (language, line) ->
+                val detail = buildTaggingPrompt(listOf("Kotlin"), article(), structured, language).full
+                listOf("[Summary Rules]", line, "NOT the dictionary definition of the subject").forEach { assertTrue(it, it in detail) }
+                assertEquals(!structured, "\"summary\":" in detail)
+            }
+        }
+    }
+
+    @Test
+    fun summaryIsParsedAndBlankIsNoProposal() {
+        assertEquals("S", parseTaggingJson("{\"summary\":\" S \"}")!!.summary)
+        listOf("{}", "{\"summary\":\"  \"}", "{\"summary\":null}").forEach { assertNull(it, parseTaggingJson(it)!!.summary) }
+        assertEquals(
+            TaggingProposal(listOf("Kotlin"), "Reference", "Tech", "S"),
+            DetailTagging("S", listOf("Kotlin"), "reference", "TECH").toProposal()
+        )
+        assertNull(DetailTagging(" ").toProposal().summary)
+    }
+
+    @Test
+    fun spellingVariantsAreMergedBeforeTheTenEntityLimit() {
+        val raw = """{"entities":["GitHub","git-hub","git_hub","git.hub","Git Hub","A","B","C","D","E","F","G","H","I","J"]}"""
+        assertEquals(listOf("GitHub", "A", "B", "C", "D", "E", "F", "G", "H", "I"), parseTaggingJson(raw)!!.entities)
     }
 
     @Test

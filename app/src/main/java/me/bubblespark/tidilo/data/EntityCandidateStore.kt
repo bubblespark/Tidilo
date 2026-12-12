@@ -37,8 +37,9 @@ class EntityCandidateStore(
     /**
      * Replaces [bookmarkId]'s candidates with [rawPageTags] it does not already hold, then promotes them. Empty keeps them.
      * Aliased tags are stored as their target, so promotion counts the target's evidence.
+     * With [promoteSelf] false, [bookmarkId] itself gains no entity here and keeps the candidate.
      */
-    suspend fun collect(bookmarkId: String, rawPageTags: List<String>) {
+    suspend fun collect(bookmarkId: String, rawPageTags: List<String>, promoteSelf: Boolean = true) {
         if (rawPageTags.isEmpty()) return
         val bookmark = bookmarks.getBookmarkById(bookmarkId) ?: return
         val pageTags = bookmarks.resolveAliasSpellings(rawPageTags)
@@ -49,15 +50,16 @@ class EntityCandidateStore(
         candidates.deleteForBookmark(bookmarkId)
         if (rows.isNotEmpty()) candidates.insertAll(rows)
         // Keys this bookmark already owns are evidence for other holders, so they are promoted too.
-        promote(pageTags.map(::entitySkeletonKey).filter { it.isNotEmpty() })
+        promote(pageTags.map(::entitySkeletonKey).filter { it.isNotEmpty() }, except = bookmarkId.takeUnless { promoteSelf })
     }
 
-    /** Promotes every corroborated holder of [keys]; promoted rows are deleted, rows skipped at the limit stay. */
-    suspend fun promote(keys: Collection<String>) {
+    /** Promotes every corroborated holder of [keys]; promoted rows are deleted, rows skipped at the limit and rows of [except] stay. */
+    suspend fun promote(keys: Collection<String>, except: String? = null) {
         for (key in keys.distinct()) {
             val holders = candidates.holders(key)
             if (holders.isEmpty()) continue
             for (id in promotionTargets(holders, candidates.entityPrivacy(key))) {
+                if (id == except) continue
                 val current = bookmarks.getBookmarkById(id) ?: continue
                 val value = holders.first { it.bookmarkId == id }.value
                 bookmarks.updateTagAndPrivate(id, current.category, current.subcategory,

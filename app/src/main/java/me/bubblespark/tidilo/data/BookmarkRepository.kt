@@ -233,39 +233,41 @@ class BookmarkRepository internal constructor(
         engagementDao.insert(EngagementEventEntity(bookmarkId = id, type = type.code, surface = surface.code, at = at))
 
     /**
-     * Applies a chosen AI proposal atomically. A null [description] or [tag] keeps the stored value,
-     * so fields the user did not take from the proposal are never rewritten from a stale snapshot.
-     * In the same transaction, candidates whose key the applied [tag] adopts are deleted, and non-empty [pageTags]
-     * from the reviewed page replace the candidates of a non-RSS bookmark (RSS keeps feed categories as its source).
+     * Applies a chosen AI proposal in one transaction. A null field keeps the value stored at write time, so fields
+     * the user did not take are never rewritten from a stale snapshot; an empty [entities] clears the keywords.
+     * Candidates the applied [entities] adopt are deleted, and non-empty [pageTags] from the reviewed page replace the
+     * candidates of a non-RSS bookmark (RSS keeps feed categories as its source) without becoming its entities here.
+     * False when the bookmark is gone.
      */
-    suspend fun applyAiProposal(id: String, description: String? = null, tag: Tag? = null, pageTags: List<String> = emptyList()) =
-        withContext(NonCancellable + Dispatchers.IO) {
-            transactionRunner.run {
-                val rssFeedId = bookmarkDao.getBookmarkById(id)?.rssFeedId
-                bookmarkDao.updateDescriptionAndTag(id, description, tag, clock()).also { updated ->
-                    if (!updated) return@also
-                    // Stored entities are read back because aliases may have resolved a proposed spelling.
-                    if (tag != null) entityCandidateDao.deleteKeys(id, storedEntityKeys(id, tag.entities))
-                    if (rssFeedId == null) EntityCandidateStore(entityCandidateDao, bookmarkDao, clock).collect(id, pageTags)
+    suspend fun applyAiProposal(
+        id: String,
+        description: String? = null,
+        category: String? = null,
+        subcategory: String? = null,
+        entities: List<String>? = null,
+        pageTags: List<String> = emptyList()
+    ): Boolean = withContext(NonCancellable + Dispatchers.IO) {
+        transactionRunner.run {
+            val current = bookmarkDao.getBookmarkById(id) ?: return@run false
+            val tag = if (category == null && subcategory == null && entities == null) null
+            else Tag.fromDisplayValues(category ?: current.category, subcategory ?: current.subcategory, entities ?: current.entities)
+            bookmarkDao.updateDescriptionAndTag(id, description, tag, clock()).also { updated ->
+                if (!updated) return@also
+                // Stored entities are read back because aliases may have resolved a proposed spelling.
+                if (entities != null) entityCandidateDao.deleteKeys(id, storedEntityKeys(id, entities))
+                if (current.rssFeedId == null) {
+                    EntityCandidateStore(entityCandidateDao, bookmarkDao, clock).collect(id, pageTags, promoteSelf = false)
                 }
             }
         }
+    }
 
     /**
-     * Writes a Tagging Session Accept in one transaction: [entities] replace the bookmark's entities, and a null
-     * axis keeps the value stored at write time. Candidates the entities adopt are deleted; no page tag is
-     * collected, so a tag the user left unselected is never stored or promoted here. False when the bookmark is gone.
+     * Writes a Tagging Session Accept: [entities] replace the bookmark's entities, and a null axis keeps the stored
+     * value. No page tag is collected, so a tag the user left unselected is never stored or promoted here.
      */
     suspend fun acceptTaggingProposal(id: String, entities: List<String>, category: String?, subcategory: String?): Boolean =
-        withContext(NonCancellable + Dispatchers.IO) {
-            transactionRunner.run {
-                val current = bookmarkDao.getBookmarkById(id) ?: return@run false
-                val tag = Tag.fromDisplayValues(category ?: current.category, subcategory ?: current.subcategory, entities)
-                bookmarkDao.updateDescriptionAndTag(id, null, tag, clock()).also { updated ->
-                    if (updated) entityCandidateDao.deleteKeys(id, storedEntityKeys(id, entities))
-                }
-            }
-        }
+        applyAiProposal(id, category = category, subcategory = subcategory, entities = entities)
 
     /** Keys of [id]'s entities as stored after alias resolution; [fallback] when the bookmark is gone. */
     private suspend fun storedEntityKeys(id: String, fallback: List<String>): List<String> =

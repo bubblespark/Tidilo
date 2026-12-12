@@ -42,7 +42,9 @@ app/src/main/java/me/bubblespark/tidilo/
 │   └── WebPageData.kt / WebPageParser.kt
 │
 ├── service/                             # Foundation model integration & AI pipelines
-│   └── GeminiTaggingService.kt          # AICore client, prompt synthesis, JSON parsing, metadata fallback
+│   ├── GeminiTaggingService.kt          # Detail AI review: page, inference, proposal
+│   ├── TaggingSessionModel.kt           # Tagging Session client, retries, error outcomes
+│   └── TaggingSessionPrompt.kt          # Prompt and response parsing shared by both
 │
 └── ui/                                  # Presentation layer (100% Jetpack Compose)
     ├── components/                      # Shared scaffolds, surfaces, headers, chips, watermarks, blur & image state
@@ -91,7 +93,7 @@ app/src/main/java/me/bubblespark/tidilo/
 - Pure I/O and text processing isolated from UI and AI inference: `WebArticleExtractor` (single-pass acquisition and extraction over `ArticleNetwork`), `StandardBookmarkClassifier` (Schema.org/OG classification), `WebPageParser` (shared HTML helpers), `WebPageInspector` (debug-only page inspection), and `RssFeedParser`.
 
 ### `me.bubblespark.tidilo.service`
-- Encapsulates ML Kit GenAI Prompt API / AICore calls in `GeminiTaggingService` (prompt construction, JSON extraction/validation, metadata fallback).
+- Encapsulates ML Kit GenAI Prompt API / AICore calls in `GeminiTaggingService` (Detail AI review) and `TaggingSessionModel` (Tagging Sessions), which share the prompt and response parsing in `TaggingSessionPrompt.kt`.
 
 ### `me.bubblespark.tidilo.ui`
 - Responsible for all user-facing UI and interaction:

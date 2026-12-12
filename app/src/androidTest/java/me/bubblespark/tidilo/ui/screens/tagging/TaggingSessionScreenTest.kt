@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.test.platform.app.InstrumentationRegistry
 import me.bubblespark.tidilo.R
+import me.bubblespark.tidilo.data.SessionVocabulary
 import me.bubblespark.tidilo.data.db.SessionBookmarkRow
 import me.bubblespark.tidilo.parser.PreparedArticle
 import me.bubblespark.tidilo.parser.StandardClassification
@@ -196,9 +197,9 @@ class TaggingSessionScreenTest {
             override suspend fun propose(prompt: TaggingPrompt) =
                 InferenceOutcome.Proposed(TaggingProposal(listOf("Kotlin"), null, null), parsed = true)
             override fun close() = Unit
-        }, listOf(row), emptyList())
+        }, listOf(row), SessionVocabulary(emptyList(), emptyMap()))
         override suspend fun fetch(url: String) =
-            WebArticle(PreparedArticle(url, "Card", "Site", "", "Body", null, false), StandardClassification(), emptyList(), null, null, null)
+            WebArticle(PreparedArticle(url, "Card", "Site", "", "Kotlin body", null, false), StandardClassification(), emptyList(), null, null, null)
         override suspend fun accept(id: String, entities: List<String>, category: String?, subcategory: String?) = true
         override fun skip(id: String) = Unit
     }

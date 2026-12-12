@@ -23,7 +23,7 @@ app/src/main/java/me/bubblespark/tidilo/
 │   ├── DomainPolicyManager.kt / DomainPolicyStore.kt
 │   ├── ImportOutcome.kt / ImportRepository.kt / ImportTask.kt
 │   ├── EntityCandidateExtractor.kt / EntitySkeletonKey.kt / EntityTagPolicy.kt
-│   ├── TaggingSessionRepository.kt / TaggingSkipStore.kt  # Tagging Session eligibility, vocabulary, skips, and Accept
+│   ├── TaggingSessionRepository.kt / SessionVocabulary.kt / TaggingSkipStore.kt  # Tagging Session eligibility, page-matched vocabulary, skips, and Accept
 │   ├── Taxonomy.kt / TextSegmenter.kt
 │   ├── cache/                           # MediaCacheStore, OgImageStore, DomainIconStore, MediaColorPalette
 │   ├── db/                              # AppDatabase, DAOs (Bookmark/Collection/DomainPolicy/Import*/Rss*/TaggingSession/Trash), Entities, BookmarkQueries, Migrations

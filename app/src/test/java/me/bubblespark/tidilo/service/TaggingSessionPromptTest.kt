@@ -16,29 +16,31 @@ class TaggingSessionPromptTest {
     )
 
     @Test
-    fun prefixHoldsInstructionsAndVocabularyOnly() {
+    fun prefixHoldsInstructionsOnly() {
         val prompt = buildTaggingPrompt(listOf("Jetpack Compose", "Kotlin"), article(), structured = false)
-        (Category.entries.map { it.id } + Subcategory.entries.map { it.id } + "Jetpack Compose").forEach {
+        (Category.entries.map { it.id } + Subcategory.entries.map { it.id }).forEach {
             assertTrue(it, it in prompt.prefix)
         }
+        assertFalse("Jetpack Compose" in prompt.prefix)
         assertFalse("https://example.com/kotlin" in prompt.prefix)
         assertFalse("Kotlin Flow guide" in prompt.prefix)
-        listOf("https://example.com/kotlin", "Example Site", "Kotlin Flow guide", "About flows", "Flows are cold streams.")
+        listOf("Jetpack Compose, Kotlin", "https://example.com/kotlin", "Example Site", "Kotlin Flow guide", "About flows", "Flows are cold streams.")
             .forEach { assertTrue(it, it in prompt.suffix) }
     }
 
     @Test
     fun prefixIsIdenticalAcrossPages() {
-        val vocabulary = listOf("Android")
-        assertEquals(
-            buildTaggingPrompt(vocabulary, article(), structured = true).prefix,
-            buildTaggingPrompt(vocabulary, article("https://other.example/x", "Other"), structured = true).prefix
-        )
+        listOf(true, false).forEach { structured ->
+            assertEquals(
+                buildTaggingPrompt(listOf("Android"), article(), structured).prefix,
+                buildTaggingPrompt(emptyList(), article("https://other.example/x", "Other"), structured).prefix
+            )
+        }
     }
 
     @Test
     fun emptyVocabularyOmitsPreferredSpellingsLine() {
-        assertFalse("Preferred spellings" in buildTaggingPrompt(emptyList(), article(), structured = false).prefix)
+        assertFalse("Preferred spellings" in buildTaggingPrompt(emptyList(), article(), structured = false).full)
     }
 
     @Test

@@ -61,15 +61,18 @@ class EntityCandidateExtractor(
     /**
      * Adds to [into] every [VocabularyIndex.keys] entry that [text] contains as a window of 1..[MAX_WINDOW] tokens,
      * within the same section limits as [extractCandidateKeys] but without its key cap. Each token is normalized once
-     * and a window stops growing as soon as its key is no prefix of a vocabulary key.
+     * and a window stops growing as soon as its key is no prefix of a vocabulary key. Without [limited], the section
+     * limits and [MAX_WINDOW] do not apply, so the whole [text] is matched.
      */
-    fun matchVocabulary(text: String, index: VocabularyIndex, into: MutableSet<String>) {
+    fun matchVocabulary(text: String, index: VocabularyIndex, into: MutableSet<String>, limited: Boolean = true) {
         if (text.isEmpty()) return
-        val keys = segmenter.segment(text.take(MAX_DESCRIPTION_CHARS)).take(MAX_TOKENS_PER_SECTION).map(::entitySkeletonKey)
+        val tokens = if (limited) segmenter.segment(text.take(MAX_DESCRIPTION_CHARS)).take(MAX_TOKENS_PER_SECTION) else segmenter.segment(text)
+        val keys = tokens.map(::entitySkeletonKey)
+        val maxWindow = if (limited) MAX_WINDOW else keys.size
         val window = StringBuilder()
         for (start in keys.indices) {
             window.setLength(0)
-            for (end in start until minOf(start + MAX_WINDOW, keys.size)) {
+            for (end in start until minOf(start + maxWindow, keys.size)) {
                 window.append(keys[end])
                 if (window.isEmpty()) continue
                 val key = window.toString()

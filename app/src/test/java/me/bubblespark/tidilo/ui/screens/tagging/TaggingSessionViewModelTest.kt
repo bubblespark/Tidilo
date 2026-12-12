@@ -6,9 +6,11 @@ import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import me.bubblespark.tidilo.data.SessionVocabulary
 import me.bubblespark.tidilo.data.db.SessionBookmarkRow
 import me.bubblespark.tidilo.parser.ArticleAccessBlocked
 import me.bubblespark.tidilo.parser.ArticleHttpFailure
@@ -33,7 +35,7 @@ class TaggingSessionViewModelTest {
         SessionBookmarkRow(id, "https://fixture.invalid/$id", id, "fixture.invalid", null, category, subcategory, 1L, null)
 
     private fun page(url: String, tags: List<String> = emptyList(), description: String = "") = WebArticle(
-        PreparedArticle(url, "Title", "Site", description, "Body text. Second sentence.", null, false), StandardClassification(),
+        PreparedArticle(url, "Kotlin title", "Site", description, "Body text. Second sentence.", null, false), StandardClassification(),
         tags.map { PageTagSource(it, delimited = false) }, null, null, null
     )
 
@@ -42,12 +44,14 @@ class TaggingSessionViewModelTest {
     private inner class FakeModel : SessionModel {
         override val features = TaggingFeatures(structuredOutput = false, prefixCaching = false)
         val prompts = mutableListOf<String>()
+        val sent = mutableListOf<TaggingPrompt>()
         var gate: CompletableDeferred<Unit>? = null
         var outcome: (String) -> InferenceOutcome = { proposed }
         var closed = false
         override suspend fun propose(prompt: TaggingPrompt): InferenceOutcome {
             val id = prompt.suffix.substringAfter("fixture.invalid/").substringBefore("\n")
             prompts += id
+            sent += prompt
             gate?.await()
             return outcome(id)
         }
@@ -62,6 +66,8 @@ class TaggingSessionViewModelTest {
         val fetched = mutableListOf<String>()
         var fetchError: (String) -> Exception? = { null }
         var pageTags: List<String> = emptyList()
+        var description: (String) -> String = { "" }
+        var vocabulary = SessionVocabulary(listOf("Kotlin"), emptyMap())
         val accepted = mutableListOf<List<Any?>>()
         val skipped = mutableListOf<String>()
         var missing = emptySet<String>()
@@ -70,13 +76,13 @@ class TaggingSessionViewModelTest {
         override suspend fun start(): SessionStart? {
             starts++
             startGate?.await()
-            return if (available) SessionStart(model, queue, listOf("Kotlin")) else null
+            return if (available) SessionStart(model, queue, vocabulary) else null
         }
         override suspend fun fetch(url: String): WebArticle {
             val id = url.substringAfterLast('/')
             fetched += id
             fetchError(id)?.let { throw it }
-            return page(url, pageTags)
+            return page(url, pageTags, description(id))
         }
         override suspend fun accept(id: String, entities: List<String>, category: String?, subcategory: String?): Boolean {
             acceptGate?.await()
@@ -87,7 +93,7 @@ class TaggingSessionViewModelTest {
     }
 
     private fun TestScope.session(source: FakeSource): TaggingSessionViewModel =
-        TaggingSessionViewModel(source, backgroundScope).also { it.setForeground(true); runCurrent() }
+        TaggingSessionViewModel(source, backgroundScope, StandardTestDispatcher(testScheduler)).also { it.setForeground(true); runCurrent() }
 
     private fun TaggingSessionViewModel.ready() = state.value.card as SessionCard.Ready
 
@@ -194,6 +200,57 @@ class TaggingSessionViewModelTest {
         assertEquals(1, vm.state.value.reviewed)
     }
 
+    private fun proposing(vararg entities: String): (String) -> InferenceOutcome =
+        { InferenceOutcome.Proposed(TaggingProposal(entities.toList(), null, null), parsed = true) }
+
+    private fun TaggingPrompt.preferred() = suffix.lineSequence().firstOrNull { it.startsWith("Preferred spellings") }?.substringAfterLast(": ")
+
+    @Test
+    fun promptCarriesOnlyEntitiesThePageMentionsAndKeepsItsPrefix() = runTest {
+        val source = FakeSource(rows(3)).apply {
+            vocabulary = SessionVocabulary(listOf("Kotlin", "Docker", "Rust"), emptyMap())
+            description = { if (it == "b2") "Docker images" else "" }
+        }
+        val vm = session(source)
+        repeat(2) { vm.skip(); runCurrent() }
+        assertEquals(listOf("Kotlin", "Kotlin, Docker", "Kotlin"), source.model.sent.map { it.preferred() })
+        assertEquals(1, source.model.sent.map { it.prefix }.distinct().size)
+    }
+
+    @Test
+    fun keywordMissingFromThePageStartsUnselected() = runTest {
+        val source = FakeSource(rows(2))
+        source.model.outcome = proposing("Kotlin", "React")
+        val vm = session(source)
+        assertEquals(listOf(TagChip("Kotlin", false, true), TagChip("React", false, false)), vm.ready().chips)
+        vm.accept(); runCurrent()
+        vm.toggleChip("React")
+        vm.accept(); runCurrent()
+        assertEquals(listOf(listOf("Kotlin"), listOf("Kotlin", "React")), source.accepted.map { it[1] })
+    }
+
+    @Test
+    fun aliasInTheTextSelectsItsTarget() = runTest {
+        val source = FakeSource(rows(1)).apply {
+            vocabulary = SessionVocabulary(listOf("Kubernetes"), mapOf("k8s" to "kubernetes"))
+            description = { "Running k8s" }
+        }
+        source.model.outcome = proposing("Kubernetes")
+        assertTrue(session(source).ready().chips.single().selected)
+    }
+
+    @Test
+    fun nothingGroundedLeavesAcceptUnavailable() = runTest {
+        val source = FakeSource(rows(2))
+        source.model.outcome = proposing("React")
+        val vm = session(source)
+        assertFalse(vm.ready().hasSelection)
+        vm.accept(); runCurrent()
+        assertTrue(source.accepted.isEmpty())
+        vm.skip(); runCurrent()
+        assertEquals("b2", vm.ready().bookmark.id)
+    }
+
     @Test
     fun axisPreselectedOnlyWhenEmpty() {
         assertEquals(AxisChoice("Tool", selected = false), axisChoice("Tool", "Reference"))
@@ -217,7 +274,7 @@ class TaggingSessionViewModelTest {
 
     @Test
     fun selectionStopsAtTenChips() = runTest {
-        val source = FakeSource(rows(1)).apply { pageTags = listOf("P1", "P2") }
+        val source = FakeSource(rows(1)).apply { pageTags = listOf("P1", "P2"); description = { (1..10).joinToString(" ") { "E$it" } } }
         source.model.outcome = {
             InferenceOutcome.Proposed(TaggingProposal((1..10).map { "E$it" }, null, null), parsed = true)
         }
@@ -356,8 +413,8 @@ class TaggingSessionViewModelTest {
     fun readyCardCarriesExcerpt() {
         val row = row("b1")
         val proposed = InferenceOutcome.Proposed(TaggingProposal.EMPTY, parsed = true)
-        assertEquals("About Kotlin", readyCard(row, page(row.url, description = "About Kotlin"), proposed).excerpt)
-        assertEquals("Body text. Second sentence.", readyCard(row, page(row.url), proposed).excerpt)
+        assertEquals("About Kotlin", readyCard(row, page(row.url, description = "About Kotlin"), proposed, emptySet()).excerpt)
+        assertEquals("Body text. Second sentence.", readyCard(row, page(row.url), proposed, emptySet()).excerpt)
     }
 
     @Test

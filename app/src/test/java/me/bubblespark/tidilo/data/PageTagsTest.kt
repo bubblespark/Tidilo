@@ -22,7 +22,10 @@ class PageTagsTest {
     }
 
     @Test fun noiseIsDropped() {
-        assertEquals(emptyList<String>(), selectPageTags(listOf(delimited("Apps, News, Tech, pagetype:stream, 2026"))))
+        assertEquals(
+            listOf("Software Engineering at Google"),
+            selectPageTags(listOf(delimited("Apps, News, Tech, pagetype:stream, 2026, engineering, types, documentation, Software Engineering at Google")))
+        )
     }
 
     @Test fun keepsFirstFiveAfterFilteringAndDedup() {

@@ -138,8 +138,18 @@ class TaggingSessionPromptTest {
 
     @Test
     fun entitiesPassTheAutomaticNoisePolicy() {
-        val proposal = parseTaggingJson("{\"entities\":[\"2026\",\"Kotlin\",\"kotlin\",\"latest\"]}")!!
-        assertEquals(listOf("Kotlin"), proposal.entities)
+        val proposal = parseTaggingJson(
+            "{\"entities\":[\"2026\",\"Kotlin\",\"kotlin\",\"latest\",\"engineering\",\"software development\",\"patterns\",\"Design Patterns\"]}"
+        )!!
+        assertEquals(listOf("Kotlin", "Design Patterns"), proposal.entities)
+        assertEquals(
+            listOf("Kotlin", "Design Patterns"),
+            SessionTagging(listOf("Kotlin", "Development", "types", "Design Patterns")).toProposal().entities
+        )
+        assertEquals(
+            listOf("Kotlin", "Software Engineering at Google"),
+            DetailTagging(listOf("Kotlin", "user", "module", "Software Engineering at Google")).toProposal().entities
+        )
     }
 
     @Test

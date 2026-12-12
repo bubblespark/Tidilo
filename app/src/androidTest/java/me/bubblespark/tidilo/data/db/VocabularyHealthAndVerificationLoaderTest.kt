@@ -163,6 +163,13 @@ class VocabularyHealthAndVerificationLoaderTest {
             assertTrue(snapshot.rising.isNotEmpty())
             assertNotNull(snapshot.connection)
             assertTrue(snapshot.map.isNotEmpty())
+            assertTrue(
+                "Generic page tag 'engineering' must not appear in Your map: ${snapshot.map.map { it.entity }}",
+                snapshot.map.none { it.skeletonKey == "engineering" }
+            )
+            assertTrue(db.entityCandidateDao().entityPrivacy("engineering").isEmpty())
+            assertTrue(db.entityCandidateDao().bookmarksWithKey("engineering").isEmpty())
+            assertTrue(db.entityCandidateDao().bookmarksWithKey("types").isEmpty())
 
             // Refuses non-empty library and leaves existing rows untouched
             val second = VerificationLibraryLoader.loadFromAssets(context, db, now, tokyo)
@@ -198,6 +205,13 @@ class VocabularyHealthAndVerificationLoaderTest {
             assertTrue(snapshot.rising.isNotEmpty())
             assertNotNull(snapshot.connection)
             assertTrue(snapshot.map.isNotEmpty())
+            assertTrue(
+                "Generic page tag 'engineering' must not appear in Your map: ${snapshot.map.map { it.entity }}",
+                snapshot.map.none { it.skeletonKey == "engineering" }
+            )
+            assertTrue(db.entityCandidateDao().entityPrivacy("engineering").isEmpty())
+            assertTrue(db.entityCandidateDao().bookmarksWithKey("engineering").isEmpty())
+            assertTrue(db.entityCandidateDao().bookmarksWithKey("types").isEmpty())
         } finally {
             db.close()
         }

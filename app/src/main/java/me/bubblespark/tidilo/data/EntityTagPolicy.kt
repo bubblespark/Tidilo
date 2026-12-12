@@ -11,7 +11,7 @@ package me.bubblespark.tidilo.data
  *   of the first encountered occurrence.
  * - The list size is capped at [MAX_ENTITIES].
  *
- * Automatic sources (AI proposals, RSS categories) also pass [filterAutomatic]; manual input never does.
+ * Automatic sources (AI proposals, page tags, RSS categories) also pass [filterAutomatic]; manual input never does.
  */
 object EntityTagPolicy {
     const val MAX_ENTITIES = 10
@@ -22,7 +22,10 @@ object EntityTagPolicy {
     private val AUTOMATIC_NOISE_KEYS = listOf(
         "latest", "最新", "最強", "まとめ", "入門", "おすすめ", "guide",
         "news", "tech", "technology", "app", "apps", "blog", "blogs", "article", "articles", "post", "posts",
-        "general", "misc", "other", "uncategorized", "ニュース", "ブログ", "記事", "その他", "未分類"
+        "general", "misc", "other", "uncategorized", "ニュース", "ブログ", "記事", "その他", "未分類",
+        "engineering", "software", "development", "software development", "programming",
+        "pattern", "patterns", "practice", "practices", "user", "users", "type", "types",
+        "module", "modules", "documentation", "specification", "website"
     ).map(::entitySkeletonKey).toSet()
 
     /**

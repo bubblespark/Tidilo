@@ -187,7 +187,7 @@ fun DetailTagging.toProposal(): TaggingProposal = proposalOf(entities, category,
 
 private fun proposalOf(entities: List<String>, category: String, subcategory: String, summary: String = "") = TaggingProposal(
     // The model sometimes returns a list as one keyword: `Linux」「macOS」「FreeBSD`.
-    entities = EntityTagPolicy.filterAutomatic(entities.flatMap { it.split("」「") }),
+    entities = EntityTagPolicy.filterAutomatic(entities.flatMap { it.removeSurrounding("「", "」").split("」「") }),
     category = Category.entries.firstOrNull { it.id.equals(category.trim(), ignoreCase = true) }?.id,
     subcategory = Subcategory.entries.firstOrNull { it.id.equals(subcategory.trim(), ignoreCase = true) }?.id,
     summary = summary.trim().ifBlank { null }

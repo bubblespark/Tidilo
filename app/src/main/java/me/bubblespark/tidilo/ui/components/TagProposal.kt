@@ -41,6 +41,8 @@ internal fun axisChoice(proposed: String?, stored: String?): AxisChoice? = when 
     else -> AxisChoice(proposed, selected = isEmptyAxis(stored))
 }
 
+internal fun AxisChoice.toggled(): AxisChoice = copy(selected = !selected)
+
 /** Toggles [value] in place; unchanged when that would select more than [EntityTagPolicy.MAX_ENTITIES] chips. */
 internal fun List<TagChip>.toggled(value: String): List<TagChip> {
     val full = count { it.selected } >= EntityTagPolicy.MAX_ENTITIES

@@ -113,6 +113,7 @@ class TaggingSessionPromptTest {
 
         val nine = ('A'..'I').map(Char::toString)
         assertEquals(nine + "Linux", SessionTagging(nine + joined).toProposal().entities)
+        assertEquals(listOf("Linux", "macOS"), SessionTagging(listOf("「Linux」「macOS」")).toProposal().entities)
         assertEquals(listOf("「A", "B」"), SessionTagging(listOf("「A", "B」")).toProposal().entities)
     }
 

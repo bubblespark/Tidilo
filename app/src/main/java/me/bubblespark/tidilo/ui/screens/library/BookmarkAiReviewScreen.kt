@@ -220,9 +220,9 @@ internal class BookmarkAiReviewViewModel(private val savedState: SavedStateHandl
 
     fun toggleKeyword(value: String) = updateReview { it.toggleKeyword(value) }
 
-    fun toggleCategory() = updateReview { it.copy(category = it.category?.let { axis -> axis.copy(selected = !axis.selected) }) }
+    fun toggleCategory() = updateReview { it.copy(category = it.category?.toggled()) }
 
-    fun toggleSubcategory() = updateReview { it.copy(subcategory = it.subcategory?.let { axis -> axis.copy(selected = !axis.selected) }) }
+    fun toggleSubcategory() = updateReview { it.copy(subcategory = it.subcategory?.toggled()) }
 
     private fun updateReview(transform: (AiReview) -> AiReview) =
         _state.update { if (it is AiReviewUiState.Success) AiReviewUiState.Success(transform(it.review)) else it }

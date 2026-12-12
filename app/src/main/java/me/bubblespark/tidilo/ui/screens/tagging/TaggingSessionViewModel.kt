@@ -154,9 +154,9 @@ class TaggingSessionViewModel internal constructor(
 
     fun toggleChip(value: String) = updateReady { it.copy(chips = it.chips.toggled(value)) }
 
-    fun toggleCategory() = updateReady { it.copy(category = it.category?.let { axis -> axis.copy(selected = !axis.selected) }) }
+    fun toggleCategory() = updateReady { it.copy(category = it.category?.toggled()) }
 
-    fun toggleSubcategory() = updateReady { it.copy(subcategory = it.subcategory?.let { axis -> axis.copy(selected = !axis.selected) }) }
+    fun toggleSubcategory() = updateReady { it.copy(subcategory = it.subcategory?.toggled()) }
 
     fun accept() {
         val current = _state.value

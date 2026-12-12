@@ -668,6 +668,8 @@
     <string name="keywords_undo">Undo</string>
     <string name="keywords_undo_rejected">Couldn\'t undo this merge because keywords changed since</string>
     <string name="keywords_delete_alias">Delete alias</string>
+    <string name="keywords_expanded">Expanded</string>
+    <string name="keywords_collapsed">Collapsed</string>
     <string name="keywords_action_failed">Couldn\'t update keywords</string>
     <plurals name="keywords_bookmark_count">
         <item quantity="one">%1$d bookmark</item>

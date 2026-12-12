@@ -1,26 +1,36 @@
 package me.bubblespark.tidilo.ui.screens.settings
 
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.MergeReason
 import me.bubblespark.tidilo.data.MergeSide
@@ -33,6 +43,7 @@ import me.bubblespark.tidilo.data.db.EntityMergeDismissalEntity
 import me.bubblespark.tidilo.data.db.KeywordRow
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -48,8 +59,6 @@ class KeywordsScreenTest {
     private fun show(state: KeywordsUiState, actions: KeywordsActions = KeywordsActions()) = composeRule.setContent {
         TidiloTheme(blurEnabled = false, dynamicColor = false) { KeywordsContent(state, {}, actions) }
     }
-
-    private fun scrollTo(text: String) = composeRule.onNodeWithTag("keywords_list").performScrollToNode(hasText(text))
 
     @Test fun confirmDialogShowsBothSpellingsAndFlip() {
         var flips = 0
@@ -94,7 +103,7 @@ class KeywordsScreenTest {
         var deleted: String? = null
         show(KeywordsUiState(loadingSuggestions = false, aliases = listOf(AliasRow("googlellc", "Google LLC", "Google"))),
             KeywordsActions(deleteAlias = { deleted = it }))
-        scrollTo("Google LLC → Google")
+        composeRule.onNodeWithTag("keywords_aliases_toggle").assert(hasText("1")).performClick()
         composeRule.onNodeWithText("Google LLC → Google").assertExists()
         composeRule.onNode(hasContentDescription(string(R.string.keywords_delete_alias))).performClick()
         assertEquals("googlellc", deleted)
@@ -104,10 +113,72 @@ class KeywordsScreenTest {
         val row = DismissalRow("apple", "りんご", "Apple", "りんご", EntityMergeDismissalEntity.AI)
         var restored: DismissalRow? = null
         show(KeywordsUiState(loadingSuggestions = false, dismissals = listOf(row)), KeywordsActions(restoreDismissal = { restored = it }))
-        scrollTo("Apple / りんご")
+        composeRule.onNodeWithTag("keywords_dismissed_toggle").assert(hasText("1")).performClick()
+        composeRule.onNodeWithText("Apple / りんご").assertExists()
         composeRule.onNodeWithText(string(R.string.keywords_dismissed_by_ai)).assertExists()
         composeRule.onNodeWithText(string(R.string.keywords_restore)).performClick()
         assertEquals(row, restored)
+    }
+
+    @Test fun collapsibleSectionsShowCountsToggleAndAnnounceState() {
+        val aliases = listOf(AliasRow("googlellc", "Google LLC", "Google"), AliasRow("msft", "MSFT", "Microsoft"))
+        val manyKeywords = (1..20).map { KeywordRow("kw$it", "Keyword $it", it) }
+        show(KeywordsUiState(loadingSuggestions = false, aliases = aliases, dismissals = emptyList(), keywords = manyKeywords))
+
+        val aliasesToggle = composeRule.onNodeWithTag("keywords_aliases_toggle")
+        val dismissedToggle = composeRule.onNodeWithTag("keywords_dismissed_toggle")
+        val keywordsTitle = composeRule.onNodeWithText(string(R.string.keywords_list))
+
+        aliasesToggle.assert(hasText("2")).assertHeightIsAtLeast(48.dp)
+        dismissedToggle.assert(hasText("0")).assertHeightIsAtLeast(48.dp)
+        assertEquals(string(R.string.keywords_collapsed),
+            aliasesToggle.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
+        assertEquals(string(R.string.keywords_collapsed),
+            dismissedToggle.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
+        // Aliases and Dismissed appear above Merge any keywords without scrolling past the keyword list.
+        assertTrue(aliasesToggle.fetchSemanticsNode().boundsInRoot.top < dismissedToggle.fetchSemanticsNode().boundsInRoot.top)
+        assertTrue(dismissedToggle.fetchSemanticsNode().boundsInRoot.top < keywordsTitle.fetchSemanticsNode().boundsInRoot.top)
+        composeRule.onNodeWithText("Google LLC → Google").assertDoesNotExist()
+
+        aliasesToggle.performClick()
+        assertEquals(string(R.string.keywords_expanded),
+            aliasesToggle.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
+        composeRule.onNodeWithText("Google LLC → Google").assertExists()
+
+        aliasesToggle.performClick()
+        assertEquals(string(R.string.keywords_collapsed),
+            aliasesToggle.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
+        composeRule.onNodeWithText("Google LLC → Google").assertDoesNotExist()
+
+        dismissedToggle.performClick()
+        assertEquals(string(R.string.keywords_expanded),
+            dismissedToggle.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
+        composeRule.onNodeWithText(string(R.string.keywords_no_dismissed)).assertExists()
+    }
+
+    @Test fun expandedSectionsSurviveStateRestoration() {
+        val alias = AliasRow("googlellc", "Google LLC", "Google")
+        val dismissed = DismissalRow("apple", "りんご", "Apple", "りんご", EntityMergeDismissalEntity.USER)
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent {
+            TidiloTheme(blurEnabled = false, dynamicColor = false) {
+                KeywordsContent(KeywordsUiState(loadingSuggestions = false, aliases = listOf(alias), dismissals = listOf(dismissed)),
+                    {}, KeywordsActions())
+            }
+        }
+        composeRule.onNodeWithTag("keywords_aliases_toggle").performClick()
+        composeRule.onNodeWithTag("keywords_dismissed_toggle").performClick()
+        composeRule.onNodeWithText("Google LLC → Google").assertExists()
+        composeRule.onNodeWithText("Apple / りんご").assertExists()
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        assertEquals(string(R.string.keywords_expanded),
+            composeRule.onNodeWithTag("keywords_aliases_toggle").fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
+        assertEquals(string(R.string.keywords_expanded),
+            composeRule.onNodeWithTag("keywords_dismissed_toggle").fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
+        composeRule.onNodeWithText("Google LLC → Google").assertExists()
+        composeRule.onNodeWithText("Apple / りんご").assertExists()
     }
 
     private val twoKeywords = listOf(KeywordRow("kotlin", "Kotlin", 3), KeywordRow("コトリン", "コトリン", 1))
@@ -155,4 +226,115 @@ class KeywordsScreenTest {
         composeRule.onNodeWithText("Kotlin").assertExists()
         composeRule.onNodeWithText("Swift").assertDoesNotExist()
     }
+
+    @Test fun filterFocusScrollsFilterToTopWithExpandedSections() {
+        val suggestions = listOf(
+            thin,
+            SuggestionUi(MergeSuggestion(MergeSide("compose", "Compose", 1, 1, 0), MergeSide("jetpackcompose", "Jetpack Compose", 4, 1, 0),
+                MergeReason.SUBSET, evidenceThin = false))
+        )
+        val aliases = listOf(AliasRow("googlellc", "Google LLC", "Google"), AliasRow("msft", "MSFT", "Microsoft"))
+        val dismissals = listOf(DismissalRow("apple", "りんご", "Apple", "りんご", EntityMergeDismissalEntity.USER))
+        val keywords = (1..20).map { KeywordRow("kw$it", "Keyword $it", it) }
+        show(KeywordsUiState(loadingSuggestions = false, suggestions = suggestions, aliases = aliases, dismissals = dismissals, keywords = keywords))
+
+        composeRule.onNodeWithTag("keywords_list").performScrollToNode(hasTestTag("keywords_aliases_toggle"))
+        composeRule.onNodeWithTag("keywords_aliases_toggle").performClick()
+        composeRule.onNodeWithTag("keywords_list").performScrollToNode(hasTestTag("keywords_dismissed_toggle"))
+        composeRule.onNodeWithTag("keywords_dismissed_toggle").performClick()
+        composeRule.onNodeWithTag("keywords_list").performScrollToNode(hasTestTag("keywords_filter"))
+        composeRule.onNodeWithTag("keywords_filter").performSemanticsAction(SemanticsActions.RequestFocus)
+        composeRule.waitForIdle()
+
+        val filterBounds = composeRule.onNodeWithTag("keywords_filter").fetchSemanticsNode().boundsInRoot
+        val firstKeyword = composeRule.onNodeWithText("Keyword 1").fetchSemanticsNode().boundsInRoot
+        val listBounds = composeRule.onNodeWithTag("keywords_list").fetchSemanticsNode().boundsInRoot
+        assertTrue("Filter $filterBounds should sit near top of list $listBounds",
+            filterBounds.top < listBounds.top + listBounds.height / 2f)
+        assertTrue("First keyword $firstKeyword should appear below filter $filterBounds",
+            firstKeyword.top >= filterBounds.bottom - 1f)
+    }
+
+    @Test fun filterFocusKeepsMatchingKeywordAboveIme() {
+        val suggestions = (1..3).map { i ->
+            SuggestionUi(MergeSuggestion(MergeSide("src$i", "Source $i", 1, 1, 0), MergeSide("dst$i", "Target $i", 3, 1, 0),
+                MergeReason.TEXT, evidenceThin = false))
+        }
+        val keywords = (1..19).map { KeywordRow("item$it", "Item $it", it) } + KeywordRow("kotlin", "Kotlin", 5)
+        var keyboard: SoftwareKeyboardController? = null
+        composeRule.runOnUiThread { composeRule.activity.enableEdgeToEdge() }
+        composeRule.setContent {
+            TidiloTheme(blurEnabled = false, dynamicColor = false) {
+                keyboard = LocalSoftwareKeyboardController.current
+                KeywordsContent(KeywordsUiState(loadingSuggestions = false, suggestions = suggestions, keywords = keywords), {}, KeywordsActions())
+            }
+        }
+        try {
+            composeRule.onNodeWithTag("keywords_list").performScrollToNode(hasTestTag("keywords_filter"))
+            composeRule.waitUntil(5_000) { composeRule.activity.hasWindowFocus() }
+            composeRule.onNodeWithTag("keywords_filter").performSemanticsAction(SemanticsActions.RequestFocus)
+            composeRule.runOnUiThread { keyboard?.show() }
+            composeRule.waitUntil("IME must appear", 5_000) { imeVisible() }
+            composeRule.onNodeWithTag("keywords_filter").performTextInput("kot")
+            composeRule.waitUntil("Filter must settle above IME", 5_000) {
+                var imeTop = 0
+                composeRule.runOnUiThread { imeTop = composeRule.activity.window.decorView.height - imeBottom() }
+                val filterNode = composeRule.onAllNodes(hasTestTag("keywords_filter")).fetchSemanticsNodes().firstOrNull()
+                    ?: return@waitUntil false
+                imeVisible() && filterNode.boundsInWindow.height > 0 && filterNode.boundsInWindow.bottom <= imeTop + 1f
+            }
+            composeRule.waitForIdle()
+            var imeTop = 0
+            composeRule.runOnUiThread { imeTop = composeRule.activity.window.decorView.height - imeBottom() }
+            val filterBounds = composeRule.onNodeWithTag("keywords_filter").fetchSemanticsNode().boundsInWindow
+            val matchNodes = composeRule.onAllNodes(hasText("Kotlin")).fetchSemanticsNodes()
+            assertTrue("Expected matching keyword Kotlin (filter=$filterBounds, imeTop=$imeTop)", matchNodes.isNotEmpty())
+            val matchBounds = matchNodes.first().boundsInWindow
+            assertTrue("Filter $filterBounds must fit above IME $imeTop", filterBounds.bottom <= imeTop + 1f)
+            assertTrue("Matching keyword $matchBounds must fit above IME $imeTop (filter=$filterBounds)",
+                matchBounds.height > 0 && matchBounds.bottom <= imeTop + 1f)
+            assertTrue("Matching keyword $matchBounds must appear below filter $filterBounds",
+                matchBounds.top >= filterBounds.bottom - 1f)
+        } finally {
+            composeRule.runOnUiThread { keyboard?.hide() }
+        }
+    }
+
+    @Test fun mergeUndoSnackbarStaysForTenSecondsAndDismissesWhenBusy() {
+        val undo = MergeUndo("コトリン", "kotlin", "コトリン", "Kotlin", emptyList(), emptyMap(), emptyTables, emptyTables)
+        val notice = KeywordsNotice.Merged("コトリン", "Kotlin", undo)
+        var state by mutableStateOf(KeywordsUiState(loadingSuggestions = false))
+        composeRule.mainClock.autoAdvance = false
+        try {
+            composeRule.setContent {
+                TidiloTheme(blurEnabled = false, dynamicColor = false) {
+                    KeywordsContent(state, {}, KeywordsActions(noticeShown = { state = state.copy(notice = null) }))
+                }
+            }
+            composeRule.mainClock.advanceTimeByFrame()
+            state = state.copy(notice = notice)
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.mainClock.advanceTimeBy(200)
+            composeRule.onNodeWithText(string(R.string.keywords_undo)).assertExists()
+
+            // Still visible past the old 4-second Short duration.
+            composeRule.mainClock.advanceTimeBy(9_000)
+            composeRule.onNodeWithText(string(R.string.keywords_undo)).assertExists()
+
+            // A later mutation (busy) still drops the pending Undo snackbar immediately.
+            state = state.copy(busy = true)
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.mainClock.advanceTimeBy(200)
+            composeRule.onNodeWithText(string(R.string.keywords_undo)).assertDoesNotExist()
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+    }
+
+    private fun imeVisible() =
+        ViewCompat.getRootWindowInsets(composeRule.activity.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+
+    private fun imeBottom() =
+        requireNotNull(ViewCompat.getRootWindowInsets(composeRule.activity.window.decorView))
+            .getInsets(WindowInsetsCompat.Type.ime()).bottom
 }

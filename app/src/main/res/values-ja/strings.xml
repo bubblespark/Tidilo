@@ -649,6 +649,8 @@
     <string name="keywords_undo">元に戻す</string>
     <string name="keywords_undo_rejected">その後キーワードが変わったため、統合を元に戻せませんでした</string>
     <string name="keywords_delete_alias">別名を削除</string>
+    <string name="keywords_expanded">展開済み</string>
+    <string name="keywords_collapsed">折りたたみ済み</string>
     <string name="keywords_action_failed">キーワードを更新できませんでした</string>
     <plurals name="keywords_bookmark_count">
         <item quantity="other">%1$d件</item>

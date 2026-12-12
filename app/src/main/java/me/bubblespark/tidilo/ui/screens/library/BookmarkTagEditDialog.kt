@@ -426,30 +426,7 @@ fun BookmarkTagEditDialog(
                     Spacer(modifier = Modifier.height(6.dp))
 
                     if (showInlineLimitError && selectedEntities.size >= Tag.MAX_ENTITIES) {
-                        Surface(
-                            shape = themeCorner(ThemeCorner.CONTROL),
-                            color = MaterialTheme.colorScheme.errorContainer,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Info,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = stringResource(R.string.detail_tag_entity_limit_inline),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.error,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                        }
+                        EntityLimitBanner()
                         Spacer(modifier = Modifier.height(6.dp))
                     }
 
@@ -830,4 +807,33 @@ fun EntityTagConflictDialog(
             }
         }
     )
+}
+
+/** Tells that a keyword was refused because [Tag.MAX_ENTITIES] are already selected. */
+@Composable
+internal fun EntityLimitBanner(modifier: Modifier = Modifier) {
+    Surface(
+        shape = themeCorner(ThemeCorner.CONTROL),
+        color = MaterialTheme.colorScheme.errorContainer,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Default.Info,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.detail_tag_entity_limit_inline),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                fontWeight = FontWeight.Medium
+            )
+        }
+    }
 }

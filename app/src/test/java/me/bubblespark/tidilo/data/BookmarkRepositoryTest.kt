@@ -14,12 +14,10 @@ import me.bubblespark.tidilo.data.db.BookmarkEntityTags
 import me.bubblespark.tidilo.data.db.TrashedBookmarkEntity
 import me.bubblespark.tidilo.data.engagement.EngagementSurface
 import me.bubblespark.tidilo.data.engagement.EngagementType
-import me.bubblespark.tidilo.service.TaggingResult
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
 import me.bubblespark.tidilo.data.db.EntityCandidateEntity
 import me.bubblespark.tidilo.ui.screens.library.Tag
 import me.bubblespark.tidilo.ui.screens.library.TrashedBookmarkItem
-import me.bubblespark.tidilo.ui.screens.library.withProposal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -800,24 +798,23 @@ class BookmarkRepositoryTest {
         }
     }
 
-    /** Each proposal is applied to the same stored row: what it leaves null stays, and the review card shows the result. */
+    /** Each case is applied to the same stored row: what it leaves null stays. */
     @Test
-    fun nullFieldsKeepStoredValuesAsTheProposalCardShows() {
+    fun nullFieldsKeepStoredValues() {
+        data class Case(val summary: String?, val category: String?, val subcategory: String?, val entities: List<String>?)
         val stored = Tag("Article", "Tech", listOf("Kotlin"))
         mapOf(
-            TaggingResult(null, null, null, null) to ("Stored" to stored),
-            TaggingResult(null, "Tool", null, null) to ("Stored" to stored.copy(category = "Tool")),
-            TaggingResult(null, null, "Game", null) to ("Stored" to stored.copy(subcategory = "Game")),
-            TaggingResult(null, null, null, listOf("Gemini")) to ("Stored" to stored.copy(entities = listOf("Gemini"))),
-            TaggingResult("New", null, null, null) to ("New" to stored),
-            TaggingResult("New", "Tool", "Game", listOf("Gemini")) to ("New" to Tag("Tool", "Game", listOf("Gemini")))
-        ).forEach { (proposal, expected) ->
+            Case(null, null, null, null) to ("Stored" to stored),
+            Case(null, "Tool", null, null) to ("Stored" to stored.copy(category = "Tool")),
+            Case(null, null, "Game", null) to ("Stored" to stored.copy(subcategory = "Game")),
+            Case(null, null, null, listOf("Gemini")) to ("Stored" to stored.copy(entities = listOf("Gemini"))),
+            Case("New", null, null, null) to ("New" to stored),
+            Case("New", "Tool", "Game", listOf("Gemini")) to ("New" to Tag("Tool", "Game", listOf("Gemini")))
+        ).forEach { (case, expected) ->
             withStoredBookmark { repository, dao ->
-                val card = dao.rows.getValue("b1").toBookmarkItem().withProposal(proposal)
-                assertTrue(repository.applyAiProposal("b1", proposal.summary, proposal.category, proposal.subcategory, proposal.entities))
+                assertTrue(repository.applyAiProposal("b1", case.summary, case.category, case.subcategory, case.entities))
                 val row = dao.rows.getValue("b1").toBookmarkItem()
                 assertEquals(expected, row.description to row.tag)
-                assertEquals(expected, card.description to card.tag)
             }
         }
     }

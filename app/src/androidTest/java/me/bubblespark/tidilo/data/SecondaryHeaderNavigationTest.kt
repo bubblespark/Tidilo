@@ -29,6 +29,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.db.BookmarkEntity
+import me.bubblespark.tidilo.service.ProposedKeyword
 import me.bubblespark.tidilo.service.TaggingResult
 import me.bubblespark.tidilo.ui.screens.library.AI_REVIEW_STATUS_ERROR_TAG
 import me.bubblespark.tidilo.ui.screens.library.AI_REVIEW_STATUS_INFO_TAG
@@ -115,7 +116,7 @@ class SecondaryHeaderNavigationTest {
             .fetchSemanticsNodes().let { assertTrue("Review status icon should be absent", it.isEmpty()) }
         val label = context.getString(R.string.common_back)
         val before = backBounds(label)
-        generated.complete(Result.success(TaggingResult("Proposal summary ".repeat(60), "Article", "Tech", listOf("Android"))))
+        generated.complete(Result.success(TaggingResult("Proposal summary ".repeat(60), "Article", "Tech", listOf(ProposedKeyword("Android", inText = true)))))
         await(hasText("Header review"), unmerged = true)
         scroll(6000f)
         assertEquals(before.top, backBounds(label).top, 1f)

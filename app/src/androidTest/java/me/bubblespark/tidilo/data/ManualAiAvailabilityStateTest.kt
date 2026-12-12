@@ -25,12 +25,17 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelProvider
@@ -46,12 +51,16 @@ import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.db.BookmarkEntity
 import me.bubblespark.tidilo.service.AiCoreExecutionException
 import me.bubblespark.tidilo.service.AiGenerationBlocked
+import me.bubblespark.tidilo.service.ProposedKeyword
 import me.bubblespark.tidilo.service.TaggingResult
+import me.bubblespark.tidilo.ui.screens.library.AI_REVIEW_CURRENT_KEYWORDS_TAG
+import me.bubblespark.tidilo.ui.screens.library.AI_REVIEW_PROPOSED_KEYWORDS_TAG
 import me.bubblespark.tidilo.ui.screens.library.AI_REVIEW_STATUS_ERROR_TAG
 import me.bubblespark.tidilo.ui.screens.library.AI_REVIEW_STATUS_INFO_TAG
 import me.bubblespark.tidilo.ui.screens.library.AiReviewUiState
 import me.bubblespark.tidilo.ui.screens.library.BookmarkAiReviewScreen
 import me.bubblespark.tidilo.ui.screens.library.BookmarkAiReviewViewModel
+import me.bubblespark.tidilo.ui.screens.library.Tag
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -130,16 +139,16 @@ class ManualAiAvailabilityStateTest {
             Localized(context) {
                 Surface {
                     BookmarkAiReviewScreen(id, model, onNavigateBack = { returnedToDetail = true },
-                        generateProposal = { _, _ -> Result.success(TaggingResult(null, null, null, null)) })
+                        generateProposal = { _, _ -> Result.success(TaggingResult(null, null, null)) })
                 }
             }
         }
         val category = hasText(context.getString(R.string.category_tool))
         await(category)
-        for (value in listOf(category, hasText("Stored summary"), hasText("Kotlin"))) {
-            composeRule.onAllNodes(value, useUnmergedTree = true).assertCountEquals(2)
+        for ((value, count) in listOf(category to 1, hasText("Kotlin") to 1, hasText("Stored summary") to 2)) {
+            composeRule.onAllNodes(value, useUnmergedTree = true).assertCountEquals(count)
         }
-        composeRule.onAllNodes(hasText(context.getString(R.string.ai_review_uncategorized)), useUnmergedTree = true).assertCountEquals(0)
+        composeRule.onAllNodes(hasTestTag(AI_REVIEW_PROPOSED_KEYWORDS_TAG), useUnmergedTree = true).assertCountEquals(0)
 
         click(await(hasContentDescription(context.getString(R.string.ai_review_apply_changes))))
         composeRule.waitUntil(5_000) { returnedToDetail }
@@ -147,11 +156,55 @@ class ManualAiAvailabilityStateTest {
         assertEquals(stored.copy(updatedAt = row.updatedAt).toBookmarkItem(), row.toBookmarkItem())
     }
 
+    @Test fun reviewChipsApplyExactlyTheSelection() = withReviewFixture { library, id ->
+        withContext(Dispatchers.IO) {
+            library.db.bookmarkDao().insertOrUpdate(BookmarkEntity(id, "Review fixture", "https://example.invalid/$id", "",
+                category = "Tool", entities = listOf("Kotlin", "Android"), createdAt = 1, updatedAt = 1))
+        }
+        val model = library.viewModel()
+        var returnedToDetail = false
+        val context = localized(variants.first())
+        composeRule.setContent {
+            Localized(context) {
+                Surface {
+                    BookmarkAiReviewScreen(id, model, onNavigateBack = { returnedToDetail = true }, generateProposal = { _, _ ->
+                        Result.success(TaggingResult(null, "Article", "Tech",
+                            listOf(ProposedKeyword("Rust", inText = true), ProposedKeyword("React", inText = false))))
+                    })
+                }
+            }
+        }
+        fun chip(value: String, group: String) = hasText(value) and hasClickAction() and hasAnyAncestor(hasTestTag(group))
+        fun assertChips(group: String, vararg chips: Pair<String, Boolean>) {
+            for ((value, selected) in chips) {
+                composeRule.onNode(chip(value, group)).run { if (selected) assertIsSelected() else assertIsNotSelected() }
+                composeRule.onAllNodes(hasText(value) and hasClickAction()).assertCountEquals(1)
+            }
+        }
+        val replaceCategory = hasContentDescription(context.getString(R.string.tagging_axis_change,
+            context.getString(R.string.category_article), context.getString(R.string.category_tool)))
+        await(hasTestTag(AI_REVIEW_PROPOSED_KEYWORDS_TAG))
+        assertChips(AI_REVIEW_CURRENT_KEYWORDS_TAG, "Kotlin" to true, "Android" to true)
+        assertChips(AI_REVIEW_PROPOSED_KEYWORDS_TAG, "Rust" to true, "React" to false)
+        composeRule.onAllNodes(hasText(context.getString(R.string.category_tool)), useUnmergedTree = true).assertCountEquals(1)
+        composeRule.onNode(replaceCategory).assertIsNotSelected()
+
+        composeRule.onNode(chip("Android", AI_REVIEW_CURRENT_KEYWORDS_TAG)).performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.onNode(chip("React", AI_REVIEW_PROPOSED_KEYWORDS_TAG)).performSemanticsAction(SemanticsActions.OnClick)
+        assertChips(AI_REVIEW_CURRENT_KEYWORDS_TAG, "Kotlin" to true, "Android" to false)
+        assertChips(AI_REVIEW_PROPOSED_KEYWORDS_TAG, "Rust" to true, "React" to true)
+
+        click(await(hasContentDescription(context.getString(R.string.ai_review_apply_changes))))
+        composeRule.waitUntil(5_000) { returnedToDetail }
+        val row = withContext(Dispatchers.IO) { library.db.bookmarkDao().getBookmarkById(id)!! }
+        assertEquals(listOf("Tool", "Tech", listOf("Kotlin", "Rust", "React")), listOf(row.category, row.subcategory, row.entities))
+    }
+
     @Test fun blockedReviewRestoresWithRetryAndManualRecovery() = withReviewFixture { library, id ->
         val savedState = SavedStateHandle()
         composeRule.runOnUiThread {
             val original = BookmarkAiReviewViewModel(savedState)
-            original.generate { Result.failure(AiGenerationBlocked(null)) }
+            original.generate(Tag()) { Result.failure(AiGenerationBlocked(null)) }
             assertEquals(AiReviewUiState.Unavailable(null), original.state.value)
         }
         seedReviewModel(id, savedState)

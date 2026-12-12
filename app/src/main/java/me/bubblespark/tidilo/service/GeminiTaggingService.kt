@@ -17,6 +17,7 @@ import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.config.AppLanguage
 import me.bubblespark.tidilo.data.AiCoreAvailability
 import me.bubblespark.tidilo.data.AiCoreReadiness
+import me.bubblespark.tidilo.data.BookmarkRepository
 import me.bubblespark.tidilo.data.DomainIconManager
 import me.bubblespark.tidilo.data.DomainPolicyManager
 import me.bubblespark.tidilo.data.SessionVocabulary
@@ -111,15 +112,29 @@ private suspend fun <T> withManualAiCoreClient(
     }
 }
 
-/** What Detail AI review proposes. A null field is "no proposal" and keeps the stored value; an empty list clears. */
+/** One proposed keyword in the spelling a write would store. [inText] is false when the page does not mention it. */
+data class ProposedKeyword(val value: String, val inText: Boolean)
+
+/** What Detail AI review proposes. A null field is "no proposal" and keeps the stored value. */
 data class TaggingResult(
     val summary: String?,
     val category: String?,
     val subcategory: String?,
-    val entities: List<String>?,
+    val keywords: List<ProposedKeyword> = emptyList(),
     /** Selected page tags of the reviewed page; written as entity candidates only when the review is applied. */
     val pageTags: List<String> = emptyList()
 )
+
+/**
+ * Gives each of [proposed] its library spelling from [spellings] and merges those that name one entity. [inText] holds
+ * the keys of the proposed words themselves, so a page that only says an alias still counts. Both are keyed by skeleton.
+ */
+internal fun resolveKeywords(proposed: List<String>, inText: Set<String>, spellings: Map<String, String>): List<ProposedKeyword> {
+    fun spelling(word: String) = spellings[entitySkeletonKey(word)] ?: word
+    return proposed.groupBy { entitySkeletonKey(spelling(it)) }.values.map { words ->
+        ProposedKeyword(spelling(words.first()), inText = words.any { entitySkeletonKey(it) in inText })
+    }
+}
 
 internal const val DETAIL_MAX_OUTPUT_TOKENS = 256
 
@@ -199,21 +214,19 @@ object GeminiTaggingService {
                 )
             }
 
-            proposalResult(input, proposal)
+            proposalResult(input, proposal, BookmarkRepository.getInstance().canonicalSpellings(proposal.entities))
         }.onFailure { if (it is CancellationException) throw it }
     }
 
-    /** Keeps the proposed entities found in the text the model read, and adds the page's tags, which never depend on it. */
-    internal fun proposalResult(input: ProposalInput, proposal: TaggingProposal): TaggingResult {
-        val grounded = input.vocabulary.keysIn(input.page.article, proposal.entities)
-        return TaggingResult(
+    /** Marks the proposed entities found in the text the model read, and adds the page's tags, which never depend on it. */
+    internal fun proposalResult(input: ProposalInput, proposal: TaggingProposal, spellings: Map<String, String>): TaggingResult =
+        TaggingResult(
             summary = proposal.summary,
             category = proposal.category,
             subcategory = proposal.subcategory,
-            entities = proposal.entities.filter { entitySkeletonKey(it) in grounded }.ifEmpty { null },
+            keywords = resolveKeywords(proposal.entities, input.vocabulary.keysIn(input.page.article, proposal.entities), spellings),
             pageTags = selectPageTags(input.page.pageTagSources)
         )
-    }
 
     /** `og:site_name`, without the host fallback that [PreparedArticle.siteName] applies. */
     // shortcut: an og:site_name equal to the host reads as absent; upgrade if WebArticle exposes raw OG tags.

@@ -232,6 +232,10 @@ class BookmarkRepository internal constructor(
     private suspend fun recordEvent(id: String, type: EngagementType, surface: EngagementSurface, at: Long) =
         engagementDao.insert(EngagementEventEntity(bookmarkId = id, type = type.code, surface = surface.code, at = at))
 
+    /** Skeleton key of each of [values] -> the library spelling a write would store; absent when the library has none. */
+    suspend fun canonicalSpellings(values: List<String>): Map<String, String> =
+        bookmarkDao.findCanonicalEntitySpellings(values.map(::entitySkeletonKey))
+
     /**
      * Applies a chosen AI proposal in one transaction. A null field keeps the value stored at write time, so fields
      * the user did not take are never rewritten from a stale snapshot; an empty [entities] clears the keywords.

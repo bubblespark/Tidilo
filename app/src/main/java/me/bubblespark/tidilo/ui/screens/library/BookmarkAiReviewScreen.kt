@@ -22,8 +22,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,19 +39,15 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Info
 import me.bubblespark.tidilo.ui.components.TidiloAlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -61,7 +55,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -77,11 +70,11 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.SavedStateHandle
@@ -92,22 +85,31 @@ import com.google.mlkit.genai.common.GenAiException.ErrorCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.config.AppTheme
 import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.data.Category
 import me.bubblespark.tidilo.data.AiCoreReadiness
 import me.bubblespark.tidilo.data.Subcategory
-import me.bubblespark.tidilo.data.isEmptyAxis
+import me.bubblespark.tidilo.data.entitySkeletonKey
 import me.bubblespark.tidilo.service.AiGenerationBlocked
 import me.bubblespark.tidilo.service.AiProposalPageException
 import me.bubblespark.tidilo.service.AiCoreExecutionException
 import me.bubblespark.tidilo.service.GeminiTaggingService
 import me.bubblespark.tidilo.service.TaggingResult
+import me.bubblespark.tidilo.ui.components.AxisChoice
+import me.bubblespark.tidilo.ui.components.AxisRow
+import me.bubblespark.tidilo.ui.components.KeywordChips
+import me.bubblespark.tidilo.ui.components.TagChip
 import me.bubblespark.tidilo.ui.components.aiCoreStatusText
+import me.bubblespark.tidilo.ui.components.axisChoice
+import me.bubblespark.tidilo.ui.components.toggled
 
 internal const val AI_REVIEW_STATUS_INFO_TAG = "ai_review_status_info"
 internal const val AI_REVIEW_STATUS_ERROR_TAG = "ai_review_status_error"
+internal const val AI_REVIEW_CURRENT_KEYWORDS_TAG = "ai_review_current_keywords"
+internal const val AI_REVIEW_PROPOSED_KEYWORDS_TAG = "ai_review_proposed_keywords"
 
 enum class ProposalSource {
     CURRENT,
@@ -117,9 +119,51 @@ enum class ProposalSource {
 internal sealed interface AiReviewUiState {
     data object Loading : AiReviewUiState
     data object RestoredAttempt : AiReviewUiState
-    data class Success(val proposal: TaggingResult) : AiReviewUiState
+    data class Success(val review: AiReview) : AiReviewUiState
     data class Error(@StringRes val message: Int) : AiReviewUiState
     data class Unavailable(val readiness: AiCoreReadiness?) : AiReviewUiState
+}
+
+/**
+ * A proposal and what the user takes from it. [keywords] holds the bookmark's [current] keywords, then the proposed ones,
+ * in one list because the limit covers both; a chip never moves when it is toggled.
+ */
+internal data class AiReview(
+    val proposal: TaggingResult,
+    val current: List<String>,
+    val initial: List<TagChip>,
+    val category: AxisChoice?,
+    val subcategory: AxisChoice?,
+    val keywords: List<TagChip> = initial,
+    /** The last tap was refused because the limit was reached. */
+    val limitReached: Boolean = false
+) {
+    val currentChips get() = keywords.take(current.size)
+    val proposedChips get() = keywords.drop(current.size)
+    val selectedCount get() = keywords.count { it.selected }
+
+    /** Null when the selection is the current keywords, so a newer edit made elsewhere is kept. */
+    val entitiesToApply: List<String>?
+        get() = keywords.filter { it.selected }.map { it.value }.takeIf { it != current }
+
+    /** Keywords the user turned off, unlike those that only started unselected. */
+    val declined: List<String>
+        get() = initial.zip(keywords).filter { (before, now) -> before.selected && !now.selected }.map { (_, now) -> now.value }
+}
+
+/** Every current keyword starts selected; proposals found in the text take the places left, in order. */
+internal fun reviewOf(proposal: TaggingResult, current: Tag): AiReview {
+    val currentKeys = current.entities.mapTo(mutableSetOf(), ::entitySkeletonKey)
+    val proposed = proposal.keywords.filterNot { entitySkeletonKey(it.value) in currentKeys }
+    val free = (Tag.MAX_ENTITIES - current.entities.size).coerceAtLeast(0)
+    val taken = proposed.filter { it.inText }.take(free).toSet()
+    return AiReview(
+        proposal, current.entities,
+        initial = current.entities.map { TagChip(it, fromPage = false, selected = true) } +
+            proposed.map { TagChip(it.value, fromPage = false, selected = it in taken) },
+        category = axisChoice(proposal.category, current.category),
+        subcategory = axisChoice(proposal.subcategory, current.subcategory)
+    )
 }
 
 internal class BookmarkAiReviewViewModel(private val savedState: SavedStateHandle) : ViewModel() {
@@ -128,7 +172,8 @@ internal class BookmarkAiReviewViewModel(private val savedState: SavedStateHandl
     )
     val state = _state.asStateFlow()
 
-    fun generate(retry: Boolean = false, proposal: suspend () -> Result<TaggingResult>) {
+    /** [current] is the bookmark's tag when generation starts. */
+    fun generate(current: Tag, retry: Boolean = false, proposal: suspend () -> Result<TaggingResult>) {
         if (retry) {
             if (_state.value !is AiReviewUiState.Error && _state.value != AiReviewUiState.RestoredAttempt) return
         } else if (savedState.get<Boolean>("attemptStarted") == true) {
@@ -146,7 +191,7 @@ internal class BookmarkAiReviewViewModel(private val savedState: SavedStateHandl
             }
             ensureActive()
             _state.value = result.fold(
-                onSuccess = { AiReviewUiState.Success(it) },
+                onSuccess = { AiReviewUiState.Success(reviewOf(it, current)) },
                 onFailure = { error ->
                     when (error) {
                         is AiGenerationBlocked -> AiReviewUiState.Unavailable(error.readiness)
@@ -164,19 +209,20 @@ internal class BookmarkAiReviewViewModel(private val savedState: SavedStateHandl
             )
         }
     }
+
+    fun toggleKeyword(value: String) = updateReview {
+        val next = it.keywords.toggled(value)
+        it.copy(keywords = next, limitReached = next == it.keywords)
+    }
+
+    fun toggleCategory() = updateReview { it.copy(category = it.category?.let { axis -> axis.copy(selected = !axis.selected) }) }
+
+    fun toggleSubcategory() = updateReview { it.copy(subcategory = it.subcategory?.let { axis -> axis.copy(selected = !axis.selected) }) }
+
+    private fun updateReview(transform: (AiReview) -> AiReview) =
+        _state.update { if (it is AiReviewUiState.Success) AiReviewUiState.Success(transform(it.review)) else it }
 }
 
-/** This bookmark as Apply would store [proposal]: the current value where nothing is proposed. */
-internal fun BookmarkItem.withProposal(proposal: TaggingResult): BookmarkItem = copy(
-    description = proposal.summary ?: description,
-    tag = Tag(
-        category = proposal.category ?: tag.category,
-        subcategory = proposal.subcategory ?: tag.subcategory,
-        entities = proposal.entities ?: tag.entities
-    )
-)
-
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BookmarkAiReviewScreen(
     bookmarkId: String,
@@ -215,7 +261,6 @@ fun BookmarkAiReviewScreen(
     val reviewModel = composeViewModel<BookmarkAiReviewViewModel>(key = "ai-review-$bookmarkId")
     val uiState by reviewModel.state.collectAsStateWithLifecycle()
     var selectedSummarySource by rememberSaveable { mutableStateOf(ProposalSource.PROPOSAL) }
-    var selectedTagSource by rememberSaveable { mutableStateOf(ProposalSource.PROPOSAL) }
     var showDiscardConfirmDialog by remember { mutableStateOf(false) }
 
     // Intercept back gesture only when reviewing proposal with unsaved changes
@@ -224,7 +269,7 @@ fun BookmarkAiReviewScreen(
     }
 
     LaunchedEffect(bookmarkId, reviewModel) {
-        reviewModel.generate { generateProposal(bookmark.url, currentLanguage) }
+        reviewModel.generate(bookmark.tag) { generateProposal(bookmark.url, currentLanguage) }
     }
 
     TidiloScreenScaffold(contentWindowInsets = screenSystemInsets(), 
@@ -267,7 +312,7 @@ fun BookmarkAiReviewScreen(
         overlay = {
             // Floating Checkmark FAB (matches Detail screen design and position: 86dp circular container, 40dp icon, 16dp margins)
             if (uiState is AiReviewUiState.Success) {
-                val proposal = (uiState as AiReviewUiState.Success).proposal
+                val review = (uiState as AiReviewUiState.Success).review
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -279,20 +324,18 @@ fun BookmarkAiReviewScreen(
                         onClick = {
                             if (isSaving) return@Surface
                             isSaving = true
-                            // Only fields taken from the proposal are written; null keeps the stored value,
+                            // Only what the user took is written; null keeps the stored value,
                             // so a concurrently saved edit is never reverted from this screen's snapshot.
-                            val takesTags = selectedTagSource == ProposalSource.PROPOSAL
-
                             persistenceScope.launch {
                                 try {
                                     viewModel.applyAiProposal(
                                         id = bookmark.id,
-                                        description = proposal.summary.takeIf { selectedSummarySource == ProposalSource.PROPOSAL },
-                                        category = proposal.category.takeIf { takesTags },
-                                        subcategory = proposal.subcategory.takeIf { takesTags },
-                                        entities = proposal.entities.takeIf { takesTags },
-                                        pageTags = proposal.pageTags,
-                                        declined = emptyList()
+                                        description = review.proposal.summary.takeIf { selectedSummarySource == ProposalSource.PROPOSAL },
+                                        category = review.category?.takeIf { it.selected }?.value,
+                                        subcategory = review.subcategory?.takeIf { it.selected }?.value,
+                                        entities = review.entitiesToApply,
+                                        pageTags = review.proposal.pageTags,
+                                        declined = review.declined
                                     )
 
                                     Toast.makeText(
@@ -405,7 +448,7 @@ fun BookmarkAiReviewScreen(
                             Button(
                                 onClick = {
                                     if (blocked) onNavigateBack()
-                                    else reviewModel.generate(retry = true) {
+                                    else reviewModel.generate(bookmark.tag, retry = true) {
                                         generateProposal(bookmark.url, currentLanguage)
                                     }
                                 },
@@ -425,7 +468,7 @@ fun BookmarkAiReviewScreen(
             }
 
             is AiReviewUiState.Success -> {
-                val proposed = bookmark.withProposal(state.proposal)
+                val review = state.review
                 val scrollState = rememberScrollState()
 
                 Column(
@@ -494,7 +537,7 @@ fun BookmarkAiReviewScreen(
                     // Option 1: AI Proposal
                     SummaryComparisonCard(
                         title = stringResource(R.string.ai_review_proposal_badge),
-                        text = proposed.description.ifBlank {
+                        text = (review.proposal.summary ?: bookmark.description).ifBlank {
                             stringResource(R.string.ai_review_no_summary)
                         },
                         isSelected = selectedSummarySource == ProposalSource.PROPOSAL,
@@ -542,29 +585,16 @@ fun BookmarkAiReviewScreen(
                         modifier = Modifier.padding(top = 2.dp, bottom = 10.dp)
                     )
 
-                    // Option 1: AI Proposal
-                    TagComparisonCard(
-                        title = stringResource(R.string.ai_review_proposal_badge),
-                        category = proposed.tag.category,
-                        subcategory = proposed.tag.subcategory,
-                        entities = proposed.tag.entities,
-                        isSelected = selectedTagSource == ProposalSource.PROPOSAL,
-                        isAi = true,
-                        onClick = { selectedTagSource = ProposalSource.PROPOSAL }
-                    )
+                    KeywordSelection(review, enabled = !isSaving, onToggle = reviewModel::toggleKeyword)
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                    // Option 2: Current
-                    TagComparisonCard(
-                        title = stringResource(R.string.ai_review_current_badge),
-                        category = bookmark.tag.category,
-                        subcategory = bookmark.tag.subcategory,
-                        entities = bookmark.tag.entities,
-                        isSelected = selectedTagSource == ProposalSource.CURRENT,
-                        isAi = false,
-                        onClick = { selectedTagSource = ProposalSource.CURRENT }
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        AxisRow(stringResource(R.string.tagging_category_label), bookmark.tag.category, review.category,
+                            { Category.fromId(it)?.labelRes }, enabled = !isSaving, onToggle = reviewModel::toggleCategory)
+                        AxisRow(stringResource(R.string.tagging_subcategory_label), bookmark.tag.subcategory, review.subcategory,
+                            { Subcategory.fromId(it)?.labelRes }, enabled = !isSaving, onToggle = reviewModel::toggleSubcategory)
+                    }
 
                     Spacer(modifier = Modifier.height(24.dp))
 
@@ -694,127 +724,37 @@ private fun SummaryComparisonCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** The current and the proposed keywords as toggle chips, with one shared count and limit. */
 @Composable
-private fun TagComparisonCard(
-    title: String,
-    category: String?,
-    subcategory: String?,
-    entities: List<String>,
-    isSelected: Boolean,
-    isAi: Boolean,
-    onClick: () -> Unit
-) {
-    val context = LocalContext.current
-    val borderColor = if (isSelected) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-    }
-    val containerColor = if (isSelected) {
-        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
-    }
-
-    val classification = listOfNotNull(
-        category?.takeUnless(::isEmptyAxis)?.let { Category.toLocalized(it, context) },
-        subcategory?.takeUnless(::isEmptyAxis)?.let { Subcategory.toLocalized(it, context) }
-    ).joinToString(" › ")
-
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        shape = themeCorner(ThemeCorner.FIELD),
-        colors = CardDefaults.cardColors(containerColor = containerColor),
-        border = BorderStroke(if (isSelected) 2.dp else 1.dp, borderColor)
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                ComparisonLabel(title, isAi)
-
-                RadioButton(
-                    selected = isSelected,
-                    onClick = null,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Category & Subcategory chip
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (classification.isNotEmpty()) {
-                    Surface(
-                        shape = themeCorner(ThemeCorner.SMALL),
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                    ) {
-                        Text(
-                            text = classification,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
-                } else {
-                    Surface(
-                        shape = themeCorner(ThemeCorner.SMALL),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    ) {
-                        Text(
-                            text = stringResource(R.string.ai_review_uncategorized),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
-                }
-            }
-
-            // Entities chips
-            if (entities.isNotEmpty()) {
-                CompositionLocalProvider(
-                    LocalMinimumInteractiveComponentSize provides Dp.Unspecified
-                ) {
-                    FlowRow(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        entities.forEach { entity ->
-                            AssistChip(
-                                onClick = {},
-                                label = { Text(entity.removePrefix("#"), style = MaterialTheme.typography.labelSmall) },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Default.Tag,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(12.dp)
-                                    )
-                                },
-                                colors = AssistChipDefaults.assistChipColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.8f),
-                                    labelColor = MaterialTheme.colorScheme.onSurface
-                                ),
-                                shape = themeCorner(ThemeCorner.SMALL)
-                            )
-                        }
-                    }
-                }
-            }
+private fun KeywordSelection(review: AiReview, enabled: Boolean, onToggle: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = "${stringResource(R.string.detail_tag_entity_label)} (${review.selectedCount}/${Tag.MAX_ENTITIES})",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (review.limitReached) EntityLimitBanner(Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        if (review.keywords.isEmpty()) {
+            Text(
+                text = stringResource(R.string.detail_entity_picker_empty),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.outline
+            )
         }
+        KeywordGroup(R.string.ai_review_current_badge, isAi = false, review.currentChips, enabled, AI_REVIEW_CURRENT_KEYWORDS_TAG, onToggle)
+        KeywordGroup(R.string.ai_review_proposal_badge, isAi = true, review.proposedChips, enabled, AI_REVIEW_PROPOSED_KEYWORDS_TAG, onToggle)
+    }
+}
+
+@Composable
+private fun KeywordGroup(
+    @StringRes title: Int, isAi: Boolean, chips: List<TagChip>, enabled: Boolean, tag: String, onToggle: (String) -> Unit
+) {
+    if (chips.isEmpty()) return
+    Column(Modifier.testTag(tag)) {
+        Box(Modifier.semantics(mergeDescendants = true) { heading() }) { ComparisonLabel(stringResource(title), isAi) }
+        KeywordChips(chips, enabled, onToggle)
     }
 }
 

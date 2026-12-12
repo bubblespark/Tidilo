@@ -14,37 +14,45 @@ import me.bubblespark.tidilo.data.AiCoreReadiness
 import me.bubblespark.tidilo.service.AiCoreExecutionException
 import me.bubblespark.tidilo.service.AiGenerationBlocked
 import me.bubblespark.tidilo.service.AiProposalPageException
+import me.bubblespark.tidilo.service.ProposedKeyword
 import me.bubblespark.tidilo.service.TaggingResult
+import me.bubblespark.tidilo.ui.components.AxisChoice
+import me.bubblespark.tidilo.ui.components.TagChip
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class BookmarkAiReviewViewModelTest {
+    private val tag = Tag("Tool", "Tech", listOf("Kotlin"))
+
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
     @After fun tearDown() = Dispatchers.resetMain()
 
     @Test fun restoredAttemptWaitsForAnExplicitRetry() = runTest {
         val model = BookmarkAiReviewViewModel(SavedStateHandle(mapOf("attemptStarted" to true)))
-        val proposal = TaggingResult("Summary", null, null, null)
+        val proposal = TaggingResult("Summary", null, null)
 
-        model.generate { throw AssertionError("Restoring review must not start generation") }
+        model.generate(tag) { throw AssertionError("Restoring review must not start generation") }
         assertEquals(AiReviewUiState.RestoredAttempt, model.state.value)
 
-        model.generate(retry = true) { Result.success(proposal) }
-        assertEquals(AiReviewUiState.Success(proposal), model.state.value)
+        model.generate(tag, retry = true) { Result.success(proposal) }
+        assertEquals(AiReviewUiState.Success(reviewOf(proposal, tag)), model.state.value)
     }
 
     @Test fun completedAttemptRestoresWithoutStartingAnotherProposal() = runTest {
         val savedState = SavedStateHandle()
-        val proposal = TaggingResult("Summary", null, null, null)
+        val proposal = TaggingResult("Summary", null, null)
         val original = BookmarkAiReviewViewModel(savedState)
-        original.generate { Result.success(proposal) }
-        assertEquals(AiReviewUiState.Success(proposal), original.state.value)
+        original.generate(tag) { Result.success(proposal) }
+        assertEquals(AiReviewUiState.Success(reviewOf(proposal, tag)), original.state.value)
 
         val restored = BookmarkAiReviewViewModel(savedState)
-        restored.generate { throw AssertionError("Restoring a completed review must not generate again") }
+        restored.generate(tag) { throw AssertionError("Restoring a completed review must not generate again") }
         assertEquals(AiReviewUiState.RestoredAttempt, restored.state.value)
     }
 
@@ -57,11 +65,11 @@ class BookmarkAiReviewViewModelTest {
             Result.failure(AiGenerationBlocked(readiness))
         }
 
-        model.generate(proposal = generate)
+        model.generate(tag, proposal = generate)
         assertEquals(0, calls)
         assertEquals(AiReviewUiState.RestoredAttempt, model.state.value)
 
-        model.generate(retry = true, proposal = generate)
+        model.generate(tag, retry = true, proposal = generate)
         assertEquals(1, calls)
         assertEquals(AiReviewUiState.Unavailable(readiness), model.state.value)
     }
@@ -76,17 +84,115 @@ class BookmarkAiReviewViewModelTest {
         )
         for ((code, message) in cases) {
             val model = BookmarkAiReviewViewModel(SavedStateHandle())
-            model.generate { Result.failure(AiCoreExecutionException(code, "SDK error")) }
+            model.generate(tag) { Result.failure(AiCoreExecutionException(code, "SDK error")) }
             assertEquals(AiReviewUiState.Error(message), model.state.value)
         }
     }
 
     @Test fun onlyPageAcquisitionFailuresOfferBrowserRecovery() = runTest {
         val model = BookmarkAiReviewViewModel(SavedStateHandle())
-        model.generate { Result.failure(AiProposalPageException("HTTP error 403")) }
+        model.generate(tag) { Result.failure(AiProposalPageException("HTTP error 403")) }
         assertEquals(AiReviewUiState.Error(R.string.ai_review_page_unavailable), model.state.value)
 
-        model.generate(retry = true) { Result.failure(IllegalArgumentException("Invalid proposal")) }
+        model.generate(tag, retry = true) { Result.failure(IllegalArgumentException("Invalid proposal")) }
         assertEquals(AiReviewUiState.Error(R.string.ai_review_try_again), model.state.value)
+    }
+
+    private fun proposal(vararg keywords: Pair<String, Boolean>, category: String? = null, subcategory: String? = null) =
+        TaggingResult(null, category, subcategory, keywords.map { (value, inText) -> ProposedKeyword(value, inText) })
+
+    /** The review state after generating [result] for a bookmark holding [current], then [taps]. */
+    private fun review(result: TaggingResult, current: Tag, taps: BookmarkAiReviewViewModel.() -> Unit = {}): AiReview {
+        val model = BookmarkAiReviewViewModel(SavedStateHandle())
+        model.generate(current) { Result.success(result) }
+        model.taps()
+        return (model.state.value as AiReviewUiState.Success).review
+    }
+
+    private fun keywords(count: Int) = Tag("Tool", "Tech", List(count) { "E$it" })
+
+    private fun List<TagChip>.selected() = filter { it.selected }.map { it.value }
+
+    @Test fun currentKeywordsComeFirstAndRemainingPlacesGoToProposalsInTheText() = runTest {
+        val review = review(proposal("D" to false, "A" to true, "B" to true, "C" to true), keywords(8))
+        assertEquals(keywords(8).entities, review.currentChips.selected())
+        assertEquals(listOf("D", "A", "B", "C"), review.proposedChips.map { it.value })
+        assertEquals(listOf("A", "B"), review.proposedChips.selected())
+        assertEquals(10, review.selectedCount)
+        assertEquals(keywords(8).entities + listOf("A", "B"), review.entitiesToApply)
+    }
+
+    @Test fun tenCurrentKeywordsStaySelected() = runTest {
+        val review = review(proposal("A" to true), keywords(10))
+        assertEquals(keywords(10).entities, review.currentChips.selected())
+        assertEquals(emptyList<String>(), review.proposedChips.selected())
+        assertNull(review.entitiesToApply)
+    }
+
+    @Test fun moreThanTenStoredKeywordsSelectNoProposal() = runTest {
+        val review = review(proposal("A" to true), keywords(12))
+        assertEquals(12, review.selectedCount)
+        assertEquals(emptyList<String>(), review.proposedChips.selected())
+        assertNull(review.entitiesToApply)
+    }
+
+    @Test fun aProposalMatchingACurrentKeywordAddsNoChip() = runTest {
+        // The service has already resolved `コトリン` to `Kotlin`; a spelling variant matches by key.
+        for (proposed in listOf("Kotlin", "kotlin")) {
+            val before = review(proposal(proposed to true), tag)
+            assertEquals(listOf(TagChip("Kotlin", fromPage = false, selected = true)), before.currentChips)
+            assertEquals(emptyList<TagChip>(), before.proposedChips)
+
+            val after = review(proposal(proposed to true), tag) { toggleKeyword("Kotlin") }
+            assertEquals(emptyList<String>(), after.entitiesToApply)
+            assertEquals(listOf("Kotlin"), after.declined)
+        }
+    }
+
+    @Test fun anUntouchedSelectionWritesNoKeywords() = runTest {
+        assertNull(review(proposal("React" to false), tag).entitiesToApply)
+        val backAndForth = review(proposal("React" to false), tag) { repeat(2) { toggleKeyword("Kotlin") }; repeat(2) { toggleKeyword("React") } }
+        assertNull(backAndForth.entitiesToApply)
+        assertEquals(emptyList<String>(), backAndForth.declined)
+    }
+
+    @Test fun aChipKeepsItsGroupAndPositionWhenTurnedOff() = runTest {
+        val review = review(proposal("A" to true, "B" to true), keywords(2)) { toggleKeyword("E0"); toggleKeyword("A") }
+        assertEquals(listOf("E0", "E1"), review.currentChips.map { it.value })
+        assertEquals(listOf("E1"), review.currentChips.selected())
+        assertEquals(listOf("A", "B"), review.proposedChips.map { it.value })
+        assertEquals(listOf("B"), review.proposedChips.selected())
+        assertEquals(listOf("E0", "A"), review.declined)
+    }
+
+    @Test fun clearingEveryChipWritesAnEmptyList() = runTest {
+        val review = review(proposal("A" to true), tag) { toggleKeyword("Kotlin"); toggleKeyword("A") }
+        assertEquals(emptyList<String>(), review.entitiesToApply)
+    }
+
+    @Test fun theEleventhKeywordIsRefusedWithTheLimit() = runTest {
+        val refused = review(proposal("A" to true), keywords(10)) { toggleKeyword("A") }
+        assertTrue(refused.limitReached)
+        assertNull(refused.entitiesToApply)
+
+        val freed = review(proposal("A" to true), keywords(10)) { toggleKeyword("A"); toggleKeyword("E9") }
+        assertFalse(freed.limitReached)
+
+        val swapped = review(proposal("A" to true), keywords(10)) { toggleKeyword("E9"); toggleKeyword("A") }
+        assertFalse(swapped.limitReached)
+        assertEquals(keywords(9).entities + "A", swapped.entitiesToApply)
+    }
+
+    @Test fun anAxisStartsSelectedOnlyWhenTheStoredOneIsEmpty() = runTest {
+        val proposal = proposal(category = "Article", subcategory = "Game")
+        val review = review(proposal, Tag("Tool", "None"))
+        assertEquals(AxisChoice("Article", selected = false), review.category)
+        assertEquals(AxisChoice("Game", selected = true), review.subcategory)
+
+        val toggled = review(proposal, Tag("Tool", "None")) { toggleCategory() }
+        assertEquals(AxisChoice("Article", selected = true), toggled.category)
+        assertEquals(AxisChoice("Game", selected = true), toggled.subcategory)
+        assertEquals(AxisChoice("Game", selected = false), review(proposal, Tag("Tool", "None")) { toggleSubcategory() }.subcategory)
+        assertNull(review(proposal(category = "Tool"), tag).category)
     }
 }

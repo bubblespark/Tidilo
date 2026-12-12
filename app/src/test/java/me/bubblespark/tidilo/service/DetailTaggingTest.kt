@@ -24,12 +24,13 @@ class DetailTaggingTest {
         requestDetailTagging(prompt, structured, { textRequests += it; text() }, { typedRequests += it; typed() })
     }
 
-    private fun result(body: String, proposal: TaggingProposal, vocabulary: SessionVocabulary = SessionVocabulary(emptyList(), emptyMap())) =
+    private fun result(body: String, proposal: TaggingProposal, vocabulary: SessionVocabulary = SessionVocabulary(emptyList(), emptyMap()),
+        spellings: Map<String, String> = emptyMap()) =
         GeminiTaggingService.proposalResult(
             GeminiTaggingService.ProposalInput(
                 WebArticleExtractor.extractHtml("https://example.com/post", "<title>Title</title><p>$body</p>"), vocabulary
             ),
-            proposal
+            proposal, spellings
         )
 
     @Test
@@ -59,7 +60,7 @@ class DetailTaggingTest {
     @Test
     fun emptyObjectIsAParsedProposalWithoutFields() {
         val parsed = request(structured = false, text = { "{}" })!!
-        assertEquals(TaggingResult(null, null, null, null), result("Body", parsed))
+        assertEquals(TaggingResult(null, null, null), result("Body", parsed))
     }
 
     @Test
@@ -73,20 +74,33 @@ class DetailTaggingTest {
     }
 
     @Test
-    fun keepsOnlyKeywordsFoundInTheText() {
-        assertEquals(listOf("Kotlin"), result("Learn Kotlin", TaggingProposal(listOf("React", "Kotlin"), null, null)).entities)
+    fun keepsEveryProposalAndMarksTheOnesInTheText() {
+        assertEquals(
+            listOf(ProposedKeyword("React", inText = false), ProposedKeyword("Kotlin", inText = true)),
+            result("Learn Kotlin", TaggingProposal(listOf("React", "Kotlin"), null, null)).keywords
+        )
         val aliased = SessionVocabulary(listOf("Kubernetes"), mapOf("k8s" to "kubernetes"))
-        assertEquals(listOf("Kubernetes"), result("Running k8s", TaggingProposal(listOf("Kubernetes"), null, null), aliased).entities)
+        assertEquals(listOf(ProposedKeyword("Kubernetes", inText = true)),
+            result("Running k8s", TaggingProposal(listOf("Kubernetes"), null, null), aliased).keywords)
+    }
+
+    /** Without vocabulary aliases, as for an alias that is hidden with Private content. */
+    @Test
+    fun inTextIsDecidedBeforeResolving() {
+        assertEquals(listOf(ProposedKeyword("Kotlin", inText = true)),
+            result("コトリン 入門", TaggingProposal(listOf("コトリン"), null, null), spellings = mapOf("コトリン" to "Kotlin")).keywords)
     }
 
     @Test
-    fun nothingGroundedIsNoEntityProposal() {
-        assertNull(result("Learn Kotlin", TaggingProposal(listOf("React"), null, null)).entities)
+    fun proposalsThatResolveToOneEntityMerge() {
+        assertEquals(listOf(ProposedKeyword("Kotlin", inText = true), ProposedKeyword("Go", inText = false)),
+            resolveKeywords(listOf("kotlin", "Go", "コトリン"), inText = setOf("コトリン"),
+                spellings = mapOf("kotlin" to "Kotlin", "コトリン" to "Kotlin")))
     }
 
     @Test
     fun unknownAxisIsNoProposal() {
         val parsed = request(structured = false, text = { """{"category":"Blog","subcategory":"Tech"}""" })!!
-        assertEquals(TaggingResult(null, null, "Tech", null), result("Body", parsed))
+        assertEquals(TaggingResult(null, null, "Tech"), result("Body", parsed))
     }
 }

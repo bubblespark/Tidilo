@@ -92,7 +92,7 @@ class EntityCandidateRoomTest {
             val current = Tag("Tool", "Tech", List(10) { "E$it" })
             val review = reviewOf(TaggingResult(null, null, null, listOf(ProposedKeyword("Rust", inText = true))), current)
                 .toggleKeyword("E9").toggleKeyword("Rust").toggleKeyword("Rust")
-            assertTrue(BookmarkRepository(db, autoInitialize = false).applyAiProposal("a", entities = review.entitiesToApply,
+            assertTrue(BookmarkRepository(db, autoInitialize = false).applyAiProposal("a", entities = review.entities, added = review.added,
                 pageTags = listOf("Rust", "Go"), declined = review.declined))
             assertEquals(listOf("Go"), db.candidates("a"))
             store.promoteMatchingEntities()

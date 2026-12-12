@@ -102,7 +102,7 @@ class LibraryViewModelTest {
             tagSaveFailure?.let { throw it }
         }
         override suspend fun applyAiProposal(id: String, description: String?, category: String?, subcategory: String?,
-            entities: List<String>?, pageTags: List<String>, declined: List<String>) = true
+            entities: List<String>?, pageTags: List<String>, added: List<String>, declined: List<String>) = true
         override suspend fun moveToTrash(id: String) = true
         override fun loadFilterMode() = LibraryFilterMode.NEWEST_FIRST
         override suspend fun saveFilterMode(mode: LibraryFilterMode) {

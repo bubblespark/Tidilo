@@ -111,6 +111,12 @@ class BookmarkAiReviewViewModelTest {
 
     private fun keywords(count: Int) = Tag("Tool", "Tech", List(count) { "E$it" })
 
+    /** Apply adds nothing and does not clear; only [AiReview.declined] could remove a stored keyword. */
+    private fun assertKeepsKeywords(review: AiReview) {
+        assertNull(review.entities)
+        assertEquals(emptyList<String>(), review.added)
+    }
+
     private fun List<TagChip>.selected() = filter { it.selected }.map { it.value }
 
     @Test fun currentKeywordsComeFirstAndRemainingPlacesGoToProposalsInTheText() = runTest {
@@ -119,21 +125,22 @@ class BookmarkAiReviewViewModelTest {
         assertEquals(listOf("D", "A", "B", "C"), review.proposedChips.map { it.value })
         assertEquals(listOf("A", "B"), review.proposedChips.selected())
         assertEquals(10, review.selectedCount)
-        assertEquals(keywords(8).entities + listOf("A", "B"), review.entitiesToApply)
+        assertEquals(listOf("A", "B"), review.added)
+        assertNull(review.entities)
     }
 
     @Test fun tenCurrentKeywordsStaySelected() = runTest {
         val review = review(proposal("A" to true), keywords(10))
         assertEquals(keywords(10).entities, review.currentChips.selected())
         assertEquals(emptyList<String>(), review.proposedChips.selected())
-        assertNull(review.entitiesToApply)
+        assertKeepsKeywords(review)
     }
 
     @Test fun moreThanTenStoredKeywordsSelectNoProposal() = runTest {
         val review = review(proposal("A" to true), keywords(12))
         assertEquals(12, review.selectedCount)
         assertEquals(emptyList<String>(), review.proposedChips.selected())
-        assertNull(review.entitiesToApply)
+        assertKeepsKeywords(review)
     }
 
     @Test fun aProposalMatchingACurrentKeywordAddsNoChip() = runTest {
@@ -144,22 +151,22 @@ class BookmarkAiReviewViewModelTest {
             assertEquals(emptyList<TagChip>(), before.proposedChips)
 
             val after = review(proposal(proposed to true), tag) { toggleKeyword("Kotlin") }
-            assertEquals(emptyList<String>(), after.entitiesToApply)
+            assertEquals(emptyList<String>(), after.entities)
             assertEquals(listOf("Kotlin"), after.declined)
         }
     }
 
     @Test fun anUntouchedSelectionWritesNoKeywords() = runTest {
-        assertNull(review(proposal("React" to false), tag).entitiesToApply)
+        assertKeepsKeywords(review(proposal("React" to false), tag))
         val backAndForth = review(proposal("React" to false), tag) { repeat(2) { toggleKeyword("Kotlin") }; repeat(2) { toggleKeyword("React") } }
-        assertNull(backAndForth.entitiesToApply)
+        assertKeepsKeywords(backAndForth)
         assertEquals(listOf("React"), backAndForth.declined)
     }
 
     @Test fun deselectingEveryProposalClearsKeywordsEvenWhenNoneWereStored() = runTest {
         val cleared = review(proposal("A" to true), Tag("Tool", "Tech")) { toggleKeyword("A") }
-        assertEquals(emptyList<String>(), cleared.entitiesToApply)
-        assertNull(review(proposal("A" to false), Tag("Tool", "Tech")).entitiesToApply)
+        assertEquals(emptyList<String>(), cleared.entities)
+        assertKeepsKeywords(review(proposal("A" to false), Tag("Tool", "Tech")))
     }
 
     @Test fun aProposalTurnedOnAndOffAgainIsDeclined() = runTest {
@@ -168,7 +175,7 @@ class BookmarkAiReviewViewModelTest {
             toggleKeyword("E9"); repeat(2) { toggleKeyword("A") }; toggleKeyword("E9")
         }
         assertEquals(listOf("A"), review.declined)
-        assertNull(review.entitiesToApply)
+        assertKeepsKeywords(review)
         assertEquals(emptyList<String>(), review(proposal("A" to false), tag) { repeat(3) { toggleKeyword("A") } }.declined)
     }
 
@@ -183,20 +190,20 @@ class BookmarkAiReviewViewModelTest {
 
     @Test fun clearingEveryChipWritesAnEmptyList() = runTest {
         val review = review(proposal("A" to true), tag) { toggleKeyword("Kotlin"); toggleKeyword("A") }
-        assertEquals(emptyList<String>(), review.entitiesToApply)
+        assertEquals(emptyList<String>(), review.entities)
     }
 
     @Test fun theEleventhKeywordIsRefusedWithTheLimit() = runTest {
         val refused = review(proposal("A" to true), keywords(10)) { toggleKeyword("A") }
         assertTrue(refused.limitReached)
-        assertNull(refused.entitiesToApply)
+        assertKeepsKeywords(refused)
 
         val freed = review(proposal("A" to true), keywords(10)) { toggleKeyword("A"); toggleKeyword("E9") }
         assertFalse(freed.limitReached)
 
         val swapped = review(proposal("A" to true), keywords(10)) { toggleKeyword("E9"); toggleKeyword("A") }
         assertFalse(swapped.limitReached)
-        assertEquals(keywords(9).entities + "A", swapped.entitiesToApply)
+        assertEquals(listOf("A") to listOf("E9"), swapped.added to swapped.declined)
     }
 
     @Test fun anAxisStartsSelectedOnlyWhenTheStoredOneIsEmpty() = runTest {

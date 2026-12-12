@@ -829,21 +829,33 @@ class BookmarkRepositoryTest {
         assertEquals(Tag("Tool", "Tech", listOf("Android")), dao.rows.getValue("b1").toBookmarkItem().tag)
     }
 
-    /** A review of a bookmark without keywords, in which one is added elsewhere before Apply. */
+    /** The bookmark holds Kotlin when the review opens; Android is added elsewhere before Apply. */
     @Test
-    fun onlyATouchedKeywordSelectionReplacesANewerEdit() {
-        fun review(inText: Boolean) =
-            reviewOf(TaggingResult(null, null, null, listOf(ProposedKeyword("Gemini", inText))), Tag("Article", "Tech"))
+    fun aKeywordAddedDuringTheReviewSurvivesUnlessEverythingIsTurnedOff() {
+        val opened = reviewOf(TaggingResult(null, null, null, listOf(ProposedKeyword("Gemini", inText = true))),
+            Tag("Article", "Tech", listOf("Kotlin")))
         for ((review, expected) in listOf(
-            review(inText = true).toggleKeyword("Gemini") to emptyList(),
-            review(inText = false) to listOf("Android")
+            opened to listOf("Kotlin", "Android", "Gemini"),
+            opened.toggleKeyword("Gemini") to listOf("Kotlin", "Android"),
+            opened.toggleKeyword("Kotlin") to listOf("Android", "Gemini"),
+            opened.toggleKeyword("Kotlin").toggleKeyword("Gemini") to emptyList()
         )) {
             withStoredBookmark { repository, dao ->
-                repository.updateBookmarkTags("b1", Tag("Article", "Tech", listOf("Android")), isPrivate = false, updatedAt = 2L)
-                repository.applyAiProposal("b1", entities = review.entitiesToApply, declined = review.declined)
+                repository.updateBookmarkTags("b1", Tag("Article", "Tech", listOf("Kotlin", "Android")), isPrivate = false, updatedAt = 2L)
+                repository.applyAiProposal("b1", entities = review.entities, added = review.added, declined = review.declined)
                 assertEquals(expected, dao.rows.getValue("b1").entities)
             }
         }
+    }
+
+    @Test
+    fun aKeywordAddedDuringTheReviewTakesThePlaceOfTheLastProposal() = withStoredBookmark { repository, dao ->
+        val review = reviewOf(TaggingResult(null, null, null, List(9) { ProposedKeyword("P$it", inText = true) }),
+            Tag("Article", "Tech", listOf("Kotlin")))
+        assertEquals(10, review.selectedCount)
+        repository.updateBookmarkTags("b1", Tag("Article", "Tech", listOf("Kotlin", "Android")), isPrivate = false, updatedAt = 2L)
+        repository.applyAiProposal("b1", entities = review.entities, added = review.added, declined = review.declined)
+        assertEquals(listOf("Kotlin", "Android") + List(8) { "P$it" }, dao.rows.getValue("b1").entities)
     }
 
     @Test

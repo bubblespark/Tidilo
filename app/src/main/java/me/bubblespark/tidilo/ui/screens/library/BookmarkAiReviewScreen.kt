@@ -144,12 +144,11 @@ internal data class AiReview(
     val proposedChips get() = keywords.drop(current.size)
     val selectedCount get() = keywords.count { it.selected }
 
-    /**
-     * Null when the chips are as they started and that is the current keywords, so a newer edit made elsewhere is kept.
-     * A changed selection is written as shown, also when it ends up equal to [current]: clearing every chip must clear.
-     */
-    val entitiesToApply: List<String>?
-        get() = keywords.filter { it.selected }.map { it.value }.takeIf { it != current || keywords != initial }
+    /** Proposed keywords to add. With [declined] this is all Apply changes, so a keyword added elsewhere meanwhile stays. */
+    val added: List<String> get() = proposedChips.filter { it.selected }.map { it.value }
+
+    /** Empty when the user turned every keyword off, which clears the stored list; otherwise null. */
+    val entities: List<String>? get() = emptyList<String>().takeIf { selectedCount == 0 && keywords != initial }
 
     fun toggleKeyword(value: String): AiReview {
         val next = keywords.toggled(value)
@@ -338,8 +337,9 @@ fun BookmarkAiReviewScreen(
                                         description = review.proposal.summary.takeIf { selectedSummarySource == ProposalSource.PROPOSAL },
                                         category = review.category?.takeIf { it.selected }?.value,
                                         subcategory = review.subcategory?.takeIf { it.selected }?.value,
-                                        entities = review.entitiesToApply,
+                                        entities = review.entities,
                                         pageTags = review.proposal.pageTags,
+                                        added = review.added,
                                         declined = review.declined
                                     )
 

@@ -52,6 +52,8 @@ class WebPageInspectorTest {
             <div id="siteSub" class="noprint">From Wikipedia, the free encyclopedia</div>
             <div id="mw-content-text" class="mw-body-content"><div class="mw-content-ltr mw-parser-output">
             <div class="shortdescription nomobile noexcerpt noprint searchaux" style="display:none">Software design pattern</div>
+            <div role="note" class="hatnote">For other uses, see Hexagonal.</div>
+            <table class="ambox"><tr><td>This article needs citations.</td></tr></table>
             <p>The <b>hexagonal architecture</b>, or <b>ports and adapters architecture</b>, is an architectural style used in software design. It aims at creating loosely coupled application components.</p>
             <p>This makes components exchangeable at any level and facilitates test automation.</p>
             </div></div></div></main>
@@ -65,9 +67,12 @@ class WebPageInspectorTest {
         assertTrue(page.readabilityArticle!!.textContent.contains("AffiliateWidget"))
         assertFalse(page.promptBodyText.contains("AffiliateWidget"))
         val wikiPage = WebPageInspector.inspectHtml(url, wikipedia)
-        assertTrue(wikiPage.readabilityArticle!!.textContent.contains("From Wikipedia"))
+        assertTrue(wikiPage.readabilityArticle!!.textContent.contains("Software design pattern"))
+        assertTrue(wikiPage.readabilityArticle.textContent.contains("For other uses"))
         assertFalse(wikiPage.promptBodyText.contains("From Wikipedia"))
         assertFalse(wikiPage.promptBodyText.contains("Software design pattern"))
+        assertFalse(wikiPage.promptBodyText.contains("For other uses"))
+        assertFalse(wikiPage.promptBodyText.contains("needs citations"))
     }
 
     @Test fun fetchFailuresMatchDirectSave() {

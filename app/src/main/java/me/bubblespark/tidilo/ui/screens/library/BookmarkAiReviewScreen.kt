@@ -753,16 +753,17 @@ private fun KeywordGroup(
 ) {
     if (chips.isEmpty()) return
     Column(Modifier.testTag(tag)) {
-        Box(Modifier.semantics(mergeDescendants = true) { heading() }) { ComparisonLabel(stringResource(title), isAi) }
+        ComparisonLabel(stringResource(title), isAi, Modifier.semantics(mergeDescendants = true) { heading() })
         KeywordChips(chips, enabled, onToggle)
     }
 }
 
 @Composable
-private fun ComparisonLabel(title: String, isAi: Boolean) {
+private fun ComparisonLabel(title: String, isAi: Boolean, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val useFixedAccentPair = isAi && currentThemeSurfaces().preset.theme == AppTheme.MODERN
     Surface(
+        modifier = modifier,
         shape = themeCorner(ThemeCorner.LINE),
         color = when {
             useFixedAccentPair -> colors.primaryContainer

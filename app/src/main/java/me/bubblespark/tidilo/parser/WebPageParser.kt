@@ -30,7 +30,7 @@ object WebPageParser {
         "upgrade-insecure-requests" to "1"
     )
 
-    /** Non-destructive reads; run before [removeAdBlocks], Readability, or [extractJsoupCleanText] mutate [doc]. */
+    /** Non-destructive reads; run before [removeBoilerplateBlocks], Readability, or [extractJsoupCleanText] mutate [doc]. */
     internal fun readPageMetadata(doc: Document, finalUrl: String): PageMetadata {
         fun linkHref(selector: String) = doc.selectFirst(selector)?.let { link ->
             link.attr("abs:href").takeIf { it.isNotBlank() } ?: link.attr("href").takeIf { it.isNotBlank() }
@@ -126,7 +126,7 @@ object WebPageParser {
             element.classNames().any { it.startsWith("mbox-", ignoreCase = true) }
 
     /** Removes common ad blocks and MediaWiki boilerplate after metadata extraction, before preparing the body. Returns whether any were removed. */
-    internal fun removeAdBlocks(doc: Document): Boolean {
+    internal fun removeBoilerplateBlocks(doc: Document): Boolean {
         val mediaWiki = isMediaWikiDocument(doc)
         val removed = doc.body().select("[class], [id]")
             .filter { element ->

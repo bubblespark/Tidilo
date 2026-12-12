@@ -30,10 +30,10 @@ internal data class ParsedWebPage(
     val jsonLdList: List<JsonLdItem>,
     val h1List: List<String>,
     val h2List: List<String>,
-    /** Readability output before ad filtering, kept for comparison with [promptBodyText]. */
+    /** Readability output before boilerplate filtering, kept for comparison with [promptBodyText]. */
     val readabilityArticle: ExtractedArticle?,
     val jsoupBodyText: String,
-    /** Full ad-filtered body that Direct save truncates into its snippet. */
+    /** Full filtered body (ads and MediaWiki boilerplate removed) that Direct save truncates into its snippet. */
     val promptBodyText: String,
     val fetchLatencyMs: Long,
     val parseLatencyMs: Long,
@@ -77,12 +77,12 @@ internal object WebPageInspector {
         val h1List = doc.select("h1").mapNotNull { it.text().trim().takeIf { t -> t.isNotBlank() } }
         val h2List = doc.select("h2").mapNotNull { it.text().trim().takeIf { t -> t.isNotBlank() } }
 
-        // Keep the unfiltered extraction for comparison; production runs Readability only after ad filtering.
+        // Keep the unfiltered extraction for comparison; production runs Readability only after boilerplate filtering.
         val readabilityArticle = WebPageParser.extractReadabilityArticle(finalUrl, doc)
-        val adsRemoved = WebPageParser.removeAdBlocks(doc)
+        val blocksRemoved = WebPageParser.removeBoilerplateBlocks(doc)
         val cleanedArticle = when {
             doc.body().text().isBlank() -> null
-            !adsRemoved -> readabilityArticle
+            !blocksRemoved -> readabilityArticle
             else -> WebPageParser.extractReadabilityArticle(finalUrl, doc)
         }
         val jsoupBodyText = WebPageParser.extractJsoupCleanText(doc)

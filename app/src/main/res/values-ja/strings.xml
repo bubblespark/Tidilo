@@ -298,7 +298,7 @@
     <string name="debug_prompt_api_test_hint">テストを実行すると、サンプルのプロンプトが Gemini Nano に送信されます。</string>
     <string name="debug_mlkit_genai_title">ML Kit GenAI Prompt API テスト</string>
     <string name="debug_parser_prompt">プロンプト</string>
-    <string name="debug_parser_prompt_description">広告除外後の本文 • 800文字制限前</string>
+    <string name="debug_parser_prompt_description">フィルタ後の本文 • 800文字制限前</string>
     <string name="debug_crash_logs_title">クラッシュログ</string>
     <string name="debug_crash_logs_empty">クラッシュログはありません</string>
     <string name="debug_crash_logs_clear">クリア</string>

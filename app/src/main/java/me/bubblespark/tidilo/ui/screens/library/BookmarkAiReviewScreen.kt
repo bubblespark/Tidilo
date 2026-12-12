@@ -268,7 +268,7 @@ fun BookmarkAiReviewScreen(
     var selectedSummarySource by rememberSaveable { mutableStateOf(ProposalSource.PROPOSAL) }
     var showDiscardConfirmDialog by remember { mutableStateOf(false) }
 
-    // Intercept back gesture only when reviewing proposal with unsaved changes
+    // Leaving loses the generated proposal, so back asks first whenever one is shown, also when nothing was changed
     BackHandler(enabled = uiState is AiReviewUiState.Success) {
         showDiscardConfirmDialog = true
     }

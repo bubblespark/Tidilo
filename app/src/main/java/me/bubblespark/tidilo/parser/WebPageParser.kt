@@ -3,6 +3,7 @@ package me.bubblespark.tidilo.parser
 import net.dankito.readability4j.Readability4J
 import org.json.JSONTokener
 import org.jsoup.nodes.Document
+import org.jsoup.nodes.Element
 import java.net.URI
 import java.net.URLDecoder
 
@@ -29,7 +30,7 @@ object WebPageParser {
         "upgrade-insecure-requests" to "1"
     )
 
-    /** Non-destructive reads; run before [removeAdBlocks], Readability, or [extractJsoupCleanText] mutate [doc]. */
+    /** Non-destructive reads; run before [removeBoilerplateBlocks], Readability, or [extractJsoupCleanText] mutate [doc]. */
     internal fun readPageMetadata(doc: Document, finalUrl: String): PageMetadata {
         fun linkHref(selector: String) = doc.selectFirst(selector)?.let { link ->
             link.attr("abs:href").takeIf { it.isNotBlank() } ?: link.attr("href").takeIf { it.isNotBlank() }
@@ -113,17 +114,30 @@ object WebPageParser {
             }
         }
 
-    /** Removes common ad blocks after metadata extraction, before preparing the body. Returns whether any were removed. */
-    internal fun removeAdBlocks(doc: Document): Boolean {
-        val adElements = doc.body().select("[class], [id]")
+    private fun isMediaWikiDocument(doc: Document): Boolean =
+        doc.selectFirst("#mw-content-text, .mw-parser-output") != null ||
+            doc.select("meta[name=generator]").any { it.attr("content").trim().startsWith("MediaWiki", ignoreCase = true) }
+
+    private fun isMediaWikiBoilerplate(element: Element): Boolean =
+        element.id() == "siteSub" ||
+            element.hasClass("shortdescription") ||
+            element.hasClass("hatnote") ||
+            element.hasClass("ambox") ||
+            element.classNames().any { it.startsWith("mbox-", ignoreCase = true) }
+
+    /** Removes common ad blocks and MediaWiki boilerplate after metadata extraction, before preparing the body. Returns whether any were removed. */
+    internal fun removeBoilerplateBlocks(doc: Document): Boolean {
+        val mediaWiki = isMediaWikiDocument(doc)
+        val removed = doc.body().select("[class], [id]")
             .filter { element ->
                 element.normalName() !in PROTECTED_CONTENT_TAGS &&
                     (element.hasClass("af_box") || element.id() == "af_box" ||
+                        (mediaWiki && isMediaWikiBoilerplate(element)) ||
                         AD_MARKER_REGEX.containsMatchIn(element.className()) ||
                         AD_MARKER_REGEX.containsMatchIn(element.id()))
             }
-        adElements.forEach { it.remove() }
-        return adElements.isNotEmpty()
+        removed.forEach { it.remove() }
+        return removed.isNotEmpty()
     }
 
     internal fun extractReadabilityArticle(finalUrl: String, doc: Document): ExtractedArticle? =

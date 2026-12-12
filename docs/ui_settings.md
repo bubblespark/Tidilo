@@ -50,7 +50,7 @@
 ## 5. Debug Web Parser
 
 - **Acquisition**: Fetches through the Direct save transport (`DirectArticleNetwork`) and its validation (`WebArticleExtractor.fetchPage`), then inspects the page with `WebPageInspector`, so the workbench shows the document Direct save sees. Non-200 and non-HTML responses show the fetch error; larger pages are inspected from their first 2 MB, as Direct save reads them. The stats bar shows the HTTP status code only.
-- **Body Text Modes**: Toggleable `Readability4J` (original extraction), `Jsoup Clean`, and `Prompt` (full ad-filtered `ParsedWebPage.promptBodyText` prior to `800`-char snippet truncation, excluding prompt instructions/metadata).
+- **Body Text Modes**: Toggleable `Readability4J` (original extraction), `Jsoup Clean`, and `Prompt` (full filtered `ParsedWebPage.promptBodyText` with ads and MediaWiki boilerplate removed prior to `800`-char snippet truncation, excluding prompt instructions/metadata).
 - **Controls & Resilience**: `Copy Body` copies exactly what the active mode displays. Filter chips wrap across rows on narrow widths or large font scales; detail blocks span full width above the copy button.
 
 ## 6. Keywords (`KeywordsScreen.kt`, `KeywordsViewModel.kt`)

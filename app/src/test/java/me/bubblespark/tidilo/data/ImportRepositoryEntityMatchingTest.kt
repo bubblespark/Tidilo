@@ -27,9 +27,11 @@ import me.bubblespark.tidilo.data.db.TagCount
 import me.bubblespark.tidilo.parser.PageTagSource
 import me.bubblespark.tidilo.parser.StandardClassification
 import me.bubblespark.tidilo.parser.WebArticle
+import me.bubblespark.tidilo.parser.WebArticleExtractor
 import me.bubblespark.tidilo.parser.preparedArticle
 import me.bubblespark.tidilo.service.AiCoreExecutionException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -303,6 +305,66 @@ class ImportRepositoryEntityMatchingTest {
 
         assertEquals(listOf(saved.bookmarkId to listOf("Kotlin", "Rust")), collector.calls.toList())
         assertEquals("Body text. Second sentence.", bookmarks.getBookmarkById(saved.bookmarkId)!!.description)
+    }
+
+    @Test
+    fun directSaveStoresWikipediaArticleLeadWithoutSiteLines() = runBlocking {
+        val fixtures = mapOf(
+            "https://en.wikipedia.org/wiki/Hexagonal_architecture_(software)" to """<!doctype html><html lang="en">
+                <head><title>Hexagonal architecture (software) - Wikipedia</title></head>
+                <body><main id="content" class="mw-body"><div id="bodyContent" class="vector-body">
+                <div id="siteSub" class="noprint">From Wikipedia, the free encyclopedia</div>
+                <div id="mw-content-text" class="mw-body-content"><div class="mw-content-ltr mw-parser-output">
+                <div class="shortdescription nomobile noexcerpt noprint searchaux" style="display:none">Software design pattern</div>
+                <div role="note" class="hatnote navigation-not-searchable">For other uses, see Hexagonal (disambiguation).</div>
+                <table class="box-Unreferenced plainlinks metadata ambox ambox-content"><tr><td class="mbox-text">This article does not cite any sources.</td></tr></table>
+                <p>The <b>hexagonal architecture</b>, or <b>ports and adapters architecture</b>, is an architectural style used in software design. It aims at creating loosely coupled application components.</p>
+                </div></div></div></main></body></html>""",
+            "https://ja.wikipedia.org/wiki/Kotlin" to """<!doctype html><html lang="ja">
+                <head><title>Kotlin - Wikipedia</title></head>
+                <body><main id="content" class="mw-body"><div id="bodyContent" class="vector-body">
+                <div id="siteSub" class="noprint">出典: フリー百科事典『ウィキペディア（Wikipedia）』</div>
+                <div id="mw-content-text" class="mw-body-content"><div class="mw-content-ltr mw-parser-output">
+                <div role="note" class="hatnote navigation-not-searchable">島については「コトリン島」をご覧ください。</div>
+                <table class="plainlinks metadata ambox ambox-content"><tr><td>この記事は検証可能な参考文献や出典が全く示されていないか、不十分です。</td></tr></table>
+                <p><b>Kotlin</b>（コトリン）は、ジェットブレインズが開発した静的型付けのオブジェクト指向プログラミング言語である。Java仮想マシン上で動作する。</p>
+                </div></div></div></main></body></html>""",
+            "https://shop.example/mug" to """<!doctype html><html lang="en">
+                <head><title>Stoneware Mug</title></head>
+                <body><article><div class="shortdescription"><p>Hand-thrown 350 ml stoneware mug with matte glaze.</p></div>
+                <p>Wheel-thrown in small batches and fired to high temperature for daily use.</p></article></body></html>"""
+        )
+        val bookmarks = TestBookmarkDao()
+        val repository = ImportRepository(
+            taskDao = TestImportTaskDao(),
+            bookmarkDao = bookmarks,
+            repositoryScope = CoroutineScope(Dispatchers.Unconfined),
+            articleAcquirer = { url -> WebArticleExtractor.extractHtml(url, fixtures.getValue(url)) }
+        )
+
+        val enOutcome = CompletableDeferred<Result<ImportOutcome>>()
+        repository.importUrl("https://en.wikipedia.org/wiki/Hexagonal_architecture_(software)") { enOutcome.complete(it) }
+        val enSaved = withTimeout(5000) { enOutcome.await() }.getOrThrow() as ImportOutcome.BookmarkSaved
+        val enDescription = bookmarks.getBookmarkById(enSaved.bookmarkId)!!.description
+        assertTrue(enDescription.startsWith("The hexagonal architecture, or ports and adapters architecture"))
+        assertFalse(enDescription.contains("From Wikipedia"))
+        assertFalse(enDescription.contains("Software design pattern"))
+        assertFalse(enDescription.contains("For other uses"))
+        assertFalse(enDescription.contains("does not cite any sources"))
+
+        val jaOutcome = CompletableDeferred<Result<ImportOutcome>>()
+        repository.importUrl("https://ja.wikipedia.org/wiki/Kotlin") { jaOutcome.complete(it) }
+        val jaSaved = withTimeout(5000) { jaOutcome.await() }.getOrThrow() as ImportOutcome.BookmarkSaved
+        val jaDescription = bookmarks.getBookmarkById(jaSaved.bookmarkId)!!.description
+        assertTrue(jaDescription.startsWith("Kotlin（コトリン）は、ジェットブレインズが開発した"))
+        assertFalse(jaDescription.contains("出典: フリー百科事典"))
+        assertFalse(jaDescription.contains("コトリン島"))
+        assertFalse(jaDescription.contains("検証可能な参考文献"))
+
+        val shopOutcome = CompletableDeferred<Result<ImportOutcome>>()
+        repository.importUrl("https://shop.example/mug") { shopOutcome.complete(it) }
+        val shopSaved = withTimeout(5000) { shopOutcome.await() }.getOrThrow() as ImportOutcome.BookmarkSaved
+        assertTrue(bookmarks.getBookmarkById(shopSaved.bookmarkId)!!.description.startsWith("Hand-thrown 350 ml stoneware mug"))
     }
 
     @Test

@@ -47,7 +47,18 @@ class WebPageInspectorTest {
             <div class="af_box"><b>AffiliateWidget for sale</b></div>
             <p>${editorial.repeat(2)}</p></article>
         """.trimIndent()
-        for (html in listOf(String(publisherBytes, Charsets.UTF_8), adSlot, affiliate)) {
+        val wikipedia = """
+            <title>Hexagonal architecture - Wikipedia</title><main id="content" class="mw-body"><div id="bodyContent" class="vector-body">
+            <div id="siteSub" class="noprint">From Wikipedia, the free encyclopedia</div>
+            <div id="mw-content-text" class="mw-body-content"><div class="mw-content-ltr mw-parser-output">
+            <div class="shortdescription nomobile noexcerpt noprint searchaux" style="display:none">Software design pattern</div>
+            <div role="note" class="hatnote">For other uses, see Hexagonal.</div>
+            <table class="ambox"><tr><td>This article needs citations.</td></tr></table>
+            <p>The <b>hexagonal architecture</b>, or <b>ports and adapters architecture</b>, is an architectural style used in software design. It aims at creating loosely coupled application components.</p>
+            <p>This makes components exchangeable at any level and facilitates test automation.</p>
+            </div></div></div></main>
+        """.trimIndent()
+        for (html in listOf(String(publisherBytes, Charsets.UTF_8), adSlot, affiliate, wikipedia)) {
             val page = WebPageInspector.inspectHtml(url, html)
             assertEquals(WebArticleExtractor.extractHtml(url, html).article.bodySnippet,
                 page.promptBodyText.take(800).replace("\n", " "))
@@ -55,6 +66,13 @@ class WebPageInspectorTest {
         val page = WebPageInspector.inspectHtml(url, affiliate)
         assertTrue(page.readabilityArticle!!.textContent.contains("AffiliateWidget"))
         assertFalse(page.promptBodyText.contains("AffiliateWidget"))
+        val wikiPage = WebPageInspector.inspectHtml(url, wikipedia)
+        assertTrue(wikiPage.readabilityArticle!!.textContent.contains("Software design pattern"))
+        assertTrue(wikiPage.readabilityArticle.textContent.contains("For other uses"))
+        assertFalse(wikiPage.promptBodyText.contains("From Wikipedia"))
+        assertFalse(wikiPage.promptBodyText.contains("Software design pattern"))
+        assertFalse(wikiPage.promptBodyText.contains("For other uses"))
+        assertFalse(wikiPage.promptBodyText.contains("needs citations"))
     }
 
     @Test fun fetchFailuresMatchDirectSave() {

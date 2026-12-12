@@ -73,7 +73,7 @@ class WebParserPromptPreviewTest {
                 .fetchSemanticsNodes()
             assertEquals("All three choices are measured", 3, chips.size)
             for (chip in chips) assertTrue("Chip fits narrow viewport", chip.boundsInRoot.right <= 360 * px + 1)
-            val heading = composeRule.onNode(hasText("Ad-filtered body • before the 800-character limit"),
+            val heading = composeRule.onNode(hasText("Filtered body • before the 800-character limit"),
                 useUnmergedTree = true).fetchSemanticsNode()
             val copy = composeRule.onNode(hasText("Copy Body") and hasClickAction()).fetchSemanticsNode()
             assertTrue("Copy action stays below the full-width heading", copy.boundsInRoot.top >= heading.boundsInRoot.bottom)

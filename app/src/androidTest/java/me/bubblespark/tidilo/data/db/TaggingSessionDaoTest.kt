@@ -64,8 +64,7 @@ class TaggingSessionDaoTest {
             bookmark("a", listOf("Kotlin", "Android")), bookmark("b", listOf("Kotlin", "Rust")), bookmark("c", listOf("Kotlin", "Android"))
         ))
         val dao = db.taggingSessionDao()
-        assertEquals(listOf("Kotlin", "Android", "Rust"), dao.topEntities(showPrivate = false, limit = 30))
-        assertEquals(listOf("Kotlin", "Android"), dao.topEntities(showPrivate = false, limit = 2))
+        assertEquals(listOf("Kotlin", "Android", "Rust"), dao.entitiesByFrequency(showPrivate = false))
     }
 
     @Test fun vocabularyExcludesPrivateOnlyEntitiesWhenHidden() = withDb { db ->
@@ -73,7 +72,7 @@ class TaggingSessionDaoTest {
             bookmark("public", listOf("Shared")), bookmark("p", listOf("Secret", "Shared"), isPrivate = true)
         ))
         val dao = db.taggingSessionDao()
-        assertEquals(listOf("Shared"), dao.topEntities(showPrivate = false, limit = 30))
-        assertEquals(listOf("Shared", "Secret"), dao.topEntities(showPrivate = true, limit = 30))
+        assertEquals(listOf("Shared"), dao.entitiesByFrequency(showPrivate = false))
+        assertEquals(listOf("Shared", "Secret"), dao.entitiesByFrequency(showPrivate = true))
     }
 }

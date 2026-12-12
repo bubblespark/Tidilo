@@ -142,7 +142,7 @@ fun mentionCounts(a: String, b: String, evidence: List<EvidenceBookmark>): Pair<
     return countA to countB
 }
 
-private val URL_SEPARATORS = Regex("[^\\p{L}\\p{N}]+")
+internal val URL_SEPARATORS = Regex("[^\\p{L}\\p{N}]+")
 
 /** Vocabulary keys for [mentionedKeys], sorted once per suggestion run so prefix checks need no extra strings. */
 class VocabularyIndex(val keys: Set<String>) {

@@ -15,12 +15,11 @@ import kotlinx.coroutines.withContext
 import me.bubblespark.tidilo.TidiloApplication
 import me.bubblespark.tidilo.config.AiAnalysisMode
 import me.bubblespark.tidilo.data.db.AppDatabase
+import me.bubblespark.tidilo.data.db.EntityAliasEntity
 import me.bubblespark.tidilo.data.db.SessionBookmarkRow
 import me.bubblespark.tidilo.data.db.TaggingSessionDao
 import me.bubblespark.tidilo.data.discover.minuteTicks
 import me.bubblespark.tidilo.ui.screens.library.Tag
-
-internal const val VOCABULARY_SIZE = 30
 
 /** AI Analysis is on and the last passive Prompt API check reported the model as available. */
 internal fun isTaggingAiReady(mode: AiAnalysisMode, status: Int?): Boolean =
@@ -34,6 +33,7 @@ internal class TaggingSessionRepository(
     private val dao: TaggingSessionDao,
     private val skips: TaggingSkipStore,
     private val bookmarks: BookmarkRepository,
+    private val aliases: suspend () -> List<EntityAliasEntity>,
     private val clock: () -> Long = System::currentTimeMillis,
     private val clockTicks: Flow<Unit> = minuteTicks()
 ) {
@@ -61,8 +61,13 @@ internal class TaggingSessionRepository(
         dao.eligible(showPrivate, clock()).filterNot { it.id in skipped }
     }
 
-    suspend fun vocabulary(showPrivate: Boolean): List<String> =
-        withContext(Dispatchers.IO) { dao.topEntities(showPrivate, VOCABULARY_SIZE) }
+    /** Entities and aliases that exist only on Private bookmarks are left out while Private content is hidden. */
+    suspend fun vocabulary(showPrivate: Boolean): SessionVocabulary = withContext(Dispatchers.IO) {
+        SessionVocabulary(
+            dao.entitiesByFrequency(showPrivate),
+            aliases().filter { showPrivate || !it.fromPrivateOnly }.associate { it.fromKey to it.toKey }
+        )
+    }
 
     fun skip(id: String) = skips.record(id, clock())
 
@@ -80,11 +85,14 @@ internal class TaggingSessionRepository(
 
         fun getInstance(context: Context = TidiloApplication.instance): TaggingSessionRepository =
             instance ?: synchronized(this) {
-                instance ?: TaggingSessionRepository(
-                    AppDatabase.getInstance(context.applicationContext).taggingSessionDao(),
-                    TaggingSkipStore.shared,
-                    BookmarkRepository.getInstance(context)
-                ).also { instance = it }
+                instance ?: AppDatabase.getInstance(context.applicationContext).let { database ->
+                    TaggingSessionRepository(
+                        database.taggingSessionDao(),
+                        TaggingSkipStore.shared,
+                        BookmarkRepository.getInstance(context),
+                        database.entityMergeDao()::allAliases
+                    )
+                }.also { instance = it }
             }
     }
 }

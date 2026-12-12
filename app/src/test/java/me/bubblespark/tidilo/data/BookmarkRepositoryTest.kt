@@ -926,7 +926,7 @@ class BookmarkRepositoryTest {
         }
         val bookmarks = BookmarkRepository(fakeAppDatabase(bookmarkDao = dao), transactionRunner = gated, autoInitialize = false)
         val skips = TaggingSkipStore(emptyMap(), null)
-        val repo = TaggingSessionRepository(unusedDaoProxy(), skips, bookmarks, clock = { 5L }, clockTicks = kotlinx.coroutines.flow.flowOf(Unit))
+        val repo = TaggingSessionRepository(unusedDaoProxy(), skips, bookmarks, aliases = { emptyList() }, clock = { 5L }, clockTicks = kotlinx.coroutines.flow.flowOf(Unit))
         val job = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch { repo.accept("b1", emptyList(), "Reference", null) }
         entered.await()
         job.cancel()

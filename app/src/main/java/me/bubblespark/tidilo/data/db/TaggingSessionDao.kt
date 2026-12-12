@@ -36,9 +36,9 @@ interface TaggingSessionDao {
         ORDER BY b.lastInteractedAt IS NOT NULL, b.createdAt, b.id""")
     suspend fun eligible(showPrivate: Boolean, now: Long): List<SessionBookmarkRow>
 
-    /** The library's most frequent entity spellings; Private rows count only while Private content is shown. */
+    /** The library's entity spellings, most frequent first; Private rows count only while Private content is shown. */
     @Query("""SELECT MIN(e.value) FROM bookmark_entities e JOIN bookmarks b ON b.id = e.bookmarkId
         WHERE (:showPrivate OR NOT b.isPrivate)
-        GROUP BY e.skeletonKey ORDER BY COUNT(*) DESC, MIN(e.value) LIMIT :limit""")
-    suspend fun topEntities(showPrivate: Boolean, limit: Int): List<String>
+        GROUP BY e.skeletonKey ORDER BY COUNT(*) DESC, MIN(e.value)""")
+    suspend fun entitiesByFrequency(showPrivate: Boolean): List<String>
 }

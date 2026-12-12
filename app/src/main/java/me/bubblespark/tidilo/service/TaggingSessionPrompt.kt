@@ -26,7 +26,7 @@ data class SessionTagging(
     val subcategory: String = ""
 )
 
-/** [prefix] is identical for every card of a session; [suffix] carries the page. */
+/** [prefix] is identical for every card of a session; [suffix] carries the page and its preferred spellings. */
 data class TaggingPrompt(val prefix: String, val suffix: String) {
     val full: String get() = prefix + suffix
 }
@@ -39,8 +39,8 @@ data class TaggingProposal(val entities: List<String>, val category: String?, va
 }
 
 /**
- * Session prompt: entities and classification only, never a summary. [vocabulary] holds the library's
- * frequent spellings; [structured] drops the JSON format block because the typed request adds the schema.
+ * Session prompt: entities and classification only, never a summary. [vocabulary] holds the library
+ * spellings this page mentions; [structured] drops the JSON format block because the typed request adds the schema.
  */
 fun buildTaggingPrompt(vocabulary: List<String>, article: PreparedArticle, structured: Boolean): TaggingPrompt {
     val prefix = buildString {
@@ -74,18 +74,19 @@ fun buildTaggingPrompt(vocabulary: List<String>, article: PreparedArticle, struc
         appendLine("- Do NOT include subjective words (e.g., \"best\", \"recommended\") or generic formats (e.g., \"overview\", \"for beginners\", \"how-to\").")
         appendLine("- Do NOT include generic abstract nouns (e.g., \"settings\", \"features\", \"list\").")
         appendLine("- Keep the notation used in the content; do NOT translate or transliterate.")
-        if (vocabulary.isNotEmpty()) {
-            appendLine("- Preferred spellings: when the page is about one of these, reuse it exactly: ${vocabulary.joinToString(", ")}")
-        }
         if (!structured) {
             appendLine()
             appendLine("[Output Format] Respond with ONLY a JSON object, no markdown:")
             appendLine("{\"category\": \"key\", \"subcategory\": \"key\", \"entities\": [\"entity1\", \"entity2\"]}")
         }
         appendLine()
-        appendLine("[Web Page]")
     }
     val suffix = buildString {
+        if (vocabulary.isNotEmpty()) {
+            appendLine("Preferred spellings: when the page is about one of these, reuse it exactly: ${vocabulary.joinToString(", ")}")
+            appendLine()
+        }
+        appendLine("[Web Page]")
         appendLine("URL: ${article.url}")
         appendLine("Site: ${article.siteName}")
         appendLine("Title: ${article.title}")

@@ -8,6 +8,7 @@ import com.google.mlkit.genai.common.GenAiException.ErrorCode
 import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +28,7 @@ import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.data.AiCoreUsageRepository
 import me.bubblespark.tidilo.data.EntityTagPolicy
 import me.bubblespark.tidilo.data.KEY_USE_PREFIX_CACHING
+import me.bubblespark.tidilo.data.SessionVocabulary
 import me.bubblespark.tidilo.data.TAGGING_PREFS_NAME
 import me.bubblespark.tidilo.data.TaggingSessionRepository
 import me.bubblespark.tidilo.data.bodyLead
@@ -47,7 +49,7 @@ import me.bubblespark.tidilo.service.openSessionModel
 internal const val SESSION_LIMIT = 10
 internal const val MAX_CONSECUTIVE_FAILURES = 3
 
-internal data class SessionStart(val model: SessionModel, val queue: List<SessionBookmarkRow>, val vocabulary: List<String>)
+internal data class SessionStart(val model: SessionModel, val queue: List<SessionBookmarkRow>, val vocabulary: SessionVocabulary)
 
 /** Everything a Tagging Session reads and writes, behind one seam so the ViewModel is JVM-testable. */
 internal interface TaggingSessionSource {
@@ -116,7 +118,8 @@ data class TaggingSessionUiState(
  */
 class TaggingSessionViewModel internal constructor(
     private val source: TaggingSessionSource,
-    coroutineScope: CoroutineScope? = null
+    coroutineScope: CoroutineScope? = null,
+    private val matchDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
     constructor() : this(ProductionTaggingSessionSource(TidiloApplication.instance))
 
@@ -263,11 +266,13 @@ class TaggingSessionViewModel internal constructor(
             } catch (e: Exception) {
                 return@launch fail(bookmark, failureOf(e))
             }
-            val prompt = buildTaggingPrompt(active.vocabulary, page.article, active.model.features.structuredOutput)
+            val spellings = withContext(matchDispatcher) { active.vocabulary.spellingsIn(page.article) }
+            val prompt = buildTaggingPrompt(spellings, page.article, active.model.features.structuredOutput)
             when (val outcome = active.model.propose(prompt)) {
                 is InferenceOutcome.Proposed -> {
                     consecutiveFailures = 0
-                    _state.update { it.copy(card = readyCard(bookmark, page, outcome)) }
+                    val grounded = withContext(matchDispatcher) { active.vocabulary.keysIn(page.article, outcome.proposal.entities) }
+                    _state.update { it.copy(card = readyCard(bookmark, page, outcome, grounded)) }
                     startPrefetch()
                 }
                 InferenceOutcome.Paused -> _state.update { it.copy(card = SessionCard.Paused(bookmark)) }
@@ -337,11 +342,16 @@ class TaggingSessionViewModel internal constructor(
     }
 }
 
-/** Model entities start selected; page tags new to the list start unselected. An axis matching the stored value is not offered. */
-internal fun readyCard(bookmark: SessionBookmarkRow, page: WebArticle, outcome: InferenceOutcome.Proposed): SessionCard.Ready {
+/**
+ * Model entities whose key is in [grounded] (found in the page) start selected; other model entities and page tags
+ * new to the list start unselected. An axis matching the stored value is not offered.
+ */
+internal fun readyCard(
+    bookmark: SessionBookmarkRow, page: WebArticle, outcome: InferenceOutcome.Proposed, grounded: Set<String>
+): SessionCard.Ready {
     val proposal = outcome.proposal
     val keys = proposal.entities.mapTo(mutableSetOf(), ::entitySkeletonKey)
-    val chips = proposal.entities.map { TagChip(it, fromPage = false, selected = true) } +
+    val chips = proposal.entities.map { TagChip(it, fromPage = false, selected = entitySkeletonKey(it) in grounded) } +
         selectPageTags(page.pageTagSources).filter { keys.add(entitySkeletonKey(it)) }
             .map { TagChip(it, fromPage = true, selected = false) }
     val excerpt = page.article.description.ifBlank { bodyLead(page.article.bodySnippet) }

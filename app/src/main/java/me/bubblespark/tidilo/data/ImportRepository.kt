@@ -931,7 +931,7 @@ class ImportRepository internal constructor(
         // Only Direct saves fill a missing description; the AI prompt never sees this lead.
         description = if (target.rssFeedId == null) target.description.ifBlank { bodyLead(target.bodySnippet) } else target.description,
         tag = (if (target.rssFeedId == null) resolveSkippedTag(target)
-            else Tag.createEmpty().copy(entities = EntityTagPolicy.normalizeEntities(target.assignedTags))).copy(
+            else Tag.createEmpty().copy(entities = EntityTagPolicy.filterAutomatic(target.assignedTags))).copy(
             category = target.standardCategory.takeIf { target.standardClassificationEvaluated },
             subcategory = target.standardSubcategory.takeIf { target.standardClassificationEvaluated }
         ),
@@ -982,7 +982,7 @@ class ImportRepository internal constructor(
     /** Persists a Direct save and, in the same transaction, stores its page tags as entity candidates. */
     private suspend fun persistDirectSave(target: ImportTask): BookmarkItem =
         persistDirectBookmarkInTransaction(skippedBookmark(target)).also { saved ->
-            if (target.rssFeedId == null) collectPageTags(saved.id, target.pageTags)
+            if (target.rssFeedId == null) collectPageTags(saved.id, EntityTagPolicy.filterAutomatic(target.pageTags, MAX_PAGE_TAGS))
         }
 
     private suspend fun persistDirectBookmarkInTransaction(item: BookmarkItem): BookmarkItem =

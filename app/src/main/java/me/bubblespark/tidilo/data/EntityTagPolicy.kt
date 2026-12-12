@@ -112,7 +112,7 @@ object EntityTagPolicy {
     fun filterAutomatic(rawEntities: Iterable<String>, limit: Int = MAX_ENTITIES): List<String> =
         normalizeEntities(rawEntities.filterNot(::isAutomaticNoise), limit)
 
-    private fun isAutomaticNoise(raw: String): Boolean {
+    internal fun isAutomaticNoise(raw: String): Boolean {
         val clean = clean(raw) ?: return false
         val key = entitySkeletonKey(clean)
         return YEAR.matches(key) || key in AUTOMATIC_NOISE_KEYS || KEY_VALUE.matches(clean) ||

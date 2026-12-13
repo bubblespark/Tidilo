@@ -150,9 +150,16 @@ class KeywordsViewModelTest {
         assertTrue(model.state.value.canAskAi(textRow))
         assertTrue(model.state.value.canAskAi(subsetRow))
         model.askAi(compose)
+        assertFalse(model.state.value.canAskAi(model.state.value.suggestions[0]))
         assertFalse(model.state.value.canAskAi(model.state.value.suggestions[1]))
+        model.askAi(kotlin)
+        assertEquals(listOf("ai compose jetpackcompose"), source.calls)
         gate.complete(Unit)
+        assertTrue(model.state.value.canAskAi(model.state.value.suggestions[0]))
         assertTrue(model.state.value.canAskAi(model.state.value.suggestions[1]))
+        source.aiGate = null
+        model.askAi(kotlin)
+        assertEquals(listOf("ai compose jetpackcompose", "ai コトリン kotlin"), source.calls)
         aiReady.value = false
         assertFalse(model.state.value.canAskAi(model.state.value.suggestions[0]))
         assertFalse(model.state.value.canAskAi(model.state.value.suggestions[1]))

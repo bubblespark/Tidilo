@@ -105,8 +105,8 @@ data class KeywordsUiState(
     /** A merge, Undo, alias delete, dismissal, or restore is running; new ones are ignored. */
     val busy: Boolean = false
 ) {
-    /** Check with AI is offered on every suggestion while AI is ready and no check is running for it. */
-    fun canAskAi(row: SuggestionUi) = aiReady && row.ai != AiCheck.Running
+    /** Check with AI is offered on every suggestion while AI is ready and no check is running. */
+    fun canAskAi(row: SuggestionUi) = aiReady && row.ai != AiCheck.Running && suggestions.none { it.ai == AiCheck.Running }
 }
 
 /** A manual merge takes exactly two keywords. */

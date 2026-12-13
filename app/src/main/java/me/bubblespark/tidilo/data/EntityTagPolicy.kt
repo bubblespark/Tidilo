@@ -1,5 +1,7 @@
 package me.bubblespark.tidilo.data
 
+import java.text.Normalizer
+
 /**
  * Shared non-UI policy for normalizing, deduplicating, and bounding entity tags.
  *
@@ -116,8 +118,9 @@ object EntityTagPolicy {
     internal fun isAutomaticNoise(raw: String): Boolean {
         val clean = clean(raw) ?: return false
         val key = entitySkeletonKey(clean)
+        val nfkc = Normalizer.normalize(clean, Normalizer.Form.NFKC)
         return YEAR.matches(key) || key in AUTOMATIC_NOISE_KEYS || KEY_VALUE.matches(clean) ||
-            "://" in clean || clean.endsWith('/') || clean.count { it == '/' } >= 2 ||
+            "://" in nfkc || nfkc.endsWith('/') || nfkc.count { it == '/' } >= 2 ||
             clean.codePointCount(0, clean.length) > MAX_AUTOMATIC_ENTITY_LENGTH
     }
 }

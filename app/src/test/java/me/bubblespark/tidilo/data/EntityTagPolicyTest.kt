@@ -207,9 +207,10 @@ class EntityTagPolicyTest {
     fun automaticEntitiesDropUrlsAndPathsButKeepSingleSlashTerms() = assertAutomatic(
         dropped = listOf(
             "webassembly/spec/issues/", "https://example.com/a", "http://example.com",
-            "ftp://files.example", "a/b/c", "issues/", "  #webassembly/spec/issues/  "
+            "ftp://files.example", "a/b/c", "issues/", "  #webassembly/spec/issues/  ",
+            "webassembly／spec／issues／", "https：／／example.com／a"
         ),
-        kept = listOf("CI/CD", "TCP/IP", "C/C++", "X/Twitter")
+        kept = listOf("CI/CD", "CI／CD", "TCP/IP", "C/C++", "X/Twitter")
     )
 
     @Test

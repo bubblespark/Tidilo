@@ -36,7 +36,8 @@ A Tagging Session (`ui/screens/tagging/`) reviews up to 10 bookmarks that have n
 
 - **Prompt** (`mergeChoicePrompt`): the two spellings as A and B, each with up to 3 titles of bookmarks holding it (newest first; Private titles only while Private content is shown). It asks for the letter of the subject's official spelling, or "neither" for different things or translations of a common noun.
 - **Output**: with `STRUCTURED_OUTPUT`, a typed request for the `@Generable` `EntityMergeAnswer` (`answer` limited to `A`, `B`, `neither`); otherwise the first word of the text (`parseMergeChoice`). `maxOutputTokens = 16`. Any failure gives no answer; usage is recorded as `NORMAL`.
-- **Both orders** (`chooseInBothOrders`): on-device answers lean toward one position, so the pair is asked again with A and B swapped and the result is used only when both agree. Disagreement is `UNDECIDED` and changes nothing.
+- **Both orders** (`chooseInBothOrders`): on-device answers lean toward one position, so the pair is asked again with A and B swapped and the result is used only when both agree. Disagreement is `UNDECIDED`.
+- **Use**: the answer is a recommendation on the card. A or B also sets the shown direction; "neither" and `UNDECIDED` change nothing, and no answer is stored.
 - **Client**: `openMergeChoiceModel` opens one client per check, inspects readiness and features, and closes it afterwards.
 
 ### Key Technical Attributes

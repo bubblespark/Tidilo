@@ -1,19 +1,27 @@
 package me.bubblespark.tidilo.ui.screens.settings
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.filled.CallMerge
+import androidx.compose.material.icons.automirrored.filled.CallSplit
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -22,6 +30,7 @@ import androidx.compose.material3.InputChip
 import androidx.compose.material3.Surface
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -32,6 +41,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import me.bubblespark.tidilo.ui.components.TidiloSurface
 import me.bubblespark.tidilo.ui.theme.SurfaceRole
 import androidx.compose.foundation.layout.WindowInsets
@@ -62,13 +72,14 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -100,7 +111,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import me.bubblespark.tidilo.R
@@ -113,8 +123,6 @@ import me.bubblespark.tidilo.data.db.DismissalRow
 import me.bubblespark.tidilo.data.db.EntityMergeDismissalEntity
 import me.bubblespark.tidilo.data.db.KeywordRow
 import me.bubblespark.tidilo.data.entitySkeletonKey
-import me.bubblespark.tidilo.data.isTaggingAiReady
-import me.bubblespark.tidilo.service.MergeChoice
 import me.bubblespark.tidilo.service.openMergeChoiceModel
 import me.bubblespark.tidilo.ui.components.TidiloAlertDialog
 import me.bubblespark.tidilo.ui.components.TidiloPageHeader
@@ -148,7 +156,8 @@ fun KeywordsScreen(onNavigateBack: () -> Unit) {
                 openMergeChoiceModel({ AppConfig.aiAnalysisMode.value }, AiCoreUsageRepository.getInstance(context))
             },
             privateVisible = AppConfig.isPrivateContentVisible,
-            aiReady = combine(AppConfig.aiAnalysisMode, AiCoreStatusStore.shared.status, ::isTaggingAiReady)
+            aiMode = AppConfig.aiAnalysisMode,
+            aiStatus = AiCoreStatusStore.shared.status
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -363,38 +372,109 @@ private fun LazyListScope.emptyRow(key: String, text: Int) = item(key = key, con
         color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 private fun LazyListScope.suggestionsSection(state: KeywordsUiState, actions: KeywordsActions) {
     sectionTitle("suggestions_title", R.string.keywords_suggestions)
     if (state.suggestions.isEmpty()) emptyRow("suggestions_empty", R.string.keywords_no_suggestions)
     items(state.suggestions, key = { "s:${it.suggestion.source.key}:${it.suggestion.target.key}" }, contentType = { "suggestion" }) { row ->
-        SettingsGroup {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("${row.from.value} → ${row.to.value}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(
-                    pluralStringResource(R.plurals.keywords_bookmark_count, row.from.holders, row.from.holders) + " → " +
-                        pluralStringResource(R.plurals.keywords_bookmark_count, row.to.holders, row.to.holders),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                val aiText = when (val ai = row.ai) {
-                    AiCheck.Running -> stringResource(R.string.keywords_ai_running)
-                    AiCheck.Failed -> stringResource(R.string.keywords_ai_failed)
-                    is AiCheck.Answered -> if (ai.choice == MergeChoice.UNDECIDED) stringResource(R.string.keywords_ai_undecided) else null
-                    AiCheck.Idle -> null
+        SuggestionCard(row, state, actions)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SuggestionCard(row: SuggestionUi, state: KeywordsUiState, actions: KeywordsActions) {
+    SettingsGroup(Modifier.testTag("keywords_suggestion")) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("${row.from.value} → ${row.to.value}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold)
+                IconButton(onClick = { actions.flip(row) }, enabled = !state.busy && row.ai != AiCheck.Running) {
+                    Icon(Icons.Default.SwapVert, contentDescription = stringResource(R.string.keywords_flip))
                 }
-                if (aiText != null) Text(aiText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = { actions.flip(row) }, enabled = !state.busy) { Text(stringResource(R.string.keywords_flip)) }
-                    TextButton(onClick = { actions.notTheSame(row) }, enabled = !state.busy) { Text(stringResource(R.string.keywords_not_same)) }
-                    if (state.canAskAi(row)) {
-                        OutlinedButton(onClick = { actions.askAi(row) }, enabled = !state.busy) { Text(stringResource(R.string.keywords_ai_check)) }
-                    }
-                    Button(onClick = { actions.requestMerge(row) }, enabled = !state.busy) { Text(stringResource(R.string.keywords_merge)) }
-                }
+            }
+            Text(
+                pluralStringResource(R.plurals.keywords_bookmark_count, row.from.holders, row.from.holders) + " → " +
+                    pluralStringResource(R.plurals.keywords_bookmark_count, row.to.holders, row.to.holders),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (state.aiReady) AiRow(row, state.canAskAi, onAsk = { actions.askAi(row) })
+            val keepSeparate = state.aiReady && row.ai == AiCheck.Different
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                SuggestionAction(R.string.keywords_not_same, recommended = keepSeparate, enabled = !state.busy) { actions.notTheSame(row) }
+                SuggestionAction(R.string.keywords_merge, recommended = !keepSeparate, enabled = !state.busy) { actions.requestMerge(row) }
             }
         }
     }
 }
+
+/** Filled when [recommended], outlined otherwise; one node with one size, so the emphasis moves but the button does not. */
+@Composable
+private fun SuggestionAction(label: Int, recommended: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        colors = if (recommended) ButtonDefaults.buttonColors() else ButtonDefaults.outlinedButtonColors(),
+        border = if (recommended) null else ButtonDefaults.outlinedButtonBorder(enabled)
+    ) { Text(stringResource(label)) }
+}
+
+/** The AI button, its progress, and its answer in one place. Each is at least as tall as two lines of text in an [AiAnswer]. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun AiRow(row: SuggestionUi, canAsk: Boolean, onAsk: () -> Unit) {
+    val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val resize = MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>()
+    val colors = MaterialTheme.colorScheme
+    AnimatedContent(
+        targetState = row.ai,
+        transitionSpec = { fadeIn(fade) togetherWith fadeOut(fade) using SizeTransform { _, _ -> resize } },
+        modifier = Modifier.fillMaxWidth(),
+        contentAlignment = Alignment.CenterStart,
+        label = "keywordsAiRow"
+    ) { ai ->
+        when (ai) {
+            AiCheck.Idle -> FilledTonalButton(onClick = onAsk, enabled = canAsk, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
+                Icon(Icons.Default.AutoAwesome, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                Text(stringResource(R.string.keywords_ai_check))
+            }
+            AiCheck.Running -> Row(Modifier.heightIn(min = AiRowMinHeight), verticalAlignment = Alignment.CenterVertically) {
+                LoadingIndicator(Modifier.size(32.dp))
+                Spacer(Modifier.width(8.dp))
+                AiStatusText(stringResource(R.string.keywords_ai_running))
+            }
+            AiCheck.Failed -> Row(Modifier.fillMaxWidth().heightIn(min = AiRowMinHeight), verticalAlignment = Alignment.CenterVertically) {
+                AiStatusText(stringResource(R.string.keywords_ai_failed), Modifier.weight(1f))
+                TextButton(onClick = onAsk, enabled = canAsk) { Text(stringResource(R.string.common_retry)) }
+            }
+            is AiCheck.Same -> AiAnswer(Icons.AutoMirrored.Filled.CallMerge,
+                stringResource(R.string.keywords_ai_same, row.side(ai.keptKey).value), colors.primaryContainer, colors.onPrimaryContainer)
+            AiCheck.Different -> AiAnswer(Icons.AutoMirrored.Filled.CallSplit,
+                stringResource(R.string.keywords_ai_different), colors.tertiaryContainer, colors.onTertiaryContainer)
+            AiCheck.Undecided -> AiAnswer(Icons.AutoMirrored.Filled.HelpOutline,
+                stringResource(R.string.keywords_ai_undecided), colors.surfaceContainerHighest, colors.onSurface)
+        }
+    }
+}
+
+@Composable
+private fun AiAnswer(icon: ImageVector, text: String, container: Color, content: Color) {
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small, color = container, contentColor = content) {
+        Row(Modifier.heightIn(min = AiRowMinHeight).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = null, Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            AiStatusText(text)
+        }
+    }
+}
+
+/** Announced by TalkBack when it appears. */
+@Composable
+private fun AiStatusText(text: String, modifier: Modifier = Modifier) =
+    Text(text, modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall)
+
+/** Fits two `bodySmall` lines and the panel's padding at the default font size, taller Japanese lines included; also a button's touch height. */
+private val AiRowMinHeight = 48.dp
 
 private fun LazyListScope.keywordsSection(
     state: KeywordsUiState,

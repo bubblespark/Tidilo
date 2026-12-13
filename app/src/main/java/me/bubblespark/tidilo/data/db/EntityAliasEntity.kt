@@ -21,7 +21,8 @@ data class EntityAliasEntity(
 )
 
 /**
- * A pair of entity skeleton keys the user declined to merge ([USER]) or AI judged different ([AI]).
+ * A pair of entity skeleton keys the user keeps separate ([USER]), or that an earlier version dismissed because AI
+ * judged them different ([AI]; no longer written).
  * Keys are stored sorted ([firstKey] < [secondKey]), so either direction is one pair. Only keys are
  * stored, so a row reveals no Private spelling.
  */

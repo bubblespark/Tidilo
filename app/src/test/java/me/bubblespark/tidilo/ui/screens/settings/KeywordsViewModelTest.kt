@@ -1,5 +1,6 @@
 package me.bubblespark.tidilo.ui.screens.settings
 
+import com.google.mlkit.genai.common.FeatureStatus
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -10,6 +11,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import me.bubblespark.tidilo.config.AiAnalysisMode
 import me.bubblespark.tidilo.data.MergeReason
 import me.bubblespark.tidilo.data.MergeSide
 import me.bubblespark.tidilo.data.MergeSuggestion
@@ -36,6 +38,7 @@ class KeywordsViewModelTest {
     private fun side(key: String, value: String, holders: Int = 1) = MergeSide(key, value, holders, 1, 0)
     private val kotlin = MergeSuggestion(side("コトリン", "コトリン"), side("kotlin", "Kotlin", 3), MergeReason.TEXT)
     private val compose = MergeSuggestion(side("compose", "Compose"), side("jetpackcompose", "Jetpack Compose"), MergeReason.SUBSET)
+    private val kotlinReversed = MergeSuggestion(kotlin.target, kotlin.source, MergeReason.TEXT)
     private fun undoOf(from: String, to: String) = MergeUndo(from, to, from, to, emptyList(), emptyMap(),
         MergeTables(emptyList(), emptySet(), emptyList()), MergeTables(emptyList(), emptySet(), emptyList()))
 
@@ -82,8 +85,10 @@ class KeywordsViewModelTest {
 
     private val source = FakeSource().apply { suggestionsByVisibility = { listOf(kotlin, compose) } }
     private val visible = MutableStateFlow(true)
-    private val aiReady = MutableStateFlow(true)
-    private fun model() = KeywordsViewModel(source, visible, aiReady)
+    private val aiMode = MutableStateFlow(AiAnalysisMode.AICORE)
+    private val aiStatus = MutableStateFlow<Int?>(FeatureStatus.AVAILABLE)
+    private fun model() = KeywordsViewModel(source, visible, aiMode, aiStatus)
+    private fun KeywordsViewModel.row(index: Int = 0) = state.value.suggestions[index]
 
     @Test fun loadsSuggestionsOnStart() {
         val model = model()
@@ -254,27 +259,25 @@ class KeywordsViewModelTest {
         assertEquals(KeywordsNotice.UndoRejected, model.state.value.notice)
     }
 
-    @Test fun askAiShownOnEverySuggestionWhileReady() {
+    @Test fun askAiRunsOneCheckAtATimeWhileReady() {
         val gate = CompletableDeferred<Unit>()
         source.aiGate = gate
         val model = model()
-        val (textRow, subsetRow) = model.state.value.suggestions
-        assertTrue(model.state.value.canAskAi(textRow))
-        assertTrue(model.state.value.canAskAi(subsetRow))
+        assertTrue(model.state.value.canAskAi)
         model.askAi(compose)
-        assertFalse(model.state.value.canAskAi(model.state.value.suggestions[0]))
-        assertFalse(model.state.value.canAskAi(model.state.value.suggestions[1]))
+        assertEquals(AiCheck.Running, model.row(1).ai)
+        assertEquals(AiCheck.Idle, model.row(0).ai)
+        assertFalse(model.state.value.canAskAi)
+        assertTrue(model.state.value.aiReady)
         model.askAi(kotlin)
         assertEquals(listOf("ai compose jetpackcompose"), source.calls)
         gate.complete(Unit)
-        assertTrue(model.state.value.canAskAi(model.state.value.suggestions[0]))
-        assertTrue(model.state.value.canAskAi(model.state.value.suggestions[1]))
-        source.aiGate = null
+        assertTrue(model.state.value.canAskAi)
         model.askAi(kotlin)
         assertEquals(listOf("ai compose jetpackcompose", "ai コトリン kotlin"), source.calls)
-        aiReady.value = false
-        assertFalse(model.state.value.canAskAi(model.state.value.suggestions[0]))
-        assertFalse(model.state.value.canAskAi(model.state.value.suggestions[1]))
+        aiMode.value = AiAnalysisMode.DISABLE
+        assertFalse(model.state.value.aiReady)
+        assertFalse(model.state.value.canAskAi)
     }
 
     @Test fun askAiLimitHoldsWhenRunningSuggestionLeavesList() {
@@ -285,56 +288,134 @@ class KeywordsViewModelTest {
         model.askAi(kotlin)
         visible.value = false // recomputes away the running kotlin row while source.askAi is still in flight
         assertEquals(listOf(compose), model.state.value.suggestions.map { it.suggestion })
-        assertFalse(model.state.value.canAskAi(model.state.value.suggestions.single()))
+        assertFalse(model.state.value.canAskAi)
         model.askAi(compose)
         assertEquals(listOf("ai コトリン kotlin"), source.calls)
         source.aiGate = null
         gate.complete(Unit)
-        assertTrue(model.state.value.canAskAi(model.state.value.suggestions.single()))
+        assertEquals(AiCheck.Idle, model.row().ai)
+        assertTrue(model.state.value.canAskAi)
         model.askAi(compose)
         assertEquals(listOf("ai コトリン kotlin", "ai compose jetpackcompose"), source.calls)
     }
 
-    @Test fun askAiAnswerSetsDirection() {
+    @Test fun askAiSameKeepsChosenSpellingAndSetsDirection() {
+        for ((answer, kept) in listOf(MergeChoice.A to "コトリン", MergeChoice.B to "kotlin")) {
+            source.aiAnswer = { answer }
+            val model = model()
+            model.askAi(kotlin)
+            assertEquals(AiCheck.Same(kept), model.row().ai)
+            assertEquals(kept, model.row().to.key)
+        }
+        assertFalse(source.calls.any { it.startsWith("merge") || it.startsWith("dismiss") })
+    }
+
+    @Test fun swapAfterSameKeepsTheAnswer() {
         val model = model()
-        source.aiAnswer = { MergeChoice.A }
-        model.askAi(kotlin)
-        assertEquals("ai コトリン kotlin", source.calls.single())
-        assertTrue(model.state.value.suggestions[0].flipped)
-        assertEquals(AiCheck.Answered(MergeChoice.A), model.state.value.suggestions[0].ai)
-        source.aiAnswer = { MergeChoice.B }
-        model.askAi(kotlin)
-        // The second ask names the displayed (flipped) direction; B keeps it.
-        assertEquals("ai kotlin コトリン", source.calls.last())
-        assertTrue(model.state.value.suggestions[0].flipped)
+        model.askAi(kotlin) // B: Kotlin
+        model.flip(kotlin)
+        assertEquals("コトリン", model.row().to.key)
+        assertEquals(AiCheck.Same("kotlin"), model.row().ai)
     }
 
     @Test fun askAiUndecidedChangesNothing() {
         val model = model()
         source.aiAnswer = { MergeChoice.UNDECIDED }
         model.askAi(kotlin)
-        assertFalse(model.state.value.suggestions[0].flipped)
-        assertEquals(AiCheck.Answered(MergeChoice.UNDECIDED), model.state.value.suggestions[0].ai)
+        assertEquals("kotlin", model.row().to.key)
+        assertEquals(AiCheck.Undecided, model.row().ai)
         assertEquals(1, source.calls.size)
     }
 
-    @Test fun askAiNeitherRecordsAiDismissalAndRecomputes() {
+    @Test fun askAiDifferentStaysUntilUserKeepsSeparate() {
         val model = model()
         source.aiAnswer = { MergeChoice.NEITHER }
         model.askAi(kotlin)
-        assertEquals("dismiss コトリン kotlin ${EntityMergeDismissalEntity.AI}", source.calls.last())
-        assertEquals(2, source.suggestionCalls.size)
+        assertEquals(listOf(kotlin, compose), model.state.value.suggestions.map { it.suggestion })
+        assertEquals(AiCheck.Different, model.row().ai)
+        assertEquals("kotlin", model.row().to.key)
+        assertEquals(listOf("ai コトリン kotlin"), source.calls)
+        assertEquals(1, source.suggestionCalls.size)
+        model.notTheSame(kotlin)
+        assertEquals("dismiss コトリン kotlin ${EntityMergeDismissalEntity.USER}", source.calls.last())
+    }
+
+    @Test fun askAiDifferentKeepsPendingUndo() {
+        val (model, notice) = mergedModel()
+        source.aiAnswer = { MergeChoice.NEITHER }
         model.askAi(compose)
-        assertEquals("dismiss compose jetpackcompose ${EntityMergeDismissalEntity.AI}", source.calls.last())
-        assertEquals(3, source.suggestionCalls.size)
+        assertEquals(AiCheck.Different, model.row(1).ai)
+        model.undo(notice)
+        assertEquals("undo コトリン", source.calls.last())
     }
 
     @Test fun askAiNullShowsFailedAndAllowsRetry() {
         val model = model()
         source.aiAnswer = { null }
         model.askAi(kotlin)
-        assertEquals(AiCheck.Failed, model.state.value.suggestions[0].ai)
-        assertTrue(model.state.value.canAskAi(model.state.value.suggestions[0]))
+        assertEquals(AiCheck.Failed, model.row().ai)
+        assertTrue(model.state.value.canAskAi)
+        source.aiAnswer = { MergeChoice.B }
+        model.askAi(kotlin)
+        assertEquals(AiCheck.Same("kotlin"), model.row().ai)
+    }
+
+    @Test fun failedReadinessCheckKeepsFailureRetryAndOtherButtons() {
+        val model = model()
+        // The check itself records that the status could not be read.
+        source.aiAnswer = { aiStatus.value = null; null }
+        model.askAi(kotlin)
+        assertEquals(AiCheck.Failed, model.row(0).ai)
+        assertEquals(AiCheck.Idle, model.row(1).ai)
+        assertTrue(model.state.value.aiReady)
+        assertTrue(model.state.value.canAskAi)
+        model.askAi(kotlin)
+        assertEquals(2, source.calls.size)
+        aiMode.value = AiAnalysisMode.DISABLE
+        assertFalse(model.state.value.aiReady)
+    }
+
+    @Test fun reopeningResetsRememberedReadiness() {
+        val model = model()
+        aiStatus.value = FeatureStatus.DOWNLOADABLE
+        assertTrue(model.state.value.aiReady)
+        val reopened = model()
+        assertFalse(reopened.state.value.aiReady)
+        aiStatus.value = FeatureStatus.AVAILABLE
+        assertTrue(reopened.state.value.aiReady)
+    }
+
+    /** Runs [choose], then a recompute whose default direction is the other way around. */
+    private fun directionAfterReversedDefault(choose: (KeywordsViewModel) -> Unit): SuggestionUi {
+        source.suggestionsByVisibility = { listOf(kotlin, compose) }
+        val model = model()
+        choose(model)
+        source.suggestionsByVisibility = { listOf(kotlinReversed, compose) }
+        model.deleteAlias("x")
+        assertEquals(kotlinReversed, model.row().suggestion)
+        return model.row()
+    }
+
+    @Test fun chosenDirectionSurvivesReversedDefault() {
+        source.aiAnswer = { MergeChoice.B }
+        val ai = directionAfterReversedDefault { it.askAi(kotlin) }
+        assertEquals("kotlin", ai.to.key)
+        assertEquals("コトリン", ai.from.key)
+        assertEquals(AiCheck.Same("kotlin"), ai.ai)
+
+        val swappedTwice = directionAfterReversedDefault { it.flip(kotlin); it.flip(kotlin) }
+        assertEquals("kotlin", swappedTwice.to.key)
+
+        val swappedAfterAi = directionAfterReversedDefault { it.askAi(kotlin); it.flip(kotlin) }
+        assertEquals("コトリン", swappedAfterAi.to.key)
+        assertEquals(AiCheck.Same("kotlin"), swappedAfterAi.ai)
+
+        val aiAfterSwap = directionAfterReversedDefault { it.flip(kotlin); source.aiAnswer = { MergeChoice.A }; it.askAi(kotlin) }
+        assertEquals("kotlin", aiAfterSwap.to.key) // asked as Kotlin → コトリン, so A is Kotlin
+    }
+
+    @Test fun defaultDirectionFollowsRecompute() {
+        assertEquals("コトリン", directionAfterReversedDefault { }.to.key)
     }
 
     @Test fun notTheSameRecordsUserDismissalAndRecomputes() {
@@ -440,10 +521,10 @@ class KeywordsViewModelTest {
         gate.complete(Unit)
         val row = model.state.value.suggestions[0]
         assertEquals("コトリン", row.to.key)       // A was chosen: コトリン is kept
-        assertEquals(AiCheck.Answered(MergeChoice.A), row.ai)
+        assertEquals(AiCheck.Same("コトリン"), row.ai)
     }
 
-    @Test fun askAiNeitherWhileBusyIsDroppedAndNotLeftRunning() {
+    @Test fun askAiDifferentWhileBusyIsShownAndWritesNothing() {
         val aiGate = CompletableDeferred<Unit>()
         val mergeGate = CompletableDeferred<Unit>()
         source.aiGate = aiGate
@@ -454,7 +535,7 @@ class KeywordsViewModelTest {
         model.requestMerge(compose)
         model.confirmMerge()
         aiGate.complete(Unit)
-        assertEquals(AiCheck.Idle, model.state.value.suggestions[0].ai)
+        assertEquals(AiCheck.Different, model.row().ai)
         assertFalse(source.calls.any { it.startsWith("dismiss") })
         mergeGate.complete(Unit)
         assertFalse(model.state.value.busy)

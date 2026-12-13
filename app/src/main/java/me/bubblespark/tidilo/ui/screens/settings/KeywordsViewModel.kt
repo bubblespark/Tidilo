@@ -2,6 +2,7 @@ package me.bubblespark.tidilo.ui.screens.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.mlkit.genai.common.FeatureStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -11,8 +12,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.runningReduce
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import me.bubblespark.tidilo.config.AiAnalysisMode
 import me.bubblespark.tidilo.data.EntityMergeRepository
 import me.bubblespark.tidilo.data.MergeSide
 import me.bubblespark.tidilo.data.MergeSuggestion
@@ -21,6 +24,7 @@ import me.bubblespark.tidilo.data.db.AliasRow
 import me.bubblespark.tidilo.data.db.DismissalRow
 import me.bubblespark.tidilo.data.db.EntityMergeDismissalEntity
 import me.bubblespark.tidilo.data.db.KeywordRow
+import me.bubblespark.tidilo.data.isTaggingAiReady
 import me.bubblespark.tidilo.service.MergeChoice
 import me.bubblespark.tidilo.service.MergeChoiceModel
 import me.bubblespark.tidilo.service.chooseInBothOrders
@@ -71,14 +75,21 @@ internal class RepositoryKeywordsSource(
 sealed interface AiCheck {
     data object Idle : AiCheck
     data object Running : AiCheck
-    data class Answered(val choice: MergeChoice) : AiCheck
+    /** AI judged both to be one thing, officially spelled as the keyword [keptKey]. */
+    data class Same(val keptKey: String) : AiCheck
+    data object Different : AiCheck
+    data object Undecided : AiCheck
     data object Failed : AiCheck
 }
 
-/** A suggestion as shown; [flipped] swaps its default direction. */
-data class SuggestionUi(val suggestion: MergeSuggestion, val flipped: Boolean = false, val ai: AiCheck = AiCheck.Idle) {
-    val from: MergeSide get() = if (flipped) suggestion.target else suggestion.source
-    val to: MergeSide get() = if (flipped) suggestion.source else suggestion.target
+/**
+ * A suggestion as shown. [targetKey] is the keyword to merge into as last chosen by AI or the user, null for the
+ * default direction; a key, not a flip flag, so the choice survives a recompute that reverses the default.
+ */
+data class SuggestionUi(val suggestion: MergeSuggestion, val targetKey: String? = null, val ai: AiCheck = AiCheck.Idle) {
+    val from: MergeSide get() = if (to == suggestion.source) suggestion.target else suggestion.source
+    val to: MergeSide get() = targetKey?.let(::side) ?: suggestion.target
+    fun side(key: String): MergeSide = if (suggestion.source.key == key) suggestion.source else suggestion.target
 }
 
 data class MergeRequest(val fromKey: String, val fromValue: String, val toKey: String, val toValue: String) {
@@ -101,14 +112,14 @@ data class KeywordsUiState(
     val selected: List<String> = emptyList(),
     val confirm: MergeRequest? = null,
     val notice: KeywordsNotice? = null,
+    /** Check with AI is offered on every suggestion. */
     val aiReady: Boolean = false,
     /** An AI check is in flight, even if its suggestion leaves [suggestions] during a recompute. */
     val aiChecking: Boolean = false,
     /** A merge, Undo, alias delete, dismissal, or restore is running; new ones are ignored. */
     val busy: Boolean = false
 ) {
-    /** Check with AI is offered on every suggestion while AI is ready and no check is running. */
-    fun canAskAi(row: SuggestionUi) = aiReady && !aiChecking && row.ai != AiCheck.Running
+    val canAskAi: Boolean get() = aiReady && !aiChecking && !busy
 }
 
 /** A manual merge takes exactly two keywords. */
@@ -119,13 +130,14 @@ private fun MergeSuggestion.pairKey() = setOf(source.key, target.key)
 /**
  * The Keywords screen. One mutation runs at a time; each one drops the pending Undo, since Undo is refused once
  * the alias, mute, or dismissal tables change. Suggestions are recomputed on start, on Private visibility change,
- * and after every mutation.
+ * and after every mutation. An AI answer is only shown on its card: the user merges or keeps the pair separate.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class KeywordsViewModel(
     private val source: KeywordsSource,
     private val privateVisible: StateFlow<Boolean>,
-    aiReady: Flow<Boolean>
+    aiMode: Flow<AiAnalysisMode>,
+    aiStatus: Flow<Int?>
 ) : ViewModel() {
     private val _state = MutableStateFlow(KeywordsUiState())
     val state: StateFlow<KeywordsUiState> = _state.asStateFlow()
@@ -154,7 +166,12 @@ class KeywordsViewModel(
                 }
             }
         }
-        viewModelScope.launch { aiReady.collect { ready -> _state.update { it.copy(aiReady = ready) } } }
+        // Every AI check records the status again, so a failed one would hide its own failure text and Retry:
+        // once available, AI stays offered for the life of this ViewModel.
+        val rememberedStatus = aiStatus.runningReduce { kept, status -> if (kept == FeatureStatus.AVAILABLE) kept else status }
+        viewModelScope.launch {
+            combine(aiMode, rememberedStatus, ::isTaggingAiReady).collect { ready -> _state.update { it.copy(aiReady = ready) } }
+        }
     }
 
     private suspend fun recompute() {
@@ -199,7 +216,7 @@ class KeywordsViewModel(
         }
     }
 
-    fun flip(suggestion: MergeSuggestion) = updateRow(suggestion) { it.copy(flipped = !it.flipped) }
+    fun flip(suggestion: MergeSuggestion) = updateRow(suggestion) { it.copy(targetKey = it.from.key) }
 
     fun notTheSame(suggestion: MergeSuggestion) = mutate {
         source.dismiss(suggestion.source.key, suggestion.target.key, EntityMergeDismissalEntity.USER)
@@ -218,7 +235,7 @@ class KeywordsViewModel(
 
     fun askAi(suggestion: MergeSuggestion) {
         val shown = row(suggestion) ?: return
-        if (!_state.value.canAskAi(shown) || _state.value.busy) return
+        if (!_state.value.canAskAi) return
         _state.update { s ->
             s.copy(
                 aiChecking = true,
@@ -237,19 +254,12 @@ class KeywordsViewModel(
             }
             when (choice) {
                 null -> updateRow(suggestion) { it.copy(ai = AiCheck.Failed) }
-                MergeChoice.UNDECIDED -> updateRow(suggestion) { it.copy(ai = AiCheck.Answered(choice)) }
-                // Dropped, never left running, when the pair is gone or another change is running; the user can ask again.
-                MergeChoice.NEITHER -> {
-                    updateRow(suggestion) { it.copy(ai = AiCheck.Idle) }
-                    if (row(suggestion) != null && !_state.value.busy) mutate {
-                        source.dismiss(suggestion.source.key, suggestion.target.key, EntityMergeDismissalEntity.AI)
-                        null
-                    }
-                }
+                MergeChoice.UNDECIDED -> updateRow(suggestion) { it.copy(ai = AiCheck.Undecided) }
+                MergeChoice.NEITHER -> updateRow(suggestion) { it.copy(ai = AiCheck.Different) }
                 // The asked sides are fixed, so the kept spelling sets the direction even if the user swapped meanwhile.
                 MergeChoice.A, MergeChoice.B -> {
-                    val keepKey = if (choice == MergeChoice.A) shown.from.key else shown.to.key
-                    updateRow(suggestion) { it.copy(flipped = it.suggestion.source.key == keepKey, ai = AiCheck.Answered(choice)) }
+                    val keptKey = if (choice == MergeChoice.A) shown.from.key else shown.to.key
+                    updateRow(suggestion) { it.copy(targetKey = keptKey, ai = AiCheck.Same(keptKey)) }
                 }
             }
         }

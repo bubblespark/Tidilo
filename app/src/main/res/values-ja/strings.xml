@@ -627,6 +627,7 @@
     <string name="detail_tag_alias_merged">%1$s → %2$s（統合済み）</string>
     <string name="settings_keywords_title">キーワード</string>
     <string name="settings_keywords_subtitle">表記ゆれをまとめる</string>
+    <string name="keywords_loading">キーワードを読み込み中</string>
     <string name="keywords_suggestions">統合の候補</string>
     <string name="keywords_no_suggestions">候補はありません</string>
     <string name="keywords_list">キーワードを選んで統合</string>

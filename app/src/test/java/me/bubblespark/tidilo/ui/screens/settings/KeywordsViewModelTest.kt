@@ -4,6 +4,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -42,6 +43,9 @@ class KeywordsViewModelTest {
         var suggestionsByVisibility: (Boolean) -> List<MergeSuggestion> = { emptyList() }
         val suggestionCalls = mutableListOf<Boolean>()
         val keywordRows = MutableStateFlow<List<KeywordRow>>(emptyList())
+        var keywordsFlow: Flow<List<KeywordRow>>? = null
+        var aliasesFlow: Flow<List<AliasRow>>? = null
+        var dismissalsFlow: Flow<List<DismissalRow>>? = null
         val calls = mutableListOf<String>()
         var mergeResult: () -> MergeUndo? = { null }
         var undoResult = true
@@ -57,9 +61,9 @@ class KeywordsViewModelTest {
             suggestionGates.removeFirstOrNull()?.await()
             return suggestionsByVisibility(showPrivate)
         }
-        override fun keywords(showPrivate: Boolean): Flow<List<KeywordRow>> = keywordRows
-        override fun aliases(showPrivate: Boolean): Flow<List<AliasRow>> = keywordRows.map { emptyList() }
-        override fun dismissals(showPrivate: Boolean): Flow<List<DismissalRow>> = keywordRows.map { emptyList() }
+        override fun keywords(showPrivate: Boolean): Flow<List<KeywordRow>> = keywordsFlow ?: keywordRows
+        override fun aliases(showPrivate: Boolean): Flow<List<AliasRow>> = aliasesFlow ?: keywordRows.map { emptyList() }
+        override fun dismissals(showPrivate: Boolean): Flow<List<DismissalRow>> = dismissalsFlow ?: keywordRows.map { emptyList() }
         override suspend fun merge(fromKey: String, fromValue: String, toKey: String): MergeUndo? {
             calls += "merge $fromKey->$toKey"
             mergeGate?.await()
@@ -84,7 +88,115 @@ class KeywordsViewModelTest {
     @Test fun loadsSuggestionsOnStart() {
         val model = model()
         assertEquals(listOf(kotlin, compose), model.state.value.suggestions.map { it.suggestion })
-        assertFalse(model.state.value.loadingSuggestions)
+        assertFalse(model.state.value.loading)
+    }
+
+    @Test fun loadingWaitsForListsAndSuggestions() {
+        // Case A: lists emit first, suggestions are still running.
+        val gate = CompletableDeferred<Unit>()
+        source.suggestionGates += gate
+        source.keywordRows.value = listOf(KeywordRow("kotlin", "Kotlin", 3))
+        val waitingOnSuggestions = model()
+        assertTrue(waitingOnSuggestions.state.value.loading)
+        gate.complete(Unit)
+        assertFalse(waitingOnSuggestions.state.value.loading)
+        assertEquals(listOf(kotlin, compose), waitingOnSuggestions.state.value.suggestions.map { it.suggestion })
+
+        // Case B: suggestions finish first, Room lists emit one by one.
+        val kw = MutableSharedFlow<List<KeywordRow>>(extraBufferCapacity = 1)
+        val al = MutableSharedFlow<List<AliasRow>>(extraBufferCapacity = 1)
+        val di = MutableSharedFlow<List<DismissalRow>>(extraBufferCapacity = 1)
+        source.keywordsFlow = kw
+        source.aliasesFlow = al
+        source.dismissalsFlow = di
+        val waitingOnLists = model()
+        assertTrue(waitingOnLists.state.value.loading)
+        kw.tryEmit(listOf(KeywordRow("kotlin", "Kotlin", 3)))
+        assertTrue(waitingOnLists.state.value.loading)
+        al.tryEmit(listOf(AliasRow("googlellc", "Google LLC", "Google")))
+        assertTrue(waitingOnLists.state.value.loading)
+        di.tryEmit(listOf(DismissalRow("a", "b", "A", "B", EntityMergeDismissalEntity.USER)))
+        assertFalse(waitingOnLists.state.value.loading)
+        assertEquals(1, waitingOnLists.state.value.keywords.size)
+        assertEquals(1, waitingOnLists.state.value.aliases.size)
+        assertEquals(1, waitingOnLists.state.value.dismissals.size)
+        assertEquals(listOf(kotlin, compose), waitingOnLists.state.value.suggestions.map { it.suggestion })
+    }
+
+    @Test fun loadingEndsWhenInitialSuggestionsFail() {
+        source.keywordRows.value = listOf(KeywordRow("kotlin", "Kotlin", 3))
+        source.suggestionsByVisibility = { throw IllegalStateException("boom") }
+        val model = model()
+        assertFalse(model.state.value.loading)
+        assertEquals(emptyList<SuggestionUi>(), model.state.value.suggestions)
+        assertEquals(listOf(KeywordRow("kotlin", "Kotlin", 3)), model.state.value.keywords)
+    }
+
+    @Test fun emptyLibraryStartsLoadingThenEndsLoading() {
+        val kw = MutableSharedFlow<List<KeywordRow>>(extraBufferCapacity = 1)
+        val al = MutableSharedFlow<List<AliasRow>>(extraBufferCapacity = 1)
+        val di = MutableSharedFlow<List<DismissalRow>>(extraBufferCapacity = 1)
+        val gate = CompletableDeferred<Unit>()
+        source.keywordsFlow = kw
+        source.aliasesFlow = al
+        source.dismissalsFlow = di
+        source.suggestionsByVisibility = { emptyList() }
+        source.suggestionGates += gate
+        val model = model()
+        assertTrue(model.state.value.loading)
+        kw.tryEmit(emptyList())
+        al.tryEmit(emptyList())
+        di.tryEmit(emptyList())
+        assertTrue(model.state.value.loading)
+        gate.complete(Unit)
+        assertFalse(model.state.value.loading)
+        assertTrue(model.state.value.keywords.isEmpty())
+        assertTrue(model.state.value.suggestions.isEmpty())
+    }
+
+    @Test fun mutationsDoNotReenterLoading() {
+        source.mergeResult = { undoOf("コトリン", "kotlin") }
+        val model = model()
+        assertFalse(model.state.value.loading)
+
+        val mergeRecompute = CompletableDeferred<Unit>()
+        source.suggestionGates += mergeRecompute
+        model.requestMerge(kotlin)
+        model.confirmMerge()
+        assertFalse(model.state.value.loading)
+        mergeRecompute.complete(Unit)
+        val notice = model.state.value.notice as KeywordsNotice.Merged
+        model.noticeShown()
+
+        val undoRecompute = CompletableDeferred<Unit>()
+        source.suggestionGates += undoRecompute
+        model.undo(notice)
+        assertFalse(model.state.value.loading)
+        undoRecompute.complete(Unit)
+
+        val dismissRecompute = CompletableDeferred<Unit>()
+        source.suggestionGates += dismissRecompute
+        model.notTheSame(compose)
+        assertFalse(model.state.value.loading)
+        dismissRecompute.complete(Unit)
+
+        val restoreRecompute = CompletableDeferred<Unit>()
+        source.suggestionGates += restoreRecompute
+        model.restoreDismissal(DismissalRow("a", "b", "A", "B", EntityMergeDismissalEntity.USER))
+        assertFalse(model.state.value.loading)
+        restoreRecompute.complete(Unit)
+
+        val deleteRecompute = CompletableDeferred<Unit>()
+        source.suggestionGates += deleteRecompute
+        model.deleteAlias("x")
+        assertFalse(model.state.value.loading)
+        deleteRecompute.complete(Unit)
+
+        val visibilityRecompute = CompletableDeferred<Unit>()
+        source.suggestionGates += visibilityRecompute
+        visible.value = false
+        assertFalse(model.state.value.loading)
+        visibilityRecompute.complete(Unit)
     }
 
     @Test fun privateVisibilityChangeRecomputesSuggestions() {
@@ -374,7 +486,7 @@ class KeywordsViewModelTest {
         visible.value = false
         slow.complete(Unit)
         assertEquals(listOf(compose), model.state.value.suggestions.map { it.suggestion })
-        assertFalse(model.state.value.loadingSuggestions)
+        assertFalse(model.state.value.loading)
     }
 
     @Test fun lateRecomputeFromMutationDoesNotOverwriteVisibilityChange() {

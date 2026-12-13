@@ -306,9 +306,11 @@ fun TidiloNavGraph(
                 )
             }
             composable(Screen.Keywords.route) { backStackEntry ->
-                me.bubblespark.tidilo.ui.screens.settings.KeywordsScreen(
-                    onNavigateBack = { navController.popBackStackIfCurrent(backStackEntry) }
-                )
+                CompositionLocalProvider(LocalNavAnimatedScope provides this) {
+                    me.bubblespark.tidilo.ui.screens.settings.KeywordsScreen(
+                        onNavigateBack = { navController.popBackStackIfCurrent(backStackEntry) }
+                    )
+                }
             }
             composable(Screen.Storage.route) { backStackEntry ->
                 me.bubblespark.tidilo.ui.screens.settings.StorageScreen(

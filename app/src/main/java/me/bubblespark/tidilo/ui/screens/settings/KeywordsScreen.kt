@@ -1,6 +1,8 @@
 package me.bubblespark.tidilo.ui.screens.settings
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -22,8 +24,10 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,6 +49,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -58,9 +63,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -95,6 +101,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.config.AppConfig
@@ -113,6 +120,7 @@ import me.bubblespark.tidilo.ui.components.TidiloAlertDialog
 import me.bubblespark.tidilo.ui.components.TidiloPageHeader
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
+import me.bubblespark.tidilo.ui.navigation.LocalNavAnimatedScope
 
 /** Callbacks of [KeywordsContent]; each defaults to doing nothing so UI tests pass only what they check. */
 data class KeywordsActions(
@@ -241,6 +249,22 @@ internal fun KeywordsContent(state: KeywordsUiState, onNavigateBack: () -> Unit,
     if (selectedRows.isNotEmpty()) lastSelection.rows = selectedRows
     val density = LocalDensity.current
     var barHeight by remember { mutableStateOf(0.dp) }
+    val navTransition = LocalNavAnimatedScope.current?.transition
+    // Latch once the screen has finished entering so rotation or popping back never restores the loading state.
+    var transitionSettled by rememberSaveable {
+        mutableStateOf(
+            navTransition == null ||
+                (navTransition.currentState == EnterExitState.Visible && !navTransition.isRunning)
+        )
+    }
+    if (!transitionSettled && navTransition != null) {
+        LaunchedEffect(navTransition) {
+            snapshotFlow { navTransition.currentState == EnterExitState.Visible && !navTransition.isRunning }
+                .first { it }
+            transitionSettled = true
+        }
+    }
+    val showLoading = state.loading || !transitionSettled
 
     TidiloScreenScaffold(
         contentWindowInsets = screenSystemInsets(),
@@ -261,17 +285,28 @@ internal fun KeywordsContent(state: KeywordsUiState, onNavigateBack: () -> Unit,
             }
         }
     ) { contentPadding ->
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            LazyColumn(
-                Modifier.widthIn(max = SettingsContentMaxWidth).fillMaxSize().testTag("keywords_list"),
-                state = listState,
-                contentPadding = contentPadding,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                suggestionsSection(state, actions)
-                aliasesSection(state.aliases, aliasesExpanded, { aliasesExpanded = !aliasesExpanded }, actions)
-                dismissedSection(state.dismissals, dismissedExpanded, { dismissedExpanded = !dismissedExpanded }, actions)
-                keywordsSection(state, filter, { filter = it }, shownKeywords, { filterFocused = it }, actions)
+        Crossfade(
+            targetState = showLoading,
+            animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+            modifier = Modifier.fillMaxSize(),
+            label = "keywordsBody"
+        ) { isLoading ->
+            if (isLoading) {
+                KeywordsLoadingBody(contentPadding)
+            } else {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                    LazyColumn(
+                        Modifier.widthIn(max = SettingsContentMaxWidth).fillMaxSize().testTag("keywords_list"),
+                        state = listState,
+                        contentPadding = contentPadding,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        suggestionsSection(state, actions)
+                        aliasesSection(state.aliases, aliasesExpanded, { aliasesExpanded = !aliasesExpanded }, actions)
+                        dismissedSection(state.dismissals, dismissedExpanded, { dismissedExpanded = !dismissedExpanded }, actions)
+                        keywordsSection(state, filter, { filter = it }, shownKeywords, { filterFocused = it }, actions)
+                    }
+                }
             }
         }
     }
@@ -300,6 +335,25 @@ internal fun KeywordsContent(state: KeywordsUiState, onNavigateBack: () -> Unit,
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun KeywordsLoadingBody(contentPadding: PaddingValues) {
+    val description = stringResource(R.string.keywords_loading)
+    Box(
+        modifier = Modifier.fillMaxSize().padding(contentPadding),
+        contentAlignment = Alignment.Center
+    ) {
+        LoadingIndicator(
+            modifier = Modifier
+                .semantics {
+                    contentDescription = description
+                    liveRegion = LiveRegionMode.Polite
+                }
+                .testTag("keywords_loading")
+        )
+    }
+}
+
 private fun LazyListScope.sectionTitle(key: String, title: Int) = item(key = key, contentType = "title") {
     SettingsSectionTitle(stringResource(title), Modifier.padding(top = 16.dp))
 }
@@ -312,12 +366,6 @@ private fun LazyListScope.emptyRow(key: String, text: Int) = item(key = key, con
 @OptIn(ExperimentalLayoutApi::class)
 private fun LazyListScope.suggestionsSection(state: KeywordsUiState, actions: KeywordsActions) {
     sectionTitle("suggestions_title", R.string.keywords_suggestions)
-    if (state.loadingSuggestions && state.suggestions.isEmpty()) {
-        item(key = "suggestions_loading", contentType = "loading") {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        }
-        return
-    }
     if (state.suggestions.isEmpty()) emptyRow("suggestions_empty", R.string.keywords_no_suggestions)
     items(state.suggestions, key = { "s:${it.suggestion.source.key}:${it.suggestion.target.key}" }, contentType = { "suggestion" }) { row ->
         SettingsGroup {

@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/app-icon.webp" alt="Tidilo app icon" width="96" height="96">
+</p>
+
 <h1 align="center">Tidilo</h1>
 
 <p align="center">

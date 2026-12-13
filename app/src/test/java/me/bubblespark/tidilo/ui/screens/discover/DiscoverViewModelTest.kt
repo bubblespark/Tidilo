@@ -670,6 +670,27 @@ class DiscoverViewModelTest {
         assertTrue(state.value.deck.cards.isEmpty())
     }
 
+    @Test fun undoPutsHiddenTopCardBackOnTopAfterEarlierCardLeaves() = runTest(UnconfinedTestDispatcher()) {
+        val source = FakeSource()
+        source.snapshot.value = snapshot(10)
+        source.deck = listOf(item("a"), item("b"), item("c"), item("d"))
+        val state = viewModel(source)
+        lastVm!!.nextCard("a") // passed=[a], top=b, upcoming=c, d
+        assertEquals("b", state.value.deck.current?.id)
+        lastVm!!.snooze(state.value.deck.current!!)
+        val notice = state.value.notice!!
+        assertEquals("c", state.value.deck.current?.id)
+        // Earlier passed card "a" is deleted while Undo is pending.
+        source.stored.value = mapOf("a" to null)
+        assertEquals(listOf("c", "d"), state.value.deck.cards.map { it.id })
+        assertEquals("c", state.value.deck.current?.id)
+        // Undo restores "b" on top, ahead of "c".
+        lastVm!!.undo(notice)
+        assertEquals(listOf("b", "c", "d"), state.value.deck.cards.map { it.id })
+        assertEquals(0, state.value.deck.index)
+        assertEquals("b", state.value.deck.current?.id)
+    }
+
     @Test fun restoringDeletedBookmarkDoesNotReAddRemovedDeckCard() = runTest(UnconfinedTestDispatcher()) {
         val source = FakeSource()
         source.snapshot.value = snapshot(10)

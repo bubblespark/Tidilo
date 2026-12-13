@@ -314,8 +314,10 @@ class DiscoverViewModel internal constructor(
     /** Refresh points for live shelves; an emission with no collector is dropped, since resubscribing re-selects anyway. */
     private val liveRefresh = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private var entranceCheckedDay: Long? = null
-    /** Deck cards hidden from the Peek sheet, with their position, so Undo can put them back (even into a later deal). */
-    private val removed = HashMap<String, Int>()
+    private data class RemovedCard(val at: Int, val beforeId: String?)
+
+    /** Deck cards hidden from the Peek sheet, with their position and successor, so Undo puts them back in place. */
+    private val removed = HashMap<String, RemovedCard>()
 
     private data class Extras(
         val reDealing: Boolean = false,
@@ -513,9 +515,10 @@ class DiscoverViewModel internal constructor(
     fun neverAgain(item: BookmarkItem) = hide(item, DiscoverNotice.Kind.HIDDEN) { source.neverAgain(it) }
 
     private fun hide(item: BookmarkItem, kind: DiscoverNotice.Kind, write: suspend (String) -> Unit) {
-        val at = deck.value.cards.indexOfFirst { it.id == item.id }
+        val cards = deck.value.cards
+        val at = cards.indexOfFirst { it.id == item.id }
         if (at >= 0) {
-            removed[item.id] = at
+            removed[item.id] = RemovedCard(at, cards.getOrNull(at + 1)?.id)
             deck.update { it.remove(item.id) }
         }
         scope.launch {
@@ -554,11 +557,16 @@ class DiscoverViewModel internal constructor(
     fun noticeShown() = extras.update { it.copy(notice = null) }
 
     private suspend fun restoreDeckCard(id: String) {
-        val at = removed.remove(id) ?: return
+        val entry = removed.remove(id) ?: return
         val stored = source.bookmark(id).first() ?: return
         // Private content may have been hidden or the bookmark marked Private since it left the deck.
         if (stored.isPrivate && !source.privateVisible.value) return
-        deck.update { it.restore(stored, at) }
+        deck.update { current ->
+            val position = entry.beforeId?.let { nextId ->
+                current.cards.indexOfFirst { it.id == nextId }.takeIf { it >= 0 }
+            } ?: entry.at
+            current.restore(stored, position)
+        }
         if (!source.privateVisible.value) deck.update { it.withoutPrivate() }
     }
 

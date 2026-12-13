@@ -103,4 +103,29 @@ class DetailTaggingTest {
         val parsed = request(structured = false, text = { """{"category":"Blog","subcategory":"Tech"}""" })!!
         assertEquals(TaggingResult(null, null, "Tech"), result("Body", parsed))
     }
+
+    @Test
+    fun dropsUngroundedPromptExamplesAndKeepsMentionedOnes() {
+        assertEquals(
+            listOf(ProposedKeyword("WebAssembly", inText = true), ProposedKeyword("React", inText = false)),
+            result("WebAssembly specification", TaggingProposal(listOf("WebAssembly", "MDN", "Android Docs", "Wikipedia", "React"), null, null)).keywords
+        )
+        assertEquals(
+            listOf(ProposedKeyword("MDN", inText = true), ProposedKeyword("Wikipedia", inText = true)),
+            result("About Wikipedia and MDN", TaggingProposal(listOf("MDN", "Android Docs", "Wikipedia"), null, null)).keywords
+        )
+        val aliased = SessionVocabulary(listOf("Wikipedia"), mapOf("ウィキペディア" to "wikipedia"))
+        assertEquals(
+            listOf(ProposedKeyword("Wikipedia", inText = true)),
+            result("ウィキペディアの記事", TaggingProposal(listOf("Wikipedia"), null, null), aliased).keywords
+        )
+        assertEquals(
+            listOf(ProposedKeyword("X", inText = true), ProposedKeyword("Twitter", inText = true)),
+            result("X（旧Twitter）の投稿", TaggingProposal(listOf("X", "Twitter"), null, null)).keywords
+        )
+        assertEquals(
+            emptyList<ProposedKeyword>(),
+            result("XML parser", TaggingProposal(listOf("X"), null, null)).keywords
+        )
+    }
 }

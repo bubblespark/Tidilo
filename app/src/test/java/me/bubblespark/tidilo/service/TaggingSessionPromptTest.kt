@@ -139,16 +139,16 @@ class TaggingSessionPromptTest {
     @Test
     fun entitiesPassTheAutomaticNoisePolicy() {
         val proposal = parseTaggingJson(
-            "{\"entities\":[\"2026\",\"Kotlin\",\"kotlin\",\"latest\",\"engineering\",\"software development\",\"patterns\",\"Design Patterns\"]}"
+            "{\"entities\":[\"2026\",\"Kotlin\",\"kotlin\",\"latest\",\"engineering\",\"software development\",\"patterns\",\"webassembly/spec/issues/\",\"https://example.com/a\",\"CI/CD\",\"Design Patterns\"]}"
         )!!
-        assertEquals(listOf("Kotlin", "Design Patterns"), proposal.entities)
+        assertEquals(listOf("Kotlin", "CI/CD", "Design Patterns"), proposal.entities)
         assertEquals(
-            listOf("Kotlin", "Design Patterns"),
-            SessionTagging(listOf("Kotlin", "Development", "types", "Design Patterns")).toProposal().entities
+            listOf("Kotlin", "TCP/IP", "Design Patterns"),
+            SessionTagging(listOf("Kotlin", "Development", "types", "webassembly/spec/issues/", "TCP/IP", "Design Patterns")).toProposal().entities
         )
         assertEquals(
-            listOf("Kotlin", "Software Engineering at Google"),
-            DetailTagging(listOf("Kotlin", "user", "module", "Software Engineering at Google")).toProposal().entities
+            listOf("Kotlin", "CI/CD", "Software Engineering at Google"),
+            DetailTagging(listOf("Kotlin", "user", "module", "https://example.com/a", "CI/CD", "Software Engineering at Google")).toProposal().entities
         )
     }
 
@@ -162,6 +162,22 @@ class TaggingSessionPromptTest {
         assertEquals(
             TaggingProposal(listOf("Kotlin"), "Reference", "Tech"),
             SessionTagging(listOf("Kotlin"), "reference", "TECH").toProposal()
+        )
+    }
+
+    @Test
+    fun dropsUngroundedCategoryExamplesOnly() {
+        val examples = listOf(
+            "Pixiv", "YouTube", "GitHub", "Figma", "Amazon", "X/Twitter", "X", "Twitter",
+            "Reddit", "Discord", "MDN", "Android Docs", "Wikipedia", "mdn", "android-docs"
+        )
+        assertEquals(
+            listOf("WebAssembly", "React"),
+            dropUngroundedPromptExamples(listOf("WebAssembly") + examples + "React", grounded = emptySet())
+        )
+        assertEquals(
+            listOf("Android Docs", "Wikipedia", "React"),
+            dropUngroundedPromptExamples(listOf("MDN", "Android Docs", "Wikipedia", "React"), grounded = setOf("wikipedia", "androiddocs"))
         )
     }
 }

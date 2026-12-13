@@ -200,8 +200,17 @@ class EntityTagPolicyTest {
     @Test
     fun automaticNoiseDoesNotConsumeTheEntityCap() {
         val topics = (1..10).map { "Topic$it" }
-        assertEquals(topics, EntityTagPolicy.filterAutomatic(listOf("News") + topics))
+        assertEquals(topics, EntityTagPolicy.filterAutomatic(listOf("News", "webassembly/spec/issues/", "https://example.com/a") + topics))
     }
+
+    @Test
+    fun automaticEntitiesDropUrlsAndPathsButKeepSingleSlashTerms() = assertAutomatic(
+        dropped = listOf(
+            "webassembly/spec/issues/", "https://example.com/a", "http://example.com",
+            "ftp://files.example", "a/b/c", "issues/", "  #webassembly/spec/issues/  "
+        ),
+        kept = listOf("CI/CD", "TCP/IP", "C/C++", "X/Twitter")
+    )
 
     @Test
     fun automaticEntitiesDropGenericFieldAndFillerLabelsButKeepLongerNames() = assertAutomatic(
@@ -223,8 +232,10 @@ class EntityTagPolicyTest {
     @Test
     fun manualNormalizationKeepsAutomaticNoise() {
         assertEquals(
-            listOf("News", "2026", "engineering", "patterns", "software development"),
-            EntityTagPolicy.normalizeEntities(listOf("News", "2026", "engineering", "patterns", "software development"))
+            listOf("News", "2026", "engineering", "patterns", "software development", "webassembly/spec/issues/", "https://example.com/a"),
+            EntityTagPolicy.normalizeEntities(
+                listOf("News", "2026", "engineering", "patterns", "software development", "webassembly/spec/issues/", "https://example.com/a")
+            )
         )
     }
 }

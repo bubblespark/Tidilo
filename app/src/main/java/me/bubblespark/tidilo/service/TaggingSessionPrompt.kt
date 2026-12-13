@@ -6,6 +6,7 @@ import me.bubblespark.tidilo.config.AppLanguage
 import me.bubblespark.tidilo.data.Category
 import me.bubblespark.tidilo.data.EntityTagPolicy
 import me.bubblespark.tidilo.data.Subcategory
+import me.bubblespark.tidilo.data.entitySkeletonKey
 import me.bubblespark.tidilo.parser.PreparedArticle
 import org.json.JSONObject
 
@@ -103,6 +104,16 @@ Select EXACTLY 1 most relevant subcategory from the following 11 choices (use ex
   * Generic abstract nouns (e.g., "settings", "features", "methods", "list").
 - Keep the original or canonical notation as used in the content (e.g., keep "Android" as "Android", do NOT transliterate into Katakana "アンドロイド", and keep Japanese terms like "イラスト" in Japanese). Do NOT force translation.
 """.trim()
+
+/** Example names from `[Category Guidelines]`, dropped unless the text the model read mentions them. */
+private val CATEGORY_EXAMPLE_KEYS = listOf(
+    "Pixiv", "YouTube", "GitHub", "Figma", "Amazon", "X/Twitter", "X", "Twitter", "Reddit", "Discord",
+    "MDN", "Android Docs", "Wikipedia"
+).mapTo(HashSet(), ::entitySkeletonKey)
+
+/** Drops prompt category-guideline example names from [entities] when their skeleton key is absent from [grounded]. */
+internal fun dropUngroundedPromptExamples(entities: List<String>, grounded: Set<String>): List<String> =
+    entities.filterNot { entitySkeletonKey(it).let { key -> key in CATEGORY_EXAMPLE_KEYS && key !in grounded } }
 
 private val AppLanguage.promptName: String get() = if (isJapanese) "Japanese" else "English"
 

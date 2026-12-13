@@ -218,15 +218,17 @@ object GeminiTaggingService {
         }.onFailure { if (it is CancellationException) throw it }
     }
 
-    /** Marks the proposed entities found in the text the model read, and adds the page's tags, which never depend on it. */
-    internal fun proposalResult(input: ProposalInput, proposal: TaggingProposal, spellings: Map<String, String>): TaggingResult =
-        TaggingResult(
+    /** Marks the proposed entities found in the text the model read, drops ungrounded prompt examples, and adds page tags. */
+    internal fun proposalResult(input: ProposalInput, proposal: TaggingProposal, spellings: Map<String, String>): TaggingResult {
+        val grounded = input.vocabulary.keysIn(input.page.article, proposal.entities)
+        return TaggingResult(
             summary = proposal.summary,
             category = proposal.category,
             subcategory = proposal.subcategory,
-            keywords = resolveKeywords(proposal.entities, input.vocabulary.keysIn(input.page.article, proposal.entities), spellings),
+            keywords = resolveKeywords(dropUngroundedPromptExamples(proposal.entities, grounded), grounded, spellings),
             pageTags = selectPageTags(input.page.pageTagSources)
         )
+    }
 
     /** `og:site_name`, without the host fallback that [PreparedArticle.siteName] applies. */
     // shortcut: an og:site_name equal to the host reads as absent; upgrade if WebArticle exposes raw OG tags.

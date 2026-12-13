@@ -258,6 +258,41 @@ class TaggingSessionViewModelTest {
     }
 
     @Test
+    fun dropsUngroundedPromptExamplesAndKeepsMentionedOnes() = runTest {
+        val unmentioned = FakeSource(rows(1)).apply {
+            model.outcome = proposing("Kotlin", "MDN", "Android Docs", "Wikipedia", "React")
+        }
+        assertEquals(
+            listOf(TagChip("Kotlin", false, true), TagChip("React", false, false)),
+            session(unmentioned).ready().chips
+        )
+
+        val mentioned = FakeSource(rows(1)).apply {
+            description = { "About Wikipedia and X（旧Twitter）" }
+            model.outcome = proposing("Kotlin", "MDN", "Wikipedia", "X")
+        }
+        assertEquals(
+            listOf(TagChip("Kotlin", false, true), TagChip("Wikipedia", false, true), TagChip("X", false, true)),
+            session(mentioned).ready().chips
+        )
+
+        val xmlOnly = FakeSource(rows(1)).apply {
+            description = { "XML parser" }
+            model.outcome = proposing("Kotlin", "X")
+        }
+        assertEquals(listOf(TagChip("Kotlin", false, true)), session(xmlOnly).ready().chips)
+
+        val withPageTag = FakeSource(rows(1)).apply {
+            pageTags = listOf("Wikipedia")
+            model.outcome = proposing("Kotlin", "Wikipedia")
+        }
+        assertEquals(
+            listOf(TagChip("Kotlin", false, true), TagChip("Wikipedia", true, false)),
+            session(withPageTag).ready().chips
+        )
+    }
+
+    @Test
     fun axisPreselectedOnlyWhenEmpty() {
         assertEquals(AxisChoice("Tool", selected = false), axisChoice("Tool", "Reference"))
         assertEquals(AxisChoice("Tool", selected = true), axisChoice("Tool", "None"))

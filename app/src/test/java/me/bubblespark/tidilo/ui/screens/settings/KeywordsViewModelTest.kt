@@ -617,6 +617,49 @@ class KeywordsViewModelTest {
         assertEquals(MergeRequest("kotlin", "Kotlin", "コトリン", "コトリン"), model.state.value.confirm)
     }
 
+    @Test fun aiAnswerArrivingWhilePrivateIsHidingPreservesPublicPairResult() {
+        val privatePair = MergeSuggestion(side("public", "Public"), side("secret", "Secret"), MergeReason.TEXT)
+        source.suggestionsByVisibility = { if (it) listOf(privatePair, compose) else listOf(compose) }
+        val aiGate = CompletableDeferred<Unit>()
+        source.aiGate = aiGate
+        source.aiAnswer = { MergeChoice.A } // A is Compose
+        val model = model()
+        model.askAi(compose)
+
+        val recomputeGate = CompletableDeferred<Unit>()
+        source.suggestionGates += recomputeGate
+        visible.value = false
+        assertTrue(model.state.value.suggestions.isEmpty())
+
+        // AI answer lands while rows are stashed, before recompute finishes.
+        aiGate.complete(Unit)
+        recomputeGate.complete(Unit)
+        assertEquals(listOf(compose), model.state.value.suggestions.map { it.suggestion })
+        assertEquals("compose", model.row(0).to.key)
+        assertEquals(AiCheck.Same("compose"), model.row(0).ai)
+    }
+
+    @Test fun hideShowHideBeforeRecomputePreservesSwappedPublicDirection() {
+        val privatePair = MergeSuggestion(side("public", "Public"), side("secret", "Secret"), MergeReason.TEXT)
+        source.suggestionsByVisibility = { if (it) listOf(privatePair, kotlin) else listOf(kotlin) }
+        val model = model()
+        model.flip(kotlin)
+        assertEquals("コトリン", model.row(1).to.key)
+
+        val gate1 = CompletableDeferred<Unit>()
+        val gate2 = CompletableDeferred<Unit>()
+        val gate3 = CompletableDeferred<Unit>()
+        source.suggestionGates += listOf(gate1, gate2, gate3)
+        visible.value = false
+        visible.value = true
+        visible.value = false
+        assertTrue(model.state.value.suggestions.isEmpty())
+
+        gate3.complete(Unit)
+        assertEquals(listOf(kotlin), model.state.value.suggestions.map { it.suggestion })
+        assertEquals("コトリン", model.row(0).to.key)
+    }
+
     @Test fun loadingEndsWithPartnersReadyImmediately() {
         val gate = CompletableDeferred<Unit>()
         source.suggestionGates += gate

@@ -48,6 +48,10 @@ class OverlaySheetBoundsTest {
                 "The real native predictive-back/overscroll transforms must wrap blur: $names",
                 blur > 0 && lastTransform < blur
             )
+            assertTrue(
+                "Edge-anchored bottom sheet must omit the perimeter border: $names",
+                names.none { it.contains("Border") }
+            )
         }
     }
 

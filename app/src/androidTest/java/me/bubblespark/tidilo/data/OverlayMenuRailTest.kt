@@ -83,17 +83,21 @@ class OverlayMenuRailTest {
                 "RTL movement must not be reimplemented with mirrored pixel offsets",
                 names.none { it == "OffsetPxElement" }
             )
+            assertTrue(
+                "Edge-anchored rail must omit the perimeter border: $names",
+                names.none { it.contains("Border") }
+            )
         }
         val density = composeRule.density.density
         val margin = (24 * density).roundToInt()
         val expanded = composeRule.sampleScreen("expanded RTL rail") { bitmap ->
             val divider = findRailDivider(bitmap) ?: return@sampleScreen null
-            if (divider.x < margin || bitmap.getPixel(bitmap.width - 1, divider.y) == Color.Magenta.toArgb()) {
+            if (divider.x < margin || bitmap.getPixel(bitmap.width - 1, divider.y) != Color.Magenta.toArgb()) {
                 return@sampleScreen null
             }
             val y = divider.y - (4 * density).roundToInt()
             val scrim = bitmap.getPixel(0, y)
-            val expandedLeft = (1 until divider.x).firstOrNull { bitmap.getPixel(it, y) != scrim }
+            val expandedLeft = (1..divider.x).firstOrNull { bitmap.getPixel(it, y) != scrim }
                 ?: return@sampleScreen null
             val probeX = expandedLeft + margin
             if (bitmap.getPixel(probeX, y) == scrim) return@sampleScreen null

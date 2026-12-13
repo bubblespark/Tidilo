@@ -102,11 +102,13 @@ data class KeywordsUiState(
     val confirm: MergeRequest? = null,
     val notice: KeywordsNotice? = null,
     val aiReady: Boolean = false,
+    /** An AI check is in flight, even if its suggestion leaves [suggestions] during a recompute. */
+    val aiChecking: Boolean = false,
     /** A merge, Undo, alias delete, dismissal, or restore is running; new ones are ignored. */
     val busy: Boolean = false
 ) {
     /** Check with AI is offered on every suggestion while AI is ready and no check is running. */
-    fun canAskAi(row: SuggestionUi) = aiReady && row.ai != AiCheck.Running && suggestions.none { it.ai == AiCheck.Running }
+    fun canAskAi(row: SuggestionUi) = aiReady && !aiChecking && row.ai != AiCheck.Running
 }
 
 /** A manual merge takes exactly two keywords. */
@@ -208,7 +210,12 @@ class KeywordsViewModel(
     fun askAi(suggestion: MergeSuggestion) {
         val shown = row(suggestion) ?: return
         if (!_state.value.canAskAi(shown) || _state.value.busy) return
-        updateRow(suggestion) { it.copy(ai = AiCheck.Running) }
+        _state.update { s ->
+            s.copy(
+                aiChecking = true,
+                suggestions = s.suggestions.map { if (it.suggestion.pairKey() == suggestion.pairKey()) it.copy(ai = AiCheck.Running) else it }
+            )
+        }
         viewModelScope.launch {
             val choice = try {
                 source.askAi(shown.from, shown.to, privateVisible.value)
@@ -216,6 +223,8 @@ class KeywordsViewModel(
                 throw e
             } catch (_: Exception) {
                 null
+            } finally {
+                _state.update { it.copy(aiChecking = false) }
             }
             when (choice) {
                 null -> updateRow(suggestion) { it.copy(ai = AiCheck.Failed) }

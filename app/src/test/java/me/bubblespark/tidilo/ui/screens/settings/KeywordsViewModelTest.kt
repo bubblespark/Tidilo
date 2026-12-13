@@ -165,6 +165,24 @@ class KeywordsViewModelTest {
         assertFalse(model.state.value.canAskAi(model.state.value.suggestions[1]))
     }
 
+    @Test fun askAiLimitHoldsWhenRunningSuggestionLeavesList() {
+        val gate = CompletableDeferred<Unit>()
+        source.aiGate = gate
+        source.suggestionsByVisibility = { if (it) listOf(kotlin, compose) else listOf(compose) }
+        val model = model()
+        model.askAi(kotlin)
+        visible.value = false // recomputes away the running kotlin row while source.askAi is still in flight
+        assertEquals(listOf(compose), model.state.value.suggestions.map { it.suggestion })
+        assertFalse(model.state.value.canAskAi(model.state.value.suggestions.single()))
+        model.askAi(compose)
+        assertEquals(listOf("ai コトリン kotlin"), source.calls)
+        source.aiGate = null
+        gate.complete(Unit)
+        assertTrue(model.state.value.canAskAi(model.state.value.suggestions.single()))
+        model.askAi(compose)
+        assertEquals(listOf("ai コトリン kotlin", "ai compose jetpackcompose"), source.calls)
+    }
+
     @Test fun askAiAnswerSetsDirection() {
         val model = model()
         source.aiAnswer = { MergeChoice.A }

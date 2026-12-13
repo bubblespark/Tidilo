@@ -43,6 +43,7 @@ import me.bubblespark.tidilo.parser.WebArticleExtractor
 import me.bubblespark.tidilo.service.InferenceOutcome
 import me.bubblespark.tidilo.service.SessionModel
 import me.bubblespark.tidilo.service.buildTaggingPrompt
+import me.bubblespark.tidilo.service.dropUngroundedPromptExamples
 import me.bubblespark.tidilo.service.openSessionModel
 import me.bubblespark.tidilo.ui.components.AxisChoice
 import me.bubblespark.tidilo.ui.components.TagChip
@@ -408,8 +409,9 @@ internal fun readyCard(
     bookmark: SessionBookmarkRow, page: WebArticle, outcome: InferenceOutcome.Proposed, grounded: Set<String>
 ): SessionCard.Ready {
     val proposal = outcome.proposal
-    val keys = proposal.entities.mapTo(mutableSetOf(), ::entitySkeletonKey)
-    val chips = proposal.entities.map { TagChip(it, fromPage = false, selected = entitySkeletonKey(it) in grounded) } +
+    val entities = dropUngroundedPromptExamples(proposal.entities, grounded)
+    val keys = entities.mapTo(mutableSetOf(), ::entitySkeletonKey)
+    val chips = entities.map { TagChip(it, fromPage = false, selected = entitySkeletonKey(it) in grounded) } +
         selectPageTags(page.pageTagSources).filter { keys.add(entitySkeletonKey(it)) }
             .map { TagChip(it, fromPage = true, selected = false) }
     val excerpt = page.article.description.ifBlank { bodyLead(page.article.bodySnippet) }

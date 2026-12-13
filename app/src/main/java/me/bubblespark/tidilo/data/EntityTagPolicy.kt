@@ -1,5 +1,7 @@
 package me.bubblespark.tidilo.data
 
+import java.text.Normalizer
+
 /**
  * Shared non-UI policy for normalizing, deduplicating, and bounding entity tags.
  *
@@ -107,7 +109,8 @@ object EntityTagPolicy {
     /**
      * Normalizes entities from automatic sources like [normalizeEntities], first dropping whole years
      * (1900–2099), generic labels matched exactly by skeleton key, lowercase ASCII `key:value` tokens,
-     * and entries longer than [MAX_AUTOMATIC_ENTITY_LENGTH] code points.
+     * URLs or paths (`://`, trailing `/`, or two or more `/`), and entries longer than
+     * [MAX_AUTOMATIC_ENTITY_LENGTH] code points.
      */
     fun filterAutomatic(rawEntities: Iterable<String>, limit: Int = MAX_ENTITIES): List<String> =
         normalizeEntities(rawEntities.filterNot(::isAutomaticNoise), limit)
@@ -115,7 +118,9 @@ object EntityTagPolicy {
     internal fun isAutomaticNoise(raw: String): Boolean {
         val clean = clean(raw) ?: return false
         val key = entitySkeletonKey(clean)
+        val nfkc = Normalizer.normalize(clean, Normalizer.Form.NFKC)
         return YEAR.matches(key) || key in AUTOMATIC_NOISE_KEYS || KEY_VALUE.matches(clean) ||
+            "://" in nfkc || nfkc.endsWith('/') || nfkc.count { it == '/' } >= 2 ||
             clean.codePointCount(0, clean.length) > MAX_AUTOMATIC_ENTITY_LENGTH
     }
 }

@@ -1,12 +1,5 @@
 <p align="center">
-  <img src="docs/assets/app-icon.webp" alt="Tidilo app icon" width="96" height="96">
-</p>
-
-<h1 align="center">Tidilo</h1>
-
-<p align="center">
-  <strong>Save it now. Rediscover it later.</strong><br>
-  A local-first bookmark and RSS reader for Android that brings the links you forgot back to you.
+  <img src="docs/assets/banner.webp" alt="Tidilo — Save it now. Rediscover it later. A local-first bookmark and RSS reader for Android that brings the links you forgot back to you." width="100%">
 </p>
 
 <p align="center">

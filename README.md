@@ -1,8 +1,5 @@
-<h1 align="center">Tidilo</h1>
-
 <p align="center">
-  <strong>Save it now. Rediscover it later.</strong><br>
-  A local-first bookmark and RSS reader for Android that brings the links you forgot back to you.
+  <img src="docs/assets/banner.webp" alt="Tidilo — Save it now. Rediscover it later. A local-first bookmark and RSS reader for Android that brings the links you forgot back to you." width="100%">
 </p>
 
 <p align="center">
@@ -19,24 +16,31 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-lightgrey?style=flat-square" alt="MIT License"></a>
 </p>
 
-<p align="center">
-  <img src="docs/assets/discover-deck.gif" alt="Going through the Shuffle deck on Discover" width="360">
-</p>
-
 ---
 
 ## Your saves don't have to disappear
 
 Most bookmarks are saved once and never seen again. Tidilo opens on **Discover**, a home that brings old saves back a few at a time, chosen on your device from what you save and read.
 
-- **Today's pick**: one page from your library, picked for today.
-- **Sleeping gems**: pages you saved a month or more ago and never opened.
-- **On this day**: what you saved a month, six months, or a year ago.
-- **Shuffle deck**: flick through random cards from your library. Like one to keep it, or deal a new hand.
-- **Unread from RSS**: new articles from your feeds, with a note when one is about to expire.
-- **Your map**: the topics you save most. Long-press one to mute it.
-
-Not interested? Hide a card for 30 days or for good, or mute a whole topic.
+<table>
+  <tr>
+    <td valign="middle">
+      <ul>
+        <li><strong>Today's pick</strong>: one page from your library, picked for today.</li>
+        <li><strong>Sleeping gems</strong>: pages you saved a month or more ago and never opened.</li>
+        <li><strong>On this day</strong>: what you saved a month, six months, or a year ago.</li>
+        <li><strong>Shuffle deck</strong>: flick through random cards from your library. Like one to keep it, or deal a new hand.</li>
+        <li><strong>Unread from RSS</strong>: new articles from your feeds, with a note when one is about to expire.</li>
+        <li><strong>Your map</strong>: the topics you save most. Long-press one to mute it.</li>
+      </ul>
+      <p>Not interested? Hide a card for 30 days or for good, or mute a whole topic.</p>
+    </td>
+    <td align="center" valign="middle" width="280">
+      <img src="docs/assets/discover-deck.gif" alt="Going through the Shuffle deck on Discover" width="260"><br>
+      <sub>Shuffle deck on Discover</sub>
+    </td>
+  </tr>
+</table>
 
 <table>
   <tr>

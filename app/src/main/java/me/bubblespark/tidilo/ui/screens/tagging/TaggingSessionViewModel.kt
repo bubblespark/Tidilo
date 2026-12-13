@@ -148,6 +148,7 @@ class TaggingSessionViewModel internal constructor(
     private var anyFailure = false
     private var dirty = false
     private var left = false
+    private var acceptInFlight = false
     private val addedKeywords = LinkedHashMap<String, String>()
     /** Bookmarks that failed on this screen stay out of continued batches; leaving the screen resets them. */
     private val failedIds = mutableSetOf<String>()
@@ -180,19 +181,20 @@ class TaggingSessionViewModel internal constructor(
         val card = current.card as? SessionCard.Ready ?: return
         if (current.committing || !card.hasSelection) return
         _state.update { it.copy(committing = true) }
+        acceptInFlight = true
         scope.launch {
             val stored = try {
                 withContext(NonCancellable) {
-                    source.accept(
-                        card.bookmark.id,
-                        card.chips.filter { it.selected }.map { it.value },
-                        card.category?.takeIf { it.selected }?.value,
-                        card.subcategory?.takeIf { it.selected }?.value
-                    ).also { result ->
-                        if (result != null) {
-                            dirty = true
-                            if (left) flushDiscoverRefresh()
-                        }
+                    try {
+                        source.accept(
+                            card.bookmark.id,
+                            card.chips.filter { it.selected }.map { it.value },
+                            card.category?.takeIf { it.selected }?.value,
+                            card.subcategory?.takeIf { it.selected }?.value
+                        ).also { result -> if (result != null) dirty = true }
+                    } finally {
+                        acceptInFlight = false
+                        if (left) flushDiscoverRefresh()
                     }
                 }
             } catch (e: CancellationException) {
@@ -250,7 +252,7 @@ class TaggingSessionViewModel internal constructor(
     /** Refreshes Discover once if this session stored any change and has not flushed yet. */
     fun onLeave() {
         left = true
-        flushDiscoverRefresh()
+        if (!acceptInFlight) flushDiscoverRefresh()
     }
 
     private fun start() {

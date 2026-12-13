@@ -574,6 +574,42 @@ class TaggingSessionViewModelTest {
     }
 
     @Test
+    fun leaveDuringSecondAcceptRefreshesDiscoverExactlyOnceAcrossOutcomes() = runTest {
+        // Case 1: second Accept stores
+        val storedSource = FakeSource(rows(3))
+        val vmStored = session(storedSource)
+        vmStored.accept(); runCurrent()
+        storedSource.acceptGate = CompletableDeferred()
+        vmStored.accept(); runCurrent()
+        vmStored.onLeave()
+        assertEquals(0, storedSource.discoverRefreshes)
+        storedSource.acceptGate!!.complete(Unit); runCurrent()
+        assertEquals(1, storedSource.discoverRefreshes)
+
+        // Case 2: second Accept finds bookmark gone
+        val goneSource = FakeSource(rows(3)).apply { missing = setOf("b2") }
+        val vmGone = session(goneSource)
+        vmGone.accept(); runCurrent()
+        goneSource.acceptGate = CompletableDeferred()
+        vmGone.accept(); runCurrent()
+        vmGone.onLeave()
+        assertEquals(0, goneSource.discoverRefreshes)
+        goneSource.acceptGate!!.complete(Unit); runCurrent()
+        assertEquals(1, goneSource.discoverRefreshes)
+
+        // Case 3: second Accept fails
+        val failSource = FakeSource(rows(3))
+        val vmFail = session(failSource)
+        vmFail.accept(); runCurrent()
+        failSource.acceptGate = CompletableDeferred()
+        vmFail.accept(); runCurrent()
+        vmFail.onLeave()
+        assertEquals(0, failSource.discoverRefreshes)
+        failSource.acceptGate!!.completeExceptionally(IllegalStateException("disk full")); runCurrent()
+        assertEquals(1, failSource.discoverRefreshes)
+    }
+
+    @Test
     fun skipOnlySessionNeverRefreshesDiscover() = runTest {
         val source = FakeSource(rows(3))
         val vm = session(source)

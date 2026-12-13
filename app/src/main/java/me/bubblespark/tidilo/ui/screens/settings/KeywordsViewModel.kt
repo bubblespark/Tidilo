@@ -92,7 +92,7 @@ sealed interface KeywordsNotice {
 }
 
 data class KeywordsUiState(
-    val loadingSuggestions: Boolean = true,
+    val loading: Boolean = true,
     val suggestions: List<SuggestionUi> = emptyList(),
     val keywords: List<KeywordRow> = emptyList(),
     val aliases: List<AliasRow> = emptyList(),
@@ -132,6 +132,8 @@ class KeywordsViewModel(
     private var pendingUndo: MergeUndo? = null
     // Only the most recently started recompute may publish; an older one finishing late is dropped.
     private var recomputeGeneration = 0
+    private var listsLoaded = false
+    private var suggestionsLoaded = false
 
     init {
         viewModelScope.launch { privateVisible.collectLatest { recompute() } }
@@ -139,9 +141,16 @@ class KeywordsViewModel(
             privateVisible.flatMapLatest { visible ->
                 combine(source.keywords(visible), source.aliases(visible), source.dismissals(visible), ::Triple)
             }.collect { (keywords, aliases, dismissals) ->
+                listsLoaded = true
                 val keys = keywords.mapTo(HashSet()) { it.key }
                 _state.update {
-                    it.copy(keywords = keywords, aliases = aliases, dismissals = dismissals, selected = it.selected.filter(keys::contains))
+                    it.copy(
+                        loading = it.loading && !(listsLoaded && suggestionsLoaded),
+                        keywords = keywords,
+                        aliases = aliases,
+                        dismissals = dismissals,
+                        selected = it.selected.filter(keys::contains)
+                    )
                 }
             }
         }
@@ -150,7 +159,6 @@ class KeywordsViewModel(
 
     private suspend fun recompute() {
         val generation = ++recomputeGeneration
-        _state.update { it.copy(loadingSuggestions = true) }
         val fresh = try {
             source.suggestions(privateVisible.value)
         } catch (e: CancellationException) {
@@ -159,10 +167,11 @@ class KeywordsViewModel(
             emptyList()
         }
         if (generation != recomputeGeneration) return
+        suggestionsLoaded = true
         _state.update { current ->
             val previous = current.suggestions.associateBy { it.suggestion.pairKey() }
             val rows = fresh.map { s -> previous[s.pairKey()]?.copy(suggestion = s) ?: SuggestionUi(s) }
-            current.copy(loadingSuggestions = false, suggestions = rows)
+            current.copy(loading = current.loading && !(listsLoaded && suggestionsLoaded), suggestions = rows)
         }
     }
 

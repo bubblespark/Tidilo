@@ -648,6 +648,7 @@
     <string name="detail_tag_alias_merged">%1$s → %2$s (merged)</string>
     <string name="settings_keywords_title">Keywords</string>
     <string name="settings_keywords_subtitle">Merge spelling variants</string>
+    <string name="keywords_loading">Loading keywords</string>
     <string name="keywords_suggestions">Merge suggestions</string>
     <string name="keywords_no_suggestions">No suggestions</string>
     <string name="keywords_list">Merge any keywords</string>

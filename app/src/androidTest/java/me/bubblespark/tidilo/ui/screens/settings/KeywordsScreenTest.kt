@@ -22,6 +22,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTestConfig
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
@@ -42,6 +44,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
@@ -638,6 +641,51 @@ class KeywordsScreenTest {
         assertTrue("Toggle $toggleBounds must stay visible inside list $listBounds after collapsing",
             toggleBounds.top >= listBounds.top - 1f && toggleBounds.bottom <= listBounds.bottom + 1f)
         composeRule.onNodeWithText("Source 30 → Target 30").assertDoesNotExist()
+    }
+
+    @Test fun collapsingKeepsRunningAiCheckVisibleAndAnnouncesResult() {
+        val base = numberedSuggestions(5)
+        var state by mutableStateOf(KeywordsUiState(loading = false, suggestions = base, aiReady = true))
+        composeRule.mainClock.autoAdvance = false
+        try {
+            composeRule.setContent {
+                DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(360.dp, 2000.dp))) {
+                    TidiloTheme(blurEnabled = false, dynamicColor = false) { KeywordsContent(state, {}, KeywordsActions()) }
+                }
+            }
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.onNodeWithTag("keywords_suggestions_toggle").performClick()
+            composeRule.mainClock.advanceTimeByFrame()
+
+            // Card 4 starts Check with AI, then the user collapses the suggestions.
+            state = state.copy(
+                suggestions = base.mapIndexed { i, row -> if (i == 3) row.copy(ai = AiCheck.Running) else row },
+                aiChecking = true
+            )
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.mainClock.advanceTimeBy(1_000)
+            composeRule.onNodeWithTag("keywords_suggestions_toggle").performClick()
+            composeRule.mainClock.advanceTimeByFrame()
+
+            composeRule.onNodeWithText("Source 4 → Target 4").assertExists()
+            composeRule.onNodeWithText(string(R.string.keywords_ai_running)).assertExists()
+            composeRule.onNodeWithTag("keywords_suggestions_toggle")
+                .assert(hasText(string(R.string.keywords_suggestions_show_more, 1)))
+
+            // When the AI result arrives while collapsed, card 4 stays composed and announces it politely.
+            state = state.copy(
+                suggestions = base.mapIndexed { i, row -> if (i == 3) row.copy(ai = AiCheck.Same("dst4")) else row },
+                aiChecking = false
+            )
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.mainClock.advanceTimeBy(1_500)
+            composeRule.onNodeWithText("Source 4 → Target 4").assertExists()
+            composeRule.onNodeWithText(string(R.string.keywords_ai_same, "Target 4"))
+                .assertExists()
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
     }
 
     @Test fun keywordRowShowsSuggestionMarkInsideCheckboxNode() {

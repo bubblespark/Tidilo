@@ -199,12 +199,15 @@ internal fun KeywordsContent(state: KeywordsUiState, onNavigateBack: () -> Unit,
         val key = entitySkeletonKey(filter)
         if (key.isEmpty()) state.keywords else state.keywords.filter { it.key.contains(key) || it.key in state.selected }
     }
+    val collapsed = remember(state.suggestions) {
+        state.suggestions.filterIndexed { index, row -> index < INITIAL_SUGGESTIONS || row.ai != AiCheck.Idle }
+    }
     val onToggleSuggestions: () -> Unit = {
         if (suggestionsExpanded) {
             val info = listState.layoutInfo
             val toggle = info.visibleItemsInfo.firstOrNull { it.key == SUGGESTIONS_TOGGLE_KEY }
-            val collapsedIndex = (toggle?.let { it.index - (state.suggestions.size - INITIAL_SUGGESTIONS) }
-                ?: (INITIAL_SUGGESTIONS + 1)).coerceAtLeast(0)
+            val hiddenCount = state.suggestions.size - collapsed.size
+            val collapsedIndex = (toggle?.let { it.index - hiddenCount } ?: (collapsed.size + 1)).coerceAtLeast(0)
             val targetOffset = toggle?.let {
                 val maxOffset = (info.viewportEndOffset - info.afterContentPadding - it.size).coerceAtLeast(0)
                 it.offset.coerceIn(0, maxOffset)
@@ -339,7 +342,7 @@ internal fun KeywordsContent(state: KeywordsUiState, onNavigateBack: () -> Unit,
                         contentPadding = contentPadding,
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        suggestionsSection(state, suggestionsExpanded, onToggleSuggestions, actions)
+                        suggestionsSection(state, collapsed, suggestionsExpanded, onToggleSuggestions, actions)
                         aliasesSection(state.aliases, aliasesExpanded, { aliasesExpanded = !aliasesExpanded }, actions)
                         dismissedSection(state.dismissals, dismissedExpanded, { dismissedExpanded = !dismissedExpanded }, actions)
                         keywordsSection(state, partnersByKey, filter, { filter = it }, shownKeywords, { filterFocused = it }, actions)
@@ -399,6 +402,7 @@ private fun LazyListScope.emptyRow(key: String, text: Int) = item(key = key, con
 
 private fun LazyListScope.suggestionsSection(
     state: KeywordsUiState,
+    collapsed: List<SuggestionUi>,
     expanded: Boolean,
     onToggleExpanded: () -> Unit,
     actions: KeywordsActions
@@ -409,11 +413,11 @@ private fun LazyListScope.suggestionsSection(
         SettingsSectionTitle(title, Modifier.padding(top = 16.dp))
     }
     if (state.suggestions.isEmpty()) emptyRow("suggestions_empty", R.string.keywords_no_suggestions)
-    val visible = if (expanded) state.suggestions else state.suggestions.take(INITIAL_SUGGESTIONS)
+    val visible = if (expanded) state.suggestions else collapsed
     items(visible, key = { "s:${it.suggestion.source.key}:${it.suggestion.target.key}" }, contentType = { "suggestion" }) { row ->
         SuggestionCard(row, state, actions)
     }
-    val hiddenCount = state.suggestions.size - INITIAL_SUGGESTIONS
+    val hiddenCount = state.suggestions.size - collapsed.size
     if (hiddenCount > 0) {
         item(key = SUGGESTIONS_TOGGLE_KEY, contentType = "suggestions_toggle") {
             val stateLabel = stringResource(if (expanded) R.string.common_expanded else R.string.common_collapsed)

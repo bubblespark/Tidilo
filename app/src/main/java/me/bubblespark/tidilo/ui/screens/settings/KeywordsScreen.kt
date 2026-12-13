@@ -91,11 +91,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlin.coroutines.coroutineContext
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.data.AiCoreStatusStore
@@ -190,8 +190,8 @@ internal fun KeywordsContent(state: KeywordsUiState, onNavigateBack: () -> Unit,
                 try {
                     listState.animateScrollToItem(index)
                     return
-                } catch (e: CancellationException) {
-                    if (!coroutineContext.isActive) throw e
+                } catch (_: CancellationException) {
+                    currentCoroutineContext().ensureActive()
                     withFrameNanos {}
                 }
             }

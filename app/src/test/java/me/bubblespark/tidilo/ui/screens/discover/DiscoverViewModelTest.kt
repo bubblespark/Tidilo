@@ -65,9 +65,14 @@ class DiscoverViewModelTest {
         override fun snapshot() = snapshot
         override fun justSaved() = justSaved
         var freshRssRefreshes = 0
-        /** Stored bookmarks by id; an id not listed is stored as the plain fixture item, null means gone. */
+        /** Stored bookmarks by id; an id not listed falls back to the dealt deck card or plain fixture, null means gone. */
         val stored = MutableStateFlow<Map<String, BookmarkItem?>>(emptyMap())
-        override fun bookmark(id: String): Flow<BookmarkItem?> = stored.map { if (id in it) it[id] else fixture(id) }
+        var bookmarksFlowOverride: ((List<String>) -> Flow<List<BookmarkItem>>)? = null
+        private fun resolveStored(map: Map<String, BookmarkItem?>, id: String): BookmarkItem? =
+            if (id in map) map[id] else deck.firstOrNull { it.id == id } ?: fixture(id)
+        override fun bookmark(id: String): Flow<BookmarkItem?> = stored.map { resolveStored(it, id) }
+        override fun bookmarks(ids: List<String>): Flow<List<BookmarkItem>> =
+            bookmarksFlowOverride?.invoke(ids) ?: stored.map { map -> ids.mapNotNull { resolveStored(map, it) } }
         override fun freshRss(refreshes: Flow<Unit>): Flow<List<DiscoverPick>> = channelFlow {
             launch { refreshes.collect { freshRssRefreshes++ } }
             freshRss.collect { send(it) }
@@ -504,13 +509,175 @@ class DiscoverViewModelTest {
         assertFalse(state.value.deck.isLiked(state.value.findItem("hero")!!))
     }
 
-    @Test fun deckLikeUpdatesTheDealtCopy() = runTest(UnconfinedTestDispatcher()) {
+    @Test fun deckLikeFollowsStoredUpdatesAfterSettling() = runTest(UnconfinedTestDispatcher()) {
         val source = FakeSource()
         source.snapshot.value = snapshot(10)
         source.deck = listOf(item("a"))
         val state = viewModel(source)
         lastVm!!.toggleDeckLike(state.value.deck.current!!)
+        assertTrue(state.value.deck.isLiked(state.value.deck.current!!))
+        // Stored row catches up, settling the override; then Detail unlikes it.
+        source.stored.value = mapOf("a" to item("a").copy(isLiked = true))
         assertTrue(state.value.deck.current!!.isLiked)
+        source.stored.value = mapOf("a" to item("a").copy(isLiked = false))
+        assertFalse(state.value.deck.current!!.isLiked)
+        assertFalse(state.value.deck.isLiked(state.value.deck.current!!))
+    }
+
+    @Test fun deletingTopDeckCardShowsNextOrEndOfDeck() = runTest(UnconfinedTestDispatcher()) {
+        val source = FakeSource()
+        source.snapshot.value = snapshot(10)
+        source.deck = listOf(item("a"), item("b"), item("c"))
+        val state = viewModel(source)
+        // Deleting the top card promotes the next card.
+        source.stored.value = mapOf("a" to null)
+        assertEquals(listOf("b", "c"), state.value.deck.cards.map { it.id })
+        assertEquals("b", state.value.deck.current?.id)
+        // Advance to the last card, then delete it: deck reaches end-of-deck.
+        lastVm!!.nextCard("b")
+        assertEquals("c", state.value.deck.current?.id)
+        source.stored.value = mapOf("a" to null, "c" to null)
+        assertNull(state.value.deck.current)
+        assertTrue(state.value.deck.exhausted)
+        assertEquals(listOf("b"), state.value.deck.cards.map { it.id })
+    }
+
+    @Test fun deletingUpcomingOrPassedDeckCardKeepsTopCard() = runTest(UnconfinedTestDispatcher()) {
+        val source = FakeSource()
+        source.snapshot.value = snapshot(10)
+        source.deck = listOf(item("a"), item("b"), item("c"), item("d"))
+        val state = viewModel(source)
+        lastVm!!.nextCard("a") // passed=[a], top=b, upcoming=c, d
+        assertEquals("b", state.value.deck.current?.id)
+        // Delete upcoming card c: top stays b, upcoming becomes d.
+        source.stored.value = mapOf("c" to null)
+        assertEquals(listOf("a", "b", "d"), state.value.deck.cards.map { it.id })
+        assertEquals("b", state.value.deck.current?.id)
+        assertEquals("d", state.value.deck.upcoming?.id)
+        // Delete passed card a: top stays b and index shifts down.
+        source.stored.value = mapOf("a" to null, "c" to null)
+        assertEquals(listOf("b", "d"), state.value.deck.cards.map { it.id })
+        assertEquals(0, state.value.deck.index)
+        assertEquals("b", state.value.deck.current?.id)
+    }
+
+    @Test fun markingDeckCardPrivateWhileHiddenRemovesIt() = runTest(UnconfinedTestDispatcher()) {
+        val source = FakeSource()
+        source.privateVisible.value = false
+        source.snapshot.value = snapshot(10)
+        source.deck = listOf(item("a"), item("b"))
+        val state = viewModel(source)
+        source.stored.value = mapOf("a" to item("a").copy(isPrivate = true))
+        assertEquals(listOf("b"), state.value.deck.cards.map { it.id })
+        assertEquals("b", state.value.deck.current?.id)
+    }
+
+    @Test fun emptyingLibraryAndSavingNewBookmarkDealsWithoutDeletedCards() = runTest(UnconfinedTestDispatcher()) {
+        val source = FakeSource()
+        source.snapshot.value = snapshot(1)
+        source.deck = listOf(item("old"))
+        val state = viewModel(source)
+        assertEquals("old", state.value.deck.current?.id)
+        // Library emptied.
+        source.stored.value = mapOf("old" to null)
+        source.snapshot.value = snapshot(0)
+        assertTrue(state.value.deck.cards.isEmpty())
+        // Saving a new bookmark deals a fresh deck containing only the new bookmark.
+        source.deck = listOf(item("fresh"))
+        source.snapshot.value = snapshot(1)
+        assertEquals(listOf("fresh"), state.value.deck.cards.map { it.id })
+        assertEquals("fresh", state.value.deck.current?.id)
+    }
+
+    @Test fun editingDeckCardUpdatesFieldsInPlace() = runTest(UnconfinedTestDispatcher()) {
+        val source = FakeSource()
+        source.snapshot.value = snapshot(10)
+        source.deck = listOf(item("a"), item("b"))
+        val state = viewModel(source)
+        val edited = item("a").copy(
+            title = "Edited Title",
+            description = "Updated summary",
+            ogImageFilename = "new_preview.webp",
+            isLiked = true
+        )
+        source.stored.value = mapOf("a" to edited)
+        val top = state.value.deck.current!!
+        assertEquals("Edited Title", top.title)
+        assertEquals("Updated summary", top.description)
+        assertEquals("new_preview.webp", top.ogImageFilename)
+        assertTrue(state.value.deck.isLiked(top))
+        assertEquals(0, state.value.deck.index)
+        assertEquals(0, state.value.deck.dealGeneration)
+    }
+
+    @Test fun undoRestoresDeckCardUnlessDeletedOrHiddenPrivate() = runTest(UnconfinedTestDispatcher()) {
+        val source = FakeSource()
+        source.snapshot.value = snapshot(10)
+        source.deck = listOf(item("a"), item("b"), item("c"))
+        val state = viewModel(source)
+        // Snooze "a", edit it, then Undo: restored with fresh stored title.
+        lastVm!!.snooze(item("a"))
+        val snoozeNotice = state.value.notice!!
+        source.stored.value = mapOf("a" to item("a").copy(title = "Fresh Title"))
+        lastVm!!.undo(snoozeNotice)
+        assertEquals("a", state.value.deck.current?.id)
+        assertEquals("Fresh Title", state.value.deck.current?.title)
+        // Snooze "a", delete it, then Undo: stays out of deck.
+        lastVm!!.snooze(state.value.deck.current!!)
+        val deletedSnooze = state.value.notice!!
+        source.stored.value = mapOf("a" to null)
+        lastVm!!.undo(deletedSnooze)
+        assertEquals(listOf("b", "c"), state.value.deck.cards.map { it.id })
+        // Don't show again on "b", delete it, then Undo: stays out of deck.
+        lastVm!!.neverAgain(item("b"))
+        val deletedHide = state.value.notice!!
+        source.stored.value = mapOf("a" to null, "b" to null)
+        lastVm!!.undo(deletedHide)
+        assertEquals(listOf("c"), state.value.deck.cards.map { it.id })
+        // Don't show again on "c", mark Private while hidden, then Undo: stays out of deck.
+        source.privateVisible.value = false
+        lastVm!!.neverAgain(item("c"))
+        val privateHide = state.value.notice!!
+        source.stored.value = mapOf("a" to null, "b" to null, "c" to item("c").copy(isPrivate = true))
+        lastVm!!.undo(privateHide)
+        assertTrue(state.value.deck.cards.isEmpty())
+    }
+
+    @Test fun restoringDeletedBookmarkDoesNotReAddRemovedDeckCard() = runTest(UnconfinedTestDispatcher()) {
+        val source = FakeSource()
+        source.snapshot.value = snapshot(10)
+        source.deck = listOf(item("a"), item("b"))
+        val state = viewModel(source)
+        source.stored.value = mapOf("a" to null)
+        assertEquals(listOf("b"), state.value.deck.cards.map { it.id })
+        // Restoring "a" from Trash makes it exist in storage again, but the deck does not re-add it.
+        source.stored.value = mapOf("a" to item("a"))
+        assertEquals(listOf("b"), state.value.deck.cards.map { it.id })
+    }
+
+    @Test fun staleBookmarksEmissionDoesNotDropNewlyDealtCards() = runTest(UnconfinedTestDispatcher()) {
+        val source = FakeSource()
+        source.snapshot.value = snapshot(10)
+        val firstFlow = MutableStateFlow(listOf(item("a"), item("b")))
+        val secondFlow = MutableStateFlow<List<BookmarkItem>>(emptyList())
+        source.bookmarksFlowOverride = { ids ->
+            if ("a" in ids) firstFlow else secondFlow
+        }
+        source.deck = listOf(item("a"), item("b"))
+        val state = viewModel(source)
+        assertEquals(listOf("a", "b"), state.value.deck.cards.map { it.id })
+        // Re-deal to ["c", "d"] while the new flow has not yet emitted its rows (gate with emptyFlow-like behavior).
+        val newDeckGate = MutableStateFlow<List<BookmarkItem>?>(null)
+        source.bookmarksFlowOverride = { ids ->
+            if ("c" in ids) kotlinx.coroutines.flow.flow { newDeckGate.collect { rows -> if (rows != null) emit(rows) } }
+            else firstFlow
+        }
+        source.deck = listOf(item("c"), item("d"))
+        lastVm!!.dealAnother()
+        // New deck cards stay intact even before the new query emits.
+        assertEquals(listOf("c", "d"), state.value.deck.cards.map { it.id })
+        newDeckGate.value = listOf(item("c").copy(title = "Updated C"), item("d"))
+        assertEquals(listOf("Updated C", "d"), state.value.deck.cards.map { it.title })
     }
 
     @Test fun anotherDiscoverDayWhileOpenPlaysTheEntranceAgain() = runTest(UnconfinedTestDispatcher()) {

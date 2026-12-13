@@ -300,6 +300,11 @@ class DiscoverRepository internal constructor(
         return ids.mapNotNull { byId[it]?.toBookmarkItem() }
     }
 
+    /** Live stored rows for [ids], used by the Shuffle deck so edits, privacy changes, and deletes show at once. */
+    fun observeBookmarks(ids: List<String>): Flow<List<me.bubblespark.tidilo.ui.screens.library.BookmarkItem>> =
+        if (ids.isEmpty()) flowOf(emptyList())
+        else dao.observeBookmarksByIds(ids).map { rows -> rows.map { it.toBookmarkItem() } }.distinctUntilChanged()
+
     /** Records a Discover impression at most once per item per Discover day. Does not touch `lastInteractedAt`. */
     suspend fun recordImpression(bookmarkId: String, surface: EngagementSurface) {
         val now = nowMillis()

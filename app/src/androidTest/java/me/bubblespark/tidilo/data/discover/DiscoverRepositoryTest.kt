@@ -371,4 +371,25 @@ class DiscoverRepositoryTest {
         assertFalse(stale(SCOPE_WEEKLY_MAP, weekStartDay(today)))
         assertTrue(repo.observeSnapshot().first().map.any { it.entity == "ProcessDeathTopic" })
     }
+
+    @Test fun observeBookmarksTracksEditsAndDeletes(): Unit = runBlocking {
+        assertTrue(repo.observeBookmarks(emptyList()).first().isEmpty())
+        val observed = MutableStateFlow<List<me.bubblespark.tidilo.ui.screens.library.BookmarkItem>>(emptyList())
+        val job = launch { repo.observeBookmarks(listOf("b1", "b2")).collect { observed.value = it } }
+        try {
+            withTimeout(5_000) { observed.first { items -> items.map { it.id }.toSet() == setOf("b1", "b2") } }
+            val existing = db.bookmarkDao().getBookmarkById("b1")!!
+            db.bookmarkDao().insertOrUpdate(existing.copy(title = "Edited Title", isPrivate = true, isLiked = true))
+            withTimeout(5_000) {
+                observed.first { items ->
+                    val b1 = items.firstOrNull { it.id == "b1" }
+                    b1 != null && b1.title == "Edited Title" && b1.isPrivate && b1.isLiked
+                }
+            }
+            db.bookmarkDao().deleteById("b2")
+            withTimeout(5_000) { observed.first { items -> items.map { it.id } == listOf("b1") } }
+        } finally {
+            job.cancel()
+        }
+    }
 }

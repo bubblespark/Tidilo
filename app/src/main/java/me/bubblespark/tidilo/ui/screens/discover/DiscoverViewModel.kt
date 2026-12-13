@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -50,6 +52,8 @@ internal interface DiscoverSource {
     fun freshRss(refreshes: Flow<Unit>): Flow<List<DiscoverPick>>
     /** The stored bookmark [id], or null once it is gone (trashed or deleted). */
     fun bookmark(id: String): Flow<BookmarkItem?>
+    /** Live stored rows for [ids]; missing IDs are omitted (trashed or deleted). */
+    fun bookmarks(ids: List<String>): Flow<List<BookmarkItem>>
     fun processingTasks(): Flow<List<ImportTask>>
     fun errorTasks(): Flow<List<ImportTask>>
     suspend fun dealDeck(): List<BookmarkItem>
@@ -87,6 +91,7 @@ internal class RepositoryDiscoverSource(
     override fun justSaved() = discover.observeJustSaved()
     override fun freshRss(refreshes: Flow<Unit>) = discover.observeFreshRss(refreshes)
     override fun bookmark(id: String) = bookmarks.observeBookmark(id)
+    override fun bookmarks(ids: List<String>) = discover.observeBookmarks(ids)
     override fun processingTasks(): Flow<List<ImportTask>> = imports.processingTasks
     override fun errorTasks(): Flow<List<ImportTask>> = imports.errorTasks
     override suspend fun dealDeck() = discover.dealDeck()
@@ -176,6 +181,37 @@ data class DeckState(
         if (cards.none { it.isPrivate }) return this
         val kept = cards.filterNot { it.isPrivate }
         return copy(cards = kept, index = cards.take(index).count { !it.isPrivate })
+    }
+
+    /**
+     * Reconciles dealt cards against stored bookmarks: cards in [observedIds] missing from [stored]
+     * leave the deck, Private cards leave while [privateVisible] is false, and surviving cards take
+     * their stored fields. Order, passed cards, and the top card's position stay intact.
+     */
+    fun sync(observedIds: Set<String>, stored: Map<String, BookmarkItem>, privateVisible: Boolean): DeckState {
+        if (cards.isEmpty()) return this
+        val kept = ArrayList<BookmarkItem>(cards.size)
+        var newIndex = 0
+        var changed = false
+        for (i in cards.indices) {
+            val card = cards[i]
+            val resolved = if (card.id in observedIds) stored[card.id] else card
+            if (resolved != null && (privateVisible || !resolved.isPrivate)) {
+                kept.add(resolved)
+                if (i < index) newIndex++
+                if (resolved != card) changed = true
+            } else {
+                changed = true
+            }
+        }
+        if (!changed && newIndex == index) return this
+        val removedIds = if (kept.size < cards.size && likes.isNotEmpty()) {
+            val keptIds = kept.mapTo(HashSet(kept.size)) { it.id }
+            cards.mapNotNullTo(HashSet()) { it.id.takeIf { id -> id !in keptIds } }
+        } else {
+            emptySet()
+        }
+        return copy(cards = kept, index = newIndex, likes = if (removedIds.isEmpty()) likes else likes - removedIds)
     }
 }
 
@@ -269,7 +305,7 @@ class DiscoverViewModel internal constructor(
     private val liveRefresh = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private var entranceCheckedDay: Long? = null
     /** Deck cards hidden from the Peek sheet, with their position, so Undo can put them back (even into a later deal). */
-    private val removed = HashMap<String, Pair<BookmarkItem, Int>>()
+    private val removed = HashMap<String, Int>()
 
     private data class Extras(
         val reDealing: Boolean = false,
@@ -295,6 +331,22 @@ class DiscoverViewModel internal constructor(
         source.privateVisible
     ) { held, visible -> held?.takeIf { visible || !it.pick.item.isPrivate } }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val syncedDeck: Flow<DeckState> = combine(
+        deck,
+        deck.map { state -> state.cards.mapTo(LinkedHashSet(state.cards.size)) { it.id } }
+            .distinctUntilChanged()
+            .flatMapLatest { ids ->
+                if (ids.isEmpty()) flowOf(emptySet<String>() to emptyMap())
+                else source.bookmarks(ids.toList()).map { rows -> ids to rows.associateBy { it.id } }
+            },
+        source.privateVisible
+    ) { current, (observedIds, stored), visible ->
+        val synced = current.sync(observedIds, stored, visible)
+        if (synced != current) deck.update { it.sync(observedIds, stored, visible) }
+        synced
+    }.distinctUntilChanged()
+
     private data class Locals(
         val deck: DeckState, val caption: DiscoverShelf?, val extras: Extras, val heldRss: HeldRow?, val taggingCount: Int
     )
@@ -311,7 +363,7 @@ class DiscoverViewModel internal constructor(
         source.justSaved(),
         source.freshRss(liveRefresh),
         tasks,
-        combine(deck, caption, extras, shownHeldRss, source.taggingCount().map { it ?: 0 }, ::Locals)
+        combine(syncedDeck, caption, extras, shownHeldRss, source.taggingCount().map { it ?: 0 }, ::Locals)
     ) { snapshot, justSaved, freshRss, taskEntries, (deckState, captionShelf, extra, held, tagging) ->
         val count = snapshot.libraryCount
         if (count > 0) noteEntrance(snapshot.day)
@@ -347,10 +399,6 @@ class DiscoverViewModel internal constructor(
 
     init {
         deal(explicit = false)
-        // Hiding Private content removes Private cards already dealt; later draws exclude them at the source.
-        scope.launch {
-            source.privateVisible.collect { visible -> if (!visible) deck.update { it.withoutPrivate() } }
-        }
     }
 
     /**
@@ -457,7 +505,7 @@ class DiscoverViewModel internal constructor(
     private fun hide(item: BookmarkItem, kind: DiscoverNotice.Kind, write: suspend (String) -> Unit) {
         val at = deck.value.cards.indexOfFirst { it.id == item.id }
         if (at >= 0) {
-            removed[item.id] = deck.value.cards[at] to at
+            removed[item.id] = at
             deck.update { it.remove(item.id) }
         }
         scope.launch {
@@ -467,7 +515,13 @@ class DiscoverViewModel internal constructor(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                restoreDeckCard(item.id)
+                try {
+                    restoreDeckCard(item.id)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (restoreError: Exception) {
+                    logError("restore a deck card", restoreError)
+                }
                 logError("hide a card", error)
             }
         }
@@ -489,21 +543,29 @@ class DiscoverViewModel internal constructor(
 
     fun noticeShown() = extras.update { it.copy(notice = null) }
 
-    private fun restoreDeckCard(id: String) {
-        val (card, at) = removed.remove(id) ?: return
-        // Private content may have been hidden since the card left the deck.
-        if (card.isPrivate && !source.privateVisible.value) return
-        deck.update { it.restore(card, at) }
+    private suspend fun restoreDeckCard(id: String) {
+        val at = removed.remove(id) ?: return
+        val stored = source.bookmark(id).first() ?: return
+        // Private content may have been hidden or the bookmark marked Private since it left the deck.
+        if (stored.isPrivate && !source.privateVisible.value) return
+        deck.update { it.restore(stored, at) }
+        if (!source.privateVisible.value) deck.update { it.withoutPrivate() }
     }
 
     /**
-     * Drops Like overrides that the stored shelves already show, so a later change elsewhere (Detail)
-     * shows through. Deck cards are local copies, so their copy is updated when the write completes.
+     * Drops Like overrides that every shelf showing the item (including the deck) already reflects,
+     * so a later change elsewhere (Detail) shows through.
      */
     private fun settleLikes(state: DiscoverUiState) {
         val likes = deck.value.likes
         if (likes.isEmpty()) return
-        val settled = likes.filter { (id, liked) -> state.storedItem(id)?.isLiked == liked }.keys
+        val settled = likes.filter { (id, liked) ->
+            val shelf = state.storedItem(id)
+            val card = state.deck.cards.firstOrNull { it.id == id }
+            (shelf != null || card != null) &&
+                (shelf == null || shelf.isLiked == liked) &&
+                (card == null || card.isLiked == liked)
+        }.keys
         if (settled.isNotEmpty()) deck.update { it.copy(likes = it.likes - settled) }
     }
 
@@ -540,8 +602,7 @@ class DiscoverViewModel internal constructor(
             try {
                 val stored = source.toggleLike(item.id, surface)
                 if (stored == null) restore() else deck.update { state ->
-                    state.copy(cards = state.cards.map { if (it.id == item.id) it.copy(isLiked = stored) else it },
-                        likes = state.likes + (item.id to stored))
+                    state.copy(likes = state.likes + (item.id to stored))
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled

@@ -26,11 +26,17 @@ internal fun Modifier.overlayBlurBackground(
     shape: Shape,
     containerColor: Color,
     blurBackground: Boolean = true,
+    showOutline: Boolean = true,
 ): Modifier {
     if (layer == null) return this
     val dark = currentThemeSurfaces().isDark
     val tint = containerColor.copy(alpha = containerColor.alpha * if (dark) 0.78f else 0.82f)
-    val outline = MaterialTheme.colorScheme.onSurface.copy(alpha = if (dark) 0.32f else 0.24f)
+    val outlineModifier = if (showOutline) {
+        val outline = MaterialTheme.colorScheme.onSurface.copy(alpha = if (dark) 0.32f else 0.24f)
+        Modifier.border(1.dp, outline, shape)
+    } else {
+        Modifier
+    }
     val blurAlpha = remember { Animatable(if (blurBackground) 1f else 0f) }
     LaunchedEffect(blurBackground) {
         if (!blurBackground) {
@@ -52,5 +58,5 @@ internal fun Modifier.overlayBlurBackground(
         .background(containerColor.copy(alpha = 1f))
         .then(if (blurBackground) Modifier.hazeBlur(input = layer.input, style = style) else Modifier)
         .drawWithContent { drawRect(tint); drawContent() }
-        .border(1.dp, outline, shape)
+        .then(outlineModifier)
 }

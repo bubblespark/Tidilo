@@ -2,6 +2,8 @@ package me.bubblespark.tidilo.ui.navigation
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -10,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -18,16 +21,23 @@ import me.bubblespark.tidilo.ui.components.rememberOverlayBlurLayer
 import me.bubblespark.tidilo.ui.components.overlayBlurBackground
 import me.bubblespark.tidilo.ui.components.withNativeOverlayBackground
 
+internal fun libraryNavigationRailShape(baseShape: Shape): Shape =
+    if (baseShape is CornerBasedShape) {
+        baseShape.copy(topStart = CornerSize(0.dp), bottomStart = CornerSize(0.dp))
+    } else {
+        baseShape
+    }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryNavigationRail(state: WideNavigationRailState, onNotifications: () -> Unit, onSettings: () -> Unit,
     modifier: Modifier = Modifier, onTrash: () -> Unit = {}) {
     var contentPresent by remember { mutableStateOf(false) }
     val layer = rememberOverlayBlurLayer(state.targetValue == WideNavigationRailValue.Expanded || contentPresent)
-    val shape = WideNavigationRailDefaults.modalExpandedShape
+    val shape = libraryNavigationRailShape(WideNavigationRailDefaults.modalExpandedShape)
     val colors = WideNavigationRailDefaults.colors()
     val surfaceModifier = if (layer == null) modifier else modifier
-        .withNativeOverlayBackground(Modifier.overlayBlurBackground(layer, shape, colors.modalContainerColor))
+        .withNativeOverlayBackground(Modifier.overlayBlurBackground(layer, shape, colors.modalContainerColor, showOutline = false))
     ModalWideNavigationRail(state = state, hideOnCollapse = true,
         expandedShape = shape,
         colors = if (layer == null) colors else colors.copy(modalContainerColor = Color.Transparent),

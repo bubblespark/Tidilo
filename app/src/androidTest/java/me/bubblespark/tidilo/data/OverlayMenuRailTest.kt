@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -19,7 +20,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -27,8 +31,10 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -37,6 +43,7 @@ import kotlinx.coroutines.runBlocking
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.ui.components.TidiloDropdownMenu
 import me.bubblespark.tidilo.ui.navigation.LibraryNavigationRail
+import me.bubblespark.tidilo.ui.navigation.libraryNavigationRailShape
 import me.bubblespark.tidilo.ui.screens.library.LibraryFilterMode
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
 import org.junit.Assert.assertEquals
@@ -83,17 +90,21 @@ class OverlayMenuRailTest {
                 "RTL movement must not be reimplemented with mirrored pixel offsets",
                 names.none { it == "OffsetPxElement" }
             )
+            assertTrue(
+                "Edge-anchored rail must omit the perimeter border: $names",
+                names.none { it.contains("Border") }
+            )
         }
         val density = composeRule.density.density
         val margin = (24 * density).roundToInt()
         val expanded = composeRule.sampleScreen("expanded RTL rail") { bitmap ->
             val divider = findRailDivider(bitmap) ?: return@sampleScreen null
-            if (divider.x < margin || bitmap.getPixel(bitmap.width - 1, divider.y) == Color.Magenta.toArgb()) {
+            if (divider.x < margin || bitmap.getPixel(bitmap.width - 1, divider.y) != Color.Magenta.toArgb()) {
                 return@sampleScreen null
             }
             val y = divider.y - (4 * density).roundToInt()
             val scrim = bitmap.getPixel(0, y)
-            val expandedLeft = (1 until divider.x).firstOrNull { bitmap.getPixel(it, y) != scrim }
+            val expandedLeft = (1..divider.x).firstOrNull { bitmap.getPixel(it, y) != scrim }
                 ?: return@sampleScreen null
             val probeX = expandedLeft + margin
             if (bitmap.getPixel(probeX, y) == scrim) return@sampleScreen null
@@ -156,6 +167,26 @@ class OverlayMenuRailTest {
             if (x >= 0) return IntOffset(x, y)
         }
         return null
+    }
+
+    @Test
+    fun railShapeResolvesSquareStartCornersInLtrAndRtl() {
+        val shape = libraryNavigationRailShape(RoundedCornerShape(28.dp))
+        val density = Density(2f)
+        val size = Size(600f, 1600f)
+        val expectedEnd = CornerRadius(56f, 56f)
+
+        val ltr = shape.createOutline(size, LayoutDirection.Ltr, density) as Outline.Rounded
+        assertEquals(CornerRadius.Zero, ltr.roundRect.topLeftCornerRadius)
+        assertEquals(CornerRadius.Zero, ltr.roundRect.bottomLeftCornerRadius)
+        assertEquals(expectedEnd, ltr.roundRect.topRightCornerRadius)
+        assertEquals(expectedEnd, ltr.roundRect.bottomRightCornerRadius)
+
+        val rtl = shape.createOutline(size, LayoutDirection.Rtl, density) as Outline.Rounded
+        assertEquals(expectedEnd, rtl.roundRect.topLeftCornerRadius)
+        assertEquals(expectedEnd, rtl.roundRect.bottomLeftCornerRadius)
+        assertEquals(CornerRadius.Zero, rtl.roundRect.topRightCornerRadius)
+        assertEquals(CornerRadius.Zero, rtl.roundRect.bottomRightCornerRadius)
     }
 
     @OptIn(ExperimentalMaterial3Api::class)

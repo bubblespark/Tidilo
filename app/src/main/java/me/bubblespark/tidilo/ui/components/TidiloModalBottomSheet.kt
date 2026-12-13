@@ -25,7 +25,7 @@ fun TidiloModalBottomSheet(
 ) {
     val layer = rememberOverlayBlurLayer(true)
     val surfaceModifier = if (layer == null) modifier else modifier
-        .withNativeOverlayBackground(Modifier.overlayBlurBackground(layer, shape, containerColor))
+        .withNativeOverlayBackground(Modifier.overlayBlurBackground(layer, shape, containerColor, showOutline = false))
     ModalBottomSheet(onDismissRequest = onDismissRequest,
         modifier = surfaceModifier, sheetState = sheetState,
         sheetGesturesEnabled = sheetGesturesEnabled, shape = shape,

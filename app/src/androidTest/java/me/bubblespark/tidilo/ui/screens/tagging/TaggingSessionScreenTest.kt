@@ -219,20 +219,22 @@ class TaggingSessionScreenTest {
         }
         val nothingAdded = context.getString(R.string.tagging_end_no_keywords)
         val ends = listOf(
-            SessionEnd.Completed(10, remaining = 0) to true,
-            SessionEnd.NothingLeft(2) to true,
-            SessionEnd.TooManyFailures(1) to true,
-            SessionEnd.Quota(1, Instant.now().plusSeconds(3600)) to true,
-            SessionEnd.Unavailable to false
+            Triple(SessionEnd.Completed(10, remaining = 0), 10, true),
+            Triple(SessionEnd.NothingLeft(2), 2, true),
+            Triple(SessionEnd.TooManyFailures(1), 1, true),
+            Triple(SessionEnd.Quota(1, Instant.now().plusSeconds(3600)), 1, true),
+            Triple(SessionEnd.Unavailable, 0, false),
+            Triple(SessionEnd.Unavailable, 2, true)
         )
-        ends.forEach { (end, expectsNothingAdded) ->
-            current = TaggingSessionUiState(starting = false, finished = end)
+        ends.forEach { (end, reviewed, expectsNothingAdded) ->
+            current = TaggingSessionUiState(starting = false, reviewed = reviewed, finished = end)
             composeRule.waitForIdle()
             composeRule.onNodeWithTag(TAGGING_CONTINUE_TAG).assertDoesNotExist()
             composeRule.onNodeWithTag(TAGGING_DONE_TAG).assertExists()
             if (expectsNothingAdded) composeRule.onNodeWithText(nothingAdded).assertExists()
             else composeRule.onNodeWithText(nothingAdded).assertDoesNotExist()
         }
+        composeRule.onNodeWithText(context.resources.getQuantityString(R.plurals.tagging_end_reviewed, 2, 2)).assertExists()
     }
 
     @Test fun endScreenWrapsButtonsAndChipsAtDoubleFontOnNarrowPhone() {

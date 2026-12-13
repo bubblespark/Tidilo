@@ -153,7 +153,7 @@ internal fun TaggingSessionContent(
                 ) {
                     val card = shown.card
                     when {
-                        shown.finished != null -> EndBody(shown.finished, shown.summary)
+                        shown.finished != null -> EndBody(shown.finished, shown.summary, shown.reviewed)
                         card == null -> Progress(stringResource(R.string.tagging_starting))
                         else -> {
                             ArticleSection(card.bookmark, (card as? SessionCard.Ready)?.excerpt, actions)
@@ -306,7 +306,7 @@ private fun FailedBody(reason: CardFailure) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EndBody(end: SessionEnd, summary: SessionSummary) {
+private fun EndBody(end: SessionEnd, summary: SessionSummary, sessionReviewed: Int) {
     Text(stringResource(R.string.tagging_end_title), style = MaterialTheme.typography.titleLarge,
         color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.semantics { heading() })
     val reviewed = when (end) {
@@ -314,10 +314,10 @@ private fun EndBody(end: SessionEnd, summary: SessionSummary) {
         is SessionEnd.NothingLeft -> end.reviewed
         is SessionEnd.TooManyFailures -> end.reviewed
         is SessionEnd.Quota -> end.reviewed
-        SessionEnd.Unavailable -> null
+        SessionEnd.Unavailable -> sessionReviewed.takeIf { it > 0 }
     }
     val hasKeywords = summary.keywords.isNotEmpty()
-    val announceSummary = hasKeywords || end !is SessionEnd.Unavailable
+    val announceSummary = hasKeywords || reviewed != null
     if (hasKeywords) {
         val keywordsPart = pluralStringResource(R.plurals.tagging_end_added_keywords, summary.keywords.size, summary.keywords.size)
         Text(

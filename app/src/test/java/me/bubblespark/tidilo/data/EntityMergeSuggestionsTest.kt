@@ -103,8 +103,66 @@ class EntityMergeSuggestionsTest {
     }
 
     @Test fun textEvidenceIgnoresShortKeys() {
-        val tagged = listOf(entry("1", "Golang", "x"), entry("2", "Golang", "y"), entry("3", "Go", "z"))
+        val tagged = listOf(entry("1", "ゴー言語", "x"), entry("2", "ゴー言語", "y"), entry("3", "Go", "z"))
         assertTrue(textEvidencePairs(tagged, listOf(evidence("1", "go"), evidence("2", "go"))).isEmpty())
+    }
+
+    @Test fun textEvidenceRejectsSameScriptAndMixedScript() {
+        val archEntries = (1..4).map { entry("$it", "Architecture", "x") } + entry("5", "patterns", "y")
+        val archEvidence = (1..3).map { evidence("$it", "patterns") } + evidence("4")
+        assertTrue(textEvidencePairs(archEntries, archEvidence).isEmpty())
+
+        val jaSameScript = listOf(entry("1", "機械学習", "x"), entry("2", "機械学習", "y"), entry("3", "深層学習", "z"))
+        assertTrue(textEvidencePairs(jaSameScript, listOf(evidence("1", "深層学習"), evidence("2", "深層学習"))).isEmpty())
+
+        val mixedEntries = listOf(entry("1", "Android開発", "x"), entry("2", "Android開発", "y"), entry("3", "Android", "z"))
+        assertTrue(textEvidencePairs(mixedEntries, listOf(evidence("1", "android"), evidence("2", "android"))).isEmpty())
+
+        val bothMixed = listOf(entry("1", "Androidアプリ", "x"), entry("2", "Androidアプリ", "y"), entry("3", "iOSアプリ", "z"))
+        assertTrue(textEvidencePairs(bothMixed, listOf(evidence("1", "iosアプリ"), evidence("2", "iosアプリ"))).isEmpty())
+
+        val digitsOnly = listOf(entry("1", "2026", "x"), entry("2", "2026", "y"), entry("3", "Kotlin", "z"))
+        assertTrue(textEvidencePairs(digitsOnly, listOf(evidence("1", "kotlin"), evidence("2", "kotlin"))).isEmpty())
+    }
+
+    @Test fun textEvidenceAllowsCrossScriptWithCommonCharacters() {
+        val vue = listOf(entry("1", "ヴュー3", "x"), entry("2", "ヴュー3", "y"), entry("3", "Vue 3", "z"))
+        assertEquals(setOf("vue3" to "ヴュー3"), textEvidencePairs(vue, listOf(evidence("1", "vue3"), evidence("2", "vue3"))))
+
+        val docker = listOf(entry("1", "ドッカー", "x"), entry("2", "ドッカー", "y"), entry("3", "Docker", "z"))
+        assertEquals(setOf("docker" to "ドッカー"), textEvidencePairs(docker, listOf(evidence("1", "docker"), evidence("2", "docker"))))
+    }
+
+    @Test fun subsetRejectedWhenOneBookmarkHoldsBoth() {
+        val android = listOf(
+            entry("1", "Android Developers", "developer.android.com"),
+            entry("1", "Android", "developer.android.com"),
+            entry("2", "Android", "developer.android.com")
+        )
+        assertTrue(rulePairs(android).isEmpty())
+
+        val jpeg = listOf(
+            entry("1", "JPEG XL", "jpeg.org"),
+            entry("1", "JPEG", "jpeg.org"),
+            entry("2", "JPEG XL", "jpeg.org")
+        )
+        assertTrue(rulePairs(jpeg).isEmpty())
+    }
+
+    @Test fun coHoldingDoesNotSuppressStrongerRules() {
+        val entries = listOf(entry("1", "Google", "google.com"), entry("1", "Google LLC", "google.com"))
+        assertEquals(mapOf(("google" to "googlellc") to MergeReason.CORPORATE_SUFFIX), rulePairs(entries))
+    }
+
+    @Test fun hiddenPrivateCoHoldingDoesNotHideVisibleSubsetPair() {
+        val entries = listOf(
+            entry("1", "Compose", "x"),
+            entry("2", "Jetpack Compose", "x"),
+            entry("p", "Compose", "x", isPrivate = true),
+            entry("p", "Jetpack Compose", "x", isPrivate = true)
+        )
+        assertEquals(1, suggestionsOf(entries, emptyList(), showPrivate = false).size)
+        assertTrue(suggestionsOf(entries, emptyList(), showPrivate = true).isEmpty())
     }
 
     @Test fun mentionCountsCreditLongerSpellingOnly() {
@@ -161,13 +219,11 @@ class EntityMergeSuggestionsTest {
         val evidence = listOf(evidence("1", "coroutines"), evidence("2", "coroutines"), evidence("3", "coroutine"))
         val suggestion = suggestionsOf(coroutinePair, evidence).single()
         assertEquals("Coroutines", suggestion.target.value)
-        assertFalse(suggestion.evidenceThin)
     }
 
-    @Test fun tiedEvidenceFallsBackToElectionAndIsThin() {
+    @Test fun tiedEvidenceFallsBackToElection() {
         val byHolders = suggestionsOf(coroutinePair, emptyList()).single()
         assertEquals("Coroutine", byHolders.target.value)
-        assertTrue(byHolders.evidenceThin)
         val bySaved = suggestionsOf(listOf(entry("1", "Coroutine", "x", createdAt = 5), entry("3", "Coroutines", "x", createdAt = 1)),
             emptyList()).single()
         assertEquals("Coroutines", bySaved.target.value)

@@ -33,8 +33,8 @@ class KeywordsViewModelTest {
     @After fun tearDown() = Dispatchers.resetMain()
 
     private fun side(key: String, value: String, holders: Int = 1) = MergeSide(key, value, holders, 1, 0)
-    private val kotlin = MergeSuggestion(side("コトリン", "コトリン"), side("kotlin", "Kotlin", 3), MergeReason.TEXT, evidenceThin = true)
-    private val compose = MergeSuggestion(side("compose", "Compose"), side("jetpackcompose", "Jetpack Compose"), MergeReason.SUBSET, evidenceThin = false)
+    private val kotlin = MergeSuggestion(side("コトリン", "コトリン"), side("kotlin", "Kotlin", 3), MergeReason.TEXT)
+    private val compose = MergeSuggestion(side("compose", "Compose"), side("jetpackcompose", "Jetpack Compose"), MergeReason.SUBSET)
     private fun undoOf(from: String, to: String) = MergeUndo(from, to, from, to, emptyList(), emptyMap(),
         MergeTables(emptyList(), emptySet(), emptyList()), MergeTables(emptyList(), emptySet(), emptyList()))
 
@@ -142,13 +142,20 @@ class KeywordsViewModelTest {
         assertEquals(KeywordsNotice.UndoRejected, model.state.value.notice)
     }
 
-    @Test fun askAiShownOnlyWhenReadyAndThin() {
+    @Test fun askAiShownOnEverySuggestionWhileReady() {
+        val gate = CompletableDeferred<Unit>()
+        source.aiGate = gate
         val model = model()
-        val (thin, decisive) = model.state.value.suggestions
-        assertTrue(model.state.value.canAskAi(thin))
-        assertFalse(model.state.value.canAskAi(decisive))
+        val (textRow, subsetRow) = model.state.value.suggestions
+        assertTrue(model.state.value.canAskAi(textRow))
+        assertTrue(model.state.value.canAskAi(subsetRow))
+        model.askAi(compose)
+        assertFalse(model.state.value.canAskAi(model.state.value.suggestions[1]))
+        gate.complete(Unit)
+        assertTrue(model.state.value.canAskAi(model.state.value.suggestions[1]))
         aiReady.value = false
         assertFalse(model.state.value.canAskAi(model.state.value.suggestions[0]))
+        assertFalse(model.state.value.canAskAi(model.state.value.suggestions[1]))
     }
 
     @Test fun askAiAnswerSetsDirection() {
@@ -180,6 +187,9 @@ class KeywordsViewModelTest {
         model.askAi(kotlin)
         assertEquals("dismiss コトリン kotlin ${EntityMergeDismissalEntity.AI}", source.calls.last())
         assertEquals(2, source.suggestionCalls.size)
+        model.askAi(compose)
+        assertEquals("dismiss compose jetpackcompose ${EntityMergeDismissalEntity.AI}", source.calls.last())
+        assertEquals(3, source.suggestionCalls.size)
     }
 
     @Test fun askAiNullShowsFailedAndAllowsRetry() {

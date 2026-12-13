@@ -26,8 +26,8 @@ enum class MergeReason { MIDDLE_DOT, KANA, PLURAL, CORPORATE_SUFFIX, SUBSET, TEX
 /** [holders] is the visible count shown on screen; [firstSaved] and [mentions] count every active bookmark. */
 data class MergeSide(val key: String, val value: String, val holders: Int, val firstSaved: Long, val mentions: Int)
 
-/** A suggested merge of [source] into [target]; [evidenceThin] means the election, not text evidence, chose it. */
-data class MergeSuggestion(val source: MergeSide, val target: MergeSide, val reason: MergeReason, val evidenceThin: Boolean)
+/** A suggested merge of [source] into [target]. */
+data class MergeSuggestion(val source: MergeSide, val target: MergeSide, val reason: MergeReason)
 
 internal const val MIN_SHORTER_KEY = 3
 internal const val MIN_EVIDENCE = 2
@@ -50,6 +50,7 @@ private fun pairOf(a: String, b: String): Pair<String, String> = if (a < b) a to
 /**
  * Rule pairs over visible [entries]: each rule maps a spelling to a bucket, so cost follows the vocabulary size.
  * A pair needs a shorter key of at least [MIN_SHORTER_KEY] code points and a shared co-tag or domain.
+ * [MergeReason.SUBSET] pairs are dropped when any visible bookmark holds both keys.
  */
 fun rulePairs(entries: List<VocabularyEntry>): Map<Pair<String, String>, MergeReason> {
     val spellings = entries.groupBy({ it.key }, { it.value }).mapValues { (_, values) -> values.distinct() }
@@ -95,26 +96,58 @@ fun rulePairs(entries: List<VocabularyEntry>): Map<Pair<String, String>, MergeRe
     fun coTagsOf(key: String) = coTags.getOrPut(key) {
         holders[key].orEmpty().flatMapTo(HashSet()) { keysByBookmark[it].orEmpty() } - key
     }
-    return found.filterKeys { (a, b) ->
+    return found.filter { (pair, reason) ->
+        val (a, b) = pair
         minOf(a.codePointCount(0, a.length), b.codePointCount(0, b.length)) >= MIN_SHORTER_KEY &&
+            (reason != MergeReason.SUBSET || holders[a].orEmpty().none { it in holders[b].orEmpty() }) &&
             (domains[a].orEmpty().any { it in domains[b].orEmpty() } || coTagsOf(b).let { coB -> coTagsOf(a).any { it != b && it in coB } })
     }
 }
 
+private enum class EvidenceScript { LATIN, JAPANESE }
+
+/** Pure Latin vs. pure kana/kanji (ignoring COMMON characters like digits or `ー`); null for mixed or neither. */
+private fun evidenceScriptOf(key: String): EvidenceScript? {
+    var hasLatin = false
+    var hasJapanese = false
+    var i = 0
+    while (i < key.length) {
+        val cp = key.codePointAt(i)
+        when (Character.UnicodeScript.of(cp)) {
+            Character.UnicodeScript.LATIN -> hasLatin = true
+            Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.KATAKANA, Character.UnicodeScript.HAN -> hasJapanese = true
+            else -> Unit
+        }
+        if (hasLatin && hasJapanese) return null
+        i += Character.charCount(cp)
+    }
+    return when {
+        hasLatin -> EvidenceScript.LATIN
+        hasJapanese -> EvidenceScript.JAPANESE
+        else -> null
+    }
+}
+
 /**
- * Pairs (X, Y) where at least [MIN_EVIDENCE] bookmarks tagged X mention Y but not X, those are more than half of
- * X's bookmarks, Y's key has at least [MIN_SHORTER_KEY] code points, and X and Y never tag the same bookmark.
+ * Cross-script pairs (X, Y) — one Latin, the other kana or kanji — where at least [MIN_EVIDENCE] bookmarks tagged X
+ * mention Y but not X, those are more than half of X's bookmarks, Y's key has at least [MIN_SHORTER_KEY] code points,
+ * and X and Y never tag the same bookmark.
  */
 fun textEvidencePairs(entries: List<VocabularyEntry>, evidence: List<EvidenceBookmark>): Set<Pair<String, String>> {
     val holders = entries.groupBy({ it.key }, { it.bookmarkId }).mapValues { it.value.toSet() }
+    val scripts = holders.keys.associateWith(::evidenceScriptOf)
     val byId = evidence.associateBy { it.bookmarkId }
     val result = HashSet<Pair<String, String>>()
     for ((x, ids) in holders) {
+        val scriptX = scripts[x] ?: continue
         val counts = HashMap<String, Int>()
         for (id in ids) {
             val bookmark = byId[id] ?: continue
             if (x in bookmark.mentionedKeys) continue
-            for (y in bookmark.mentionedKeys) if (y != x && y in holders) counts[y] = (counts[y] ?: 0) + 1
+            for (y in bookmark.mentionedKeys) {
+                val scriptY = scripts[y]
+                if (scriptY != null && scriptY != scriptX) counts[y] = (counts[y] ?: 0) + 1
+            }
         }
         for ((y, count) in counts) {
             if (count < MIN_EVIDENCE || count * 2 <= ids.size || y.codePointCount(0, y.length) < MIN_SHORTER_KEY) continue
@@ -200,8 +233,7 @@ fun mergeSuggestions(
         MergeSuggestion(
             source = if (aIsTarget) sideB else sideA,
             target = if (aIsTarget) sideA else sideB,
-            reason = reason,
-            evidenceThin = !decisive
+            reason = reason
         )
     }.sortedWith(compareBy({ it.reason }, { it.source.value }))
 }

@@ -153,11 +153,12 @@ data class DeckState(
     val cards: List<BookmarkItem> = emptyList(),
     val index: Int = 0,
     val likes: Map<String, Boolean> = emptyMap(),
-    val dealGeneration: Int = 0
+    val dealGeneration: Int = 0,
+    val emptied: Boolean = false
 ) {
     val current: BookmarkItem? get() = cards.getOrNull(index)
     val upcoming: BookmarkItem? get() = cards.getOrNull(index + 1)
-    val exhausted: Boolean get() = cards.isNotEmpty() && index >= cards.size
+    val exhausted: Boolean get() = (cards.isNotEmpty() || emptied) && index >= cards.size
     fun isLiked(item: BookmarkItem): Boolean = likes[item.id] ?: item.isLiked
 
     fun next(): DeckState = if (current == null) this else copy(index = index + 1)
@@ -173,7 +174,11 @@ data class DeckState(
     fun restore(card: BookmarkItem, at: Int): DeckState {
         if (cards.any { it.id == card.id }) return this
         val position = at.coerceIn(0, cards.size)
-        return copy(cards = cards.take(position) + card + cards.drop(position), index = if (position < index) index + 1 else index)
+        return copy(
+            cards = cards.take(position) + card + cards.drop(position),
+            index = if (position < index) index + 1 else index,
+            emptied = false
+        )
     }
 
     /** Drops Private cards, keeping the top card (or the next visible one) on top. */
@@ -211,7 +216,12 @@ data class DeckState(
         } else {
             emptySet()
         }
-        return copy(cards = kept, index = newIndex, likes = if (removedIds.isEmpty()) likes else likes - removedIds)
+        return copy(
+            cards = kept,
+            index = newIndex,
+            likes = if (removedIds.isEmpty()) likes else likes - removedIds,
+            emptied = emptied || kept.isEmpty()
+        )
     }
 }
 
@@ -254,7 +264,7 @@ data class DiscoverUiState(
             if (hero != null) add(DiscoverShelf.HERO)
             if (onThisDay.isNotEmpty()) add(DiscoverShelf.ON_THIS_DAY)
             if (justSaved.isNotEmpty()) add(DiscoverShelf.JUST_SAVED)
-            if (deck.cards.isNotEmpty()) add(DiscoverShelf.DECK)
+            if (deck.cards.isNotEmpty() || deck.exhausted) add(DiscoverShelf.DECK)
             if (sleepingGems.isNotEmpty()) add(DiscoverShelf.SLEEPING_GEMS)
             if (rising.isNotEmpty()) add(DiscoverShelf.RISING)
             if (freshRss.isNotEmpty()) add(DiscoverShelf.FRESH_RSS)

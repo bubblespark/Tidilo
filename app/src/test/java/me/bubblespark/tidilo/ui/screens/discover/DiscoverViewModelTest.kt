@@ -542,6 +542,33 @@ class DiscoverViewModelTest {
         assertEquals(listOf("b"), state.value.deck.cards.map { it.id })
     }
 
+    @Test fun removingEveryDealtCardKeepsEndOfDeckWhileLibraryHasBookmarks() = runTest(UnconfinedTestDispatcher()) {
+        val source = FakeSource()
+        source.snapshot.value = snapshot(10)
+        source.deck = listOf(item("a"), item("b"))
+        val state = viewModel(source)
+        assertEquals(1, source.deals)
+        // Deleting every dealt card while other bookmarks remain in the library shows end-of-deck without auto-dealing.
+        source.stored.value = mapOf("a" to null, "b" to null)
+        assertTrue(state.value.deck.cards.isEmpty())
+        assertNull(state.value.deck.current)
+        assertTrue(state.value.deck.exhausted)
+        assertTrue(DiscoverShelf.DECK in state.value.presentShelves)
+        assertEquals(1, source.deals)
+        // Explicitly dealing another replaces the emptied state with fresh cards.
+        source.deck = listOf(item("c"))
+        lastVm!!.dealAnother()
+        assertEquals(2, source.deals)
+        assertEquals("c", state.value.deck.current?.id)
+        assertFalse(state.value.deck.exhausted)
+        // Hiding the only remaining card as Private while Private content is hidden also reaches end-of-deck.
+        source.privateVisible.value = false
+        source.stored.value = mapOf("a" to null, "b" to null, "c" to item("c").copy(isPrivate = true))
+        assertTrue(state.value.deck.cards.isEmpty())
+        assertTrue(state.value.deck.exhausted)
+        assertTrue(DiscoverShelf.DECK in state.value.presentShelves)
+    }
+
     @Test fun deletingUpcomingOrPassedDeckCardKeepsTopCard() = runTest(UnconfinedTestDispatcher()) {
         val source = FakeSource()
         source.snapshot.value = snapshot(10)

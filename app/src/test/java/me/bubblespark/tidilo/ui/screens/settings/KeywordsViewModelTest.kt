@@ -450,6 +450,7 @@ class KeywordsViewModelTest {
     }
 
     @Test fun manualMergeTargetsMoreHolders() {
+        source.suggestionsByVisibility = { emptyList() }
         source.keywordRows.value = listOf(KeywordRow("kotlin", "Kotlin", 5), KeywordRow("コトリン", "コトリン", 1))
         val model = model()
         model.toggleSelection("kotlin")
@@ -459,6 +460,131 @@ class KeywordsViewModelTest {
         source.mergeResult = { undoOf("コトリン", "kotlin") }
         model.confirmMerge()
         assertEquals(emptyList<String>(), model.state.value.selected)
+    }
+
+    @Test fun manualMergeFollowsSuggestionDirectionInEitherOrderAndAfterSwap() {
+        val containers = MergeSuggestion(side("containers", "Containers", 3), side("container", "Container", 2), MergeReason.PLURAL)
+        source.suggestionsByVisibility = { listOf(containers) }
+        source.keywordRows.value = listOf(KeywordRow("containers", "Containers", 3), KeywordRow("container", "Container", 2))
+        val model = model()
+
+        model.toggleSelection("containers")
+        model.toggleSelection("container")
+        model.requestManualMerge()
+        assertEquals(MergeRequest("containers", "Containers", "container", "Container"), model.state.value.confirm)
+
+        model.dismissConfirm()
+        model.toggleSelection("containers")
+        model.toggleSelection("container")
+        model.toggleSelection("container")
+        model.toggleSelection("containers")
+        model.requestManualMerge()
+        assertEquals(MergeRequest("containers", "Containers", "container", "Container"), model.state.value.confirm)
+
+        model.dismissConfirm()
+        model.flip(containers)
+        model.requestManualMerge()
+        assertEquals(MergeRequest("container", "Container", "containers", "Containers"), model.state.value.confirm)
+    }
+
+    @Test fun manualMergeFollowsAiChosenDirectionAndLaterSwap() {
+        val containers = MergeSuggestion(side("containers", "Containers", 3), side("container", "Container", 2), MergeReason.PLURAL)
+        source.suggestionsByVisibility = { listOf(containers) }
+        source.keywordRows.value = listOf(KeywordRow("containers", "Containers", 3), KeywordRow("container", "Container", 2))
+        source.aiAnswer = { MergeChoice.A } // A is Containers (shown from), so AI keeps Containers
+        val model = model()
+
+        model.askAi(containers)
+        model.toggleSelection("container")
+        model.toggleSelection("containers")
+        model.requestManualMerge()
+        assertEquals(MergeRequest("container", "Container", "containers", "Containers"), model.state.value.confirm)
+
+        model.dismissConfirm()
+        model.flip(containers)
+        model.requestManualMerge()
+        assertEquals(MergeRequest("containers", "Containers", "container", "Container"), model.state.value.confirm)
+    }
+
+    @Test fun manualMergeFallsBackAfterSuggestionDismissed() {
+        val containers = MergeSuggestion(side("containers", "Containers", 3), side("container", "Container", 2), MergeReason.PLURAL)
+        source.suggestionsByVisibility = { listOf(containers) }
+        source.keywordRows.value = listOf(KeywordRow("containers", "Containers", 3), KeywordRow("container", "Container", 2))
+        val model = model()
+
+        source.suggestionsByVisibility = { emptyList() }
+        model.notTheSame(containers)
+        model.toggleSelection("container")
+        model.toggleSelection("containers")
+        model.requestManualMerge()
+        assertEquals(MergeRequest("container", "Container", "containers", "Containers"), model.state.value.confirm)
+    }
+
+    @Test fun suggestedPartnersMarksBothSidesAndPreservesOrderForMultipleSuggestions() {
+        val s1 = SuggestionUi(MergeSuggestion(side("a", "A"), side("b", "B"), MergeReason.MIDDLE_DOT))
+        val s2 = SuggestionUi(MergeSuggestion(side("c", "C"), side("a", "A"), MergeReason.PLURAL))
+        val s3 = SuggestionUi(MergeSuggestion(side("a", "A"), side("d", "D"), MergeReason.SUBSET))
+        val s4 = SuggestionUi(MergeSuggestion(side("a", "A"), side("e", "E"), MergeReason.TEXT))
+        val keywords = listOf("a" to "A", "b" to "B", "c" to "C", "d" to "D", "e" to "E").map { (k, v) -> KeywordRow(k, v, 1) }
+
+        val partners = suggestedPartners(listOf(s1, s2, s3, s4), keywords)
+        assertEquals(listOf("b", "c", "d", "e"), partners["a"]?.map { it.key })
+        assertEquals(listOf("a"), partners["b"]?.map { it.key })
+        assertEquals(listOf("a"), partners["c"]?.map { it.key })
+        assertEquals(listOf("a"), partners["d"]?.map { it.key })
+        assertEquals(listOf("a"), partners["e"]?.map { it.key })
+    }
+
+    @Test fun suggestedPartnersExcludesKeywordsNotInVisibleList() {
+        val privatePair = MergeSuggestion(side("public", "Public"), side("secret", "Secret"), MergeReason.TEXT)
+        source.suggestionsByVisibility = { if (it) listOf(privatePair, kotlin) else listOf(kotlin) }
+        source.keywordRows.value = listOf(
+            KeywordRow("public", "Public", 2),
+            KeywordRow("secret", "Secret", 1),
+            KeywordRow("kotlin", "Kotlin", 3),
+            KeywordRow("コトリン", "コトリン", 1)
+        )
+        val model = model()
+        assertEquals(listOf("secret"), suggestedPartners(model.state.value.suggestions, model.state.value.keywords)["public"]?.map { it.key })
+
+        // Private turns off: keywords flow drops "secret" before recompute() finishes.
+        val recomputeGate = CompletableDeferred<Unit>()
+        source.suggestionGates += recomputeGate
+        visible.value = false
+        source.keywordRows.value = listOf(
+            KeywordRow("public", "Public", 2),
+            KeywordRow("kotlin", "Kotlin", 3),
+            KeywordRow("コトリン", "コトリン", 1)
+        )
+        val duringRecompute = suggestedPartners(model.state.value.suggestions, model.state.value.keywords)
+        assertNull(duringRecompute["public"])
+        assertNull(duringRecompute["secret"])
+        assertEquals(listOf("コトリン"), duringRecompute["kotlin"]?.map { it.key })
+
+        recomputeGate.complete(Unit)
+        val afterRecompute = suggestedPartners(model.state.value.suggestions, model.state.value.keywords)
+        assertNull(afterRecompute["public"])
+        assertEquals(listOf("コトリン"), afterRecompute["kotlin"]?.map { it.key })
+    }
+
+    @Test fun loadingEndsWithPartnersReadyImmediately() {
+        val gate = CompletableDeferred<Unit>()
+        source.suggestionGates += gate
+        source.keywordRows.value = listOf(
+            KeywordRow("kotlin", "Kotlin", 3),
+            KeywordRow("コトリン", "コトリン", 1),
+            KeywordRow("compose", "Compose", 1),
+            KeywordRow("jetpackcompose", "Jetpack Compose", 4)
+        )
+        val model = model()
+        assertTrue(model.state.value.loading)
+        gate.complete(Unit)
+        assertFalse(model.state.value.loading)
+        val partners = suggestedPartners(model.state.value.suggestions, model.state.value.keywords)
+        assertEquals(listOf("コトリン"), partners["kotlin"]?.map { it.key })
+        assertEquals(listOf("kotlin"), partners["コトリン"]?.map { it.key })
+        assertEquals(listOf("jetpackcompose"), partners["compose"]?.map { it.key })
+        assertEquals(listOf("compose"), partners["jetpackcompose"]?.map { it.key })
     }
 
     @Test fun deleteAliasRecomputes() {

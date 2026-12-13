@@ -124,6 +124,29 @@ data class KeywordsUiState(
 
 /** A manual merge takes exactly two keywords. */
 const val MAX_MANUAL_SELECTION = 2
+internal const val INITIAL_SUGGESTIONS = 3
+internal const val MAX_PARTNER_OFFERS = 3
+
+/**
+ * Suggested partners for each visible keyword key in [suggestions] order. Pairs whose partner is absent from
+ * [keywords] are omitted so hidden Private-only keywords never leak while a recompute is in flight.
+ */
+internal fun suggestedPartners(
+    suggestions: List<SuggestionUi>,
+    keywords: List<KeywordRow>
+): Map<String, List<MergeSide>> {
+    if (suggestions.isEmpty() || keywords.isEmpty()) return emptyMap()
+    val visible = keywords.mapTo(HashSet()) { it.key }
+    val result = HashMap<String, MutableList<MergeSide>>()
+    for (row in suggestions) {
+        val source = row.suggestion.source
+        val target = row.suggestion.target
+        if (source.key !in visible || target.key !in visible) continue
+        result.getOrPut(source.key) { mutableListOf() }.let { list -> if (list.none { it.key == target.key }) list += target }
+        result.getOrPut(target.key) { mutableListOf() }.let { list -> if (list.none { it.key == source.key }) list += source }
+    }
+    return result
+}
 
 private fun MergeSuggestion.pairKey() = setOf(source.key, target.key)
 
@@ -279,13 +302,22 @@ class KeywordsViewModel(
         }
     }
 
-    /** The keyword with more visible bookmarks is the target; on a tie, the first one checked. */
+    /**
+     * Matches the shown suggestion's current direction (including user swaps and AI choices) when the two checked
+     * keywords are a suggested pair; otherwise targets the keyword with more visible bookmarks (tie: first checked).
+     */
     fun requestManualMerge() {
         val s = _state.value
         if (s.busy || s.selected.size != 2) return
         val (first, second) = s.selected.map { key -> s.keywords.firstOrNull { it.key == key } ?: return }
-        val (from, to) = if (second.count > first.count) first to second else second to first
-        _state.update { it.copy(confirm = MergeRequest(from.key, from.value, to.key, to.value)) }
+        val suggested = s.suggestions.firstOrNull { it.suggestion.pairKey() == setOf(first.key, second.key) }
+        val request = if (suggested != null) {
+            MergeRequest(suggested.from.key, suggested.from.value, suggested.to.key, suggested.to.value)
+        } else {
+            val (from, to) = if (second.count > first.count) first to second else second to first
+            MergeRequest(from.key, from.value, to.key, to.value)
+        }
+        _state.update { it.copy(confirm = request) }
     }
 
     fun flipConfirm() = _state.update { it.copy(confirm = it.confirm?.flipped()) }

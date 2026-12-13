@@ -592,6 +592,7 @@
     <string name="tagging_next">Next</string>
     <string name="tagging_resume">Resume</string>
     <string name="tagging_done">Done</string>
+    <string name="tagging_review_more">Review %1$d more</string>
     <string name="tagging_starting">Preparing on-device AI…</string>
     <string name="tagging_loading">Reading the page and suggesting keywords…</string>
     <string name="tagging_paused">Paused while Tidilo was in the background.</string>
@@ -612,6 +613,16 @@
     <string name="tagging_failure_ai_failed">On-device AI could not suggest keywords for this page.</string>
     <string name="tagging_failure_not_counted">This page does not count toward the session.</string>
     <string name="tagging_end_title">Session finished</string>
+    <plurals name="tagging_end_added_keywords">
+        <item quantity="one">%1$d keyword</item>
+        <item quantity="other">%1$d keywords</item>
+    </plurals>
+    <plurals name="tagging_end_added_summary">
+        <item quantity="one">Added %1$s to %2$d bookmark.</item>
+        <item quantity="other">Added %1$s to %2$d bookmarks.</item>
+    </plurals>
+    <string name="tagging_end_no_keywords">No keywords were added.</string>
+    <string name="tagging_end_keywords_label">Added keywords</string>
     <plurals name="tagging_end_reviewed">
         <item quantity="one">You reviewed %1$d bookmark.</item>
         <item quantity="other">You reviewed %1$d bookmarks.</item>

@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,9 +59,11 @@ internal interface TaggingSessionSource {
     /** Opens the model and reads the queue and vocabulary; null when AI cannot run. */
     suspend fun start(): SessionStart?
     suspend fun fetch(url: String): WebArticle
-    /** False when the bookmark no longer exists. */
-    suspend fun accept(id: String, entities: List<String>, category: String?, subcategory: String?): Boolean
+    /** Stored canonicalized entities, or null when the bookmark no longer exists. */
+    suspend fun accept(id: String, entities: List<String>, category: String?, subcategory: String?): List<String>?
     fun skip(id: String)
+    /** Marks Discover stale and recomputes once outside the ViewModel lifecycle. */
+    fun requestDiscoverRefresh() {}
 }
 
 enum class CardFailure { HTTP, OFFLINE, BLOCKED, EXTRACTION, AI_BUSY, AI_FAILED }
@@ -87,9 +90,17 @@ sealed interface SessionCard {
     data class Paused(override val bookmark: SessionBookmarkRow) : SessionCard
 }
 
+/** Distinct stored keywords and bookmarks tagged in the current session. */
+data class SessionSummary(
+    val bookmarksTagged: Int = 0,
+    val keywords: List<String> = emptyList()
+)
+
 @Immutable
 sealed interface SessionEnd {
-    data class Completed(val reviewed: Int) : SessionEnd
+    data class Completed(val reviewed: Int, val remaining: Int = 0) : SessionEnd {
+        val nextBatch: Int get() = minOf(SESSION_LIMIT, remaining.coerceAtLeast(0))
+    }
     /** The queue ran out; [hadFailures] when some bookmarks could not be read and still need keywords. */
     data class NothingLeft(val reviewed: Int, val hadFailures: Boolean = false) : SessionEnd
     data class TooManyFailures(val reviewed: Int) : SessionEnd
@@ -105,7 +116,8 @@ data class TaggingSessionUiState(
     val total: Int = 0,
     val card: SessionCard? = null,
     val committing: Boolean = false,
-    val finished: SessionEnd? = null
+    val finished: SessionEnd? = null,
+    val summary: SessionSummary = SessionSummary()
 )
 
 /**
@@ -134,6 +146,12 @@ class TaggingSessionViewModel internal constructor(
     private var position = 0
     private var consecutiveFailures = 0
     private var anyFailure = false
+    private var dirty = false
+    private var left = false
+    private var acceptInFlight = false
+    private val addedKeywords = LinkedHashMap<String, String>()
+    /** Bookmarks that failed on this screen stay out of continued batches; leaving the screen resets them. */
+    private val failedIds = mutableSetOf<String>()
 
     fun setForeground(value: Boolean) {
         foreground = value
@@ -163,14 +181,22 @@ class TaggingSessionViewModel internal constructor(
         val card = current.card as? SessionCard.Ready ?: return
         if (current.committing || !card.hasSelection) return
         _state.update { it.copy(committing = true) }
+        acceptInFlight = true
         scope.launch {
-            val written = try {
-                source.accept(
-                    card.bookmark.id,
-                    card.chips.filter { it.selected }.map { it.value },
-                    card.category?.takeIf { it.selected }?.value,
-                    card.subcategory?.takeIf { it.selected }?.value
-                )
+            val stored = try {
+                withContext(NonCancellable) {
+                    try {
+                        source.accept(
+                            card.bookmark.id,
+                            card.chips.filter { it.selected }.map { it.value },
+                            card.category?.takeIf { it.selected }?.value,
+                            card.subcategory?.takeIf { it.selected }?.value
+                        ).also { result -> if (result != null) dirty = true }
+                    } finally {
+                        acceptInFlight = false
+                        if (left) flushDiscoverRefresh()
+                    }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -178,7 +204,16 @@ class TaggingSessionViewModel internal constructor(
                 _saveFailures.tryEmit(Unit)
                 return@launch
             }
-            _state.update { it.copy(committing = false, reviewed = it.reviewed + if (written) 1 else 0) }
+            _state.update { state ->
+                if (stored == null) state.copy(committing = false)
+                else {
+                    val nextSummary = if (stored.isEmpty()) state.summary else {
+                        stored.forEach { keyword -> addedKeywords.putIfAbsent(entitySkeletonKey(keyword), keyword) }
+                        SessionSummary(state.summary.bookmarksTagged + 1, addedKeywords.values.toList())
+                    }
+                    state.copy(committing = false, reviewed = state.reviewed + 1, summary = nextSummary)
+                }
+            }
             showCard(position + 1)
         }
     }
@@ -197,6 +232,29 @@ class TaggingSessionViewModel internal constructor(
         if (_state.value.card is SessionCard.Failed) showCard(position + 1)
     }
 
+    /** Starts a fresh batch without leaving the screen; allowed only after a completed batch with remaining bookmarks. */
+    fun continueSession() {
+        val completed = _state.value.finished as? SessionEnd.Completed ?: return
+        if (completed.nextBatch <= 0) return
+        work?.cancel()
+        dropPrefetch()
+        session?.model?.close()
+        session = null
+        position = 0
+        consecutiveFailures = 0
+        anyFailure = false
+        dirty = false
+        addedKeywords.clear()
+        _state.value = TaggingSessionUiState(starting = true)
+        if (foreground) start()
+    }
+
+    /** Refreshes Discover once if this session stored any change and has not flushed yet. */
+    fun onLeave() {
+        left = true
+        if (!acceptInFlight) flushDiscoverRefresh()
+    }
+
     private fun start() {
         if (startJob?.isActive == true) return
         _state.update { it.copy(starting = true) }
@@ -212,7 +270,7 @@ class TaggingSessionViewModel internal constructor(
                 finish(SessionEnd.Unavailable)
                 return@launch
             }
-            session = started
+            session = started.copy(queue = started.queue.filterNot { it.id in failedIds })
             _state.update { it.copy(starting = false) }
             showCard(0)
         }
@@ -222,7 +280,7 @@ class TaggingSessionViewModel internal constructor(
         val queue = session?.queue ?: return
         val reviewed = _state.value.reviewed
         when {
-            reviewed >= SESSION_LIMIT -> return finish(SessionEnd.Completed(reviewed))
+            reviewed >= SESSION_LIMIT -> return finish(SessionEnd.Completed(reviewed, (queue.size - index).coerceAtLeast(0)))
             index >= queue.size -> return finish(SessionEnd.NothingLeft(reviewed, anyFailure))
         }
         position = index
@@ -274,6 +332,7 @@ class TaggingSessionViewModel internal constructor(
     }
 
     private fun fail(bookmark: SessionBookmarkRow, reason: CardFailure) {
+        failedIds += bookmark.id
         anyFailure = true
         consecutiveFailures++
         if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) finish(SessionEnd.TooManyFailures(_state.value.reviewed))
@@ -316,7 +375,15 @@ class TaggingSessionViewModel internal constructor(
         work?.cancel()
         dropPrefetch()
         session?.model?.close()
+        session = null
+        flushDiscoverRefresh()
         _state.update { it.copy(starting = false, card = null, committing = false, finished = end) }
+    }
+
+    private fun flushDiscoverRefresh() {
+        if (!dirty) return
+        dirty = false
+        source.requestDiscoverRefresh()
     }
 
     /** Selection is frozen while Accept writes the snapshot it took; it unfreezes if the write fails. */
@@ -327,7 +394,9 @@ class TaggingSessionViewModel internal constructor(
         }
 
     override fun onCleared() {
+        onLeave()
         session?.model?.close()
+        session = null
     }
 }
 
@@ -378,8 +447,10 @@ private class ProductionTaggingSessionSource(private val context: Context) : Tag
     override suspend fun fetch(url: String): WebArticle =
         withContext(Dispatchers.IO) { WebArticleExtractor.extract(url, DirectArticleNetwork.shared(context)) }
 
-    override suspend fun accept(id: String, entities: List<String>, category: String?, subcategory: String?) =
+    override suspend fun accept(id: String, entities: List<String>, category: String?, subcategory: String?): List<String>? =
         repository.accept(id, entities, category, subcategory)
 
     override fun skip(id: String) = repository.skip(id)
+
+    override fun requestDiscoverRefresh() = repository.requestDiscoverRefresh()
 }

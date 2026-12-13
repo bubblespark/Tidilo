@@ -78,7 +78,7 @@ class EntityAliasRoomTest {
         db.entityCandidateDao().insertAll(listOf(EntityCandidateEntity("ai", 0, "kotlin"), EntityCandidateEntity("session", 0, "kotlin")))
         val repository = BookmarkRepository(db, autoInitialize = false)
         repository.applyAiProposal("ai", entities = listOf("コトリン"))
-        assertTrue(repository.acceptTaggingProposal("session", listOf("コトリン"), null, null))
+        assertEquals(listOf("Kotlin"), repository.acceptTaggingProposal("session", listOf("コトリン"), null, null))
         assertEquals(listOf("Kotlin"), db.entities("ai"))
         assertEquals(listOf("Kotlin"), db.entities("session"))
         assertEquals(emptyList<EntityCandidateEntity>(), db.entityCandidateDao().forBookmark("ai"))

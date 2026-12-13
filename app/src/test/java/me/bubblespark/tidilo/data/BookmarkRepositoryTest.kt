@@ -877,7 +877,7 @@ class BookmarkRepositoryTest {
             // Classified elsewhere after the session read the bookmark.
             repository.updateBookmarkTags("b1", Tag("Tool", "Game", emptyList()), isPrivate = false, updatedAt = 2L)
 
-            assertTrue(repository.acceptTaggingProposal("b1", listOf("Kotlin"), category = null, subcategory = "Tech"))
+            assertEquals(listOf("Kotlin"), repository.acceptTaggingProposal("b1", listOf("Kotlin"), category = null, subcategory = "Tech"))
 
             val row = bookmarkDao.rows.getValue("b1")
             assertEquals("Tool", row.category)
@@ -900,7 +900,7 @@ class BookmarkRepositoryTest {
                 description = "", createdAt = 1L, updatedAt = 1L)))
             candidates.insertAll(listOf(EntityCandidateEntity("b1", 0, "Kotlin"), EntityCandidateEntity("b1", 1, "Go")))
 
-            repository.acceptTaggingProposal("b1", listOf("kotlin"), category = "Reference", subcategory = null)
+            assertEquals(listOf("kotlin"), repository.acceptTaggingProposal("b1", listOf("kotlin"), category = "Reference", subcategory = null))
 
             assertEquals(listOf("kotlin"), bookmarkDao.rows.getValue("b1").entities)
             assertEquals(listOf("Go"), candidates.forBookmark("b1").map { it.value })
@@ -932,14 +932,52 @@ class BookmarkRepositoryTest {
     }
 
     @Test
-    fun acceptOnMissingBookmarkReturnsFalse() = runBlocking {
+    fun acceptOnMissingBookmarkReturnsNull() = runBlocking {
         val scope = CoroutineScope(coroutineContext + SupervisorJob())
         try {
             val repository = testRepository(InMemoryBookmarkDao(), InMemoryTrashDao(), scope)
-            assertFalse(repository.acceptTaggingProposal("gone", listOf("Kotlin"), "Reference", "Tech"))
+            assertNull(repository.acceptTaggingProposal("gone", listOf("Kotlin"), "Reference", "Tech"))
         } finally {
             scope.coroutineContext[Job]?.cancelAndJoin()
         }
+    }
+
+    @Test
+    fun classificationOnlyAcceptReturnsEmptyEntitiesList() = runBlocking {
+        val bookmarkDao = InMemoryBookmarkDao()
+        val scope = CoroutineScope(coroutineContext + SupervisorJob())
+        try {
+            val repository = testRepository(bookmarkDao, InMemoryTrashDao(), scope)
+            bookmarkDao.insertAll(listOf(BookmarkEntity(id = "b1", title = "One", url = "https://example.com/1",
+                description = "", createdAt = 1L, updatedAt = 1L)))
+            assertEquals(emptyList<String>(), repository.acceptTaggingProposal("b1", emptyList(), category = "Reference", subcategory = null))
+            assertEquals("Reference", bookmarkDao.rows.getValue("b1").category)
+        } finally {
+            scope.coroutineContext[Job]?.cancelAndJoin()
+        }
+    }
+
+    @Test
+    fun taggingSessionAcceptMarksDiscoverStaleOnlyWhenStored() = runBlocking {
+        val dao = InMemoryBookmarkDao()
+        dao.insertAll(listOf(BookmarkEntity(id = "b1", title = "One", url = "https://example.com/1",
+            description = "", createdAt = 1L, updatedAt = 1L)))
+        val bookmarks = BookmarkRepository(
+            fakeAppDatabase(bookmarkDao = dao),
+            transactionRunner = object : TransactionRunner { override suspend fun <R> run(block: suspend () -> R): R = block() },
+            autoInitialize = false
+        )
+        var staleMarks = 0
+        val repo = TaggingSessionRepository(
+            unusedDaoProxy(), TaggingSkipStore(emptyMap(), null), bookmarks,
+            aliases = { emptyList() }, markDiscoverStale = { staleMarks++ }, clock = { 5L },
+            clockTicks = kotlinx.coroutines.flow.flowOf(Unit)
+        )
+        assertNull(repo.accept("gone", listOf("Kotlin"), null, null))
+        assertEquals(0, staleMarks)
+
+        assertEquals(listOf("Kotlin"), repo.accept("b1", listOf("Kotlin"), null, null))
+        assertEquals(1, staleMarks)
     }
 
     @Test

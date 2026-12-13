@@ -11,6 +11,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -59,6 +61,7 @@ import me.bubblespark.tidilo.data.Subcategory
 import me.bubblespark.tidilo.data.db.SessionBookmarkRow
 import me.bubblespark.tidilo.ui.components.AxisRow
 import me.bubblespark.tidilo.ui.components.KeywordChips
+import me.bubblespark.tidilo.ui.components.TidiloDisplayChip
 import me.bubblespark.tidilo.ui.components.TidiloPageHeader
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
 import me.bubblespark.tidilo.ui.screens.discover.DiscoverPlate
@@ -66,11 +69,14 @@ import me.bubblespark.tidilo.ui.screens.discover.rememberReducedMotion
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
 import me.bubblespark.tidilo.ui.screens.library.Tag
 import me.bubblespark.tidilo.ui.screens.library.openBookmarkInBrowser
+import me.bubblespark.tidilo.ui.theme.SurfaceRole
 import me.bubblespark.tidilo.ui.util.TimeFormatter
 
 internal const val TAGGING_PAGE_TAG = "tagging_page"
 internal const val TAGGING_SKIP_TAG = "tagging_skip"
 internal const val TAGGING_ACCEPT_TAG = "tagging_accept"
+internal const val TAGGING_DONE_TAG = "tagging_done"
+internal const val TAGGING_CONTINUE_TAG = "tagging_continue"
 
 internal class TaggingSessionActions(
     val onBack: () -> Unit,
@@ -81,6 +87,7 @@ internal class TaggingSessionActions(
     val onSkip: () -> Unit,
     val onNext: () -> Unit,
     val onResume: () -> Unit,
+    val onContinue: () -> Unit,
     val onOpenPage: (String) -> Unit
 )
 
@@ -102,7 +109,7 @@ fun TaggingSessionScreen(
     }
     val actions = remember(viewModel, onNavigateBack, context) {
         TaggingSessionActions(
-            onBack = onNavigateBack,
+            onBack = { viewModel.onLeave(); onNavigateBack() },
             onToggleChip = viewModel::toggleChip,
             onToggleCategory = viewModel::toggleCategory,
             onToggleSubcategory = viewModel::toggleSubcategory,
@@ -110,6 +117,7 @@ fun TaggingSessionScreen(
             onSkip = viewModel::skip,
             onNext = viewModel::next,
             onResume = viewModel::resume,
+            onContinue = viewModel::continueSession,
             onOpenPage = { url -> openBookmarkInBrowser(context, url) {} }
         )
     }
@@ -145,7 +153,7 @@ internal fun TaggingSessionContent(
                 ) {
                     val card = shown.card
                     when {
-                        shown.finished != null -> EndBody(shown.finished)
+                        shown.finished != null -> EndBody(shown.finished, shown.summary, shown.reviewed)
                         card == null -> Progress(stringResource(R.string.tagging_starting))
                         else -> {
                             ArticleSection(card.bookmark, (card as? SessionCard.Ready)?.excerpt, actions)
@@ -296,8 +304,9 @@ private fun FailedBody(reason: CardFailure) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EndBody(end: SessionEnd) {
+private fun EndBody(end: SessionEnd, summary: SessionSummary, sessionReviewed: Int) {
     Text(stringResource(R.string.tagging_end_title), style = MaterialTheme.typography.titleLarge,
         color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.semantics { heading() })
     val reviewed = when (end) {
@@ -305,28 +314,80 @@ private fun EndBody(end: SessionEnd) {
         is SessionEnd.NothingLeft -> end.reviewed
         is SessionEnd.TooManyFailures -> end.reviewed
         is SessionEnd.Quota -> end.reviewed
-        SessionEnd.Unavailable -> null
+        SessionEnd.Unavailable -> sessionReviewed.takeIf { it > 0 }
     }
-    reviewed?.let { Text(pluralStringResource(R.plurals.tagging_end_reviewed, it, it), style = MaterialTheme.typography.bodyLarge) }
-    when (end) {
-        is SessionEnd.NothingLeft -> Message(stringResource(
+    val hasKeywords = summary.keywords.isNotEmpty()
+    val announceSummary = hasKeywords || reviewed != null
+    if (hasKeywords) {
+        val keywordsPart = pluralStringResource(R.plurals.tagging_end_added_keywords, summary.keywords.size, summary.keywords.size)
+        Text(
+            pluralStringResource(R.plurals.tagging_end_added_summary, summary.bookmarksTagged, keywordsPart, summary.bookmarksTagged),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+        )
+    } else if (announceSummary) {
+        Text(
+            stringResource(R.string.tagging_end_no_keywords),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+        )
+    }
+    reviewed?.let {
+        Text(
+            pluralStringResource(R.plurals.tagging_end_reviewed, it, it),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+    val reason = when (end) {
+        is SessionEnd.NothingLeft -> stringResource(
             if (end.hadFailures) R.string.tagging_end_queue_done else R.string.tagging_end_nothing_left
-        ))
-        is SessionEnd.TooManyFailures -> Message(stringResource(R.string.tagging_end_failures))
+        )
+        is SessionEnd.TooManyFailures -> stringResource(R.string.tagging_end_failures)
         is SessionEnd.Quota -> {
             val context = LocalContext.current
             val resume = remember(end.resumeAt) {
                 val pattern = if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a"
                 TimeFormatter.formatResumeTime(end.resumeAt, Instant.now(), ZoneId.systemDefault(), DateTimeFormatter.ofPattern(pattern))
             }
-            Message(stringResource(if (resume.tomorrow) R.string.tagging_end_quota_tomorrow else R.string.tagging_end_quota, resume.time))
+            stringResource(if (resume.tomorrow) R.string.tagging_end_quota_tomorrow else R.string.tagging_end_quota, resume.time)
         }
-        SessionEnd.Unavailable -> Message(stringResource(R.string.tagging_end_unavailable))
-        is SessionEnd.Completed -> Unit
+        SessionEnd.Unavailable -> stringResource(R.string.tagging_end_unavailable)
+        is SessionEnd.Completed -> null
+    }
+    reason?.let {
+        Text(
+            it,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = if (announceSummary) Modifier else Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+        )
+    }
+    if (hasKeywords) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionLabel(stringResource(R.string.tagging_end_keywords_label))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                summary.keywords.forEach { keyword ->
+                    TidiloDisplayChip(SurfaceRole.ENTITY_CHIP) {
+                        Text(
+                            keyword,
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
 /** Fixed bar: session progress and the actions of the bookmark shown above. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ActionBar(state: TaggingSessionUiState, actions: TaggingSessionActions) {
     val card = state.card
@@ -334,33 +395,56 @@ private fun ActionBar(state: TaggingSessionUiState, actions: TaggingSessionActio
         if (card != null && state.finished == null && state.total > 0) {
             LinearProgressIndicator(progress = { state.reviewed.toFloat() / state.total }, modifier = Modifier.fillMaxWidth())
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.weight(1f)) {
-                if (card != null && state.finished == null) {
-                    Text(
-                        stringResource(R.string.tagging_progress, state.reviewed + 1, state.total),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                    )
+        val finished = state.finished
+        if (finished != null) {
+            val nextBatch = (finished as? SessionEnd.Completed)?.nextBatch ?: 0
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically
+            ) {
+                if (nextBatch > 0) {
+                    OutlinedButton(onClick = actions.onBack, modifier = Modifier.testTag(TAGGING_DONE_TAG)) {
+                        Text(stringResource(R.string.tagging_done))
+                    }
+                    Button(onClick = actions.onContinue, modifier = Modifier.testTag(TAGGING_CONTINUE_TAG)) {
+                        Text(stringResource(R.string.tagging_review_more, nextBatch))
+                    }
+                } else {
+                    Button(onClick = actions.onBack, modifier = Modifier.testTag(TAGGING_DONE_TAG)) {
+                        Text(stringResource(R.string.tagging_done))
+                    }
                 }
             }
-            when {
-                state.finished != null -> Button(onClick = actions.onBack) { Text(stringResource(R.string.tagging_done)) }
-                card is SessionCard.Failed -> Button(onClick = actions.onNext) { Text(stringResource(R.string.tagging_next)) }
-                card is SessionCard.Paused -> Button(onClick = actions.onResume) { Text(stringResource(R.string.tagging_resume)) }
-                else -> {
-                    val ready = card as? SessionCard.Ready
-                    OutlinedButton(
-                        onClick = actions.onSkip,
-                        enabled = ready != null && !state.committing,
-                        modifier = Modifier.testTag(TAGGING_SKIP_TAG)
-                    ) { Text(stringResource(R.string.tagging_skip)) }
-                    Button(
-                        onClick = actions.onAccept,
-                        enabled = ready?.hasSelection == true && !state.committing,
-                        modifier = Modifier.testTag(TAGGING_ACCEPT_TAG)
-                    ) { Text(stringResource(R.string.tagging_accept)) }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.weight(1f)) {
+                    if (card != null) {
+                        Text(
+                            stringResource(R.string.tagging_progress, state.reviewed + 1, state.total),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                        )
+                    }
+                }
+                when (card) {
+                    is SessionCard.Failed -> Button(onClick = actions.onNext) { Text(stringResource(R.string.tagging_next)) }
+                    is SessionCard.Paused -> Button(onClick = actions.onResume) { Text(stringResource(R.string.tagging_resume)) }
+                    else -> {
+                        val ready = card as? SessionCard.Ready
+                        OutlinedButton(
+                            onClick = actions.onSkip,
+                            enabled = ready != null && !state.committing,
+                            modifier = Modifier.testTag(TAGGING_SKIP_TAG)
+                        ) { Text(stringResource(R.string.tagging_skip)) }
+                        Button(
+                            onClick = actions.onAccept,
+                            enabled = ready?.hasSelection == true && !state.committing,
+                            modifier = Modifier.testTag(TAGGING_ACCEPT_TAG)
+                        ) { Text(stringResource(R.string.tagging_accept)) }
+                    }
                 }
             }
         }

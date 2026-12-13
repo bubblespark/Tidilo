@@ -575,6 +575,7 @@
     <string name="tagging_next">次へ</string>
     <string name="tagging_resume">再開</string>
     <string name="tagging_done">完了</string>
+    <string name="tagging_review_more">さらに%1$d件確認</string>
     <string name="tagging_starting">端末内AIを準備しています…</string>
     <string name="tagging_loading">ページを読み込んでキーワードを提案しています…</string>
     <string name="tagging_paused">Tidiloがバックグラウンドにある間、一時停止しました。</string>
@@ -595,6 +596,14 @@
     <string name="tagging_failure_ai_failed">端末内AIがこのページのキーワードを提案できませんでした。</string>
     <string name="tagging_failure_not_counted">このページはセッションの件数に含まれません。</string>
     <string name="tagging_end_title">セッション終了</string>
+    <plurals name="tagging_end_added_keywords">
+        <item quantity="other">%1$d個のキーワード</item>
+    </plurals>
+    <plurals name="tagging_end_added_summary">
+        <item quantity="other">%2$d件のブックマークに%1$sを追加しました。</item>
+    </plurals>
+    <string name="tagging_end_no_keywords">追加したキーワードはありません。</string>
+    <string name="tagging_end_keywords_label">追加したキーワード</string>
     <plurals name="tagging_end_reviewed">
         <item quantity="other">%1$d件のブックマークを確認しました。</item>
     </plurals>

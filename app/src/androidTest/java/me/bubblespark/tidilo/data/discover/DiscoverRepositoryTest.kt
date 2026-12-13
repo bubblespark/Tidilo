@@ -324,4 +324,51 @@ class DiscoverRepositoryTest {
         assertTrue(stale(SCOPE_DAILY, today))
         assertTrue(stale(SCOPE_WEEKLY_MAP, weekStartDay(today)))
     }
+
+    @Test fun markStaleAndRecomputeKeepsDealCountUpdatesMapAndRetriesAfterFailure() = runBlocking {
+        repo.ensureToday()
+        repo.reDeal()
+        db.bookmarkDao().updateTagAndPrivate("b1", null, null, listOf("FreshTopic"), isPrivate = false, updatedAt = clock)
+        clock += 60_000
+        repo.markStaleAndRecompute()
+
+        val meta = db.discoverDao().meta(SCOPE_DAILY, today)!!
+        assertEquals(1, meta.dealCount)
+        assertFalse(meta.stale)
+        assertFalse(stale(SCOPE_WEEKLY_MAP, weekStartDay(today)))
+        assertTrue(repo.observeSnapshot().first().map.any { it.entity == "FreshTopic" })
+
+        var calls = 0
+        val failing = repoWith(object : TransactionRunner {
+            override suspend fun <R> run(block: suspend () -> R): R {
+                if (calls++ == 0) error("recompute failed")
+                return db.withTransaction { block() }
+            }
+        })
+        assertTrue(runCatching { failing.markStaleAndRecompute() }.isFailure)
+        assertTrue(stale(SCOPE_DAILY, today))
+        assertTrue(stale(SCOPE_WEEKLY_MAP, weekStartDay(today)))
+
+        failing.ensureToday()
+        assertFalse(stale(SCOPE_DAILY, today))
+        assertFalse(stale(SCOPE_WEEKLY_MAP, weekStartDay(today)))
+    }
+
+    @Test fun markStalePersistsForNextEnsureTodayAfterProcessDeath() = runBlocking {
+        repo.ensureToday()
+        repo.reDeal()
+        db.bookmarkDao().updateTagAndPrivate("b1", null, null, listOf("ProcessDeathTopic"), isPrivate = false, updatedAt = clock)
+        repo.markStale()
+        assertTrue(stale(SCOPE_DAILY, today))
+        assertTrue(stale(SCOPE_WEEKLY_MAP, weekStartDay(today)))
+
+        // Next Discover open after process death recomputes with stored dealCount and picks up the new keyword.
+        clock += 60_000
+        repo.ensureToday()
+        val meta = db.discoverDao().meta(SCOPE_DAILY, today)!!
+        assertEquals(1, meta.dealCount)
+        assertFalse(meta.stale)
+        assertFalse(stale(SCOPE_WEEKLY_MAP, weekStartDay(today)))
+        assertTrue(repo.observeSnapshot().first().map.any { it.entity == "ProcessDeathTopic" })
+    }
 }

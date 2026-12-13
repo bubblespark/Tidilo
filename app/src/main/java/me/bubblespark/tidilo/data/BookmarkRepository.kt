@@ -255,33 +255,45 @@ class BookmarkRepository internal constructor(
         pageTags: List<String> = emptyList(),
         added: List<String> = emptyList(),
         declined: List<String> = emptyList()
-    ): Boolean = withContext(NonCancellable + Dispatchers.IO) {
+    ): Boolean = applyProposal(id, description, category, subcategory, entities, pageTags, added, declined) != null
+
+    private suspend fun applyProposal(
+        id: String,
+        description: String? = null,
+        category: String? = null,
+        subcategory: String? = null,
+        entities: List<String>? = null,
+        pageTags: List<String> = emptyList(),
+        added: List<String> = emptyList(),
+        declined: List<String> = emptyList()
+    ): List<String>? = withContext(NonCancellable + Dispatchers.IO) {
         transactionRunner.run {
-            val current = bookmarkDao.getBookmarkById(id) ?: return@run false
+            val current = bookmarkDao.getBookmarkById(id) ?: return@run null
             val declinedKeys = declined.map(::entitySkeletonKey)
             val newEntities = entities
                 ?: (current.entities.filterNot { entitySkeletonKey(it) in declinedKeys } + added).takeIf { it != current.entities }
             val tag = if (category == null && subcategory == null && newEntities == null) null
             else Tag.fromDisplayValues(category ?: current.category, subcategory ?: current.subcategory, newEntities ?: current.entities)
-            bookmarkDao.updateDescriptionAndTag(id, description, tag, clock()).also { updated ->
-                if (!updated) return@also
-                // Stored entities are read back because aliases may have resolved a proposed spelling.
-                if (newEntities != null) entityCandidateDao.deleteKeys(id, storedEntityKeys(id, newEntities))
-                if (current.rssFeedId == null) {
-                    EntityCandidateStore(entityCandidateDao, bookmarkDao, clock).collect(id, pageTags, promoteSelf = false)
-                }
-                // After collect, which stores a declined page tag again; outside its branch, because old candidates count too.
-                if (declinedKeys.isNotEmpty()) entityCandidateDao.deleteKeys(id, declinedKeys)
+            if (!bookmarkDao.updateDescriptionAndTag(id, description, tag, clock())) return@run null
+            // Stored entities are read back because aliases may have resolved a proposed spelling.
+            val storedEntities = bookmarkDao.getBookmarkById(id)?.entities ?: newEntities ?: current.entities
+            if (newEntities != null) entityCandidateDao.deleteKeys(id, storedEntities.map(::entitySkeletonKey))
+            if (current.rssFeedId == null) {
+                EntityCandidateStore(entityCandidateDao, bookmarkDao, clock).collect(id, pageTags, promoteSelf = false)
             }
+            // After collect, which stores a declined page tag again; outside its branch, because old candidates count too.
+            if (declinedKeys.isNotEmpty()) entityCandidateDao.deleteKeys(id, declinedKeys)
+            storedEntities
         }
     }
 
     /**
      * Writes a Tagging Session Accept: [entities] replace the bookmark's entities, and a null axis keeps the stored
      * value. No page tag is collected, so a tag the user left unselected is never stored or promoted here.
+     * Returns the canonicalized entities stored on the bookmark, or null when the bookmark is gone.
      */
-    suspend fun acceptTaggingProposal(id: String, entities: List<String>, category: String?, subcategory: String?): Boolean =
-        applyAiProposal(id, category = category, subcategory = subcategory, entities = entities)
+    suspend fun acceptTaggingProposal(id: String, entities: List<String>, category: String?, subcategory: String?): List<String>? =
+        applyProposal(id, category = category, subcategory = subcategory, entities = entities)
 
     /** Keys of [id]'s entities as stored after alias resolution; [fallback] when the bookmark is gone. */
     private suspend fun storedEntityKeys(id: String, fallback: List<String>): List<String> =

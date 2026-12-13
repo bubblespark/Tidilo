@@ -176,16 +176,15 @@ internal fun KeywordsContent(state: KeywordsUiState, onNavigateBack: () -> Unit,
         val key = entitySkeletonKey(filter)
         if (key.isEmpty()) state.keywords else state.keywords.filter { it.key.contains(key) || it.key in state.selected }
     }
-    // Bring the filter to the top on focus, and again if the IME shrinks the viewport after focus arrives.
+    // Bring the filter to the top on focus, and again if the IME shrinks the viewport while it is visible.
     LaunchedEffect(filterFocused) {
         if (!filterFocused) return@LaunchedEffect
-        var targetIndex = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == FILTER_ITEM_KEY }?.index
-        suspend fun scrollFilterToTop() {
+        val initialIndex = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == FILTER_ITEM_KEY }?.index
+        suspend fun scrollFilterToTop(fallbackIndex: Int? = null) {
             // Wait a frame so TextField's BringIntoView settles first and does not cancel our scroll.
             withFrameNanos {}
             val index = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == FILTER_ITEM_KEY }?.index
-                ?: targetIndex ?: return
-            targetIndex = index
+                ?: fallbackIndex ?: return
             repeat(2) {
                 try {
                     listState.animateScrollToItem(index)
@@ -197,7 +196,7 @@ internal fun KeywordsContent(state: KeywordsUiState, onNavigateBack: () -> Unit,
             }
         }
         var lastHeight = listState.layoutInfo.viewportSize.height
-        scrollFilterToTop()
+        scrollFilterToTop(fallbackIndex = initialIndex)
         snapshotFlow { listState.layoutInfo.viewportSize.height }
             .collectLatest { height ->
                 if (height > 0 && lastHeight > 0 && height < lastHeight) {

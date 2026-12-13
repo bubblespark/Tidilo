@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import me.bubblespark.tidilo.R
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -48,6 +49,18 @@ internal fun NavHostController.navigateTopLevel(destination: TopLevelDestination
         launchSingleTop = true
         restoreState = true
     }
+
+private fun NavHostController.navigateIfCurrent(entry: NavBackStackEntry, route: String) {
+    if (currentBackStackEntry == entry) {
+        navigate(route) { launchSingleTop = true }
+    }
+}
+
+private fun NavHostController.popBackStackIfCurrent(entry: NavBackStackEntry) {
+    if (currentBackStackEntry == entry) {
+        popBackStack()
+    }
+}
 
 @Composable
 fun TidiloNavGraph(
@@ -207,10 +220,10 @@ fun TidiloNavGraph(
                     )
                 }
             }
-            composable(Screen.Search.route) {
+            composable(Screen.Search.route) { backStackEntry ->
                 SearchScreen(
                     viewModel = libraryViewModel,
-                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateBack = { navController.popBackStackIfCurrent(backStackEntry) },
                     onNavigateToTagSelection = {
                         navController.navigate(Screen.TagSelection.route)
                     },
@@ -237,9 +250,7 @@ fun TidiloNavGraph(
                         bookmarkId = bookmarkId,
                         openSurface = openSurface,
                         viewModel = libraryViewModel,
-                        onNavigateBack = {
-                            navController.popBackStack()
-                        },
+                        onNavigateBack = { navController.popBackStackIfCurrent(backStackEntry) },
                         onNavigateToAiReview = { id ->
                             if (navController.currentBackStackEntry == backStackEntry) {
                                 navController.navigate(Screen.BookmarkAiReview.createRoute(id)) { launchSingleTop = true }
@@ -261,35 +272,23 @@ fun TidiloNavGraph(
                 BookmarkAiReviewScreen(
                     bookmarkId = bookmarkId,
                     viewModel = libraryViewModel,
-                    onNavigateBack = {
-                        navController.popBackStack()
-                    }
+                    onNavigateBack = { navController.popBackStackIfCurrent(backStackEntry) }
                 )
             }
-            composable(Screen.Settings.route) {
+            composable(Screen.Settings.route) { backStackEntry ->
                 SettingsScreen(
-                    onNavigateBack = {
-                        navController.popBackStack()
-                    },
-                    onNavigateToAiAnalysis = dropUnlessResumed {
-                        navController.navigate(Screen.AiAnalysis.route) { launchSingleTop = true }
-                    },
-                    onNavigateToPrivateContent = dropUnlessResumed {
-                        navController.navigate(Screen.PrivateContent.route) { launchSingleTop = true }
-                    },
-                    onNavigateToRss = { navController.navigate(Screen.RssSettings.route) },
-                    onNavigateToKeywords = dropUnlessResumed {
-                        navController.navigate(Screen.Keywords.route) { launchSingleTop = true }
-                    },
-                    onNavigateToStorage = { navController.navigate(Screen.Storage.route) },
-                    onNavigateToDebug = {
-                        navController.navigate(Screen.SettingsDebug.route)
-                    }
+                    onNavigateBack = { navController.popBackStackIfCurrent(backStackEntry) },
+                    onNavigateToAiAnalysis = { navController.navigateIfCurrent(backStackEntry, Screen.AiAnalysis.route) },
+                    onNavigateToPrivateContent = { navController.navigateIfCurrent(backStackEntry, Screen.PrivateContent.route) },
+                    onNavigateToRss = { navController.navigateIfCurrent(backStackEntry, Screen.RssSettings.route) },
+                    onNavigateToKeywords = { navController.navigateIfCurrent(backStackEntry, Screen.Keywords.route) },
+                    onNavigateToStorage = { navController.navigateIfCurrent(backStackEntry, Screen.Storage.route) },
+                    onNavigateToDebug = { navController.navigateIfCurrent(backStackEntry, Screen.SettingsDebug.route) }
                 )
             }
-            composable(Screen.AiAnalysis.route) {
+            composable(Screen.AiAnalysis.route) { backStackEntry ->
                 AiAnalysisScreen(
-                    onNavigateBack = dropUnlessResumed { navController.popBackStack() },
+                    onNavigateBack = { navController.popBackStackIfCurrent(backStackEntry) },
                     onNavigateToGenerateContentRequest = dropUnlessResumed {
                         navController.navigate(Screen.GenerateContentRequest.route) { launchSingleTop = true }
                     },
@@ -301,50 +300,46 @@ fun TidiloNavGraph(
             composable(Screen.TaggingSession.route) {
                 TaggingSessionScreen(onNavigateBack = dropUnlessResumed { navController.popBackStack() })
             }
-            composable(Screen.RssSettings.route) {
-                me.bubblespark.tidilo.ui.screens.settings.RssSettingsScreen(onNavigateBack = { navController.popBackStack() })
+            composable(Screen.RssSettings.route) { backStackEntry ->
+                me.bubblespark.tidilo.ui.screens.settings.RssSettingsScreen(
+                    onNavigateBack = { navController.popBackStackIfCurrent(backStackEntry) }
+                )
             }
-            composable(Screen.Keywords.route) {
-                me.bubblespark.tidilo.ui.screens.settings.KeywordsScreen(onNavigateBack = dropUnlessResumed { navController.popBackStack() })
+            composable(Screen.Keywords.route) { backStackEntry ->
+                me.bubblespark.tidilo.ui.screens.settings.KeywordsScreen(
+                    onNavigateBack = { navController.popBackStackIfCurrent(backStackEntry) }
+                )
             }
-            composable(Screen.Storage.route) {
+            composable(Screen.Storage.route) { backStackEntry ->
                 me.bubblespark.tidilo.ui.screens.settings.StorageScreen(
-                    onNavigateBack = { navController.popBackStack() }
+                    onNavigateBack = { navController.popBackStackIfCurrent(backStackEntry) }
                 )
             }
-            composable(Screen.PrivateContent.route) {
+            composable(Screen.PrivateContent.route) { backStackEntry ->
                 me.bubblespark.tidilo.ui.screens.settings.PrivateSettingsScreen(
-                    onNavigateBack = {
-                        navController.popBackStack()
-                    }
+                    onNavigateBack = { navController.popBackStackIfCurrent(backStackEntry) }
                 )
             }
-            composable(Screen.SettingsDebug.route) {
+            composable(Screen.SettingsDebug.route) { backStackEntry ->
                 SettingsDebugScreen(
-                    onNavigateBack = {
-                        navController.popBackStack()
-                    }
+                    onNavigateBack = { navController.popBackStackIfCurrent(backStackEntry) }
                 )
             }
-            composable(Screen.GenerateContentRequest.route) {
+            composable(Screen.GenerateContentRequest.route) { backStackEntry ->
                 GenerateContentRequestScreen(
-                    onNavigateBack = {
-                        navController.popBackStack()
-                    }
+                    onNavigateBack = { navController.popBackStackIfCurrent(backStackEntry) }
                 )
             }
-            composable(Screen.TagSelection.route) {
+            composable(Screen.TagSelection.route) { backStackEntry ->
                 TagSelectionScreen(
                     viewModel = libraryViewModel,
-                    onNavigateBack = {
-                        navController.popBackStack()
-                    }
+                    onNavigateBack = { navController.popBackStackIfCurrent(backStackEntry) }
                 )
             }
-            composable(Screen.Notifications.route) {
+            composable(Screen.Notifications.route) { backStackEntry ->
                 me.bubblespark.tidilo.ui.screens.notifications.NotificationScreen(
                     viewModel = importViewModel,
-                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateBack = { navController.popBackStackIfCurrent(backStackEntry) },
                     onNavigateToDetail = { bookmarkId ->
                         navController.navigate(Screen.BookmarkDetail.createRoute(bookmarkId)) {
                             launchSingleTop = true

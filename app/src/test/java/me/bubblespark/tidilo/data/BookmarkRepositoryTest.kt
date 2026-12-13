@@ -958,6 +958,29 @@ class BookmarkRepositoryTest {
     }
 
     @Test
+    fun taggingSessionAcceptMarksDiscoverStaleOnlyWhenStored() = runBlocking {
+        val dao = InMemoryBookmarkDao()
+        dao.insertAll(listOf(BookmarkEntity(id = "b1", title = "One", url = "https://example.com/1",
+            description = "", createdAt = 1L, updatedAt = 1L)))
+        val bookmarks = BookmarkRepository(
+            fakeAppDatabase(bookmarkDao = dao),
+            transactionRunner = object : TransactionRunner { override suspend fun <R> run(block: suspend () -> R): R = block() },
+            autoInitialize = false
+        )
+        var staleMarks = 0
+        val repo = TaggingSessionRepository(
+            unusedDaoProxy(), TaggingSkipStore(emptyMap(), null), bookmarks,
+            aliases = { emptyList() }, markDiscoverStale = { staleMarks++ }, clock = { 5L },
+            clockTicks = kotlinx.coroutines.flow.flowOf(Unit)
+        )
+        assertNull(repo.accept("gone", listOf("Kotlin"), null, null))
+        assertEquals(0, staleMarks)
+
+        assertEquals(listOf("Kotlin"), repo.accept("b1", listOf("Kotlin"), null, null))
+        assertEquals(1, staleMarks)
+    }
+
+    @Test
     fun applyAiProposalOnAnRssBookmarkWritesNoCandidates() = runBlocking {
         val bookmarkDao = InMemoryBookmarkDao()
         val candidates = InMemoryEntityCandidateDao()

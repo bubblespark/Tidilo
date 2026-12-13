@@ -40,6 +40,7 @@ internal class TaggingSessionRepository(
     private val skips: TaggingSkipStore,
     private val bookmarks: BookmarkRepository,
     private val aliases: suspend () -> List<EntityAliasEntity>,
+    private val markDiscoverStale: suspend () -> Unit = {},
     private val refreshDiscover: suspend () -> Unit = {},
     private val refreshScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val clock: () -> Long = System::currentTimeMillis,
@@ -79,12 +80,20 @@ internal class TaggingSessionRepository(
 
     fun skip(id: String) = skips.record(id, clock())
 
-    /** Stored canonicalized entities, or null when the bookmark is gone. An entity-less Accept also records a skip. */
+    /** Stored canonicalized entities, or null when the bookmark is gone. Marks Discover stale and skips entity-less Accepts. */
     suspend fun accept(id: String, entities: List<String>, category: String?, subcategory: String?): List<String>? =
-        // One non-cancellable unit, so a committed entity-less write always gets its skip.
+        // One non-cancellable unit, so a committed write persists the Discover stale mark (surviving process death) and entity-less writes get a skip.
         withContext(NonCancellable) {
-            bookmarks.acceptTaggingProposal(id, entities, category, subcategory)
-                .also { stored -> if (stored != null && stored.isEmpty()) skip(id) }
+            bookmarks.acceptTaggingProposal(id, entities, category, subcategory)?.also { stored ->
+                if (stored.isEmpty()) skip(id)
+                try {
+                    markDiscoverStale()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    val _ = runCatching { Log.w(TAG, "Failed to mark Discover stale after tagging accept", e) }
+                }
+            }
         }
 
     /** Marks Discover stale and recomputes once on [refreshScope]; a failure keeps the stale mark for the next refresh. */
@@ -115,6 +124,7 @@ internal class TaggingSessionRepository(
                         TaggingSkipStore.shared,
                         BookmarkRepository.getInstance(context),
                         database.entityMergeDao()::allAliases,
+                        markDiscoverStale = discover::markStale,
                         refreshDiscover = discover::markStaleAndRecompute
                     )
                 }.also { instance = it }

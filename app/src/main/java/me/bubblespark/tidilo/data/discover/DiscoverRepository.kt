@@ -101,6 +101,9 @@ class DiscoverRepository internal constructor(
     /** Recomputes today's snapshot and this week's map even when metadata for today already exists. */
     suspend fun recomputeToday() = mutex.withLock { refresh(reDeal = false, force = true) }
 
+    /** Marks today's snapshot and this week's map stale without recomputing yet, serialized under the snapshot mutex. */
+    suspend fun markStale() = mutex.withLock { dao.markAllStale() }
+
     /**
      * Marks today's snapshot and this week's map stale, then recomputes them with the stored deal count.
      * Serialized under the snapshot mutex; a failed recompute leaves the stale mark for the next refresh.

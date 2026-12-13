@@ -149,6 +149,8 @@ class TaggingSessionViewModel internal constructor(
     private var dirty = false
     private var left = false
     private val addedKeywords = LinkedHashMap<String, String>()
+    /** Bookmarks that failed on this screen stay out of continued batches; leaving the screen resets them. */
+    private val failedIds = mutableSetOf<String>()
 
     fun setForeground(value: Boolean) {
         foreground = value
@@ -266,7 +268,7 @@ class TaggingSessionViewModel internal constructor(
                 finish(SessionEnd.Unavailable)
                 return@launch
             }
-            session = started
+            session = started.copy(queue = started.queue.filterNot { it.id in failedIds })
             _state.update { it.copy(starting = false) }
             showCard(0)
         }
@@ -328,6 +330,7 @@ class TaggingSessionViewModel internal constructor(
     }
 
     private fun fail(bookmark: SessionBookmarkRow, reason: CardFailure) {
+        failedIds += bookmark.id
         anyFailure = true
         consecutiveFailures++
         if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) finish(SessionEnd.TooManyFailures(_state.value.reviewed))

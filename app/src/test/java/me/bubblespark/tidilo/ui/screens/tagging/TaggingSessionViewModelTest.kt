@@ -497,6 +497,23 @@ class TaggingSessionViewModelTest {
     }
 
     @Test
+    fun continueSkipsCardsThatFailedInPreviousBatch() = runTest {
+        val source = FakeSource(rows(14)).apply { fetchError = { if (it == "b1") ArticleHttpFailure(500) else null } }
+        val vm = session(source)
+        vm.next(); runCurrent()
+        repeat(10) { vm.skip(); runCurrent() }
+        assertEquals(SessionEnd.Completed(10, remaining = 3), vm.state.value.finished)
+
+        // Eligible query still returns the failed card first alongside the 3 unvisited bookmarks.
+        source.queue = listOf(row("b1"), row("b12"), row("b13"), row("b14"))
+        vm.continueSession(); runCurrent()
+        assertEquals("b12", vm.ready().bookmark.id)
+        assertEquals(3, vm.state.value.total)
+        repeat(3) { vm.skip(); runCurrent() }
+        assertEquals(SessionEnd.NothingLeft(3), vm.state.value.finished)
+    }
+
+    @Test
     fun continueStartsFreshSessionAndRefreshesPerSession() = runTest {
         val source = FakeSource(rows(12))
         val vm = session(source)

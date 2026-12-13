@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -52,8 +54,10 @@ class KeywordsScreenTest {
 
     private fun string(id: Int, vararg args: Any) = composeRule.activity.getString(id, *args)
 
-    private val thin = SuggestionUi(MergeSuggestion(MergeSide("コトリン", "コトリン", 1, 1, 0), MergeSide("kotlin", "Kotlin", 3, 1, 0),
-        MergeReason.TEXT, evidenceThin = true))
+    private val suggestion = SuggestionUi(MergeSuggestion(MergeSide("コトリン", "コトリン", 1, 1, 0), MergeSide("kotlin", "Kotlin", 3, 1, 0),
+        MergeReason.TEXT))
+    private val subset = SuggestionUi(MergeSuggestion(MergeSide("compose", "Compose", 1, 1, 0), MergeSide("jetpackcompose", "Jetpack Compose", 4, 1, 0),
+        MergeReason.SUBSET))
     private val emptyTables = MergeTables(emptyList(), emptySet(), emptyList())
 
     private fun show(state: KeywordsUiState, actions: KeywordsActions = KeywordsActions()) = composeRule.setContent {
@@ -87,16 +91,20 @@ class KeywordsScreenTest {
     }
 
     @Test fun aiButtonHiddenWhenNotReady() {
-        show(KeywordsUiState(loadingSuggestions = false, suggestions = listOf(thin), aiReady = false))
+        show(KeywordsUiState(loadingSuggestions = false, suggestions = listOf(suggestion, subset), aiReady = false))
         composeRule.onNodeWithText("コトリン → Kotlin").assertExists()
         composeRule.onNodeWithText(string(R.string.keywords_ai_check)).assertDoesNotExist()
     }
 
-    @Test fun aiButtonShownWhenReadyAndThin() {
-        var asked = 0
-        show(KeywordsUiState(loadingSuggestions = false, suggestions = listOf(thin), aiReady = true), KeywordsActions(askAi = { asked++ }))
-        composeRule.onNodeWithText(string(R.string.keywords_ai_check)).performClick()
-        assertEquals(1, asked)
+    @Test fun aiButtonShownOnEverySuggestionWhenReady() {
+        val asked = mutableListOf<String>()
+        show(KeywordsUiState(loadingSuggestions = false, suggestions = listOf(suggestion, subset), aiReady = true),
+            KeywordsActions(askAi = { asked += it.from.key }))
+        val buttons = composeRule.onAllNodesWithText(string(R.string.keywords_ai_check))
+        buttons.assertCountEquals(2)
+        buttons[0].performClick()
+        buttons[1].performClick()
+        assertEquals(listOf("コトリン", "compose"), asked)
     }
 
     @Test fun aliasRowShowsFromValueToValue() {
@@ -228,11 +236,7 @@ class KeywordsScreenTest {
     }
 
     @Test fun filterFocusScrollsFilterToTopWithExpandedSections() {
-        val suggestions = listOf(
-            thin,
-            SuggestionUi(MergeSuggestion(MergeSide("compose", "Compose", 1, 1, 0), MergeSide("jetpackcompose", "Jetpack Compose", 4, 1, 0),
-                MergeReason.SUBSET, evidenceThin = false))
-        )
+        val suggestions = listOf(suggestion, subset)
         val aliases = listOf(AliasRow("googlellc", "Google LLC", "Google"), AliasRow("msft", "MSFT", "Microsoft"))
         val dismissals = listOf(DismissalRow("apple", "りんご", "Apple", "りんご", EntityMergeDismissalEntity.USER))
         val keywords = (1..20).map { KeywordRow("kw$it", "Keyword $it", it) }
@@ -258,7 +262,7 @@ class KeywordsScreenTest {
     @Test fun filterFocusKeepsMatchingKeywordAboveIme() {
         val suggestions = (1..3).map { i ->
             SuggestionUi(MergeSuggestion(MergeSide("src$i", "Source $i", 1, 1, 0), MergeSide("dst$i", "Target $i", 3, 1, 0),
-                MergeReason.TEXT, evidenceThin = false))
+                MergeReason.TEXT))
         }
         val keywords = (1..19).map { KeywordRow("item$it", "Item $it", it) } + KeywordRow("kotlin", "Kotlin", 5)
         var keyboard: SoftwareKeyboardController? = null

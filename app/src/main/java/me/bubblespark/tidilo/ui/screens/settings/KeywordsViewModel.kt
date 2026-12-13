@@ -171,7 +171,13 @@ class KeywordsViewModel(
     private var suggestionsLoaded = false
 
     init {
-        viewModelScope.launch { privateVisible.collectLatest { recompute() } }
+        viewModelScope.launch {
+            privateVisible.collectLatest { visible ->
+                // Drop stale suggestions synchronously when hiding Private content so marks and offers never leak while async loads run.
+                if (!visible) _state.update { it.copy(suggestions = emptyList()) }
+                recompute()
+            }
+        }
         viewModelScope.launch {
             privateVisible.flatMapLatest { visible ->
                 combine(source.keywords(visible), source.aliases(visible), source.dismissals(visible), ::Triple)

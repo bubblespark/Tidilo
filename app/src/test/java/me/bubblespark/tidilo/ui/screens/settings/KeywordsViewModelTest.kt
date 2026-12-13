@@ -536,34 +536,46 @@ class KeywordsViewModelTest {
     }
 
     @Test fun suggestedPartnersExcludesKeywordsNotInVisibleList() {
+        val privatePair = SuggestionUi(MergeSuggestion(side("public", "Public"), side("secret", "Secret"), MergeReason.TEXT))
+        val visibleOnly = listOf(
+            KeywordRow("public", "Public", 2),
+            KeywordRow("kotlin", "Kotlin", 3),
+            KeywordRow("コトリン", "コトリン", 1)
+        )
+        val partners = suggestedPartners(listOf(privatePair, SuggestionUi(kotlin)), visibleOnly)
+        assertNull(partners["public"])
+        assertNull(partners["secret"])
+        assertEquals(listOf("コトリン"), partners["kotlin"]?.map { it.key })
+    }
+
+    @Test fun hidingPrivateClearsSuggestionsAndPartnersBeforeAsyncLoadsFinish() {
         val privatePair = MergeSuggestion(side("public", "Public"), side("secret", "Secret"), MergeReason.TEXT)
         source.suggestionsByVisibility = { if (it) listOf(privatePair, kotlin) else listOf(kotlin) }
-        source.keywordRows.value = listOf(
+        val publicKeywords = MutableSharedFlow<List<KeywordRow>>(extraBufferCapacity = 1)
+        val initialKeywords = listOf(
             KeywordRow("public", "Public", 2),
             KeywordRow("secret", "Secret", 1),
             KeywordRow("kotlin", "Kotlin", 3),
             KeywordRow("コトリン", "コトリン", 1)
         )
+        source.keywordsFlow = publicKeywords
         val model = model()
+        publicKeywords.tryEmit(initialKeywords)
         assertEquals(listOf("secret"), suggestedPartners(model.state.value.suggestions, model.state.value.keywords)["public"]?.map { it.key })
 
-        // Private turns off: keywords flow drops "secret" before recompute() finishes.
+        // Private turns off while BOTH the filtered keywords flow and recompute() are still pending.
         val recomputeGate = CompletableDeferred<Unit>()
         source.suggestionGates += recomputeGate
         visible.value = false
-        source.keywordRows.value = listOf(
-            KeywordRow("public", "Public", 2),
-            KeywordRow("kotlin", "Kotlin", 3),
-            KeywordRow("コトリン", "コトリン", 1)
-        )
-        val duringRecompute = suggestedPartners(model.state.value.suggestions, model.state.value.keywords)
-        assertNull(duringRecompute["public"])
-        assertNull(duringRecompute["secret"])
-        assertEquals(listOf("コトリン"), duringRecompute["kotlin"]?.map { it.key })
+        assertTrue(model.state.value.suggestions.isEmpty())
+        assertTrue(suggestedPartners(model.state.value.suggestions, model.state.value.keywords).isEmpty())
 
+        // Filtered keywords arrive and recompute finishes: only non-private suggestions and partners return.
+        publicKeywords.tryEmit(initialKeywords.filterNot { it.key == "secret" })
         recomputeGate.complete(Unit)
         val afterRecompute = suggestedPartners(model.state.value.suggestions, model.state.value.keywords)
         assertNull(afterRecompute["public"])
+        assertNull(afterRecompute["secret"])
         assertEquals(listOf("コトリン"), afterRecompute["kotlin"]?.map { it.key })
     }
 

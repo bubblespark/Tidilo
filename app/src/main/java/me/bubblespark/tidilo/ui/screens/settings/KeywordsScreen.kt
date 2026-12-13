@@ -281,6 +281,8 @@ internal fun KeywordsContent(state: KeywordsUiState, onNavigateBack: () -> Unit,
     if (selectedRows.isNotEmpty()) {
         lastSelection.rows = selectedRows
         lastSelection.partners = offeredPartners
+    } else {
+        lastSelection.partners = lastSelection.partners.filter { it.key in partnersByKey }
     }
     val density = LocalDensity.current
     var barHeight by remember { mutableStateOf(0.dp) }

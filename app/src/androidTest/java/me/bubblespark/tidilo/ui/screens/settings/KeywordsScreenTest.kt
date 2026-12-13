@@ -716,6 +716,32 @@ class KeywordsScreenTest {
         composeRule.onNodeWithText(string(R.string.keywords_add_partner, "Gamma")).assertDoesNotExist()
     }
 
+    @Test fun selectionBarDropsStalePartnerDuringSlideOutWhenSuggestionsClear() {
+        val privatePair = SuggestionUi(MergeSuggestion(
+            MergeSide("public", "Public", 2, 1, 0),
+            MergeSide("secret", "Secret", 1, 1, 0),
+            MergeReason.TEXT
+        ))
+        val keywords = listOf(KeywordRow("public", "Public", 2), KeywordRow("secret", "Secret", 1))
+        var state by mutableStateOf(KeywordsUiState(loading = false, suggestions = listOf(privatePair),
+            keywords = keywords, selected = listOf("secret")))
+        composeRule.mainClock.autoAdvance = false
+        try {
+            composeRule.setContent {
+                TidiloTheme(blurEnabled = false, dynamicColor = false) { KeywordsContent(state, {}, KeywordsActions()) }
+            }
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.onNodeWithText(string(R.string.keywords_add_partner, "Public")).assertExists()
+
+            // Private turns off: suggestions clear and the selected Private-only keyword leaves selection while the bar slides out.
+            state = state.copy(suggestions = emptyList(), selected = emptyList())
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.onNodeWithText(string(R.string.keywords_add_partner, "Public")).assertDoesNotExist()
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+    }
+
     @Test fun suggestionsMarksUpdateWhenSuggestionsChange() {
         val keywords = listOf(KeywordRow("compose", "Compose", 1), KeywordRow("jetpackcompose", "Jetpack Compose", 4))
         var state by mutableStateOf(KeywordsUiState(loading = false, suggestions = listOf(subset), keywords = keywords))

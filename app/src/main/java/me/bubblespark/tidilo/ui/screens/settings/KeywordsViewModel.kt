@@ -169,12 +169,21 @@ class KeywordsViewModel(
     private var recomputeGeneration = 0
     private var listsLoaded = false
     private var suggestionsLoaded = false
+    // Carries per-pair targetKey/ai across the synchronous clear when Private visibility turns off.
+    private var stashedSuggestions: Map<Set<String>, SuggestionUi> = emptyMap()
 
     init {
         viewModelScope.launch {
             privateVisible.collectLatest { visible ->
                 // Drop stale suggestions synchronously when hiding Private content so marks and offers never leak while async loads run.
-                if (!visible) _state.update { it.copy(suggestions = emptyList()) }
+                if (!visible) {
+                    _state.update { current ->
+                        if (current.suggestions.isNotEmpty()) {
+                            stashedSuggestions = current.suggestions.associateBy { it.suggestion.pairKey() }
+                        }
+                        current.copy(suggestions = emptyList())
+                    }
+                }
                 recompute()
             }
         }
@@ -215,14 +224,17 @@ class KeywordsViewModel(
         if (generation != recomputeGeneration) return
         suggestionsLoaded = true
         _state.update { current ->
-            val previous = current.suggestions.associateBy { it.suggestion.pairKey() }
+            val previous = stashedSuggestions + current.suggestions.associateBy { it.suggestion.pairKey() }
+            stashedSuggestions = emptyMap()
             val rows = fresh.map { s -> previous[s.pairKey()]?.copy(suggestion = s) ?: SuggestionUi(s) }
             current.copy(loading = current.loading && !(listsLoaded && suggestionsLoaded), suggestions = rows)
         }
     }
 
     private fun updateRow(suggestion: MergeSuggestion, change: (SuggestionUi) -> SuggestionUi) = _state.update { s ->
-        s.copy(suggestions = s.suggestions.map { if (it.suggestion.pairKey() == suggestion.pairKey()) change(it) else it })
+        val key = suggestion.pairKey()
+        stashedSuggestions[key]?.let { stashedSuggestions = stashedSuggestions + (key to change(it)) }
+        s.copy(suggestions = s.suggestions.map { if (it.suggestion.pairKey() == key) change(it) else it })
     }
 
     private fun row(suggestion: MergeSuggestion) = _state.value.suggestions.firstOrNull { it.suggestion.pairKey() == suggestion.pairKey() }

@@ -158,18 +158,22 @@ class SettingsNavigationGuardTest {
     }
 
     @Test
-    fun keywordsAndAiAnalysisHeaderBackWorksWhileSlidingInAndIgnoresDoubleTap() {
+    fun settingsAndChildHeaderBackWorksWhileSlidingInAndIgnoresDoubleTap() {
         mountOnSettings()
         val backLabel = string(R.string.common_back)
-        val settingsBackId = composeRule
+        val settingsBack = composeRule
             .onAllNodes(hasContentDescription(backLabel) and hasClickAction())
             .fetchSemanticsNodes()
             .single()
-            .id
+        val settingsBackId = settingsBack.id
 
         val targets = listOf(
             R.string.settings_keywords_title to Screen.Keywords.route,
-            R.string.settings_ai_analysis_title to Screen.AiAnalysis.route
+            R.string.settings_ai_analysis_title to Screen.AiAnalysis.route,
+            R.string.rss_title to Screen.RssSettings.route,
+            R.string.summary_title to Screen.Storage.route,
+            R.string.settings_private_title to Screen.PrivateContent.route,
+            R.string.settings_debug_title to Screen.SettingsDebug.route
         )
 
         for ((labelRes, targetRoute) in targets) {
@@ -188,5 +192,13 @@ class SettingsNavigationGuardTest {
             assertRouteAndPrevious(Screen.Settings.route, Screen.Discover.route)
             settleToResumed(Screen.Settings.route)
         }
+
+        // Double-tapping Back in Settings opened from Discover leaves Discover on screen, not a blank one.
+        val currentSettingsBack = composeRule
+            .onAllNodes(hasContentDescription(backLabel) and hasClickAction())
+            .fetchSemanticsNodes()
+            .single()
+        invokeClick(currentSettingsBack, times = 2)
+        assertRouteAndPrevious(Screen.Discover.route, null)
     }
 }

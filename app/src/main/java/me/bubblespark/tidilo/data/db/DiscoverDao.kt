@@ -132,6 +132,9 @@ interface DiscoverDao {
     @Query("SELECT * FROM bookmarks WHERE id IN (:ids)")
     suspend fun bookmarksByIds(ids: List<String>): List<BookmarkEntity>
 
+    @Query("SELECT * FROM bookmarks WHERE id IN (:ids)")
+    fun observeBookmarksByIds(ids: List<String>): Flow<List<BookmarkEntity>>
+
     // ---- Maintenance and reset ----
 
     @Query("DELETE FROM discover_snapshot WHERE day < :beforeDay")

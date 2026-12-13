@@ -114,7 +114,12 @@ class DiscoverShelvesTest {
         override fun snapshot() = snapshot
         override fun justSaved() = justSaved
         override fun freshRss(refreshes: kotlinx.coroutines.flow.Flow<Unit>) = freshRss
-        override fun bookmark(id: String) = freshRss.map { picks -> picks.firstOrNull { it.item.id == id }?.item }
+        override fun bookmark(id: String) = freshRss.map { picks ->
+            picks.firstOrNull { it.item.id == id }?.item ?: deck.firstOrNull { it.id == id }
+        }
+        override fun bookmarks(ids: List<String>) = kotlinx.coroutines.flow.flowOf(
+            deck.filter { it.id in ids }
+        )
         override fun processingTasks() = processing
         override fun errorTasks() = errors
         override suspend fun dealDeck() = deck

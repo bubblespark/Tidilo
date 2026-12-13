@@ -124,6 +124,29 @@ data class KeywordsUiState(
 
 /** A manual merge takes exactly two keywords. */
 const val MAX_MANUAL_SELECTION = 2
+internal const val INITIAL_SUGGESTIONS = 3
+internal const val MAX_PARTNER_OFFERS = 3
+
+/**
+ * Suggested partners for each visible keyword key in [suggestions] order. Pairs whose partner is absent from
+ * [keywords] are omitted so hidden Private-only keywords never leak while a recompute is in flight.
+ */
+internal fun suggestedPartners(
+    suggestions: List<SuggestionUi>,
+    keywords: List<KeywordRow>
+): Map<String, List<MergeSide>> {
+    if (suggestions.isEmpty() || keywords.isEmpty()) return emptyMap()
+    val visible = keywords.mapTo(HashSet()) { it.key }
+    val result = HashMap<String, MutableList<MergeSide>>()
+    for (row in suggestions) {
+        val source = row.suggestion.source
+        val target = row.suggestion.target
+        if (source.key !in visible || target.key !in visible) continue
+        result.getOrPut(source.key) { mutableListOf() }.let { list -> if (list.none { it.key == target.key }) list += target }
+        result.getOrPut(target.key) { mutableListOf() }.let { list -> if (list.none { it.key == source.key }) list += source }
+    }
+    return result
+}
 
 private fun MergeSuggestion.pairKey() = setOf(source.key, target.key)
 
@@ -146,9 +169,24 @@ class KeywordsViewModel(
     private var recomputeGeneration = 0
     private var listsLoaded = false
     private var suggestionsLoaded = false
+    // Carries per-pair targetKey/ai across the synchronous clear when Private visibility turns off.
+    private var stashedSuggestions: Map<Set<String>, SuggestionUi> = emptyMap()
 
     init {
-        viewModelScope.launch { privateVisible.collectLatest { recompute() } }
+        viewModelScope.launch {
+            privateVisible.collectLatest { visible ->
+                // Drop stale suggestions synchronously when hiding Private content so marks and offers never leak while async loads run.
+                if (!visible) {
+                    _state.update { current ->
+                        if (current.suggestions.isNotEmpty()) {
+                            stashedSuggestions = current.suggestions.associateBy { it.suggestion.pairKey() }
+                        }
+                        current.copy(suggestions = emptyList())
+                    }
+                }
+                recompute()
+            }
+        }
         viewModelScope.launch {
             privateVisible.flatMapLatest { visible ->
                 combine(source.keywords(visible), source.aliases(visible), source.dismissals(visible), ::Triple)
@@ -186,14 +224,17 @@ class KeywordsViewModel(
         if (generation != recomputeGeneration) return
         suggestionsLoaded = true
         _state.update { current ->
-            val previous = current.suggestions.associateBy { it.suggestion.pairKey() }
+            val previous = stashedSuggestions + current.suggestions.associateBy { it.suggestion.pairKey() }
+            stashedSuggestions = emptyMap()
             val rows = fresh.map { s -> previous[s.pairKey()]?.copy(suggestion = s) ?: SuggestionUi(s) }
             current.copy(loading = current.loading && !(listsLoaded && suggestionsLoaded), suggestions = rows)
         }
     }
 
     private fun updateRow(suggestion: MergeSuggestion, change: (SuggestionUi) -> SuggestionUi) = _state.update { s ->
-        s.copy(suggestions = s.suggestions.map { if (it.suggestion.pairKey() == suggestion.pairKey()) change(it) else it })
+        val key = suggestion.pairKey()
+        stashedSuggestions[key]?.let { stashedSuggestions = stashedSuggestions + (key to change(it)) }
+        s.copy(suggestions = s.suggestions.map { if (it.suggestion.pairKey() == key) change(it) else it })
     }
 
     private fun row(suggestion: MergeSuggestion) = _state.value.suggestions.firstOrNull { it.suggestion.pairKey() == suggestion.pairKey() }
@@ -279,13 +320,22 @@ class KeywordsViewModel(
         }
     }
 
-    /** The keyword with more visible bookmarks is the target; on a tie, the first one checked. */
+    /**
+     * Matches the shown suggestion's current direction (including user swaps and AI choices) when the two checked
+     * keywords are a suggested pair; otherwise targets the keyword with more visible bookmarks (tie: first checked).
+     */
     fun requestManualMerge() {
         val s = _state.value
         if (s.busy || s.selected.size != 2) return
         val (first, second) = s.selected.map { key -> s.keywords.firstOrNull { it.key == key } ?: return }
-        val (from, to) = if (second.count > first.count) first to second else second to first
-        _state.update { it.copy(confirm = MergeRequest(from.key, from.value, to.key, to.value)) }
+        val suggested = s.suggestions.firstOrNull { it.suggestion.pairKey() == setOf(first.key, second.key) }
+        val request = if (suggested != null) {
+            MergeRequest(suggested.from.key, suggested.from.value, suggested.to.key, suggested.to.value)
+        } else {
+            val (from, to) = if (second.count > first.count) first to second else second to first
+            MergeRequest(from.key, from.value, to.key, to.value)
+        }
+        _state.update { it.copy(confirm = request) }
     }
 
     fun flipConfirm() = _state.update { it.copy(confirm = it.confirm?.flipped()) }

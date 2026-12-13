@@ -650,7 +650,13 @@
     <string name="settings_keywords_subtitle">Merge spelling variants</string>
     <string name="keywords_loading">Loading keywords</string>
     <string name="keywords_suggestions">Merge suggestions</string>
+    <string name="keywords_suggestions_count">Merge suggestions (%1$d)</string>
+    <string name="keywords_suggestions_show_more">Show %1$d more</string>
+    <string name="keywords_suggestions_show_fewer">Show fewer</string>
     <string name="keywords_no_suggestions">No suggestions</string>
+    <string name="keywords_row_suggestion">Merge suggestion: %1$s</string>
+    <string name="keywords_row_suggestion_more">Merge suggestion: %1$s and %2$d more</string>
+    <string name="keywords_add_partner">Add “%1$s”</string>
     <string name="keywords_list">Merge any keywords</string>
     <string name="keywords_no_keywords">No keywords</string>
     <string name="keywords_filter">Filter keywords</string>

@@ -629,7 +629,13 @@
     <string name="settings_keywords_subtitle">表記ゆれをまとめる</string>
     <string name="keywords_loading">キーワードを読み込み中</string>
     <string name="keywords_suggestions">統合の候補</string>
+    <string name="keywords_suggestions_count">統合の候補 (%1$d)</string>
+    <string name="keywords_suggestions_show_more">さらに%1$d件表示</string>
+    <string name="keywords_suggestions_show_fewer">表示を減らす</string>
     <string name="keywords_no_suggestions">候補はありません</string>
+    <string name="keywords_row_suggestion">統合の候補: %1$s</string>
+    <string name="keywords_row_suggestion_more">統合の候補: %1$s 他%2$d件</string>
+    <string name="keywords_add_partner">候補の「%1$s」を追加</string>
     <string name="keywords_list">キーワードを選んで統合</string>
     <string name="keywords_no_keywords">キーワードはありません</string>
     <string name="keywords_filter">キーワードを絞り込む</string>

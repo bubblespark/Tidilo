@@ -20,12 +20,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.automirrored.filled.CallMerge
 import androidx.compose.material.icons.automirrored.filled.CallSplit
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.Surface
 import androidx.compose.ui.focus.onFocusChanged
@@ -118,6 +121,7 @@ import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.data.AiCoreStatusStore
 import me.bubblespark.tidilo.data.AiCoreUsageRepository
 import me.bubblespark.tidilo.data.EntityMergeRepository
+import me.bubblespark.tidilo.data.MergeSide
 import me.bubblespark.tidilo.data.db.AliasRow
 import me.bubblespark.tidilo.data.db.DismissalRow
 import me.bubblespark.tidilo.data.db.EntityMergeDismissalEntity
@@ -186,12 +190,33 @@ fun KeywordsScreen(onNavigateBack: () -> Unit) {
 internal fun KeywordsContent(state: KeywordsUiState, onNavigateBack: () -> Unit, actions: KeywordsActions) {
     val listState = rememberLazyListState()
     var filter by rememberSaveable { mutableStateOf("") }
+    var suggestionsExpanded by rememberSaveable { mutableStateOf(false) }
     var aliasesExpanded by rememberSaveable { mutableStateOf(false) }
     var dismissedExpanded by rememberSaveable { mutableStateOf(false) }
     var filterFocused by remember { mutableStateOf(false) }
+    val partnersByKey = remember(state.suggestions, state.keywords) { suggestedPartners(state.suggestions, state.keywords) }
     val shownKeywords = remember(state.keywords, state.selected, filter) {
         val key = entitySkeletonKey(filter)
         if (key.isEmpty()) state.keywords else state.keywords.filter { it.key.contains(key) || it.key in state.selected }
+    }
+    val collapsed = remember(state.suggestions) {
+        state.suggestions.filterIndexed { index, row -> index < INITIAL_SUGGESTIONS || row.ai != AiCheck.Idle }
+    }
+    val onToggleSuggestions: () -> Unit = {
+        if (suggestionsExpanded) {
+            val info = listState.layoutInfo
+            val toggle = info.visibleItemsInfo.firstOrNull { it.key == SUGGESTIONS_TOGGLE_KEY }
+            val hiddenCount = state.suggestions.size - collapsed.size
+            val collapsedIndex = (toggle?.let { it.index - hiddenCount } ?: (collapsed.size + 1)).coerceAtLeast(0)
+            val targetOffset = toggle?.let {
+                val maxOffset = (info.viewportEndOffset - info.afterContentPadding - it.size).coerceAtLeast(0)
+                it.offset.coerceIn(0, maxOffset)
+            } ?: 0
+            suggestionsExpanded = false
+            listState.requestScrollToItem(collapsedIndex, -targetOffset)
+        } else {
+            suggestionsExpanded = true
+        }
     }
     // Bring the filter to the top on focus, and again if the IME shrinks the viewport while it is visible.
     LaunchedEffect(filterFocused) {
@@ -253,9 +278,15 @@ internal fun KeywordsContent(state: KeywordsUiState, onNavigateBack: () -> Unit,
 
     // Selected rows in the order they were checked; kept while the bar slides out after the last one is cleared.
     val selectedRows = state.selected.mapNotNull { key -> state.keywords.firstOrNull { it.key == key } }
+    val offeredPartners = if (selectedRows.size == 1) partnersByKey[selectedRows[0].key].orEmpty().take(MAX_PARTNER_OFFERS) else emptyList()
     // A plain holder, not state: this composition already reruns whenever the selection changes.
     val lastSelection = remember { LastSelection() }
-    if (selectedRows.isNotEmpty()) lastSelection.rows = selectedRows
+    if (selectedRows.isNotEmpty()) {
+        lastSelection.rows = selectedRows
+        lastSelection.partners = offeredPartners
+    } else {
+        lastSelection.partners = lastSelection.partners.filter { it.key in partnersByKey }
+    }
     val density = LocalDensity.current
     var barHeight by remember { mutableStateOf(0.dp) }
     val navTransition = LocalNavAnimatedScope.current?.transition
@@ -288,7 +319,8 @@ internal fun KeywordsContent(state: KeywordsUiState, onNavigateBack: () -> Unit,
                 SnackbarHost(snackbar)
                 AnimatedVisibility(selectedRows.isNotEmpty(), enter = slideInVertically { it } + fadeIn(),
                     exit = slideOutVertically { it } + fadeOut()) {
-                    SelectionBar(lastSelection.rows, canMerge = selectedRows.size == MAX_MANUAL_SELECTION && !state.busy, actions,
+                    SelectionBar(lastSelection.rows, lastSelection.partners,
+                        canMerge = selectedRows.size == MAX_MANUAL_SELECTION && !state.busy, actions,
                         Modifier.onSizeChanged { barHeight = with(density) { it.height.toDp() } })
                 }
             }
@@ -310,10 +342,10 @@ internal fun KeywordsContent(state: KeywordsUiState, onNavigateBack: () -> Unit,
                         contentPadding = contentPadding,
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        suggestionsSection(state, actions)
+                        suggestionsSection(state, collapsed, suggestionsExpanded, onToggleSuggestions, actions)
                         aliasesSection(state.aliases, aliasesExpanded, { aliasesExpanded = !aliasesExpanded }, actions)
                         dismissedSection(state.dismissals, dismissedExpanded, { dismissedExpanded = !dismissedExpanded }, actions)
-                        keywordsSection(state, filter, { filter = it }, shownKeywords, { filterFocused = it }, actions)
+                        keywordsSection(state, partnersByKey, filter, { filter = it }, shownKeywords, { filterFocused = it }, actions)
                     }
                 }
             }
@@ -363,20 +395,52 @@ private fun KeywordsLoadingBody(contentPadding: PaddingValues) {
     }
 }
 
-private fun LazyListScope.sectionTitle(key: String, title: Int) = item(key = key, contentType = "title") {
-    SettingsSectionTitle(stringResource(title), Modifier.padding(top = 16.dp))
-}
-
 private fun LazyListScope.emptyRow(key: String, text: Int) = item(key = key, contentType = "empty") {
     Text(stringResource(text), Modifier.padding(start = 4.dp), style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-private fun LazyListScope.suggestionsSection(state: KeywordsUiState, actions: KeywordsActions) {
-    sectionTitle("suggestions_title", R.string.keywords_suggestions)
+private fun LazyListScope.suggestionsSection(
+    state: KeywordsUiState,
+    collapsed: List<SuggestionUi>,
+    expanded: Boolean,
+    onToggleExpanded: () -> Unit,
+    actions: KeywordsActions
+) {
+    item(key = "suggestions_title", contentType = "title") {
+        val title = if (state.suggestions.isEmpty()) stringResource(R.string.keywords_suggestions)
+        else stringResource(R.string.keywords_suggestions_count, state.suggestions.size)
+        SettingsSectionTitle(title, Modifier.padding(top = 16.dp))
+    }
     if (state.suggestions.isEmpty()) emptyRow("suggestions_empty", R.string.keywords_no_suggestions)
-    items(state.suggestions, key = { "s:${it.suggestion.source.key}:${it.suggestion.target.key}" }, contentType = { "suggestion" }) { row ->
+    val visible = if (expanded) state.suggestions else collapsed
+    items(visible, key = { "s:${it.suggestion.source.key}:${it.suggestion.target.key}" }, contentType = { "suggestion" }) { row ->
         SuggestionCard(row, state, actions)
+    }
+    val hiddenCount = state.suggestions.size - collapsed.size
+    if (hiddenCount > 0) {
+        item(key = SUGGESTIONS_TOGGLE_KEY, contentType = "suggestions_toggle") {
+            val stateLabel = stringResource(if (expanded) R.string.common_expanded else R.string.common_collapsed)
+            TextButton(
+                onClick = onToggleExpanded,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .semantics { stateDescription = stateLabel }
+                    .testTag(SUGGESTIONS_TOGGLE_KEY)
+            ) {
+                Icon(
+                    imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = null,
+                    modifier = Modifier.size(ButtonDefaults.IconSize)
+                )
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                Text(
+                    if (expanded) stringResource(R.string.keywords_suggestions_show_fewer)
+                    else stringResource(R.string.keywords_suggestions_show_more, hiddenCount)
+                )
+            }
+        }
     }
 }
 
@@ -478,6 +542,7 @@ private val AiRowMinHeight = 48.dp
 
 private fun LazyListScope.keywordsSection(
     state: KeywordsUiState,
+    partnersByKey: Map<String, List<MergeSide>>,
     filter: String,
     onFilter: (String) -> Unit,
     shown: List<KeywordRow>,
@@ -498,21 +563,31 @@ private fun LazyListScope.keywordsSection(
         )
     }
     if (shown.isEmpty()) emptyRow("keywords_empty", R.string.keywords_no_keywords)
-    items(shown, key = { "k:${it.key}" }, contentType = { "keyword" }) { row -> KeywordItem(row, state, actions) }
+    items(shown, key = { "k:${it.key}" }, contentType = { "keyword" }) { row ->
+        KeywordItem(row, partnersByKey[row.key].orEmpty(), state, actions)
+    }
 }
 
 @Composable
-private fun KeywordItem(row: KeywordRow, state: KeywordsUiState, actions: KeywordsActions) {
+private fun KeywordItem(row: KeywordRow, partners: List<MergeSide>, state: KeywordsUiState, actions: KeywordsActions) {
     val checked = row.key in state.selected
     SettingsGroup {
-        // One checkbox node for the whole row (spelling and count included), toggled by a tap anywhere on it.
+        // One checkbox node for the whole row (spelling, suggestion mark, and count included), toggled by a tap anywhere on it.
         Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
             .toggleable(value = checked, enabled = checked || state.selected.size < MAX_MANUAL_SELECTION, role = Role.Checkbox,
                 onValueChange = { actions.toggleSelection(row.key) })
             .padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked, onCheckedChange = null, Modifier.minimumInteractiveComponentSize(),
                 enabled = checked || state.selected.size < MAX_MANUAL_SELECTION)
-            Text(row.value, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
+                Text(row.value, style = MaterialTheme.typography.bodyLarge)
+                if (partners.isNotEmpty()) {
+                    val mark = if (partners.size == 1) stringResource(R.string.keywords_row_suggestion, partners[0].value)
+                    else stringResource(R.string.keywords_row_suggestion_more, partners[0].value, partners.size - 1)
+                    Text(mark, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+            Spacer(Modifier.width(8.dp))
             Text(pluralStringResource(R.plurals.keywords_bookmark_count, row.count, row.count), Modifier.padding(end = 12.dp),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -591,6 +666,7 @@ private fun LazyListScope.dismissedSection(rows: List<DismissalRow>, expanded: B
 }
 
 private const val FILTER_ITEM_KEY = "keywords_filter"
+private const val SUGGESTIONS_TOGGLE_KEY = "keywords_suggestions_toggle"
 
 /** One side of the confirm dialog: the source outlined and quiet, the target filled and bold. */
 @Composable
@@ -612,9 +688,15 @@ private fun MergePill(label: String, value: String, emphasized: Boolean) {
     }
 }
 
-/** Shown while keywords are checked: the count with Merge selected, then one chip per keyword (tap to uncheck). */
+/** Shown while keywords are checked: the count with Merge selected, selected chips, and optional partner offers. */
 @Composable
-private fun SelectionBar(rows: List<KeywordRow>, canMerge: Boolean, actions: KeywordsActions, modifier: Modifier = Modifier) {
+private fun SelectionBar(
+    rows: List<KeywordRow>,
+    partners: List<MergeSide>,
+    canMerge: Boolean,
+    actions: KeywordsActions,
+    modifier: Modifier = Modifier
+) {
     TidiloSurface(
         role = SurfaceRole.TOOLBAR, // Fixed corners: the pill of FLOATING_BAR clips the count when the bar grows.
         modifier = modifier.widthIn(max = SettingsContentMaxWidth).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
@@ -642,6 +724,27 @@ private fun SelectionBar(rows: List<KeywordRow>, canMerge: Boolean, actions: Key
                     )
                 }
             }
+            if (partners.isNotEmpty()) {
+                val colors = MaterialTheme.colorScheme
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (partner in partners) {
+                        AssistChip(
+                            onClick = { actions.toggleSelection(partner.key) },
+                            label = {
+                                Text(stringResource(R.string.keywords_add_partner, partner.value),
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            },
+                            leadingIcon = { Icon(Icons.Default.Add, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
+                            colors = AssistChipDefaults.assistChipColors(
+                                containerColor = colors.secondaryContainer,
+                                labelColor = colors.onSecondaryContainer,
+                                leadingIconContentColor = colors.onSecondaryContainer
+                            ),
+                            border = null
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -649,4 +752,5 @@ private fun SelectionBar(rows: List<KeywordRow>, canMerge: Boolean, actions: Key
 /** The last non-empty selection, kept so the bar shows its chips while it slides out. */
 private class LastSelection {
     var rows: List<KeywordRow> = emptyList()
+    var partners: List<MergeSide> = emptyList()
 }

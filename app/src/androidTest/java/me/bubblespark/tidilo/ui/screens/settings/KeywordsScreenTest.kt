@@ -22,6 +22,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTestConfig
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
@@ -33,6 +35,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -41,6 +44,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
@@ -546,6 +550,262 @@ class KeywordsScreenTest {
         } finally {
             composeRule.mainClock.autoAdvance = true
         }
+    }
+
+    private fun numberedSuggestions(count: Int) = (1..count).map { i ->
+        SuggestionUi(MergeSuggestion(
+            MergeSide("src$i", "Source $i", 1, 1, 0),
+            MergeSide("dst$i", "Target $i", 3, 1, 0),
+            MergeReason.TEXT
+        ))
+    }
+
+    @Test fun suggestionsShowThreeFirstAndToggleWithCountAndTalkBack() {
+        var state by mutableStateOf(KeywordsUiState(loading = false, suggestions = numberedSuggestions(3)))
+        composeRule.setContent {
+            TidiloTheme(blurEnabled = false, dynamicColor = false) { KeywordsContent(state, {}, KeywordsActions()) }
+        }
+
+        composeRule.onNodeWithText(string(R.string.keywords_suggestions_count, 3)).assertExists()
+        composeRule.onAllNodesWithTag("keywords_suggestion").assertCountEquals(3)
+        composeRule.onNodeWithTag("keywords_suggestions_toggle").assertDoesNotExist()
+
+        state = state.copy(suggestions = numberedSuggestions(5))
+        composeRule.onNodeWithText(string(R.string.keywords_suggestions_count, 5)).assertExists()
+        composeRule.onAllNodesWithTag("keywords_suggestion").assertCountEquals(3)
+        val toggle = composeRule.onNodeWithTag("keywords_suggestions_toggle")
+        toggle.assert(hasText(string(R.string.keywords_suggestions_show_more, 2))).assertHeightIsAtLeast(48.dp)
+        assertEquals(string(R.string.common_collapsed), toggle.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
+
+        toggle.performClick()
+        composeRule.onNodeWithTag("keywords_list").performScrollToNode(hasTestTag("keywords_suggestions_toggle"))
+        assertEquals(string(R.string.common_expanded), toggle.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
+        toggle.assert(hasText(string(R.string.keywords_suggestions_show_fewer)))
+        composeRule.onNodeWithTag("keywords_list").performScrollToNode(hasText("Source 5 → Target 5"))
+        composeRule.onNodeWithText("Source 5 → Target 5").assertExists()
+
+        composeRule.onNodeWithTag("keywords_list").performScrollToNode(hasTestTag("keywords_suggestions_toggle"))
+        toggle.performClick()
+        composeRule.onNodeWithTag("keywords_list").performScrollToNode(hasTestTag("keywords_suggestions_toggle"))
+        assertEquals(string(R.string.common_collapsed), toggle.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
+        composeRule.onNodeWithText("Source 5 → Target 5").assertDoesNotExist()
+
+        // Removing the first pair moves the 4th pair up into the visible top 3.
+        state = state.copy(suggestions = numberedSuggestions(5).drop(1))
+        composeRule.onNodeWithTag("keywords_list").performScrollToNode(hasText(string(R.string.keywords_suggestions_count, 4)))
+        composeRule.onNodeWithText(string(R.string.keywords_suggestions_count, 4)).assertExists()
+        composeRule.onNodeWithText("Source 4 → Target 4").assertExists()
+        composeRule.onNodeWithTag("keywords_list").performScrollToNode(hasTestTag("keywords_suggestions_toggle"))
+        toggle.assert(hasText(string(R.string.keywords_suggestions_show_more, 1)))
+
+        state = state.copy(suggestions = numberedSuggestions(3))
+        composeRule.onNodeWithText(string(R.string.keywords_suggestions_count, 3)).assertExists()
+        composeRule.onNodeWithTag("keywords_suggestions_toggle").assertDoesNotExist()
+    }
+
+    @Test fun suggestionsExpandedSurvivesStateRestoration() {
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent {
+            TidiloTheme(blurEnabled = false, dynamicColor = false) {
+                KeywordsContent(KeywordsUiState(loading = false, suggestions = numberedSuggestions(5)), {}, KeywordsActions())
+            }
+        }
+        composeRule.onNodeWithTag("keywords_suggestions_toggle").performClick()
+        restoration.emulateSavedInstanceStateRestore()
+
+        composeRule.onNodeWithTag("keywords_list").performScrollToNode(hasTestTag("keywords_suggestions_toggle"))
+        val toggle = composeRule.onNodeWithTag("keywords_suggestions_toggle")
+        toggle.assert(hasText(string(R.string.keywords_suggestions_show_fewer)))
+        assertEquals(string(R.string.common_expanded), toggle.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
+        composeRule.onNodeWithTag("keywords_list").performScrollToNode(hasText("Source 5 → Target 5"))
+        composeRule.onNodeWithText("Source 5 → Target 5").assertExists()
+    }
+
+    @Test fun collapsingManySuggestionsKeepsToggleVisible() {
+        val suggestions = numberedSuggestions(30)
+        val keywords = (1..30).map { KeywordRow("kw$it", "Keyword $it", it) }
+        show(KeywordsUiState(loading = false, suggestions = suggestions, keywords = keywords))
+
+        composeRule.onNodeWithTag("keywords_list").performScrollToNode(hasTestTag("keywords_suggestions_toggle"))
+        composeRule.onNodeWithTag("keywords_suggestions_toggle").performClick()
+        composeRule.onNodeWithTag("keywords_list").performScrollToNode(hasTestTag("keywords_suggestions_toggle"))
+        composeRule.onNodeWithTag("keywords_suggestions_toggle")
+            .assert(hasText(string(R.string.keywords_suggestions_show_fewer)))
+            .performClick()
+        composeRule.waitForIdle()
+
+        val toggle = composeRule.onNodeWithTag("keywords_suggestions_toggle")
+        toggle.assert(hasText(string(R.string.keywords_suggestions_show_more, 27)))
+        val toggleBounds = toggle.fetchSemanticsNode().boundsInRoot
+        val listBounds = composeRule.onNodeWithTag("keywords_list").fetchSemanticsNode().boundsInRoot
+        assertTrue("Toggle $toggleBounds must stay visible inside list $listBounds after collapsing",
+            toggleBounds.top >= listBounds.top - 1f && toggleBounds.bottom <= listBounds.bottom + 1f)
+        composeRule.onNodeWithText("Source 30 → Target 30").assertDoesNotExist()
+    }
+
+    @Test fun collapsingKeepsRunningAiCheckVisibleAndAnnouncesResult() {
+        val base = numberedSuggestions(5)
+        var state by mutableStateOf(KeywordsUiState(loading = false, suggestions = base, aiReady = true))
+        composeRule.mainClock.autoAdvance = false
+        try {
+            composeRule.setContent {
+                DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(360.dp, 2000.dp))) {
+                    TidiloTheme(blurEnabled = false, dynamicColor = false) { KeywordsContent(state, {}, KeywordsActions()) }
+                }
+            }
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.onNodeWithTag("keywords_suggestions_toggle").performClick()
+            composeRule.mainClock.advanceTimeByFrame()
+
+            // Card 4 starts Check with AI, then the user collapses the suggestions.
+            state = state.copy(
+                suggestions = base.mapIndexed { i, row -> if (i == 3) row.copy(ai = AiCheck.Running) else row },
+                aiChecking = true
+            )
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.mainClock.advanceTimeBy(1_000)
+            composeRule.onNodeWithTag("keywords_suggestions_toggle").performClick()
+            composeRule.mainClock.advanceTimeByFrame()
+
+            composeRule.onNodeWithText("Source 4 → Target 4").assertExists()
+            composeRule.onNodeWithText(string(R.string.keywords_ai_running)).assertExists()
+            composeRule.onNodeWithTag("keywords_suggestions_toggle")
+                .assert(hasText(string(R.string.keywords_suggestions_show_more, 1)))
+
+            // When the AI result arrives while collapsed, card 4 stays composed and announces it politely.
+            state = state.copy(
+                suggestions = base.mapIndexed { i, row -> if (i == 3) row.copy(ai = AiCheck.Same("dst4")) else row },
+                aiChecking = false
+            )
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.mainClock.advanceTimeBy(1_500)
+            composeRule.onNodeWithText("Source 4 → Target 4").assertExists()
+            composeRule.onNodeWithText(string(R.string.keywords_ai_same, "Target 4"))
+                .assertExists()
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test fun keywordRowShowsSuggestionMarkInsideCheckboxNode() {
+        val multi = listOf(
+            SuggestionUi(MergeSuggestion(MergeSide("a", "Alpha", 1, 1, 0), MergeSide("b", "Beta", 2, 1, 0), MergeReason.MIDDLE_DOT)),
+            SuggestionUi(MergeSuggestion(MergeSide("c", "Gamma", 1, 1, 0), MergeSide("a", "Alpha", 1, 1, 0), MergeReason.PLURAL)),
+            SuggestionUi(MergeSuggestion(MergeSide("a", "Alpha", 1, 1, 0), MergeSide("d", "Delta", 1, 1, 0), MergeReason.SUBSET))
+        )
+        val keywords = listOf(
+            KeywordRow("a", "Alpha", 1),
+            KeywordRow("b", "Beta", 2),
+            KeywordRow("c", "Gamma", 1),
+            KeywordRow("compose", "Compose", 1),
+            KeywordRow("d", "Delta", 1),
+            KeywordRow("jetpackcompose", "Jetpack Compose", 4),
+            KeywordRow("rust", "Rust", 2)
+        )
+        show(KeywordsUiState(loading = false, suggestions = listOf(subset) + multi, keywords = keywords))
+
+        composeRule.onNodeWithTag("keywords_list").performScrollToNode(hasText("Alpha"))
+        val alphaRow = composeRule.onNode(hasText("Alpha") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))
+        alphaRow.assert(hasText(string(R.string.keywords_row_suggestion_more, "Beta", 2)))
+
+        composeRule.onNodeWithTag("keywords_list").performScrollToNode(hasText("Compose"))
+        val composeRow = composeRule.onNode(hasText("Compose") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))
+        composeRow.assert(hasText(string(R.string.keywords_row_suggestion, "Jetpack Compose")))
+
+        composeRule.onNodeWithTag("keywords_list").performScrollToNode(hasText("Jetpack Compose"))
+        val jetpackRow = composeRule.onNode(hasText("Jetpack Compose") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))
+        jetpackRow.assert(hasText(string(R.string.keywords_row_suggestion, "Compose")))
+
+        composeRule.onNodeWithTag("keywords_list").performScrollToNode(hasText("Rust"))
+        val rustRow = composeRule.onNode(hasText("Rust") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))
+        val rustTexts = rustRow.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString(" ") { it.text }
+        assertTrue("Unmarked keyword should not carry a suggestion mark: $rustTexts", !rustTexts.contains("Merge suggestion"))
+    }
+
+    @Test fun selectionBarOffersUpToThreePartnersEvenWhenFilteredOut() {
+        val multi = listOf(
+            SuggestionUi(MergeSuggestion(MergeSide("a", "Alpha", 1, 1, 0), MergeSide("b", "Beta", 2, 1, 0), MergeReason.MIDDLE_DOT)),
+            SuggestionUi(MergeSuggestion(MergeSide("a", "Alpha", 1, 1, 0), MergeSide("c", "Gamma", 1, 1, 0), MergeReason.PLURAL)),
+            SuggestionUi(MergeSuggestion(MergeSide("a", "Alpha", 1, 1, 0), MergeSide("d", "Delta", 1, 1, 0), MergeReason.SUBSET)),
+            SuggestionUi(MergeSuggestion(MergeSide("a", "Alpha", 1, 1, 0), MergeSide("e", "Epsilon", 1, 1, 0), MergeReason.TEXT))
+        )
+        val keywords = twoKeywords + listOf(
+            KeywordRow("a", "Alpha", 1),
+            KeywordRow("b", "Beta", 2),
+            KeywordRow("c", "Gamma", 1),
+            KeywordRow("d", "Delta", 1),
+            KeywordRow("e", "Epsilon", 1)
+        )
+        var state by mutableStateOf(KeywordsUiState(loading = false, suggestions = listOf(suggestion) + multi,
+            keywords = keywords, selected = listOf("kotlin")))
+        val toggled = mutableListOf<String>()
+        composeRule.setContent {
+            TidiloTheme(blurEnabled = false, dynamicColor = false) {
+                KeywordsContent(state, {}, KeywordsActions(toggleSelection = { toggled += it }))
+            }
+        }
+
+        // Filter hides コトリン from the list, yet the selection bar still offers it.
+        composeRule.onNodeWithTag("keywords_list").performScrollToNode(hasTestTag("keywords_filter"))
+        composeRule.onNodeWithTag("keywords_filter").performTextInput("kot")
+        composeRule.onNodeWithText(string(R.string.keywords_add_partner, "コトリン")).performClick()
+        assertEquals(listOf("コトリン"), toggled)
+
+        // Up to 3 partners are offered when a keyword has 4 suggestions.
+        state = state.copy(selected = listOf("a"))
+        composeRule.onNodeWithText(string(R.string.keywords_add_partner, "Beta")).assertExists()
+        composeRule.onNodeWithText(string(R.string.keywords_add_partner, "Gamma")).assertExists()
+        composeRule.onNodeWithText(string(R.string.keywords_add_partner, "Delta")).assertExists()
+        composeRule.onNodeWithText(string(R.string.keywords_add_partner, "Epsilon")).assertDoesNotExist()
+
+        // Once 2 keywords are selected, partner offers disappear.
+        state = state.copy(selected = listOf("a", "b"))
+        composeRule.onNodeWithText(string(R.string.keywords_add_partner, "Gamma")).assertDoesNotExist()
+    }
+
+    @Test fun selectionBarDropsStalePartnerDuringSlideOutWhenSuggestionsClear() {
+        val privatePair = SuggestionUi(MergeSuggestion(
+            MergeSide("public", "Public", 2, 1, 0),
+            MergeSide("secret", "Secret", 1, 1, 0),
+            MergeReason.TEXT
+        ))
+        val keywords = listOf(KeywordRow("public", "Public", 2), KeywordRow("secret", "Secret", 1))
+        var state by mutableStateOf(KeywordsUiState(loading = false, suggestions = listOf(privatePair),
+            keywords = keywords, selected = listOf("secret")))
+        composeRule.mainClock.autoAdvance = false
+        try {
+            composeRule.setContent {
+                TidiloTheme(blurEnabled = false, dynamicColor = false) { KeywordsContent(state, {}, KeywordsActions()) }
+            }
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.onNodeWithText(string(R.string.keywords_add_partner, "Public")).assertExists()
+
+            // Private turns off: suggestions clear and the selected Private-only keyword leaves selection while the bar slides out.
+            state = state.copy(suggestions = emptyList(), selected = emptyList())
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.onNodeWithText(string(R.string.keywords_add_partner, "Public")).assertDoesNotExist()
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test fun suggestionsMarksUpdateWhenSuggestionsChange() {
+        val keywords = listOf(KeywordRow("compose", "Compose", 1), KeywordRow("jetpackcompose", "Jetpack Compose", 4))
+        var state by mutableStateOf(KeywordsUiState(loading = false, suggestions = listOf(subset), keywords = keywords))
+        composeRule.setContent {
+            TidiloTheme(blurEnabled = false, dynamicColor = false) { KeywordsContent(state, {}, KeywordsActions()) }
+        }
+
+        composeRule.onNodeWithText(string(R.string.keywords_suggestions_count, 1)).assertExists()
+        composeRule.onNodeWithTag("keywords_list").performScrollToNode(hasText("Compose"))
+        composeRule.onNodeWithText(string(R.string.keywords_row_suggestion, "Jetpack Compose")).assertExists()
+
+        state = state.copy(suggestions = emptyList())
+        composeRule.onNodeWithTag("keywords_list").performScrollToNode(hasText(string(R.string.keywords_suggestions)))
+        composeRule.onNodeWithText(string(R.string.keywords_suggestions)).assertExists()
+        composeRule.onNodeWithText(string(R.string.keywords_suggestions_count, 0)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.keywords_row_suggestion, "Jetpack Compose")).assertDoesNotExist()
     }
 
     private fun imeVisible() =

@@ -102,6 +102,15 @@ class DiscoverRepository internal constructor(
     suspend fun recomputeToday() = mutex.withLock { refresh(reDeal = false, force = true) }
 
     /**
+     * Marks today's snapshot and this week's map stale, then recomputes them with the stored deal count.
+     * Serialized under the snapshot mutex; a failed recompute leaves the stale mark for the next refresh.
+     */
+    suspend fun markStaleAndRecompute() = mutex.withLock {
+        dao.markAllStale()
+        refresh(reDeal = false)
+    }
+
+    /**
      * Runs [block] while no snapshot writer runs, so an entity merge that marks meta stale cannot land between a
      * refresh's input load and its meta write. Not reentrant: [block] must not call [ensureToday] or [recomputeToday].
      */

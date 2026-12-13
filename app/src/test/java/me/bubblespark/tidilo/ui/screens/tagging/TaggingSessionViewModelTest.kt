@@ -74,7 +74,9 @@ class TaggingSessionViewModelTest {
         val accepted = mutableListOf<List<Any?>>()
         val skipped = mutableListOf<String>()
         var missing = emptySet<String>()
+        var storedEntities: (String, List<String>) -> List<String> = { _, entities -> entities }
         var acceptGate: CompletableDeferred<Unit>? = null
+        var discoverRefreshes = 0
 
         override suspend fun start(): SessionStart? {
             starts++
@@ -87,12 +89,13 @@ class TaggingSessionViewModelTest {
             fetchError(id)?.let { throw it }
             return page(url, pageTags, description(id))
         }
-        override suspend fun accept(id: String, entities: List<String>, category: String?, subcategory: String?): Boolean {
+        override suspend fun accept(id: String, entities: List<String>, category: String?, subcategory: String?): List<String>? {
             acceptGate?.await()
             accepted += listOf(id, entities, category, subcategory)
-            return id !in missing
+            return if (id in missing) null else storedEntities(id, entities)
         }
         override fun skip(id: String) { skipped += id }
+        override fun requestDiscoverRefresh() { discoverRefreshes++ }
     }
 
     private fun TestScope.session(source: FakeSource): TaggingSessionViewModel =
@@ -122,7 +125,7 @@ class TaggingSessionViewModelTest {
         val source = FakeSource(rows(12))
         val vm = session(source)
         repeat(10) { vm.skip(); runCurrent() }
-        assertEquals(SessionEnd.Completed(10), vm.state.value.finished)
+        assertEquals(SessionEnd.Completed(10, remaining = 2), vm.state.value.finished)
         assertFalse("b11" in source.fetched)
     }
 
@@ -428,5 +431,162 @@ class TaggingSessionViewModelTest {
         assertEquals(listOf(TagChip("Android", true, false)), card.chips)
         assertNull(card.category)
         assertFalse(card.parsed)
+    }
+
+    @Test
+    fun summaryMatchesStoredCanonicalKeywordsAndDeduplicatesAcrossBookmarks() = runTest {
+        val source = FakeSource(rows(2)).apply {
+            storedEntities = { id, _ ->
+                if (id == "b1") listOf("Kubernetes", "Kotlin") else listOf("kotlin", "Compose")
+            }
+        }
+        val vm = session(source)
+        vm.accept(); runCurrent()
+        vm.accept(); runCurrent()
+        assertEquals(SessionSummary(bookmarksTagged = 2, keywords = listOf("Kubernetes", "Kotlin", "Compose")), vm.state.value.summary)
+    }
+
+    @Test
+    fun classificationOnlyAcceptRefreshesDiscoverWithZeroKeywords() = runTest {
+        val source = FakeSource(rows(1)).apply { storedEntities = { _, _ -> emptyList() } }
+        val vm = session(source)
+        vm.toggleChip("Kotlin")
+        vm.accept(); runCurrent()
+        assertEquals(SessionEnd.NothingLeft(1), vm.state.value.finished)
+        assertEquals(SessionSummary(), vm.state.value.summary)
+        assertEquals(1, source.discoverRefreshes)
+    }
+
+    @Test
+    fun missingBookmarkAcceptDoesNotCountOrRefreshDiscover() = runTest {
+        val source = FakeSource(rows(1)).apply { missing = setOf("b1") }
+        val vm = session(source)
+        vm.accept(); runCurrent()
+        assertEquals(SessionEnd.NothingLeft(0), vm.state.value.finished)
+        assertEquals(SessionSummary(), vm.state.value.summary)
+        assertEquals(0, source.discoverRefreshes)
+    }
+
+    @Test
+    fun completedRemainingComputesNextBatchUpToTen() = runTest {
+        val vm42 = session(FakeSource(rows(42)))
+        repeat(10) { vm42.skip(); runCurrent() }
+        assertEquals(SessionEnd.Completed(10, remaining = 32), vm42.state.value.finished)
+        assertEquals(10, (vm42.state.value.finished as SessionEnd.Completed).nextBatch)
+
+        val vm14 = session(FakeSource(rows(14)))
+        repeat(10) { vm14.skip(); runCurrent() }
+        assertEquals(SessionEnd.Completed(10, remaining = 4), vm14.state.value.finished)
+        assertEquals(4, (vm14.state.value.finished as SessionEnd.Completed).nextBatch)
+
+        val vm10 = session(FakeSource(rows(10)))
+        repeat(10) { vm10.skip(); runCurrent() }
+        assertEquals(SessionEnd.Completed(10, remaining = 0), vm10.state.value.finished)
+        assertEquals(0, (vm10.state.value.finished as SessionEnd.Completed).nextBatch)
+    }
+
+    @Test
+    fun completedRemainingExcludesFailedCardsAndHidesContinueAtZero() = runTest {
+        val source = FakeSource(rows(12)).apply { fetchError = { if (it in setOf("b1", "b2")) ArticleHttpFailure(500) else null } }
+        val vm = session(source)
+        vm.next(); runCurrent()
+        vm.next(); runCurrent()
+        repeat(10) { vm.skip(); runCurrent() }
+        assertEquals(SessionEnd.Completed(10, remaining = 0), vm.state.value.finished)
+        assertEquals(0, (vm.state.value.finished as SessionEnd.Completed).nextBatch)
+    }
+
+    @Test
+    fun continueStartsFreshSessionAndRefreshesPerSession() = runTest {
+        val source = FakeSource(rows(12))
+        val vm = session(source)
+        repeat(10) { vm.accept(); runCurrent() }
+        assertEquals(1, source.discoverRefreshes)
+        assertEquals(10, vm.state.value.summary.bookmarksTagged)
+
+        source.queue = rows(2)
+        vm.continueSession(); runCurrent()
+        assertEquals(2, source.starts)
+        assertEquals(0, vm.state.value.reviewed)
+        assertEquals(SessionSummary(), vm.state.value.summary)
+        assertEquals("b1", vm.ready().bookmark.id)
+
+        // Skip-only second session does not refresh Discover again.
+        repeat(2) { vm.skip(); runCurrent() }
+        assertEquals(SessionEnd.NothingLeft(2), vm.state.value.finished)
+        assertEquals(1, source.discoverRefreshes)
+
+        // Continue is a no-op after NothingLeft.
+        vm.continueSession(); runCurrent()
+        assertEquals(2, source.starts)
+    }
+
+    @Test
+    fun recomputesDiscoverOnceWhenSessionEnds() = runTest {
+        val source = FakeSource(rows(3))
+        val vm = session(source)
+        vm.accept(); runCurrent()
+        vm.accept(); runCurrent()
+        assertEquals(0, source.discoverRefreshes)
+        vm.accept(); runCurrent()
+        assertEquals(1, source.discoverRefreshes)
+        vm.onLeave()
+        assertEquals(1, source.discoverRefreshes)
+    }
+
+    @Test
+    fun earlyLeaveAfterAcceptRefreshesDiscoverOnce() = runTest {
+        val source = FakeSource(rows(3))
+        val vm = session(source)
+        vm.accept(); runCurrent()
+        assertEquals(0, source.discoverRefreshes)
+        vm.onLeave()
+        vm.onLeave()
+        assertEquals(1, source.discoverRefreshes)
+    }
+
+    @Test
+    fun leaveWhileAcceptIsInFlightRefreshesAfterWrite() = runTest {
+        val source = FakeSource(rows(2)).apply { acceptGate = CompletableDeferred() }
+        val vm = session(source)
+        vm.accept(); runCurrent()
+        vm.onLeave()
+        assertEquals(0, source.discoverRefreshes)
+        source.acceptGate!!.complete(Unit); runCurrent()
+        assertEquals(1, source.discoverRefreshes)
+    }
+
+    @Test
+    fun skipOnlySessionNeverRefreshesDiscover() = runTest {
+        val source = FakeSource(rows(3))
+        val vm = session(source)
+        repeat(3) { vm.skip(); runCurrent() }
+        vm.onLeave()
+        assertEquals(0, source.discoverRefreshes)
+    }
+
+    @Test
+    fun quotaAfterAcceptRefreshesAndKeepsSummaryWithoutContinue() = runTest {
+        val at = Instant.parse("2026-12-07T11:00:00Z")
+        val source = FakeSource(rows(3))
+        source.model.outcome = { id -> if (id == "b2") InferenceOutcome.Quota(at) else proposed }
+        val vm = session(source)
+        vm.accept(); runCurrent()
+        assertEquals(SessionEnd.Quota(1, at), vm.state.value.finished)
+        assertEquals(SessionSummary(1, listOf("Kotlin")), vm.state.value.summary)
+        assertEquals(1, source.discoverRefreshes)
+        vm.continueSession(); runCurrent()
+        assertEquals(1, source.starts)
+    }
+
+    @Test
+    fun backgroundPauseDoesNotRefreshDiscover() = runTest {
+        val source = FakeSource(rows(3))
+        val vm = session(source)
+        vm.accept(); runCurrent()
+        vm.setForeground(false); runCurrent()
+        assertEquals(0, source.discoverRefreshes)
+        vm.onLeave()
+        assertEquals(1, source.discoverRefreshes)
     }
 }

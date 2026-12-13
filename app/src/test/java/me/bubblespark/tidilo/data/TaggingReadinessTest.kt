@@ -114,4 +114,23 @@ class TaggingReadinessTest {
             .observeEntryCount(MutableStateFlow(AiAnalysisMode.AICORE), flowOf(FeatureStatus.AVAILABLE), flowOf(false)).first()
         assertEquals(2, count)
     }
+
+    @Test
+    fun requestDiscoverRefreshRunsAndSwallowsFailure() = runBlocking {
+        var calls = 0
+        val scope = kotlinx.coroutines.CoroutineScope(Dispatchers.Unconfined)
+        val okRepo = TaggingSessionRepository(
+            FakeDao(emptyList()), TaggingSkipStore(emptyMap(), null), unusedBookmarks(),
+            aliases = { emptyList() }, refreshDiscover = { calls++ }, refreshScope = scope
+        )
+        okRepo.requestDiscoverRefresh()
+        assertEquals(1, calls)
+
+        val failingRepo = TaggingSessionRepository(
+            FakeDao(emptyList()), TaggingSkipStore(emptyMap(), null), unusedBookmarks(),
+            aliases = { emptyList() }, refreshDiscover = { calls++; error("recompute failed") }, refreshScope = scope
+        )
+        failingRepo.requestDiscoverRefresh()
+        assertEquals(2, calls)
+    }
 }

@@ -180,4 +180,18 @@ class TaggingSessionPromptTest {
             dropUngroundedPromptExamples(listOf("MDN", "Android Docs", "Wikipedia", "React"), grounded = setOf("wikipedia", "androiddocs"))
         )
     }
+
+    @Test
+    fun everyCategoryGuidelineExampleNameIsDroppedWhenUngrounded() {
+        val guidelines = buildTaggingPrompt(emptyList(), article(), structured = true).prefix
+            .substringAfter("[Category Guidelines]")
+            .substringBefore("[Subcategory Rules]")
+        val examples = Regex("""\(e\.g\., ([^)]+)\)""").findAll(guidelines)
+            .flatMap { it.groupValues[1].split(", ") }
+            .filter { it.first().isUpperCase() }
+            .flatMap { if ('/' in it) listOf(it) + it.split('/') else listOf(it) }
+            .toList()
+        assertTrue(examples.isNotEmpty())
+        assertEquals(emptyList<String>(), dropUngroundedPromptExamples(examples, grounded = emptySet()))
+    }
 }

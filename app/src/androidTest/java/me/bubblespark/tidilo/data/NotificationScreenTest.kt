@@ -211,13 +211,13 @@ class NotificationScreenTest {
             }
         }
         val show = composeRule.onNode(hasText(string(R.string.notification_details_show)) and hasClickAction())
-        assertEquals(string(R.string.notification_details_collapsed),
+        assertEquals(string(R.string.common_collapsed),
             show.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
         show.performClick()
         await(string(R.string.notification_details_hide))
         restoration.emulateSavedInstanceStateRestore()
         val hide = composeRule.onNode(hasText(string(R.string.notification_details_hide)) and hasClickAction())
-        assertEquals(string(R.string.notification_details_expanded),
+        assertEquals(string(R.string.common_expanded),
             hide.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
     }
 

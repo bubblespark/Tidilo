@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsOff
@@ -92,31 +93,64 @@ class BackupRestoreScreenTest {
         composeRule.runOnIdle { assertEquals("shown", calls.last()) }
     }
 
-    @Test fun switchedOffPrivateContentStaysOffWhenRecreatedBehindThePicker() = HeldBackup().use { backup ->
-        var pending: Int? = null
-        val registryOwner = object : ActivityResultRegistryOwner {
-            override val activityResultRegistry = object : ActivityResultRegistry() {
-                override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) {
-                    pending = requestCode
-                }
+    private val pickers = mutableListOf<Int>()
+    private val registryOwner = object : ActivityResultRegistryOwner {
+        override val activityResultRegistry = object : ActivityResultRegistry() {
+            override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) {
+                pickers += requestCode
             }
         }
-        val restoration = StateRestorationTester(composeRule)
-        restoration.setContent {
+    }
+
+    private fun showScreen(backup: HeldBackup) = StateRestorationTester(composeRule).apply {
+        setContent {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides registryOwner) {
                 TidiloTheme(blurEnabled = false, dynamicColor = false) { BackupRestoreScreen({}, backup.repository) }
             }
         }
+    }
+
+    private fun pickerReturns(uri: Uri?) {
+        composeRule.runOnUiThread { registryOwner.activityResultRegistry.dispatchResult(pickers.last(), uri) }
+        composeRule.waitForIdle()
+    }
+
+    @Test fun switchedOffPrivateContentStaysOffWhenRecreatedBehindThePicker() = HeldBackup().use { backup ->
+        val restoration = showScreen(backup)
         onSwitch().assertIsOn().performClick()
         onButton(R.string.backup_action).performScrollTo().performClick()
         composeRule.waitForIdle()
 
         restoration.emulateSavedInstanceStateRestore()
         onSwitch().assertIsOff()
-        composeRule.runOnUiThread {
-            registryOwner.activityResultRegistry.dispatchResult(requireNotNull(pending), Uri.parse("content://test/backup"))
-        }
+        pickerReturns(Uri.parse("content://test/backup"))
         composeRule.waitUntil(5_000) { backup.includedPrivate != null }
         assertEquals(false, backup.includedPrivate)
+    }
+
+    @Test fun onlyOnePickerOpensUntilItReturns() = HeldBackup().use { backup ->
+        val restoration = showScreen(backup)
+        val backUp = onButton(R.string.backup_action).fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        composeRule.runOnUiThread { repeat(2) { backUp() } }
+        composeRule.waitForIdle()
+        assertEquals(1, pickers.size)
+
+        restoration.emulateSavedInstanceStateRestore()
+        onButton(R.string.backup_action).performScrollTo().performClick()
+        composeRule.runOnIdle { assertEquals(1, pickers.size) }
+
+        pickerReturns(null)
+        onButton(R.string.backup_action).performClick()
+        composeRule.runOnIdle { assertEquals(2, pickers.size) }
+    }
+
+    @Test fun chosenFileThatCannotStartIsDiscarded() = HeldBackup().use { backup ->
+        showScreen(backup)
+        onButton(R.string.backup_action).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.runOnUiThread { assertTrue(backup.repository.start("other", includePrivate = true)) }
+        pickerReturns(Uri.parse("content://test/second"))
+        composeRule.waitUntil(5_000) { backup.deleted.isNotEmpty() }
+        assertEquals(listOf("content://test/second"), backup.deleted.toList())
     }
 }

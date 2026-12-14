@@ -3,6 +3,7 @@ package me.bubblespark.tidilo.data.backup
 import java.io.ByteArrayOutputStream
 import java.io.OutputStream
 import java.nio.file.Files
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -13,6 +14,7 @@ import kotlinx.coroutines.cancel
 internal class HeldBackup : AutoCloseable {
     val counts = CompletableDeferred<BackupCounts>()
     @Volatile var includedPrivate: Boolean? = null
+    val deleted = CopyOnWriteArrayList<String>()
     private val tempDir = Files.createTempDirectory("held-backup").toFile()
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
@@ -23,9 +25,9 @@ internal class HeldBackup : AutoCloseable {
         },
         destination = object : BackupDestination {
             override fun displayName(target: String) = target
-            override fun isEmpty(target: String) = false
+            override fun isEmpty(target: String) = true
             override fun open(target: String): OutputStream = ByteArrayOutputStream()
-            override fun delete(target: String) = Unit
+            override fun delete(target: String) { deleted += target }
         },
         markers = object : BackupMarkerStore {
             override fun read(): BackupMarker? = null

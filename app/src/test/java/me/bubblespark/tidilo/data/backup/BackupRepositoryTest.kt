@@ -352,6 +352,14 @@ class BackupRepositoryTest {
         waitUntil { !files.contents.containsKey("new") && markers.marker == null && tempDir.list()!!.isEmpty() }
     }
 
+    @Test fun discardDeletesOnlyAnEmptyFileNoRunUses() {
+        val repository = repository(snapshot = { _, _, _ -> CompletableDeferred<BackupCounts>().await() })
+        files.contents["old"] = "older backup".toByteArray()
+        repository.start(create(), includePrivate = true)
+        for (target in listOf(create("second"), "old", "new")) repository.discard(target)
+        assertEquals(setOf("old", "new"), files.contents.keys.toSet())
+    }
+
     @Test fun onlyOneRunAtATime() {
         val repository = repository(snapshot = { _, _, _ -> CompletableDeferred<BackupCounts>().await() })
         assertTrue(repository.start(create(), includePrivate = true))

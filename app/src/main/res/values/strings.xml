@@ -717,6 +717,8 @@
         <item quantity="one">%1$,d subscription</item>
         <item quantity="other">%1$,d subscriptions</item>
     </plurals>
+    <string name="backup_no_picker">No app is available to choose where to save the file.</string>
+    <string name="backup_not_started">The backup was not started. Please try again.</string>
     <string name="backup_failed_title">Backup not saved</string>
     <string name="backup_failed_write">The file could not be written. Check the free space and the storage app, then try again.</string>
     <string name="backup_failed_no_space">There is not enough free space on this device to prepare the backup.</string>

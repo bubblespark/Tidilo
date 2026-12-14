@@ -69,18 +69,28 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit, repository: BackupRepository
     val state by repository.state.collectAsStateWithLifecycle()
     // Read when the picker returns, possibly after Android recreated the Activity or the process.
     var includePrivate by rememberSaveable { mutableStateOf(true) }
+    // A quick second tap must not open a second picker, whose file no run would use.
+    var pickerOpen by rememberSaveable { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) repository.start(uri.toString(), includePrivate)
+        pickerOpen = false
+        if (uri != null && !repository.start(uri.toString(), includePrivate)) {
+            repository.discard(uri.toString())
+            Toast.makeText(context, R.string.backup_not_started, Toast.LENGTH_LONG).show()
+        }
     }
     BackupRestoreContent(
         state = state,
         includePrivate = includePrivate,
         onIncludePrivateChange = { includePrivate = it },
         onBackUp = {
-            try {
-                picker.launch("tidilo-backup-${LocalDateTime.now().format(fileNameTime)}.json")
-            } catch (_: ActivityNotFoundException) {
-                Toast.makeText(context, R.string.backup_failed_write, Toast.LENGTH_LONG).show()
+            if (!pickerOpen) {
+                pickerOpen = true
+                try {
+                    picker.launch("tidilo-backup-${LocalDateTime.now().format(fileNameTime)}.json")
+                } catch (_: ActivityNotFoundException) {
+                    pickerOpen = false
+                    Toast.makeText(context, R.string.backup_no_picker, Toast.LENGTH_LONG).show()
+                }
             }
         },
         onCancel = repository::cancel,

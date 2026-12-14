@@ -115,6 +115,7 @@ Deleting is best effort, since the storage app can refuse.
 - A run changes the state, marker, and temporary file only while it is the current one (`ifCurrent`). A cancelled run that a storage app still blocks can return at any time without touching the next run.
 - **Cancel** returns to `Idle` at once, even when the storage app does not respond. If the run had already ended, its result stays.
 - A new run on the same destination first waits for cancelled runs on it. When they return, they leave the file to the new run instead of deleting it, and the new run deletes it if it fails. This wait can be cancelled too. Other destinations do not wait.
+- The screen opens one file picker at a time. If the chosen file cannot start a run, a message says so, and the file is deleted when its size is reported as 0 and no run uses it.
 - `cancel` is called on the UI thread, so it neither touches files nor waits for a run that does.
 
 Limit: when a storage app never responds again, a cancelled run cannot delete its file. An incomplete file can then remain without a message.

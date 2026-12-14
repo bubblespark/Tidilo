@@ -134,6 +134,13 @@ class BackupRepository internal constructor(
         }
     }
 
+    /** Deletes the file the user chose for a run that [start] refused, if it is new and no run uses it. */
+    fun discard(target: String) {
+        scope.launch {
+            if (synchronized(lock) { unfinished.none { it.target == target } }) deleteUnfinished(target, opened = false)
+        }
+    }
+
     /** The user has seen the result or the message about an interrupted run. */
     fun onResultShown() {
         synchronized(lock) { if (current == null) markers.clear() }

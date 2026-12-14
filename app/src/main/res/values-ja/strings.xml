@@ -692,6 +692,8 @@
     <plurals name="backup_saved_subscriptions">
         <item quantity="other">フィード購読 %1$,d件</item>
     </plurals>
+    <string name="backup_no_picker">ファイルの保存先を選ぶアプリがありません。</string>
+    <string name="backup_not_started">バックアップを開始できませんでした。もう一度お試しください。</string>
     <string name="backup_failed_title">バックアップを保存できませんでした</string>
     <string name="backup_failed_write">ファイルに書き込めませんでした。空き容量と保存先のアプリを確認して、もう一度お試しください。</string>
     <string name="backup_failed_no_space">バックアップを準備するための空き容量が端末に足りません。</string>

@@ -56,6 +56,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun discoverDao(): DiscoverDao
     abstract fun taggingSessionDao(): TaggingSessionDao
     abstract fun entityMergeDao(): EntityMergeDao
+    abstract fun backupDao(): BackupDao
 
     companion object {
         /** Adds entity aliases, merge dismissals, and the Discover snapshot stale mark. Additive only. */

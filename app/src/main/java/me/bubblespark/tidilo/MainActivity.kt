@@ -61,6 +61,7 @@ import androidx.compose.material3.WideNavigationRailValue
 import androidx.compose.material3.rememberWideNavigationRailState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import me.bubblespark.tidilo.data.backup.BackupRepository
 import me.bubblespark.tidilo.ui.navigation.TidiloNavGraph
 import me.bubblespark.tidilo.ui.screens.library.LibraryViewModel
 import me.bubblespark.tidilo.ui.screens.importscreen.ImportViewModel
@@ -164,7 +165,8 @@ fun TidiloApp(
     importViewModel: ImportViewModel = viewModel(),
     libraryViewModel: LibraryViewModel = viewModel(),
     notificationRoute: String? = null,
-    onNotificationConsumed: () -> Unit = {}
+    onNotificationConsumed: () -> Unit = {},
+    backupRepository: BackupRepository = BackupRepository.getInstance(LocalContext.current)
 ) {
     val navController = rememberNavController()
     val railState = rememberWideNavigationRailState()
@@ -173,6 +175,7 @@ fun TidiloApp(
     var discoverScrollToTopTrigger by rememberSaveable { mutableIntStateOf(0) }
     var libraryScrollToTopTrigger by rememberSaveable { mutableIntStateOf(0) }
     val manualImportState by importViewModel.manualImportState.collectAsStateWithLifecycle()
+    val backupState by backupRepository.state.collectAsStateWithLifecycle()
     var notificationDeferred by rememberSaveable { mutableStateOf(false) }
     var consumedSharedUrl by rememberSaveable { mutableStateOf<String?>(null) }
     fun openDestination(route: String) {
@@ -191,12 +194,13 @@ fun TidiloApp(
     val isTopLevelChromeRoute = topLevel != null
     val isRailRoute = currentRoute == null || topLevel == TopLevelDestination.DISCOVER || topLevel == TopLevelDestination.LIBRARY
     val imeVisible = WindowInsets.isImeVisible
+    val backupHoldsScreen = currentRoute == Screen.BackupRestore.route && backupState.holdsScreen
 
-    LaunchedEffect(notificationRoute, manualImportState, notificationDeferred, currentRoute) {
+    LaunchedEffect(notificationRoute, manualImportState, backupHoldsScreen, notificationDeferred, currentRoute) {
         if (notificationRoute != null) {
             // The graph is set by the subcomposed NavHost; wait for its first entry before navigating.
             if (currentRoute == null) return@LaunchedEffect
-            if (manualImportState != null) {
+            if (manualImportState != null || backupHoldsScreen) {
                 notificationDeferred = true
                 return@LaunchedEffect
             }
@@ -329,7 +333,8 @@ fun TidiloApp(
                         androidx.compose.runtime.withFrameNanos { }
                         railState.expand()
                     } },
-                    onOpenManualImport = { showManualImport = true }
+                    onOpenManualImport = { showManualImport = true },
+                    backupRepository = backupRepository
                 )
 
                 if (topLevel != null) {

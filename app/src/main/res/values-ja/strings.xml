@@ -671,4 +671,30 @@
     <plurals name="keywords_bookmark_count">
         <item quantity="other">%1$d件</item>
     </plurals>
+    <!-- Backup & restore -->
+    <string name="backup_title">バックアップと復元</string>
+    <string name="backup_subtitle">ライブラリをファイルに保存</string>
+    <string name="backup_section">バックアップ</string>
+    <string name="backup_include_private_title">プライベートコンテンツを含める</string>
+    <string name="backup_include_private_subtitle">プライベートのブックマーク、ドメイン、キーワード</string>
+    <string name="backup_not_encrypted">ファイルは暗号化されません。開ける人は誰でも内容を読めます。</string>
+    <string name="backup_action">バックアップ</string>
+    <string name="backup_phase_collecting">ライブラリを集めています…</string>
+    <string name="backup_phase_saving">ファイルを保存しています…</string>
+    <string name="backup_progress_count">ブックマーク %1$,d / %2$,d</string>
+    <string name="backup_saved_title">バックアップを保存しました</string>
+    <plurals name="backup_saved_bookmarks">
+        <item quantity="other">ブックマーク %1$,d件</item>
+    </plurals>
+    <plurals name="backup_saved_collections">
+        <item quantity="other">コレクション %1$,d件</item>
+    </plurals>
+    <plurals name="backup_saved_subscriptions">
+        <item quantity="other">フィード購読 %1$,d件</item>
+    </plurals>
+    <string name="backup_failed_title">バックアップを保存できませんでした</string>
+    <string name="backup_failed_write">ファイルに書き込めませんでした。空き容量と保存先のアプリを確認して、もう一度お試しください。</string>
+    <string name="backup_failed_no_space">バックアップを準備するための空き容量が端末に足りません。</string>
+    <string name="backup_interrupted_title">前回のバックアップは完了していない可能性があります</string>
+    <string name="backup_interrupted_body">「%1$s」は不完全な可能性があります。このファイルには頼らず、もう一度バックアップしてください。</string>
 </resources>

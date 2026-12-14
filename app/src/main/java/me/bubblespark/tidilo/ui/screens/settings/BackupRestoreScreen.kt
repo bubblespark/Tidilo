@@ -1,0 +1,219 @@
+package me.bubblespark.tidilo.ui.screens.settings
+
+import android.content.ActivityNotFoundException
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.keepScreenOn
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import me.bubblespark.tidilo.R
+import me.bubblespark.tidilo.data.backup.BackupCounts
+import me.bubblespark.tidilo.data.backup.BackupFailure
+import me.bubblespark.tidilo.data.backup.BackupPhase
+import me.bubblespark.tidilo.data.backup.BackupRepository
+import me.bubblespark.tidilo.data.backup.BackupState
+import me.bubblespark.tidilo.ui.components.TidiloAlertDialog
+import me.bubblespark.tidilo.ui.components.TidiloPageHeader
+import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
+import me.bubblespark.tidilo.ui.components.screenSystemInsets
+
+private val fileNameTime = DateTimeFormatter.ofPattern("yyyyMMdd-HHmm", Locale.ROOT)
+
+@Composable
+fun BackupRestoreScreen(onNavigateBack: () -> Unit, repository: BackupRepository) {
+    val context = LocalContext.current
+    val state by repository.state.collectAsStateWithLifecycle()
+    // Read when the picker returns, possibly after Android recreated the Activity or the process.
+    var includePrivate by rememberSaveable { mutableStateOf(true) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) repository.start(uri.toString(), includePrivate)
+    }
+    BackupRestoreContent(
+        state = state,
+        includePrivate = includePrivate,
+        onIncludePrivateChange = { includePrivate = it },
+        onBackUp = {
+            try {
+                picker.launch("tidilo-backup-${LocalDateTime.now().format(fileNameTime)}.json")
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(context, R.string.backup_failed_write, Toast.LENGTH_LONG).show()
+            }
+        },
+        onCancel = repository::cancel,
+        onResultShown = repository::onResultShown,
+        onClose = repository::close,
+        onNavigateBack = onNavigateBack
+    )
+}
+
+@Composable
+internal fun BackupRestoreContent(
+    state: BackupState,
+    includePrivate: Boolean,
+    onIncludePrivateChange: (Boolean) -> Unit,
+    onBackUp: () -> Unit,
+    onCancel: () -> Unit,
+    onResultShown: () -> Unit,
+    onClose: () -> Unit,
+    onNavigateBack: () -> Unit
+) {
+    TidiloScreenScaffold(contentWindowInsets = screenSystemInsets(), header = {
+        TidiloPageHeader(title = stringResource(R.string.backup_title), onNavigateBack = onNavigateBack)
+    }) { contentPadding ->
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding).padding(bottom = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Column(Modifier.widthIn(max = SettingsContentMaxWidth).fillMaxWidth()) {
+                SettingsSectionTitle(stringResource(R.string.backup_section))
+                PrivateOptionCard(
+                    icon = Icons.Default.Lock,
+                    title = stringResource(R.string.backup_include_private_title),
+                    subtitle = stringResource(R.string.backup_include_private_subtitle),
+                    checked = includePrivate,
+                    onCheckedChange = onIncludePrivateChange
+                )
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    stringResource(R.string.backup_not_encrypted),
+                    Modifier.padding(horizontal = 4.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(16.dp))
+                Button(onClick = onBackUp, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.backup_action))
+                }
+            }
+        }
+    }
+
+    when (state) {
+        BackupState.Idle -> Unit
+        is BackupState.Running -> TransferProgress(
+            label = stringResource(
+                when (state.phase) {
+                    BackupPhase.COLLECTING -> R.string.backup_phase_collecting
+                    BackupPhase.SAVING -> R.string.backup_phase_saving
+                }
+            ),
+            done = state.done,
+            total = state.total,
+            determinate = state.phase == BackupPhase.COLLECTING,
+            onCancel = onCancel
+        )
+        is BackupState.Finished -> ResultDialog(state, stringResource(R.string.backup_saved_title),
+            savedCounts(state.counts), onResultShown, onClose)
+        is BackupState.Failed -> ResultDialog(state, stringResource(R.string.backup_failed_title),
+            stringResource(
+                when (state.reason) {
+                    BackupFailure.NO_SPACE -> R.string.backup_failed_no_space
+                    BackupFailure.WRITE -> R.string.backup_failed_write
+                }
+            ), onResultShown, onClose)
+        is BackupState.Interrupted -> ResultDialog(state, stringResource(R.string.backup_interrupted_title),
+            stringResource(R.string.backup_interrupted_body, state.fileName), onResultShown, onClose)
+    }
+}
+
+@Composable
+private fun savedCounts(counts: BackupCounts): String = listOf(
+    pluralStringResource(R.plurals.backup_saved_bookmarks, counts.bookmarks, counts.bookmarks),
+    pluralStringResource(R.plurals.backup_saved_collections, counts.collections, counts.collections),
+    pluralStringResource(R.plurals.backup_saved_subscriptions, counts.subscriptions, counts.subscriptions)
+).joinToString("\n")
+
+/** Covers the window. Being a dialog, it keeps touch, keyboard, and TalkBack away from everything behind it. */
+@Composable
+private fun TransferProgress(label: String, done: Int, total: Int?, determinate: Boolean, onCancel: () -> Unit) {
+    Dialog(
+        onDismissRequest = {},
+        properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false,
+            usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        Surface(Modifier.fillMaxSize().keepScreenOn(), color = MaterialTheme.colorScheme.surface) {
+            Box(Modifier.safeDrawingPadding().fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    if (determinate && total != null && total > 0) {
+                        CircularProgressIndicator(progress = { done.toFloat() / total }, modifier = Modifier.size(64.dp))
+                    } else {
+                        CircularProgressIndicator(Modifier.size(64.dp))
+                    }
+                    // Only the step is announced; the count would interrupt TalkBack on every page.
+                    Text(label, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+                    if (total != null) {
+                        Text(stringResource(R.string.backup_progress_count, done, total),
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    OutlinedButton(onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.common_cancel))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResultDialog(state: BackupState, title: String, text: String, onShown: () -> Unit, onClose: () -> Unit) {
+    // A result that arrives in the background has not been seen yet, so wait for RESUMED.
+    LifecycleResumeEffect(state) {
+        onShown()
+        onPauseOrDispose {}
+    }
+    TidiloAlertDialog(
+        onDismissRequest = onClose,
+        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.common_close)) } },
+        title = { Text(title) },
+        text = { Text(text, Modifier.verticalScroll(rememberScrollState())) }
+    )
+}

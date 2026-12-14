@@ -208,7 +208,7 @@ fun PrivateSettingsScreen(
 }
 
 @Composable
-private fun PrivateOptionCard(
+internal fun PrivateOptionCard(
     icon: ImageVector,
     title: String,
     subtitle: String,

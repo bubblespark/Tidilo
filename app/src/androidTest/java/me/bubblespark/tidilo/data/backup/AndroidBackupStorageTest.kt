@@ -1,5 +1,6 @@
 package me.bubblespark.tidilo.data.backup
 
+import android.content.Context
 import android.net.Uri
 import android.system.ErrnoException
 import android.system.OsConstants
@@ -34,11 +35,12 @@ class AndroidBackupStorageTest {
 
     @Test fun markerIsReadBackUntilCleared() {
         val name = "backup-marker-test"
-        val store = PreferencesBackupMarkerStore(context, name)
+        fun preferences() = context.getSharedPreferences(name, Context.MODE_PRIVATE)
+        val store = PreferencesBackupMarkerStore(preferences())
         try {
             val marker = BackupMarker(BackupMarker.BACKUP, "日本語.json")
             store.write(marker)
-            assertEquals(marker, PreferencesBackupMarkerStore(context, name).read())
+            assertEquals(marker, PreferencesBackupMarkerStore(preferences()).read())
             store.clear()
             assertNull(store.read())
         } finally {

@@ -51,6 +51,8 @@ internal data class BackupMarker(val kind: String, val fileName: String) {
 
 internal interface BackupMarkerStore {
     fun read(): BackupMarker?
+
+    /** Throws when the marker was not saved. */
     fun write(marker: BackupMarker)
     fun clear()
 }
@@ -80,26 +82,39 @@ class BackupRepository internal constructor(
     private val isNoSpace: (Throwable) -> Boolean,
     private val scope: CoroutineScope
 ) {
-    /** [earlier]: unfinished runs on the same target, whose cleanup could delete this run's file. */
-    private class Run(val target: String, val earlier: List<Job>) {
+    /** [earlier]: unfinished runs on the same target. They hand the cleanup of the file over to this run. */
+    private class Run(val target: String, val earlier: List<Run>) {
         lateinit var job: Job
         var temp: File? = null
+        var ownsMarker = false
+
+        /** This run, or an earlier one that handed over, opened the file, so it holds no older backup. */
+        var emptiedTarget = false
+        var cleanedUp = false
     }
 
     private val _state = MutableStateFlow<BackupState>(BackupState.Idle)
     val state: StateFlow<BackupState> = _state.asStateFlow()
 
+    /** Guards the fields below. Held only briefly, since the UI thread takes it. */
     private val lock = Any()
     private var current: Run? = null
+
+    /** A marker from an ended process that the user has not been told about. */
+    private var leftover: BackupMarker? = null
+
+    /** Held while a marker is written, so that a cancelled run cannot replace the marker of a later one. */
+    private val markerLock = Any()
 
     /** The current run and cancelled ones that have not returned yet. */
     private val unfinished = mutableSetOf<Run>()
 
     private val startup = scope.launch {
         tempDir.listFiles()?.forEach { it.delete() }
-        val marker = markers.read() ?: return@launch
+        val marker = markers.read()
         synchronized(lock) {
-            if (_state.value == BackupState.Idle) _state.value = BackupState.Interrupted(marker.fileName)
+            leftover = marker
+            if (current == null) showLeftover()
         }
     }
 
@@ -112,8 +127,9 @@ class BackupRepository internal constructor(
         synchronized(lock) {
             val run = current ?: return
             end(BackupState.Idle)
-            markers.clear()
-            run.temp?.delete()
+            showLeftover()
+            if (run.ownsMarker) markers.clear()
+            run.temp?.let { temp -> scope.launch { temp.delete() } }
             run.job.cancel()
         }
     }
@@ -131,7 +147,7 @@ class BackupRepository internal constructor(
     @OptIn(DelicateCoroutinesApi::class)
     private fun launchRun(target: String, steps: suspend (Run) -> Unit): Boolean = synchronized(lock) {
         if (_state.value != BackupState.Idle) return false
-        val run = Run(target, unfinished.filter { it.target == target }.map { it.job })
+        val run = Run(target, unfinished.filter { it.target == target })
         current = run
         unfinished += run
         _state.value = BackupState.Running(BackupPhase.COLLECTING)
@@ -143,7 +159,40 @@ class BackupRepository internal constructor(
 
     private suspend fun awaitTurn(run: Run) {
         startup.join()
-        run.earlier.joinAll()
+        ifCurrent(run) {
+            // Starting now would replace the marker before the user was told about the earlier file.
+            if (showLeftover()) throw CancellationException("An interrupted run is reported first")
+        }
+        run.earlier.map { it.job }.joinAll()
+    }
+
+    private fun showLeftover(): Boolean {
+        val marker = leftover ?: return false
+        leftover = null
+        end(BackupState.Interrupted(marker.fileName))
+        return true
+    }
+
+    private fun writeMarker(run: Run, marker: BackupMarker) = synchronized(markerLock) {
+        ifCurrent(run) { run.ownsMarker = true }
+        markers.write(marker)
+        synchronized(lock) {
+            if (current !== run) {
+                markers.clear()
+                throw CancellationException("Cancelled")
+            }
+        }
+    }
+
+    private fun createTemp(run: Run): File {
+        tempDir.mkdirs()
+        val temp = File.createTempFile("backup", ".json", tempDir)
+        val taken = synchronized(lock) { (current === run).also { if (it) run.temp = temp } }
+        if (!taken) {
+            temp.delete()
+            throw CancellationException("Cancelled")
+        }
+        return temp
     }
 
     private suspend fun backUp(run: Run, includePrivate: Boolean) {
@@ -151,12 +200,8 @@ class BackupRepository internal constructor(
         var saved = false
         try {
             awaitTurn(run)
-            val name = fileName(run.target)
-            val temp = ifCurrent(run) {
-                markers.write(BackupMarker(BackupMarker.BACKUP, name))
-                tempDir.mkdirs()
-                File.createTempFile("backup", ".json", tempDir).also { run.temp = it }
-            }
+            writeMarker(run, BackupMarker(BackupMarker.BACKUP, fileName(run.target)))
+            val temp = createTemp(run)
             val counts = temp.outputStream().use { out ->
                 snapshot.write(out, includePrivate) { done, total ->
                     ifCurrent(run) { _state.value = BackupState.Running(BackupPhase.COLLECTING, done, total) }
@@ -165,6 +210,7 @@ class BackupRepository internal constructor(
             ifCurrent(run) { _state.value = BackupState.Running(BackupPhase.SAVING, counts.bookmarks, counts.bookmarks) }
             destination.open(run.target).use { out ->
                 opened = true
+                synchronized(lock) { run.emptiedTarget = true }
                 copy(temp, out)
             }
             ifCurrent(run) { end(BackupState.Finished(counts)) }
@@ -177,8 +223,22 @@ class BackupRepository internal constructor(
             synchronized(lock) { if (current === run) end(BackupState.Failed(reason)) }
         } finally {
             run.temp?.delete()
-            if (!saved) deleteUnfinished(run.target, opened)
+            if (!saved) cleanUpTarget(run)
         }
+    }
+
+    /** A later run on the same file takes over: deleting the file now would leave that run nothing to write to. */
+    private fun cleanUpTarget(run: Run) {
+        val emptied = synchronized(lock) {
+            run.cleanedUp = true
+            val heir = unfinished.firstOrNull { !it.cleanedUp && run in it.earlier }
+            if (heir != null) {
+                heir.emptiedTarget = heir.emptiedTarget || run.emptiedTarget
+                return
+            }
+            run.emptiedTarget
+        }
+        deleteUnfinished(run.target, emptied)
     }
 
     private suspend fun copy(from: File, to: OutputStream) = from.inputStream().use { input ->
@@ -230,7 +290,7 @@ class BackupRepository internal constructor(
                     .write(out, includePrivate, onProgress)
             },
             destination = ContentResolverBackupDestination(context.contentResolver),
-            markers = PreferencesBackupMarkerStore(context),
+            markers = PreferencesBackupMarkerStore(context.getSharedPreferences("tidilo_backup", Context.MODE_PRIVATE)),
             // Not cacheDir: the system or Storage > Clear cache could delete the file during a run.
             tempDir = File(context.noBackupFilesDir, "backup"),
             isNoSpace = ::isNoSpaceError,

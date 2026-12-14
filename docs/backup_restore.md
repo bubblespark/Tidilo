@@ -114,7 +114,8 @@ Deleting is best effort, since the storage app can refuse.
 - `launchRun` starts a run and hands it to a function with the steps. A new kind of run adds its own steps and states and keeps the rest.
 - A run changes the state, marker, and temporary file only while it is the current one (`ifCurrent`). A cancelled run that a storage app still blocks can return at any time without touching the next run.
 - **Cancel** returns to `Idle` at once, even when the storage app does not respond. If the run had already ended, its result stays.
-- A new run on the same destination first waits for cancelled runs on it, because their cleanup could delete the new file. This wait can be cancelled too. Other destinations do not wait.
+- A new run on the same destination first waits for cancelled runs on it. When they return, they leave the file to the new run instead of deleting it, and the new run deletes it if it fails. This wait can be cancelled too. Other destinations do not wait.
+- `cancel` is called on the UI thread, so it neither touches files nor waits for a run that does.
 
 Limit: when a storage app never responds again, a cancelled run cannot delete its file. An incomplete file can then remain without a message.
 
@@ -127,6 +128,8 @@ Limit: when a storage app never responds again, a cancelled run cannot delete it
 | Process ends | The run stops and does not resume |
 
 A marker (`kind`, file name) is stored before the work starts and cleared once the result is on a resumed screen, or on Cancel. A marker found at process start becomes `Interrupted`. The next visit to the screen then names the file once. The run may have finished just before the kill, so the text does not claim a failure.
+
+A run requested before the old marker was read gives way to this message, so it cannot replace the marker unseen. When a marker cannot be saved, the run fails before the destination is opened.
 
 ---
 

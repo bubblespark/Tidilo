@@ -2,6 +2,7 @@ package me.bubblespark.tidilo.data.backup
 
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.OutputStream
 import java.nio.file.Files
@@ -35,8 +36,16 @@ class BackupRepositoryTest {
 
     private class FakeMarkers : BackupMarkerStore {
         @Volatile var marker: BackupMarker? = null
-        override fun read() = marker
-        override fun write(marker: BackupMarker) { this.marker = marker }
+        @Volatile var onRead: () -> Unit = {}
+        @Volatile var onWrite: () -> Unit = {}
+        override fun read(): BackupMarker? {
+            onRead()
+            return marker
+        }
+        override fun write(marker: BackupMarker) {
+            onWrite()
+            this.marker = marker
+        }
         override fun clear() { marker = null }
     }
 
@@ -52,6 +61,7 @@ class BackupRepositoryTest {
         override fun delete(target: String) { contents.remove(target) }
         override fun open(target: String): OutputStream {
             onOpen(target)
+            if (target !in contents) throw FileNotFoundException(target)
             contents[target] = ByteArray(0)
             return object : ByteArrayOutputStream() {
                 override fun write(b: ByteArray, off: Int, len: Int) {
@@ -202,7 +212,7 @@ class BackupRepositoryTest {
             repository.cancel()
             assertEquals(BackupState.Idle, repository.state.value)
             assertNull(markers.marker)
-            assertNoTemporaryFile()
+            waitUntil { tempDir.list()!!.isEmpty() }
 
             assertTrue(repository.start(create("other"), includePrivate = true))
             repository.await { it is BackupState.Finished }
@@ -230,13 +240,116 @@ class BackupRepositoryTest {
             assertEquals(BackupState.Idle, repository.state.value)
             waitUntil { "new" !in files.contents } // A cancelled wait removes its empty file too.
 
-            assertTrue(repository.start(create(), includePrivate = true))
+            files.contents["new"] = ByteArray(0)
+            assertTrue(repository.start("new", includePrivate = true))
             assertEquals(BackupState.Running(BackupPhase.COLLECTING), repository.state.value)
         } finally {
             release.countDown()
         }
         repository.await { it is BackupState.Finished }
         assertEquals("library", files.contents.getValue("new").decodeToString())
+    }
+
+    /** Blocks the first run in its copy and cancels it, then starts a second one on the same file. */
+    private fun withSecondRunOnTheSameFile(snapshot: BackupSnapshot? = null, block: (BackupRepository, release: () -> Unit) -> Unit) {
+        val release = CountDownLatch(1)
+        val blocked = CountDownLatch(1)
+        files.onWrite = { if (blocked.count > 0) { blocked.countDown(); release.await() } }
+        val repository = if (snapshot == null) repository(threads) else repository(threads, snapshot)
+        try {
+            repository.start(create(), includePrivate = true)
+            assertTrue(blocked.await(5, TimeUnit.SECONDS))
+            repository.cancel()
+            assertTrue(repository.start("new", includePrivate = true))
+            block(repository, release::countDown)
+        } finally {
+            release.countDown()
+        }
+    }
+
+    @Test fun secondRunSavesToTheFileOfACancelledRun() = withSecondRunOnTheSameFile { repository, release ->
+        release()
+        assertEquals(BackupState.Finished(counts), repository.await { it !is BackupState.Running })
+        assertEquals("library", files.contents.getValue("new").decodeToString())
+    }
+
+    @Test fun secondRunThatFailsDeletesTheFileOfACancelledRun() {
+        var runs = 0
+        files.unknownSize += "new"
+        withSecondRunOnTheSameFile(snapshot = { out, _, _ ->
+            if (++runs == 2) throw NoSpace()
+            out.write("library".toByteArray())
+            counts
+        }) { repository, release ->
+            release()
+            assertEquals(BackupState.Failed(BackupFailure.NO_SPACE), repository.await { it !is BackupState.Running })
+            waitUntil { !files.contents.containsKey("new") }
+        }
+    }
+
+    @Test fun secondRunCancelledWhileWaitingLeavesTheCleanupToTheFirst() {
+        files.unknownSize += "new"
+        withSecondRunOnTheSameFile { repository, release ->
+            repository.cancel()
+            release()
+            waitUntil { !files.contents.containsKey("new") }
+            assertEquals(BackupState.Idle, repository.state.value)
+        }
+    }
+
+    @Test fun unsavedMarkerFailsTheRunBeforeTheDestinationIsOpened() {
+        var opened = false
+        files.onOpen = { opened = true }
+        markers.onWrite = { throw IOException("marker") }
+        val repository = repository()
+        repository.start(create(), includePrivate = true)
+        assertEquals(BackupState.Failed(BackupFailure.WRITE), repository.state.value)
+        assertFalse(opened)
+        assertFalse(files.contents.containsKey("new"))
+    }
+
+    private fun withSlowStartup(block: (BackupRepository, finishStartup: () -> Unit) -> Unit) {
+        val release = CountDownLatch(1)
+        markers.marker = BackupMarker(BackupMarker.BACKUP, "lost.json")
+        markers.onRead = { release.await() }
+        try {
+            block(repository(threads), release::countDown)
+        } finally {
+            release.countDown()
+        }
+    }
+
+    @Test fun runStartedBeforeStartupEndsGivesWayToTheInterruptedMessage() = withSlowStartup { repository, finishStartup ->
+        assertTrue(repository.start(create(), includePrivate = true))
+        finishStartup()
+        assertEquals(BackupState.Interrupted("lost.json"), repository.await { it !is BackupState.Running })
+        waitUntil { !files.contents.containsKey("new") }
+        assertEquals("lost.json", markers.marker?.fileName)
+    }
+
+    @Test fun cancelBeforeStartupEndsKeepsTheInterruptedMessage() = withSlowStartup { repository, finishStartup ->
+        assertTrue(repository.start(create(), includePrivate = true))
+        repository.cancel()
+        finishStartup()
+        repository.await { it == BackupState.Interrupted("lost.json") }
+        assertEquals("lost.json", markers.marker?.fileName)
+    }
+
+    @Test fun cancelWaitsForNoDiskWork() {
+        val writing = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        markers.onWrite = { writing.countDown(); release.await() }
+        val repository = repository(threads)
+        try {
+            repository.start(create(), includePrivate = true)
+            assertTrue(writing.await(5, TimeUnit.SECONDS))
+            val cancel = Thread(repository::cancel).apply { start(); join(2_000) }
+            assertFalse("Cancel waited for the marker write", cancel.isAlive)
+            assertEquals(BackupState.Idle, repository.state.value)
+        } finally {
+            release.countDown()
+        }
+        waitUntil { !files.contents.containsKey("new") && markers.marker == null && tempDir.list()!!.isEmpty() }
     }
 
     @Test fun onlyOneRunAtATime() {

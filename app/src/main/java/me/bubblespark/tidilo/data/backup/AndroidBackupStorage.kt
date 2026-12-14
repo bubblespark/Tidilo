@@ -1,7 +1,7 @@
 package me.bubblespark.tidilo.data.backup
 
 import android.content.ContentResolver
-import android.content.Context
+import android.content.SharedPreferences
 import android.database.Cursor
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -35,18 +35,17 @@ internal class ContentResolverBackupDestination(private val resolver: ContentRes
     }
 }
 
-internal class PreferencesBackupMarkerStore(context: Context, name: String = "tidilo_backup") : BackupMarkerStore {
-    private val preferences = context.getSharedPreferences(name, Context.MODE_PRIVATE)
-
+internal class PreferencesBackupMarkerStore(private val preferences: SharedPreferences) : BackupMarkerStore {
     override fun read(): BackupMarker? {
         val kind = preferences.getString(KIND, null) ?: return null
         return BackupMarker(kind, preferences.getString(FILE_NAME, null).orEmpty())
     }
 
     /** On disk when this returns, since it has to survive a kill. */
-    override fun write(marker: BackupMarker) = preferences.edit(commit = true) {
-        putString(KIND, marker.kind)
-        putString(FILE_NAME, marker.fileName)
+    override fun write(marker: BackupMarker) {
+        // Not the KTX edit(commit = true), which hides a failed commit.
+        val saved = preferences.edit().putString(KIND, marker.kind).putString(FILE_NAME, marker.fileName).commit()
+        if (!saved) throw IOException("The backup marker was not saved")
     }
 
     override fun clear() = preferences.edit { clear() }

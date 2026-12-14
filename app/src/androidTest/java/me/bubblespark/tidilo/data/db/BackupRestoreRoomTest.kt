@@ -142,6 +142,6 @@ class BackupRestoreRoomTest {
         fixture.restore(collected)
         assertTrue(db.discoverDao().meta(DiscoverSnapshotMetaEntity.SCOPE_DAILY, 1)!!.stale)
         fixture.refresh() // Its first step fails, which must not stop the second.
-        assertEquals(listOf("await", "lock", "commit", "unlock", "domains", "refresh", "schedule"), fixture.log)
+        assertEquals(listOf("await", "lock", "commit", "domains", "unlock", "refresh", "schedule"), fixture.log)
     }
 }

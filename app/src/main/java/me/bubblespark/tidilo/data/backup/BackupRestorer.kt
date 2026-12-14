@@ -5,10 +5,8 @@ import androidx.room.withTransaction
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
 import me.bubblespark.tidilo.data.BookmarkRepository
 import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.db.BookmarkCollectionCrossRef
@@ -74,7 +72,8 @@ internal class BackupRestorer(
     private val awaitLibrary: suspend () -> Unit,
     private val snapshotLock: suspend (suspend () -> Unit) -> Unit,
     private val isDailyFetchOn: suspend () -> Boolean,
-    private val reloadDomains: suspend () -> Unit,
+    /** Gets the committed domain settings. Must not fail or read the database. */
+    private val onDomainsCommitted: (List<DomainPolicyEntity>) -> Unit,
     private val refreshers: List<suspend () -> Unit>,
     private val clock: () -> Long = System::currentTimeMillis
 ) : LibraryRestore {
@@ -131,14 +130,15 @@ internal class BackupRestorer(
         val dailyFetchOn = isDailyFetchOn()
         lateinit var result: RestoreResult
         snapshotLock {
+            val writer = Writer(file, backup, options, dailyFetchOn, onProgress)
             result = database.withTransaction {
-                Writer(file, backup, options, dailyFetchOn, onProgress).write().also {
+                writer.write().also {
                     currentCoroutineContext().ensureActive()
                     onCommit()
                 }
             }
+            onDomainsCommitted(writer.domains)
         }
-        withContext(NonCancellable) { attempt(reloadDomains) }
         return result
     }
 
@@ -189,6 +189,8 @@ internal class BackupRestorer(
         private val dailyFetchOn: Boolean,
         private val onProgress: (Int, Int) -> Unit
     ) {
+        /** Domain settings written so far. */
+        val domains = mutableListOf<DomainPolicyEntity>()
         private val contents = backup.contents
         private val now = clock()
         private val feedIds = mutableMapOf<String, String>()
@@ -237,6 +239,7 @@ internal class BackupRestorer(
                 val merged = current?.copy(isPrivate = current.isPrivate || row.isPrivate,
                     displayName = current.displayName.ifBlank { row.displayName }) ?: row
                 if (merged != current) policies.upsert(merged)
+                domains += merged
                 // Not for a domain that already was Private: the user may have made some of its bookmarks public.
                 if (row.isPrivate && current?.isPrivate != true) bookmarkDao.updateDomainPrivate(row.domain, true)
             }
@@ -321,7 +324,9 @@ internal class BackupRestorer(
         private suspend fun writeBookmarks(added: List<Pair<String, BackupBookmark>>) {
             val rows = added.map { (id, bookmark) -> row(id, bookmark) }
             bookmarkDao.insertAll(rows)
-            database.domainPolicyDao().insertAllIgnore(rows.mapNotNull { it.domain }.distinct().map { DomainPolicyEntity(it) })
+            val unlisted = rows.mapNotNull { it.domain }.distinct().map { DomainPolicyEntity(it) }
+            database.domainPolicyDao().insertAllIgnore(unlisted)
+            domains += unlisted
             writePageTags(added)
             writeEvents(added)
             val suppressions = added.mapNotNull { (id, bookmark) -> bookmark.suppression?.copy(bookmarkId = id) }

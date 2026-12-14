@@ -21,6 +21,7 @@ internal class RestoreFixture(var now: Long = 1_800_000_000_000) : AutoCloseable
     var dailyFetchOn = true
     var onProgress: (Int, Int) -> Unit = { _, _ -> }
     var onCommit: () -> Unit = {}
+    var committedDomains = emptyList<DomainPolicyEntity>()
     lateinit var preview: RestorePreview
 
     private val restorer = BackupRestorer(
@@ -28,7 +29,7 @@ internal class RestoreFixture(var now: Long = 1_800_000_000_000) : AutoCloseable
         awaitLibrary = { log += "await" },
         snapshotLock = { block -> log += "lock"; block(); log += "unlock" },
         isDailyFetchOn = { dailyFetchOn },
-        reloadDomains = { log += "domains" },
+        onDomainsCommitted = { log += "domains"; committedDomains = it.toList() },
         refreshers = listOf({ log += "refresh"; error("no network") }, { log += "schedule" }),
         clock = { now }
     )

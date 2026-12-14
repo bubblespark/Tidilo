@@ -153,7 +153,7 @@ A run requested before the old marker was read gives way to this message, so it 
 2. The chosen file is copied to a temporary file (§3) and checked. Nothing is written yet. All later steps read the copy, so it does not matter when the original changes or a storage app is slow. The chosen file is never changed or deleted.
 3. The confirmation shows the backup time, the number of bookmarks, collections, and subscriptions, how many bookmarks are new or already here, and the options.
 4. Everything is written in one Room transaction under `DiscoverRepository.withSnapshotLock`, 500 bookmarks at a time. Every comparison with the library is repeated inside it, since an RSS fetch can run while the confirmation is open. Other writers wait and then go on.
-5. After the commit, the Private domains are reloaded, the result is shown, and Discover and the RSS schedule are refreshed. A kill in between loses nothing: the Discover stale mark is part of the transaction, and startup reloads the rest.
+5. After the commit, the in-memory Private domains take over the committed rows without reading the table again, the result is shown, and Discover and the RSS schedule are refreshed. A kill in between loses nothing: the Discover stale mark is part of the transaction, and startup reloads the rest.
 
 ### Options
 
@@ -215,7 +215,7 @@ Sections can come in any order. An item without a required value is skipped and 
 | Muted topic | `axis`, `key` | Unknown axis: dropped |
 
 - A Private flag is required because restoring the item as public could expose it.
-- URLs are checked only for the scheme and a host. `java.net.URI` rejects some that the app could save.
+- URLs are checked only for the scheme and a host; a user name or a port alone is no host. `java.net.URI` rejects some that the app could save.
 - **Masking.** While Private content is hidden, the name of an unreadable item is replaced by "Private item – tap to show" when the item is Private, its domain is Private in the file or on the device, or its Private state is unknown, as for every dismissed pair and muted topic. The reason stays visible. A tap reveals one row, and leaving the screen masks it again. Collection names are never masked, since the Library always shows them.
 
 ---

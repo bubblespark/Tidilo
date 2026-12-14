@@ -698,16 +698,16 @@ class ImportRepository internal constructor(
                     }
                     // Fallback: If network/parsing throws, create fallback task with basic details
                     val domain = DomainIconManager.extractDomain(normalized)
-                    val isDomainPrivate = domainPolicyAdapter.isPrivateDomain(domain)
-                    val fallbackItem = ImportTask(
+                    var fallbackItem = ImportTask(
                         url = normalized,
                         title = title?.trim()?.takeIf { it.isNotBlank() } ?: extractHostOrTitle(normalized),
                         status = TaskStatus.ERROR,
                         statusText = "Article acquisition failed",
-                        errorMessage = e.message,
-                        isPrivate = isDomainPrivate
+                        errorMessage = e.message
                     )
                     val retryId = runInDbOrLock(normalized) {
+                        // Read here: a restore this write waited for may have made the domain Private.
+                        fallbackItem = fallbackItem.copy(isPrivate = domainPolicyAdapter.isPrivateDomainCommitted(domain))
                         val fallbackCheck = checkDuplicate(normalized)
                         if (fallbackCheck is DuplicateCheckResult.MovedFromRssToDirect) {
                             taskDao.insertOrUpdate(ImportTaskEntity.fromImportTask(fallbackItem.copy(id = fallbackCheck.task.id)))
@@ -995,8 +995,10 @@ class ImportRepository internal constructor(
             }
         )
 
+    /** Runs in the caller's transaction, so the stored Private flag follows the committed domain settings. */
     private suspend fun retainDirectSaveError(target: ImportTask, error: Throwable) {
-        taskDao.insertOrUpdate(ImportTaskEntity.fromImportTask(target.copy(status = TaskStatus.ERROR,
+        val isPrivate = target.isPrivate || domainPolicyAdapter.isPrivateDomainCommitted(DomainIconManager.extractDomain(target.url))
+        taskDao.insertOrUpdate(ImportTaskEntity.fromImportTask(target.copy(status = TaskStatus.ERROR, isPrivate = isPrivate,
             statusText = "Save failed", errorMessage = "${ImportTaskErrorMessages.SAVE_FAILURE_PREFIX}: ${error.message.orEmpty()}")))
     }
 
@@ -1046,7 +1048,7 @@ class ImportRepository internal constructor(
                 target = target.copy(url = WebPageParser.normalizeUrl(article.url) ?: article.url,
                     title = if (isRawUrlOrHost(target.title, target.url)) article.title else target.title,
                     siteName = article.siteName, description = article.description, bodySnippet = article.bodySnippet,
-                    ogImageUrl = article.ogImageUrl, isPrivate = article.isPrivate || domainPolicyAdapter.isPrivateDomain(DomainIconManager.extractDomain(article.url)),
+                    ogImageUrl = article.ogImageUrl, isPrivate = article.isPrivate,
                     articlePrepared = true, status = TaskStatus.PROCESSING, errorMessage = null,
                     standardCategory = classification.category?.id,
                     standardSubcategory = classification.subcategory?.id,
@@ -1054,7 +1056,11 @@ class ImportRepository internal constructor(
                     pageTags = selectPageTags(parsed.pageTagSources))
                 val current = taskDao.getTaskById(target.id) ?: return null
                 if (current.status != "PROCESSING") return null
-                taskDao.update(ImportTaskEntity.fromImportTask(target))
+                target = transactionRunner.run {
+                    val domain = DomainIconManager.extractDomain(target.url)
+                    target.copy(isPrivate = target.isPrivate || domainPolicyAdapter.isPrivateDomainCommitted(domain))
+                        .also { taskDao.update(ImportTaskEntity.fromImportTask(it)) }
+                }
             }
         } catch (e: CancellationException) {
             throw e

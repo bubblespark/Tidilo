@@ -390,6 +390,39 @@ class ImportRepositoryTest {
             "Body is not the Description", url, isPrivate = false),
         me.bubblespark.tidilo.parser.StandardClassification(), emptyList(), null, null, null)
 
+    /** A library restore can make a domain Private in the database before the in-memory policies follow. */
+    @Test fun storedTasksFollowTheCommittedPrivateDomainsWhenMemoryIsBehind() = runBlocking {
+        val stale = object : ImportDomainPolicyAdapter {
+            override fun isPrivateDomain(domain: String?) = false
+            override suspend fun isPrivateDomainCommitted(domain: String?) = domain == "private.example"
+            override fun registerDomain(domain: String?, isPrivate: Boolean, displayName: String) = Unit
+        }
+        val failingSave = object : StubBookmarkDao() {
+            override suspend fun getBookmarkByUrl(url: String): BookmarkEntity? = null
+            override suspend fun getBookmarkById(id: String): BookmarkEntity? = null
+            override suspend fun insertReplacingUrl(bookmark: BookmarkEntity) = throw java.io.IOException("disk full")
+        }
+        val offline: suspend (String) -> me.bubblespark.tidilo.parser.WebArticle = { throw java.io.IOException("Offline") }
+        for ((expected, bookmarks, acquirer) in listOf<Triple<String, me.bubblespark.tidilo.data.db.BookmarkDao, suspend (String) -> me.bubblespark.tidilo.parser.WebArticle>>(
+            Triple("Article acquisition failed", FakeBookmarkDao(), offline), Triple("Save failed", failingSave, { url: String -> directFixture(url) })
+        )) {
+            for (host in listOf("private.example", "public.example")) {
+                val job = SupervisorJob()
+                val tasks = FakeImportTaskDao()
+                try {
+                    val repository = ImportRepository(taskDao = tasks, bookmarkDao = bookmarks,
+                        repositoryScope = CoroutineScope(coroutineContext + job), articleAcquirer = { acquirer(it) }, domainPolicyAdapter = stale)
+                    val done = CompletableDeferred<Boolean>()
+                    repository.importUrl("https://$host/1") { done.complete(it.isFailure) }
+                    assertTrue(withTimeout(5000) { done.await() })
+                    val task = tasks.getAllTasks().single()
+                    assertEquals(expected, task.statusText)
+                    assertEquals("$expected $host", host == "private.example", task.isPrivate)
+                } finally { job.cancelAndJoin() }
+            }
+        }
+    }
+
     @Test fun disabledAcquisitionFailuresRemainRetryableAndSaveAfterRecovery() = runBlocking {
         for (failure in listOf("offline", "404", "503", "parse")) {
             val job = SupervisorJob()

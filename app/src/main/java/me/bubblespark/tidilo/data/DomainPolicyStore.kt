@@ -76,6 +76,12 @@ class DomainPolicyStore internal constructor(
         mergeLoadedEntitiesIntoCache(withContext(Dispatchers.IO) { domainPolicyDao.getAll() })
     }
 
+    /**
+     * Merges rows that another writer just committed. Reads nothing, so it cannot leave a domain public in memory that
+     * is Private in the database.
+     */
+    internal fun mergeCommitted(entities: List<DomainPolicyEntity>) = mergeLoadedEntitiesIntoCache(entities)
+
     private suspend fun ensureReady() {
         if (isReady) return
         withContext(Dispatchers.IO) {

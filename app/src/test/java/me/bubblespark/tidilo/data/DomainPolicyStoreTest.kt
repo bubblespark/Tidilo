@@ -14,6 +14,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import me.bubblespark.tidilo.data.db.BookmarkEntity
+import me.bubblespark.tidilo.data.db.DomainPolicyDao
 import me.bubblespark.tidilo.data.db.DomainPolicyEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -75,6 +76,28 @@ class DomainPolicyStoreTest {
             assertEquals(listOf("dlsite.com", "pixiv.net"), listed.map { it.domain })
         } finally {
             scope.coroutineContext[Job]?.cancelAndJoin()
+        }
+    }
+
+    @Test
+    fun committedRowsReachMemoryWithoutReadingTheTable() = runBlocking {
+        var readable = true
+        val policyDao = object : DomainPolicyDao by InMemoryDomainPolicyDao() {
+            override suspend fun getAll(): List<DomainPolicyEntity> = if (readable) emptyList() else throw IOException("unreadable")
+        }
+        val scope = CoroutineScope(coroutineContext + SupervisorJob())
+        try {
+            val store = DomainPolicyStore(fakeAppDatabase(bookmarkDao = RecordingBookmarkDao(), domainPolicyDao = policyDao),
+                transactionRunner = directTransactionRunner(), storeScope = scope)
+            store.registerDomainAndAwait("turned.example", displayName = "Mine")
+            readable = false
+            store.mergeCommitted(listOf(DomainPolicyEntity("turned.example", true, "Mine"), DomainPolicyEntity("new.example")))
+            assertTrue(store.isPrivateDomain("turned.example"))
+            assertEquals("Mine", store.getDisplayName("turned.example"))
+            assertFalse(store.isPrivateDomain("new.example"))
+            assertEquals(listOf("new.example", "turned.example"), store.getAllPolicies().map { it.domain })
+        } finally {
+            scope.coroutineContext[Job]!!.cancelAndJoin()
         }
     }
 

@@ -399,7 +399,7 @@ class BackupRepository internal constructor(
                     awaitLibrary = { awaitMigratedLibrary(context) },
                     snapshotLock = { block -> discover.withSnapshotLock { block() } },
                     isDailyFetchOn = { RssPreferences.getInstance(context).run { initialize(); state.value.dailyEnabled } },
-                    reloadDomains = { DomainPolicyStore.getInstance(context).syncFromDatabase() },
+                    onDomainsCommitted = { DomainPolicyStore.getInstance(context).mergeCommitted(it) },
                     refreshers = listOf({ discover.recomputeToday() }, { RssScheduler.reschedule(context) })
                 ),
                 destination = ContentResolverBackupDestination(context.contentResolver),

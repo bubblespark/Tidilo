@@ -47,6 +47,8 @@ class BackupRestoreRulesRoomTest {
             domains = listOf(domain("turned.example", true, "Turned"), domain("already.example", true, "Theirs")))
         repeat(2) {
             fixture.restore(file)
+            // What the in-memory policies get, without reading the table again.
+            assertEquals(setOf("turned.example", "already.example"), fixture.committedDomains.filter { it.isPrivate }.map { it.domain }.toSet())
             assertTrue(get("turned")!!.isPrivate)
             assertFalse("Already Private here: the user made it public", get("public")!!.isPrivate)
             assertFalse("Public in a file that knows the domain is Private", get("t2")!!.isPrivate)

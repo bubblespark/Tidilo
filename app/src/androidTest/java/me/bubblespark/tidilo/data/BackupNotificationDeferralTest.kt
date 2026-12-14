@@ -18,6 +18,8 @@ import me.bubblespark.tidilo.TidiloApp
 import me.bubblespark.tidilo.data.backup.BackupCounts
 import me.bubblespark.tidilo.data.backup.BackupState
 import me.bubblespark.tidilo.data.backup.HeldBackup
+import me.bubblespark.tidilo.data.backup.RestoreOptions
+import me.bubblespark.tidilo.data.backup.RestoreResult
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -84,5 +86,27 @@ class BackupNotificationDeferralTest {
         composeRule.waitUntil(5_000) { backup.repository.state.value is BackupState.Running }
         notification = "notifications"
         await(notificationScreen)
+    }
+
+    @Test fun notificationWaitsForTheRestoreConfirmationAndResult() = HeldBackup().use { backup ->
+        launchApp(backup)
+        click(hasContentDescription(composeRule.activity.getString(R.string.navigation_open)))
+        click(text(R.string.title_settings))
+        click(text(R.string.backup_title))
+        await(text(R.string.backup_action))
+        composeRule.runOnUiThread { check(backup.repository.startRestore("source")) }
+        await(text(R.string.restore_confirm_title))
+
+        notification = "notifications"
+        composeRule.waitForIdle()
+        composeRule.onNode(text(R.string.restore_confirm_title)).assertExists()
+
+        composeRule.runOnUiThread { backup.repository.confirmRestore(RestoreOptions()) }
+        await(text(R.string.restore_phase_restoring))
+        backup.restored.complete(RestoreResult(1, 0, emptyList(), 0, false, emptyList()))
+        await(text(R.string.restore_done_title))
+        composeRule.waitForIdle()
+        composeRule.onNode(text(R.string.restore_done_title)).assertExists()
+        assertEquals("notifications", notification)
     }
 }

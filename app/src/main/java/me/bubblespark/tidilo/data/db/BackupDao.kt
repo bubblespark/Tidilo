@@ -1,10 +1,15 @@
 package me.bubblespark.tidilo.data.db
 
 import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 
+/** A bookmark's identity; no content is loaded. */
+data class BookmarkIdentity(val id: String, val url: String)
+
 /**
- * Reads for the library backup (`docs/backup_restore.md`). With `includePrivate` false, a row is returned only
+ * Queries of the library backup and its restore (`docs/backup_restore.md`). In the backup reads, with `includePrivate` false, a row is returned only
  * when nothing in it is known solely from Private content: a keyword, domain, or mute needs a saved bookmark
  * that is not Private.
  */
@@ -75,4 +80,25 @@ interface BackupDao {
             ORDER BY m.axis, m.`key`"""
     )
     suspend fun topicMutes(includePrivate: Boolean): List<RediscoveryTopicMuteEntity>
+
+    // ---- Restore. Callers pass at most 500 values. ----
+
+    @Query("SELECT id, url FROM bookmarks WHERE url IN (:urls)")
+    suspend fun identitiesByUrl(urls: List<String>): List<BookmarkIdentity>
+
+    /** Active and trashed bookmarks. */
+    @Query("SELECT id, url FROM bookmarks WHERE id IN (:ids) UNION ALL SELECT id, url FROM trashed_bookmarks WHERE id IN (:ids)")
+    suspend fun identitiesById(ids: List<String>): List<BookmarkIdentity>
+
+    @Query("DELETE FROM engagement_events WHERE bookmarkId IN (:ids)")
+    suspend fun deleteEvents(ids: List<String>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMissingSuppressions(rows: List<RediscoverySuppressionEntity>)
+
+    @Query("SELECT EXISTS (SELECT 1 FROM bookmark_entities WHERE skeletonKey = :key)")
+    suspend fun hasKeyword(key: String): Boolean
+
+    @Query("SELECT EXISTS (SELECT 1 FROM entity_aliases WHERE toKey = :key)")
+    suspend fun isAliasTarget(key: String): Boolean
 }

@@ -1,0 +1,571 @@
+{
+  "format": "tidilo-backup",
+  "version": 1,
+  "exportedAt": 1790000100000,
+  "appVersion": "0.6.3",
+  "includesPrivate": true,
+  "bookmarks": [
+    {
+      "id": "bookmark-00",
+      "url": "https://feed.example/a?x=1|2",
+      "title": "Read article “1” 😀",
+      "description": "Summary\nsecond line",
+      "note": "日本語のメモ \"quoted\" \\ back",
+      "category": "Article",
+      "subcategory": "Tech",
+      "entities": [
+        "Jetpack Compose",
+        "C++"
+      ],
+      "isPrivate": true,
+      "isLiked": true,
+      "createdAt": 1790000000000,
+      "updatedAt": 1790000000500,
+      "lastInteractedAt": 1790000001013,
+      "ogImageUrl": "https://feed.example/a.png",
+      "rssFeedId": "feed-a",
+      "rssPublishedAt": 1789999999900,
+      "collectionIds": [
+        "collection-0",
+        "collection-1"
+      ],
+      "pageTags": [
+        "Android",
+        "UI"
+      ],
+      "events": [
+        {
+          "type": 1,
+          "surface": 0,
+          "at": 1790000001000
+        },
+        {
+          "type": 2,
+          "surface": 1,
+          "at": 1790000001001
+        },
+        {
+          "type": 3,
+          "surface": 2,
+          "at": 1790000001002
+        },
+        {
+          "type": 4,
+          "surface": 3,
+          "at": 1790000001003
+        },
+        {
+          "type": 5,
+          "surface": 4,
+          "at": 1790000001004
+        },
+        {
+          "type": 6,
+          "surface": 5,
+          "at": 1790000001005
+        },
+        {
+          "type": 7,
+          "surface": 6,
+          "at": 1790000001006
+        },
+        {
+          "type": 8,
+          "surface": 7,
+          "at": 1790000001007
+        },
+        {
+          "type": 9,
+          "surface": 8,
+          "at": 1790000001008
+        },
+        {
+          "type": 10,
+          "surface": 9,
+          "at": 1790000001009
+        },
+        {
+          "type": 11,
+          "surface": 10,
+          "at": 1790000001010
+        },
+        {
+          "type": 1,
+          "surface": 11,
+          "at": 1790000001011
+        },
+        {
+          "type": 2,
+          "surface": 12,
+          "at": 1790000001012
+        },
+        {
+          "type": 3,
+          "surface": 13,
+          "at": 1790000001013
+        }
+      ],
+      "suppression": {
+        "until": null,
+        "permanent": true
+      }
+    },
+    {
+      "id": "bookmark-01",
+      "url": "https://feed.example/b",
+      "title": "Title 1",
+      "description": "",
+      "note": "",
+      "category": "Media",
+      "subcategory": "Business",
+      "entities": [
+        "Jetpack Compose"
+      ],
+      "isPrivate": false,
+      "isLiked": false,
+      "createdAt": 1790000000001,
+      "updatedAt": 1790000000001,
+      "lastInteractedAt": null,
+      "ogImageUrl": null,
+      "rssFeedId": "feed-a",
+      "rssPublishedAt": 1789999999950,
+      "collectionIds": [],
+      "pageTags": [],
+      "events": [],
+      "suppression": null
+    },
+    {
+      "id": "bookmark-02",
+      "url": "https://old.example/c",
+      "title": "Title 2",
+      "description": "",
+      "note": "",
+      "category": "Tool",
+      "subcategory": "Society",
+      "entities": [
+        "Kotlin"
+      ],
+      "isPrivate": false,
+      "isLiked": false,
+      "createdAt": 1790000000002,
+      "updatedAt": 1790000000002,
+      "lastInteractedAt": null,
+      "ogImageUrl": null,
+      "rssFeedId": "feed-b",
+      "rssPublishedAt": null,
+      "collectionIds": [],
+      "pageTags": [],
+      "events": [],
+      "suppression": null
+    },
+    {
+      "id": "bookmark-03",
+      "url": "https://private.example/public",
+      "title": "Title 3",
+      "description": "",
+      "note": "",
+      "category": "Commerce",
+      "subcategory": "Life",
+      "entities": [
+        "Kotlin"
+      ],
+      "isPrivate": false,
+      "isLiked": false,
+      "createdAt": 1790000000003,
+      "updatedAt": 1790000000003,
+      "lastInteractedAt": null,
+      "ogImageUrl": null,
+      "rssFeedId": null,
+      "rssPublishedAt": null,
+      "collectionIds": [],
+      "pageTags": [],
+      "events": [],
+      "suppression": {
+        "until": 1799000000000,
+        "permanent": false
+      }
+    },
+    {
+      "id": "bookmark-04",
+      "url": "https://private.example/hidden",
+      "title": "Title 4",
+      "description": "",
+      "note": "",
+      "category": "Community",
+      "subcategory": "Food",
+      "entities": [
+        "プログラミング"
+      ],
+      "isPrivate": true,
+      "isLiked": false,
+      "createdAt": 1790000000004,
+      "updatedAt": 1790000000004,
+      "lastInteractedAt": null,
+      "ogImageUrl": null,
+      "rssFeedId": null,
+      "rssPublishedAt": null,
+      "collectionIds": [
+        "collection-0"
+      ],
+      "pageTags": [],
+      "events": [],
+      "suppression": null
+    },
+    {
+      "id": "bookmark-05",
+      "url": "https://news.example/05",
+      "title": "Title 5",
+      "description": "",
+      "note": "",
+      "category": null,
+      "subcategory": null,
+      "entities": [],
+      "isPrivate": false,
+      "isLiked": false,
+      "createdAt": 1790000000005,
+      "updatedAt": 1790000000005,
+      "lastInteractedAt": null,
+      "ogImageUrl": null,
+      "rssFeedId": null,
+      "rssPublishedAt": null,
+      "collectionIds": [],
+      "pageTags": [],
+      "events": [],
+      "suppression": null
+    },
+    {
+      "id": "bookmark-06",
+      "url": "https://news.example/06",
+      "title": "Title 6",
+      "description": "",
+      "note": "",
+      "category": "None",
+      "subcategory": "None",
+      "entities": [],
+      "isPrivate": false,
+      "isLiked": false,
+      "createdAt": 1790000000006,
+      "updatedAt": 1790000000006,
+      "lastInteractedAt": null,
+      "ogImageUrl": null,
+      "rssFeedId": null,
+      "rssPublishedAt": null,
+      "collectionIds": [],
+      "pageTags": [],
+      "events": [],
+      "suppression": null
+    },
+    {
+      "id": "bookmark-07",
+      "url": "https://news.example/07",
+      "title": "Title 7",
+      "description": "",
+      "note": "",
+      "category": "Article",
+      "subcategory": "Entertainment",
+      "entities": [],
+      "isPrivate": false,
+      "isLiked": false,
+      "createdAt": 1790000000007,
+      "updatedAt": 1790000000007,
+      "lastInteractedAt": null,
+      "ogImageUrl": null,
+      "rssFeedId": null,
+      "rssPublishedAt": null,
+      "collectionIds": [],
+      "pageTags": [],
+      "events": [],
+      "suppression": null
+    },
+    {
+      "id": "bookmark-08",
+      "url": "https://news.example/08",
+      "title": "Title 8",
+      "description": "",
+      "note": "",
+      "category": "Media",
+      "subcategory": "Hobby",
+      "entities": [],
+      "isPrivate": false,
+      "isLiked": false,
+      "createdAt": 1790000000008,
+      "updatedAt": 1790000000008,
+      "lastInteractedAt": null,
+      "ogImageUrl": null,
+      "rssFeedId": null,
+      "rssPublishedAt": null,
+      "collectionIds": [],
+      "pageTags": [],
+      "events": [],
+      "suppression": null
+    },
+    {
+      "id": "bookmark-09",
+      "url": "https://news.example/09",
+      "title": "Title 9",
+      "description": "",
+      "note": "",
+      "category": "Tool",
+      "subcategory": "Adult",
+      "entities": [],
+      "isPrivate": false,
+      "isLiked": false,
+      "createdAt": 1790000000009,
+      "updatedAt": 1790000000009,
+      "lastInteractedAt": null,
+      "ogImageUrl": null,
+      "rssFeedId": null,
+      "rssPublishedAt": null,
+      "collectionIds": [],
+      "pageTags": [],
+      "events": [],
+      "suppression": null
+    },
+    {
+      "id": "bookmark-10",
+      "url": "https://news.example/10",
+      "title": "Title 10",
+      "description": "",
+      "note": "",
+      "category": "Commerce",
+      "subcategory": "Education",
+      "entities": [],
+      "isPrivate": false,
+      "isLiked": false,
+      "createdAt": 1790000000010,
+      "updatedAt": 1790000000010,
+      "lastInteractedAt": null,
+      "ogImageUrl": null,
+      "rssFeedId": null,
+      "rssPublishedAt": null,
+      "collectionIds": [],
+      "pageTags": [],
+      "events": [],
+      "suppression": null
+    },
+    {
+      "id": "bookmark-11",
+      "url": "https://news.example/11",
+      "title": "Title 11",
+      "description": "",
+      "note": "",
+      "category": "Official",
+      "subcategory": "Travel",
+      "entities": [],
+      "isPrivate": false,
+      "isLiked": false,
+      "createdAt": 1790000000011,
+      "updatedAt": 1790000000011,
+      "lastInteractedAt": null,
+      "ogImageUrl": null,
+      "rssFeedId": null,
+      "rssPublishedAt": null,
+      "collectionIds": [],
+      "pageTags": [],
+      "events": [],
+      "suppression": null
+    },
+    {
+      "id": "bookmark-12",
+      "url": "https://news.example/12",
+      "title": "Title 12",
+      "description": "",
+      "note": "",
+      "category": "Reference",
+      "subcategory": "Game",
+      "entities": [],
+      "isPrivate": false,
+      "isLiked": false,
+      "createdAt": 1790000000012,
+      "updatedAt": 1790000000012,
+      "lastInteractedAt": null,
+      "ogImageUrl": null,
+      "rssFeedId": null,
+      "rssPublishedAt": null,
+      "collectionIds": [],
+      "pageTags": [],
+      "events": [],
+      "suppression": null
+    }
+  ],
+  "collections": [
+    {
+      "id": "collection-0",
+      "title": "Collection 0",
+      "description": "Later",
+      "presetIconId": "folder",
+      "customSymbol": null,
+      "colorIndex": 0,
+      "createdAt": 1790000000000,
+      "updatedAt": 1790000000001
+    },
+    {
+      "id": "collection-1",
+      "title": "Collection 1",
+      "description": "",
+      "presetIconId": "schedule",
+      "customSymbol": null,
+      "colorIndex": 1,
+      "createdAt": 1790000000001,
+      "updatedAt": 1790000000002
+    },
+    {
+      "id": "collection-2",
+      "title": "Collection 2",
+      "description": "",
+      "presetIconId": "star",
+      "customSymbol": null,
+      "colorIndex": 2,
+      "createdAt": 1790000000002,
+      "updatedAt": 1790000000003
+    },
+    {
+      "id": "collection-3",
+      "title": "Collection 3",
+      "description": "",
+      "presetIconId": "work",
+      "customSymbol": null,
+      "colorIndex": 3,
+      "createdAt": 1790000000003,
+      "updatedAt": 1790000000004
+    },
+    {
+      "id": "collection-4",
+      "title": "Collection 4",
+      "description": "",
+      "presetIconId": "code",
+      "customSymbol": null,
+      "colorIndex": 4,
+      "createdAt": 1790000000004,
+      "updatedAt": 1790000000005
+    },
+    {
+      "id": "collection-5",
+      "title": "Collection 5",
+      "description": "",
+      "presetIconId": "lightbulb",
+      "customSymbol": null,
+      "colorIndex": 5,
+      "createdAt": 1790000000005,
+      "updatedAt": 1790000000006
+    },
+    {
+      "id": "collection-6",
+      "title": "Collection 6",
+      "description": "",
+      "presetIconId": "palette",
+      "customSymbol": null,
+      "colorIndex": 6,
+      "createdAt": 1790000000006,
+      "updatedAt": 1790000000007
+    },
+    {
+      "id": "collection-7",
+      "title": "Collection 7",
+      "description": "",
+      "presetIconId": "favorite",
+      "customSymbol": null,
+      "colorIndex": 7,
+      "createdAt": 1790000000007,
+      "updatedAt": 1790000000008
+    },
+    {
+      "id": "collection-8",
+      "title": "日本語",
+      "description": "",
+      "presetIconId": null,
+      "customSymbol": "📚",
+      "colorIndex": 0,
+      "createdAt": 1790000000008,
+      "updatedAt": 1790000000008
+    }
+  ],
+  "feeds": [
+    {
+      "id": "feed-a",
+      "url": "https://feed.example/rss.xml",
+      "title": "Feed A",
+      "enabled": false,
+      "subscribed": true,
+      "iconUrl": "https://feed.example/icon.png",
+      "siteUrl": "https://feed.example/"
+    },
+    {
+      "id": "feed-b",
+      "url": "https://old.example/atom",
+      "title": "Feed B",
+      "enabled": true,
+      "subscribed": false,
+      "iconUrl": null,
+      "siteUrl": null
+    }
+  ],
+  "domains": [
+    {
+      "domain": "feed.example",
+      "isPrivate": false,
+      "displayName": "Feed"
+    },
+    {
+      "domain": "news.example",
+      "isPrivate": false,
+      "displayName": ""
+    },
+    {
+      "domain": "old.example",
+      "isPrivate": false,
+      "displayName": ""
+    },
+    {
+      "domain": "private.example",
+      "isPrivate": true,
+      "displayName": "Secret"
+    }
+  ],
+  "aliases": [
+    {
+      "fromKey": "compose",
+      "fromValue": "Compose",
+      "fromPrivateOnly": false,
+      "toKey": "jetpackcompose",
+      "toValue": "Jetpack Compose",
+      "createdAt": 1790000000001
+    },
+    {
+      "fromKey": "cplusplus",
+      "fromValue": "C Plus-Plus",
+      "fromPrivateOnly": true,
+      "toKey": "c++",
+      "toValue": "C++",
+      "createdAt": 1790000000002
+    }
+  ],
+  "dismissals": [
+    {
+      "firstKey": "c++",
+      "secondKey": "kotlin",
+      "reason": "AI",
+      "createdAt": 1790000000004
+    },
+    {
+      "firstKey": "jetpackcompose",
+      "secondKey": "kotlin",
+      "reason": "USER",
+      "createdAt": 1790000000003
+    }
+  ],
+  "topicMutes": [
+    {
+      "axis": 1,
+      "key": "kotlin"
+    },
+    {
+      "axis": 2,
+      "key": "Food"
+    },
+    {
+      "axis": 3,
+      "key": "news.example"
+    }
+  ]
+}

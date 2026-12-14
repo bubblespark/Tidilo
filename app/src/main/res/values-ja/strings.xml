@@ -673,7 +673,7 @@
     </plurals>
     <!-- Backup & restore -->
     <string name="backup_title">バックアップと復元</string>
-    <string name="backup_subtitle">ライブラリをファイルに保存</string>
+    <string name="backup_subtitle">ライブラリの保存と復元</string>
     <string name="backup_section">バックアップ</string>
     <string name="backup_include_private_title">プライベートコンテンツを含める</string>
     <string name="backup_include_private_subtitle">プライベートのブックマーク、ドメイン、キーワード</string>
@@ -699,4 +699,51 @@
     <string name="backup_failed_no_space">バックアップを準備するための空き容量が端末に足りません。</string>
     <string name="backup_interrupted_title">前回のバックアップは完了していない可能性があります</string>
     <string name="backup_interrupted_body">「%1$s」は不完全な可能性があります。このファイルには頼らず、もう一度バックアップしてください。</string>
+    <string name="restore_action">復元</string>
+    <string name="restore_note">バックアップファイルから、この端末にないものを追加します。保存済みのデータは削除されません。</string>
+    <string name="restore_no_picker">ファイルを選ぶアプリがありません。</string>
+    <string name="restore_not_started">復元を開始できませんでした。もう一度お試しください。</string>
+    <string name="restore_phase_reading">ファイルを読み込んでいます…</string>
+    <string name="restore_phase_restoring">ライブラリを復元しています…</string>
+    <string name="restore_confirm_title">このバックアップを復元しますか?</string>
+    <string name="restore_made_on">%1$s のバックアップ</string>
+    <string name="restore_new_and_existing">新規 %1$,d件、登録済み %2$,d件</string>
+    <string name="restore_history_title">閲覧履歴を復元</string>
+    <string name="restore_history_subtitle">オフにすると、Discover では復元したすべてのブックマークが一度も開いていない扱いになり、「RSSの未読」が復元した記事で埋まります。</string>
+    <string name="restore_collections_section">コレクション</string>
+    <string name="restore_collections_only">コレクションのみ復元</string>
+    <string name="restore_collections_only_desc">登録済みのブックマークの所属は変わりません。削除したコレクションは空のまま戻ることがあります。</string>
+    <string name="restore_collections_reassign">コレクションを復元し、ブックマークも戻す</string>
+    <plurals name="restore_collections_reassign_desc">
+        <item quantity="other">登録済みのブックマーク %1$,d件を元のコレクションに追加します。</item>
+    </plurals>
+    <string name="restore_done_title">ライブラリを復元しました</string>
+    <string name="restore_done_counts">追加 %1$,d件、登録済み %2$,d件</string>
+    <plurals name="restore_done_subscriptions">
+        <item quantity="other">フィード購読を %1$,d件追加</item>
+    </plurals>
+    <string name="restore_daily_fetch_off">RSS設定で定期取得をオンにするまで、新しい記事は自動で取得されません。</string>
+    <string name="restore_done_collection">%1$s: %2$,d件追加</string>
+    <string name="restore_problems_section">読み込めなかった項目</string>
+    <string name="restore_problem_masked">プライベートの項目 – タップで表示</string>
+    <string name="restore_item_bookmark">ブックマーク %1$,d</string>
+    <string name="restore_item_collection">コレクション %1$,d</string>
+    <string name="restore_item_feed">フィード購読 %1$,d</string>
+    <string name="restore_item_domain">ドメイン設定 %1$,d</string>
+    <string name="restore_item_alias">キーワードの別名 %1$,d</string>
+    <string name="restore_item_dismissal">非表示にしたキーワードの組 %1$,d</string>
+    <string name="restore_item_mute">ミュートしたトピック %1$,d</string>
+    <string name="restore_reason_no_url">URL がありません</string>
+    <string name="restore_reason_invalid_url">URL が正しくありません</string>
+    <string name="restore_reason_no_title">タイトルがありません</string>
+    <string name="restore_reason_no_private_state">プライベート設定がないか、正しくありません</string>
+    <string name="restore_reason_incomplete">必要な値がないか、正しくありません</string>
+    <string name="restore_failed_title">ライブラリを復元できませんでした</string>
+    <string name="restore_failed_no_space">バックアップを読み込むための空き容量が端末に足りません。</string>
+    <string name="restore_failed_unreadable">保存場所からファイルを読み込めませんでした。保存先のアプリを確認して、もう一度お試しください。</string>
+    <string name="restore_failed_damaged">ファイルが壊れているか、Tidilo のバックアップではありません。何も変更していません。</string>
+    <string name="restore_failed_newer">新しいバージョンの Tidilo で作成されたバックアップです。アプリを更新して、もう一度お試しください。</string>
+    <string name="restore_failed_write">ライブラリに書き込めませんでした。何も変更していません。</string>
+    <string name="restore_interrupted_title">前回の復元は完了していない可能性があります</string>
+    <string name="restore_interrupted_body">「%1$s」をもう一度復元しても安全です。重複は追加されません。</string>
 </resources>

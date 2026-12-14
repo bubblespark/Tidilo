@@ -1,14 +1,16 @@
 # Library Backup and Restore
 
-Settings > Data Management > **Backup & restore** (`Screen.BackupRestore`, route `settings_backup`) saves the whole library to one file that the user places through the system file picker. Nothing else leaves the device. Restoring is not implemented yet; the parts of this document that restore builds on are marked **Shared with restore**.
+Settings > Data Management > **Backup & restore** (`Screen.BackupRestore`, route `settings_backup`) saves the whole library to one file that the user places through the system file picker, and restores such a file into an empty or used library. Nothing else leaves the device. A restore only adds: it never changes the text, keywords, note, Like, or dates of a bookmark already in the library.
 
 The UI never calls this Import or Export: Import means saving a URL.
 
 | Part | File |
 | :--- | :--- |
-| Screen, progress, results | `ui/screens/settings/BackupRestoreScreen.kt` |
+| Screen, progress, results | `ui/screens/settings/BackupRestoreScreen.kt`, `RestoreDialogs.kt` |
 | Run handling, state, cleanup | `data/backup/BackupRepository.kt` |
 | File content | `data/backup/BackupSnapshotWriter.kt`, `data/db/BackupDao.kt` |
+| Reading and checking a file | `data/backup/BackupFileReader.kt` |
+| Comparing with the library and writing it | `data/backup/BackupRestorer.kt` |
 | Storage app and marker access | `data/backup/AndroidBackupStorage.kt` |
 
 ---
@@ -102,20 +104,22 @@ Deleting is best effort, since the storage app can refuse.
 
 ## 4. Runs and States
 
-**Shared with restore.** `BackupRepository` is process-wide and allows one run at a time, whatever its kind. `state` is the only source of truth, and the screen draws it: leaving and reopening the screen, or losing the Activity, shows the current progress or result again.
+`BackupRepository` is process-wide and allows one run at a time, whatever its kind. `state` is the only source of truth, and the screen draws it: leaving and reopening the screen, or losing the Activity, shows the current progress or result again.
 
 | State | Screen | Next |
 | :--- | :--- | :--- |
-| `Idle` | Backup section | `Running` |
-| `Running` (`COLLECTING`, `SAVING`) | Progress | `Finished`, `Failed`, or `Idle` after Cancel |
-| `Finished`, `Failed` | Result dialog | `Idle` on Close |
+| `Idle` | Backup and Restore sections | `Running` |
+| `Running` (`COLLECTING`, `SAVING`; `READING`, `RESTORING`) | Progress | `Finished`, `Failed`; `Confirming`, `Restored`, `RestoreFailed`; or `Idle` after Cancel |
+| `Confirming` | Restore confirmation | `Running` (`RESTORING`), or `Idle` on Cancel or Back |
+| `Finished`, `Failed`, `Restored`, `RestoreFailed` | Result | `Idle` on Close |
 | `Interrupted` | Message about the last run | `Idle` on Close |
 
-- `launchRun` starts a run and hands it to a function with the steps. A new kind of run adds its own steps and states and keeps the rest.
+- `launchRun` starts a run and hands it to a function with the steps. A restore is one run from the copy to the result; it waits for the user's choice in between.
 - A run changes the state, marker, and temporary file only while it is the current one (`ifCurrent`). A cancelled run that a storage app still blocks can return at any time without touching the next run.
 - **Cancel** returns to `Idle` at once, even when the storage app does not respond. If the run had already ended, its result stays.
-- A new run on the same destination first waits for cancelled runs on it. When they return, they leave the file to the new run instead of deleting it, and the new run deletes it if it fails. This wait can be cancelled too. Other destinations do not wait.
+- A new run on the same destination first waits for cancelled runs on it. When they return, they leave the file to the new backup instead of deleting it, and the new backup deletes it if it fails. A restore waits too, but never takes over or causes a deletion. This wait can be cancelled. Other destinations do not wait.
 - The screen opens one file picker at a time. If the chosen file cannot start a run, a message says so, and the file is deleted when its size is reported as 0 and no run uses it.
+- **Cancel during a restore** rolls the transaction back. Its last step closes Cancel off: from then on Cancel does nothing and the result follows, so it can never report "nothing changed" for a restore that was committed.
 - `cancel` is called on the UI thread, so it neither touches files nor waits for a run that does.
 
 Limit: when a storage app never responds again, a cancelled run cannot delete its file. An incomplete file can then remain without a message.
@@ -128,7 +132,7 @@ Limit: when a storage app never responds again, a cancelled run cannot delete it
 | Home, switching apps, screen off | The run goes on while Android keeps the process. There is no foreground service |
 | Process ends | The run stops and does not resume |
 
-A marker (`kind`, file name) is stored before the work starts and cleared once the result is on a resumed screen, or on Cancel. A marker found at process start becomes `Interrupted`. The next visit to the screen then names the file once. The run may have finished just before the kill, so the text does not claim a failure.
+A marker (`kind`, file name) is stored before the work starts and cleared once the result is on a resumed screen, or on Cancel. It is also cleared while a restore waits for the confirmation, since nothing is at risk then. A marker found at process start becomes `Interrupted`. The next visit to the screen then names the file once. The run may have finished just before the kill, so the text does not claim a failure. For a restore, it says that restoring the same file again is safe.
 
 A run requested before the old marker was read gives way to this message, so it cannot replace the marker unseen. When a marker cannot be saved, the run fails before the destination is opened.
 
@@ -136,9 +140,90 @@ A run requested before the old marker was read gives way to this message, so it 
 
 ## 5. Progress Screen
 
-**Shared with restore.**
-
-- A full-window edge-to-edge dialog with a Material 3 circular indicator, the current step, and the bookmarks processed out of the total. The indicator is determinate while the library is read, and indeterminate before the total is known and while the file is copied.
+- A full-window edge-to-edge dialog with a Material 3 circular indicator, the current step, and the bookmarks processed out of the total. The indicator is determinate while the library is read or written, and indeterminate before the total is known and while a file is copied or checked.
 - **Cancel** is the only control. The dialog window keeps touch, keyboard, and TalkBack away from what is behind it, and Back does nothing. The display stays on.
 - TalkBack announces each step through a polite live region, but not the running count.
-- While this screen shows a run or its result, a tapped notification is deferred by the rule of manual URL entry (`notificationDeferred` in `TidiloApp`): it opens when the user is back on Discover or Library. A run that is not on screen defers nothing.
+- While this screen shows a run, the restore confirmation, or a result, a tapped notification is deferred by the rule of manual URL entry (`notificationDeferred` in `TidiloApp`): it opens when the user is back on Discover or Library. A run that is not on screen defers nothing.
+
+---
+
+## 6. Restoring
+
+1. The picker accepts any file type, because storage apps report JSON files in many ways.
+2. The chosen file is copied to a temporary file (§3) and checked. Nothing is written yet. All later steps read the copy, so it does not matter when the original changes or a storage app is slow. The chosen file is never changed or deleted.
+3. The confirmation shows the backup time, the number of bookmarks, collections, and subscriptions, how many bookmarks are new or already here, and the options.
+4. Everything is written in one Room transaction under `DiscoverRepository.withSnapshotLock`, 500 bookmarks at a time. Every comparison with the library is repeated inside it, since an RSS fetch can run while the confirmation is open. Other writers wait and then go on.
+5. After the commit, the Private domains are reloaded, the result is shown, and Discover and the RSS schedule are refreshed. A kill in between loses nothing: the Discover stale mark is part of the transaction, and startup reloads the rest.
+
+### Options
+
+| Option | Effect |
+| :--- | :--- |
+| **Restore reading history** (on) | Added bookmarks keep their last interaction and events. Off: they have neither, and events the device still has for them from a copy in Trash are deleted |
+| **Restore collections only** (default) | Bookmarks already here keep their memberships. A deleted collection can come back empty |
+| **Restore collections and reassign bookmarks** | Bookmarks already here are also added to the collections they were in. No membership is removed |
+
+The collection choice appears only when at least one bookmark already here would gain a membership. Like, hidden cards, and muted topics are restored with either setting. No `COLLECTION_ADD` event is recorded.
+
+### What Is Added
+
+| Item | Already here when | Then |
+| :--- | :--- | :--- |
+| Bookmark | Same URL in the Library | Skipped. A second entry with the same URL in the file counts as already here |
+| Collection | Same ID | Skipped |
+| Feed | Same URL | Articles attach to it. An unsubscribed one is subscribed again when the file has it as subscribed, without its old validators, which would hide articles behind a 304 reply |
+| Domain setting | Same domain | Private if either side is. An empty display name is filled |
+| Alias | Its source is a keyword, alias source, or alias target here, or its target is an alias source | Skipped, so no chain can form |
+| Dismissed pair, muted topic, hidden card | Same key or bookmark | Skipped |
+
+- **IDs.** An ID does not identify a bookmark: early builds used the sample's ID `b1` for another page. When another URL uses the ID in the Library or in Trash, the bookmark gets a new ID, and everything nested in it follows.
+- **Untouched sample.** The sample bookmark the app adds to an empty library counts as missing while it was never edited (`updatedAt` equals `createdAt`, no Like, no collection). It is removed first, so its keywords block no alias, and comes back when the file has it. A sample with the same `createdAt` as the file's copy came from this file and stays, so a second restore adds nothing.
+- **Private.** Bookmarks already here become Private only when this restore turns their domain Private. An added bookmark keeps the flag of the file when the file lists its domain as Private, and becomes Private when only the device does. A bookmark the user made public therefore stays public.
+- **Keywords.** Aliases are added before bookmarks. Page tags become entity candidates directly, without promotion, so keywords of other bookmarks do not change.
+- **Events** of one bookmark are inserted by time, because maintenance takes the highest row ID for the latest one. Events left from a copy in Trash are merged by count, since former counters were migrated to several identical rows.
+- **RSS dates.** Every added article starts over on the day of the restore, or most would expire in the next maintenance run. A read one gets the restore time as `lastInteractedAt`; an unread one as `createdAt`, 1 ms apart in the old order. `rssPublishedAt` and all other bookmarks keep their dates.
+- A bookmark whose feed is not in the file is restored as a manual bookmark.
+
+### Result
+
+Bookmarks added and already here, collections that were created or gained bookmarks, subscriptions added, and the items that could not be read. If a subscription was added while Daily fetch is off, a note says so. The result is not stored.
+
+### Files That Cannot Be Used
+
+| Case | Message (`RestoreFailure`) |
+| :--- | :--- |
+| Not JSON, cut off, another format, no `bookmarks` | `DAMAGED` |
+| The storage app does not deliver the file | `UNREADABLE` |
+| Newer `version` | `NEWER`. Format and version are read before any item, wherever they are in the file |
+| No space for the temporary file | `NO_SPACE` |
+| Error while writing | `WRITE`. Everything is rolled back |
+
+---
+
+## 7. Items in the File
+
+Sections can come in any order. An item without a required value is skipped and listed with its name and the reason; a bad optional value costs only itself.
+
+| Item | Required | Defaults of other values |
+| :--- | :--- | :--- |
+| Bookmark | `url` (HTTP or HTTPS), `title`, `isPrivate` | `id`: new. `createdAt`: `exportedAt`, else the restore time. `updatedAt`: `createdAt`. Unknown category: none. Unknown event type: event dropped. Unknown surface: `UNKNOWN` |
+| Collection | `id`, `title` | Unknown icon: `folder`. Unknown color: 0 |
+| Feed | `id`, `url` | `title`: the URL. `enabled`, `subscribed`: `true` |
+| Domain | `domain`, `isPrivate` | |
+| Alias | `fromKey`, `fromValue`, `fromPrivateOnly`, `toKey`, `toValue`; `toKey` is the key of `toValue` | |
+| Dismissed pair | `firstKey`, `secondKey` | `reason`: `USER` |
+| Muted topic | `axis`, `key` | Unknown axis: dropped |
+
+- A Private flag is required because restoring the item as public could expose it.
+- URLs are checked only for the scheme and a host. `java.net.URI` rejects some that the app could save.
+- **Masking.** While Private content is hidden, the name of an unreadable item is replaced by "Private item – tap to show" when the item is Private, its domain is Private in the file or on the device, or its Private state is unknown, as for every dismissed pair and muted topic. The reason stays visible. A tap reveals one row, and leaving the screen masks it again. Collection names are never masked, since the Library always shows them.
+
+---
+
+## 8. Compatibility
+
+A backup made with 0.6.3 must stay restorable in every later version.
+
+- **Keep reading.** Every version reads format version 1 and all later ones up to its own. Unknown keys are ignored and missing optional values get their default, so adding an optional value does not raise `version`.
+- **Raise `version` when a meaning changes.** An app update converts the database but not backup files. A change to the meaning of a saved value, such as renaming a category, reusing a code, or building keyword keys differently, raises `version` and converts older files on reading, in the same pull request.
+- **Sample file.** `app/src/androidTest/assets/backup-v1.json` uses every key, category, code, and icon of version 1. An Android test restores it completely. The JVM test `BackupSampleCompatibilityTest` checks that its values still mean the same, because pull requests run only JVM tests. Never edit the file to make a later change pass.

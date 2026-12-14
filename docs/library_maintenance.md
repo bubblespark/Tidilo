@@ -11,6 +11,8 @@ Only active bookmarks with a non-null `rssFeedId` are eligible for automatic art
 - **Liked bookmarks and bookmarks assigned to any Collection are exempt.** Protection lasts while either condition holds. Removing the last protection resumes the normal age rule without restarting its clock.
 - Card display alone does not record interest. Manual bookmarks and RSS bookmarks promoted to manual ownership are not automatically deleted.
 
+Articles added by [restoring a backup](backup_restore.md#6-restoring) start over on the day of the restore: 10 days for unread ones and 30 days for read ones.
+
 Expired articles are permanently deleted without entering Trash, including articles of disabled or deleted subscriptions. Consumed RSS receipts remain, preventing re-import of expired articles. Import tasks and notification history are not deleted by this policy. Existing old articles become eligible on the first maintenance pass after upgrade; there is no additional grace period.
 
 The former per-feed count/unlimited setting is no longer available. Its persisted legacy column remains unused for Room schema compatibility and is never interpreted as a day count.

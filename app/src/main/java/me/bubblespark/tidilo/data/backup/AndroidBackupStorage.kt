@@ -11,6 +11,7 @@ import android.system.OsConstants
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import java.io.IOException
+import java.io.InputStream
 import java.io.OutputStream
 
 /** Documents the user chose in the system file picker, addressed by URI. */
@@ -24,6 +25,9 @@ internal class ContentResolverBackupDestination(private val resolver: ContentRes
     // "wt": with "w", a longer existing file can keep its old end.
     override fun open(target: String): OutputStream =
         resolver.openOutputStream(target.toUri(), "wt") ?: throw IOException("The storage app returned no stream")
+
+    override fun read(target: String): InputStream =
+        resolver.openInputStream(target.toUri()) ?: throw IOException("The storage app returned no stream")
 
     override fun delete(target: String) {
         DocumentsContract.deleteDocument(resolver, target.toUri())

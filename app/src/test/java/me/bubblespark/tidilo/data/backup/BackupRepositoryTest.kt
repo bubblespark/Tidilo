@@ -1,12 +1,8 @@
 package me.bubblespark.tidilo.data.backup
 
-import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.FileNotFoundException
 import java.io.IOException
-import java.io.OutputStream
 import java.nio.file.Files
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
@@ -34,53 +30,13 @@ class BackupRepositoryTest {
 
     private class NoSpace : IOException()
 
-    private class FakeMarkers : BackupMarkerStore {
-        @Volatile var marker: BackupMarker? = null
-        @Volatile var onRead: () -> Unit = {}
-        @Volatile var onWrite: () -> Unit = {}
-        override fun read(): BackupMarker? {
-            onRead()
-            return marker
-        }
-        override fun write(marker: BackupMarker) {
-            onWrite()
-            this.marker = marker
-        }
-        override fun clear() { marker = null }
-    }
-
-    private class FakeDestination : BackupDestination {
-        val contents: MutableMap<String, ByteArray> = ConcurrentHashMap()
-        val unknownSize = mutableSetOf<String>()
-        @Volatile var onOpen: (String) -> Unit = {}
-        @Volatile var onWrite: () -> Unit = {}
-        @Volatile var onClose: () -> Unit = {}
-
-        override fun displayName(target: String) = "$target.json"
-        override fun isEmpty(target: String) = target !in unknownSize && contents[target]?.isEmpty() == true
-        override fun delete(target: String) { contents.remove(target) }
-        override fun open(target: String): OutputStream {
-            onOpen(target)
-            if (target !in contents) throw FileNotFoundException(target)
-            contents[target] = ByteArray(0)
-            return object : ByteArrayOutputStream() {
-                override fun write(b: ByteArray, off: Int, len: Int) {
-                    onWrite()
-                    super.write(b, off, len)
-                    contents[target] = toByteArray()
-                }
-                override fun close() = onClose()
-            }
-        }
-    }
-
     private fun repository(
         scope: CoroutineScope = direct,
         snapshot: BackupSnapshot = BackupSnapshot { out, _, _ ->
             out.write("library".toByteArray())
             counts
         }
-    ) = BackupRepository(snapshot, files, markers, tempDir, { it is NoSpace }, scope)
+    ) = BackupRepository(snapshot, FakeRestore(), files, markers, tempDir, { it is NoSpace }, scope)
 
     /** What the picker returns for a new file. */
     private fun create(target: String = "new") = target.also { files.contents[it] = ByteArray(0) }

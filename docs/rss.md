@@ -36,6 +36,10 @@ On Android 17 (API 37) and later, the OS blocks traffic to local-network address
 
 Manual (non-RSS) imports are outside this handling.
 
+## Restoring a backup
+
+A [library backup](backup_restore.md#6-restoring) holds subscriptions with their fetch switch, but no receipts, validators, or fetch times. A restore matches feeds by URL: an existing subscription stays as it is, and an unsubscribed feed is subscribed again with the file's switch and without its old ETag and Last-Modified. Restored articles count as existing URLs for later fetches, and their retention starts over on the day of the restore. A restore fetches nothing itself.
+
 ## Parsing and images
 
 `RssFeedParser` uses the existing Jsoup XML parser. It handles namespaces, CDATA/escaped HTML, RSS GUIDs, Atom IDs and HTML alternate links, relative URLs, `xml:base`, and publication dates. Only HTTP(S) article/image URLs without embedded credentials are accepted. URL normalization preserves query strings and removes fragments. Missing titles fall back to the URL/host; missing publication dates use first-seen time for selection and retention. Atom updated time is not treated as publication time.

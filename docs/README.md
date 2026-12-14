@@ -48,7 +48,7 @@ cd Tidilo
 | [og_image_cache.md](og_image_cache.md) | Preview image cache and card image priority. |
 | [domain_icon_cache.md](domain_icon_cache.md) | Domain icon recovery and caching. |
 | [application_summary.md](application_summary.md) | Storage dashboard and cache management. |
-| [backup_restore.md](backup_restore.md) | Library backup file: format, Private rules, run states, and interruptions. |
+| [backup_restore.md](backup_restore.md) | Library backup and restore: file format, Private rules, restore rules, run states, and compatibility. |
 
 ### Conventions & Design
 

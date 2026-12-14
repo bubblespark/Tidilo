@@ -5,7 +5,6 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -24,7 +22,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,19 +40,20 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import me.bubblespark.tidilo.R
+import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.data.backup.BackupCounts
 import me.bubblespark.tidilo.data.backup.BackupFailure
 import me.bubblespark.tidilo.data.backup.BackupPhase
 import me.bubblespark.tidilo.data.backup.BackupRepository
 import me.bubblespark.tidilo.data.backup.BackupState
+import me.bubblespark.tidilo.data.backup.RestoreFailure
+import me.bubblespark.tidilo.data.backup.RestoreOptions
 import me.bubblespark.tidilo.ui.components.TidiloAlertDialog
 import me.bubblespark.tidilo.ui.components.TidiloPageHeader
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
@@ -78,8 +76,16 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit, repository: BackupRepository
             Toast.makeText(context, R.string.backup_not_started, Toast.LENGTH_LONG).show()
         }
     }
+    val restorePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        pickerOpen = false
+        if (uri != null && !repository.startRestore(uri.toString())) {
+            Toast.makeText(context, R.string.restore_not_started, Toast.LENGTH_LONG).show()
+        }
+    }
+    val showPrivate by AppConfig.isPrivateContentVisible.collectAsStateWithLifecycle()
     BackupRestoreContent(
         state = state,
+        showPrivate = showPrivate,
         includePrivate = includePrivate,
         onIncludePrivateChange = { includePrivate = it },
         onBackUp = {
@@ -93,6 +99,19 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit, repository: BackupRepository
                 }
             }
         },
+        onRestore = {
+            if (!pickerOpen) {
+                pickerOpen = true
+                try {
+                    // Any type: storage apps report JSON files as text, as unknown data, or as something else.
+                    restorePicker.launch(arrayOf("*/*"))
+                } catch (_: ActivityNotFoundException) {
+                    pickerOpen = false
+                    Toast.makeText(context, R.string.restore_no_picker, Toast.LENGTH_LONG).show()
+                }
+            }
+        },
+        onConfirmRestore = repository::confirmRestore,
         onCancel = repository::cancel,
         onResultShown = repository::onResultShown,
         onClose = repository::close,
@@ -103,9 +122,12 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit, repository: BackupRepository
 @Composable
 internal fun BackupRestoreContent(
     state: BackupState,
+    showPrivate: Boolean,
     includePrivate: Boolean,
     onIncludePrivateChange: (Boolean) -> Unit,
     onBackUp: () -> Unit,
+    onRestore: () -> Unit,
+    onConfirmRestore: (RestoreOptions) -> Unit,
     onCancel: () -> Unit,
     onResultShown: () -> Unit,
     onClose: () -> Unit,
@@ -138,6 +160,18 @@ internal fun BackupRestoreContent(
                 Button(onClick = onBackUp, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Text(stringResource(R.string.backup_action))
                 }
+                Spacer(Modifier.height(32.dp))
+                SettingsSectionTitle(stringResource(R.string.restore_action))
+                Text(
+                    stringResource(R.string.restore_note),
+                    Modifier.padding(horizontal = 4.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(16.dp))
+                Button(onClick = onRestore, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.restore_action))
+                }
             }
         }
     }
@@ -149,11 +183,13 @@ internal fun BackupRestoreContent(
                 when (state.phase) {
                     BackupPhase.COLLECTING -> R.string.backup_phase_collecting
                     BackupPhase.SAVING -> R.string.backup_phase_saving
+                    BackupPhase.READING -> R.string.restore_phase_reading
+                    BackupPhase.RESTORING -> R.string.restore_phase_restoring
                 }
             ),
             done = state.done,
             total = state.total,
-            determinate = state.phase == BackupPhase.COLLECTING,
+            determinate = state.phase == BackupPhase.COLLECTING || state.phase == BackupPhase.RESTORING,
             onCancel = onCancel
         )
         is BackupState.Finished -> ResultDialog(state, stringResource(R.string.backup_saved_title),
@@ -165,49 +201,54 @@ internal fun BackupRestoreContent(
                     BackupFailure.WRITE -> R.string.backup_failed_write
                 }
             ), onResultShown, onClose)
-        is BackupState.Interrupted -> ResultDialog(state, stringResource(R.string.backup_interrupted_title),
-            stringResource(R.string.backup_interrupted_body, state.fileName), onResultShown, onClose)
+        is BackupState.Confirming -> RestoreConfirmation(state.preview, onConfirmRestore, onCancel)
+        is BackupState.Restored -> RestoreResultPage(state.result, showPrivate, onResultShown, onClose)
+        is BackupState.RestoreFailed -> ResultDialog(state, stringResource(R.string.restore_failed_title),
+            stringResource(
+                when (state.reason) {
+                    RestoreFailure.NO_SPACE -> R.string.restore_failed_no_space
+                    RestoreFailure.UNREADABLE -> R.string.restore_failed_unreadable
+                    RestoreFailure.DAMAGED -> R.string.restore_failed_damaged
+                    RestoreFailure.NEWER -> R.string.restore_failed_newer
+                    RestoreFailure.WRITE -> R.string.restore_failed_write
+                }
+            ), onResultShown, onClose)
+        is BackupState.Interrupted -> ResultDialog(state,
+            stringResource(if (state.restore) R.string.restore_interrupted_title else R.string.backup_interrupted_title),
+            stringResource(if (state.restore) R.string.restore_interrupted_body else R.string.backup_interrupted_body, state.fileName),
+            onResultShown, onClose)
     }
 }
 
 @Composable
-private fun savedCounts(counts: BackupCounts): String = listOf(
+internal fun savedCounts(counts: BackupCounts): String = listOf(
     pluralStringResource(R.plurals.backup_saved_bookmarks, counts.bookmarks, counts.bookmarks),
     pluralStringResource(R.plurals.backup_saved_collections, counts.collections, counts.collections),
     pluralStringResource(R.plurals.backup_saved_subscriptions, counts.subscriptions, counts.subscriptions)
 ).joinToString("\n")
 
-/** Covers the window. Being a dialog, it keeps touch, keyboard, and TalkBack away from everything behind it. */
 @Composable
 private fun TransferProgress(label: String, done: Int, total: Int?, determinate: Boolean, onCancel: () -> Unit) {
-    Dialog(
-        onDismissRequest = {},
-        properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false,
-            usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
-    ) {
-        Surface(Modifier.fillMaxSize().keepScreenOn(), color = MaterialTheme.colorScheme.surface) {
-            Box(Modifier.safeDrawingPadding().fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(
-                    Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    if (determinate && total != null && total > 0) {
-                        CircularProgressIndicator(progress = { done.toFloat() / total }, modifier = Modifier.size(64.dp))
-                    } else {
-                        CircularProgressIndicator(Modifier.size(64.dp))
-                    }
-                    // Only the step is announced; the count would interrupt TalkBack on every page.
-                    Text(label, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-                    if (total != null) {
-                        Text(stringResource(R.string.backup_progress_count, done, total),
-                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    OutlinedButton(onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(stringResource(R.string.common_cancel))
-                    }
-                }
+    FullWindowDialog(onDismissRequest = {}, dismissOnBack = false, modifier = Modifier.keepScreenOn()) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            if (determinate && total != null && total > 0) {
+                CircularProgressIndicator(progress = { done.toFloat() / total }, modifier = Modifier.size(64.dp))
+            } else {
+                CircularProgressIndicator(Modifier.size(64.dp))
+            }
+            // Only the step is announced; the count would interrupt TalkBack on every page.
+            Text(label, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+            if (total != null) {
+                Text(stringResource(R.string.backup_progress_count, done, total),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            OutlinedButton(onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.common_cancel))
             }
         }
     }

@@ -121,11 +121,13 @@ class BackupFileReaderTest {
 
     @Test fun everyUrlTheAppCouldSaveIsAccepted() {
         fun item(url: String) = JSONObject(mapOf("url" to url, "title" to "T", "isPrivate" to false)).toString()
-        val accepted = listOf("HTTPS://A.example", "http://a.example/x|y", "https://my_host.example/", "https://例え.jp/記事?q=a b", "http://localhost:80/#x")
+        val accepted = listOf("HTTPS://A.example", "http://a.example/x|y", "https://my_host.example/", "https://例え.jp/記事?q=a b", "http://localhost:80/#x", "https://user:pw@a.example:8443/x", "https://[::1]:80/x", "https://a.example/@b:c")
         read(backup(bookmarks = accepted.joinToString(transform = ::item)))
         assertEquals(accepted, bookmarks.map { it.entity.url })
-        val contents = read(backup(bookmarks = listOf("https://", "https:///x", "ftp://a.example", "a.example", "content://x").joinToString(transform = ::item)))
-        assertEquals(List(5) { RestoreProblemReason.INVALID_URL }, contents.problems.map { it.reason })
+        val contents = read(backup(bookmarks = listOf("https://", "https:///x", "https://:80/x", "https://user@/x", "https://user@:80", "ftp://a.example", "a.example", "content://x").joinToString(transform = ::item)))
+        assertEquals(List(8) { RestoreProblemReason.INVALID_URL }, contents.problems.map { it.reason })
+        val feeds = read(backup(""""feeds": [{"id": "f", "url": "https://:80/rss"}]""")).problems
+        assertEquals(listOf(RestoreProblemReason.INVALID_URL), feeds.map { it.reason })
     }
 
     @Test fun exceptionsOfTheCallerAreNotMistakenForADamagedFile() {

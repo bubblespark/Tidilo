@@ -347,7 +347,7 @@ private class ItemReader(private val exportedAt: Long?, private val defaultTime:
     private fun privateStateProblem(flag: Boolean?) =
         if (flag == null) RestoreProblemReason.NO_PRIVATE_STATE else RestoreProblemReason.INCOMPLETE
 
-    /** Only the scheme and a host are checked: a URL the app could save has to be restorable. */
+    /** Only the scheme and a host are checked: a URL the app could save has to be restorable. A user name or port is no host. */
     private fun urlProblem(url: String?): RestoreProblemReason? = when {
         url.isNullOrBlank() -> RestoreProblemReason.NO_URL
         !HTTP_URL.containsMatchIn(url) -> RestoreProblemReason.INVALID_URL
@@ -371,6 +371,6 @@ private class ItemReader(private val exportedAt: Long?, private val defaultTime:
 
     private companion object {
         const val MAX_NAME_LENGTH = 200
-        val HTTP_URL = Regex("^https?://[^/?#\\s]+", RegexOption.IGNORE_CASE)
+        val HTTP_URL = Regex("^https?://(?:[^/?#\\s]*@)?[^/?#\\s@:][^/?#\\s@]*(?=[/?#\\s]|$)", RegexOption.IGNORE_CASE)
     }
 }

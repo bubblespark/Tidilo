@@ -32,6 +32,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -203,7 +204,7 @@ private fun ResultSection(title: String) = SettingsSectionTitle(title, Modifier.
 private fun ProblemRow(problem: RestoreProblem, masked: Boolean, onReveal: () -> Unit) {
     val reveal = if (masked) Modifier.clickable(role = Role.Button, onClick = onReveal) else Modifier
     Column(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).then(reveal).semantics(mergeDescendants = true) {}.padding(horizontal = 4.dp, vertical = 8.dp),
+        Modifier.testTag("restore_problem_${problem.key}").fillMaxWidth().heightIn(min = 48.dp).then(reveal).semantics(mergeDescendants = true) {}.padding(horizontal = 4.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.Center
     ) {
         Text(

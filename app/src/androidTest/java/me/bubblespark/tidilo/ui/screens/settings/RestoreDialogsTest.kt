@@ -5,20 +5,21 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollToKey
 import androidx.lifecycle.Lifecycle
 import androidx.test.platform.app.InstrumentationRegistry
 import me.bubblespark.tidilo.R
@@ -108,21 +109,26 @@ class RestoreDialogsTest {
             problem(3, "Open", false), problem(4, null, false)))
         showResult()
         val mask = string(R.string.restore_problem_masked)
-        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(string(R.string.restore_item_bookmark, 4)))
-        assertEquals(listOf(2, 0, 0, 1, 4), listOf(count(mask), count("Secret one"), count("Secret two"), count("Open"),
-            count(string(R.string.restore_reason_no_url))))
-
-        composeRule.onAllNodes(hasText(mask) and hasClickAction()).onFirst().performClick()
+        val fallback = string(R.string.restore_item_bookmark, 4)
         composeRule.waitForIdle()
-        assertEquals(listOf(1, 1, 0), listOf(count(mask), count("Secret one"), count("Secret two")))
+        // Nothing hidden is in the tree, whichever rows are composed.
+        fun assertRows(vararg labels: String) = labels.forEachIndexed { index, label ->
+            composeRule.onNode(hasScrollToNodeAction()).performScrollToKey("BOOKMARK-${index + 1}")
+            composeRule.onNode(hasTestTag("restore_problem_BOOKMARK-${index + 1}"))
+                .assert(hasText(label)).assert(hasText(string(R.string.restore_reason_no_url)))
+            for (name in listOf("Secret one", "Secret two") - labels.toSet()) assertEquals(0, count(name))
+        }
+        assertRows(mask, mask, "Open", fallback)
+
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToKey("BOOKMARK-1")
+        composeRule.onNode(hasTestTag("restore_problem_BOOKMARK-1")).performClick()
+        assertRows("Secret one", mask, "Open", fallback)
 
         composeRule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         composeRule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-        composeRule.waitForIdle()
-        assertEquals(listOf(2, 0), listOf(count(mask), count("Secret one")))
+        assertRows(mask, mask, "Open", fallback)
 
         showPrivate = true
-        composeRule.waitForIdle()
-        assertEquals(listOf(0, 1, 1), listOf(count(mask), count("Secret one"), count("Secret two")))
+        assertRows("Secret one", "Secret two", "Open", fallback)
     }
 }

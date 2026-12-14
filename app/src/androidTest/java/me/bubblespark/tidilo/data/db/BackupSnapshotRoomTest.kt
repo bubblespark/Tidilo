@@ -160,22 +160,25 @@ class BackupSnapshotRoomTest {
             feed("ok", iconUrl = "https://$secret-policy.example/icon.png"),
             feed("f1", url = "https://www.$secret-policy.example/rss"),
             feed("f2", siteUrl = "https://$secret-policy.example/"),
+            feed("f3", url = "HTTPS://WWW.${secret.uppercase()}-Policy.example/rss"),
+            feed("f4", siteUrl = "Https://${secret.uppercase()}-policy.Example/"),
+            feed("ok2", iconUrl = "HTTPS://Www.${secret.uppercase()}-policy.example/icon.png"),
             feed("$secret-origin", deleted = true)
         )) db.rssDao().putFeed(row)
 
         val text = write(includePrivate = false)
-        assertFalse(text, text.contains(secret))
+        assertFalse(text, text.contains(secret, ignoreCase = true))
         val json = JSONObject(text)
         assertFalse(json.getBoolean("includesPrivate"))
         assertEquals(listOf("public", "publicOnPrivateDomain"), json.values("bookmarks", "id"))
         assertEquals(listOf("c"), json.values("collections", "id"))
-        assertEquals(listOf("ok"), json.values("feeds", "id"))
-        assertTrue(json.getJSONArray("feeds").getJSONObject(0).isNull("iconUrl"))
+        assertEquals(listOf("ok", "ok2"), json.values("feeds", "id"))
+        for (i in 0..1) assertTrue(json.getJSONArray("feeds").getJSONObject(i).isNull("iconUrl"))
         assertEquals(listOf("public.example"), json.values("domains", "domain"))
         assertEquals(listOf("androidos"), json.values("aliases", "fromKey"))
         assertEquals(listOf("kotlin"), json.values("dismissals", "secondKey"))
         assertEquals(listOf("android", "Tech", "public.example"), json.values("topicMutes", "key"))
-        assertEquals(BackupCounts(2, 1, 1), counts)
+        assertEquals(BackupCounts(2, 1, 2), counts)
     }
 
     @Test fun onlyUnsubscribedFeedsAreLeftOutOfTheCount(): Unit = runBlocking {

@@ -170,7 +170,8 @@ internal class BackupSnapshotWriter(
         val feeds = dao.feeds(includePrivate)
         if (includePrivate) return feeds
         val privateDomains = dao.privateDomains().toSet()
-        fun isPrivate(url: String?) = url != null && DomainIconManager.extractDomain(url) in privateDomains
+        // Feeds keep the case of their XML, and extractDomain expects a lower-case scheme and "www.".
+        fun isPrivate(url: String?) = url != null && DomainIconManager.extractDomain(url.lowercase()) in privateDomains
         return feeds.filterNot { isPrivate(it.url) || isPrivate(it.siteUrl) }
             .map { if (isPrivate(it.iconUrl)) it.copy(iconUrl = null) else it }
     }

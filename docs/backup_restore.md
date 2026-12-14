@@ -72,7 +72,7 @@ One UTF-8 JSON object, uncompressed. The suggested name is `tidilo-backup-YYYYMM
 | Muted topic | A saved bookmark holds the keyword, subcategory, or domain, and a muted domain is not Private |
 | Collection | Always, because the Library shows collection names even while Private content is hidden |
 
-As a result, display names, mutes, and aliases that nothing uses are not saved while the switch is off. Feed domains match Private domains by `DomainIconManager.extractDomain`, like bookmark domains.
+As a result, display names, mutes, and aliases that nothing uses are not saved while the switch is off. Feed domains match Private domains by `DomainIconManager.extractDomain`, like bookmark domains, but ignore the letter case of the URL, which a feed's XML can write in any way.
 
 ---
 

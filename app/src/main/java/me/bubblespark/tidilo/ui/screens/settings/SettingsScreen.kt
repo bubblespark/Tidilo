@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.RssFeed
+import androidx.compose.material.icons.filled.SettingsBackupRestore
 import androidx.compose.material.icons.filled.Tag
 import me.bubblespark.tidilo.ui.components.TidiloAlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -76,6 +77,7 @@ fun SettingsScreen(
     onNavigateToPrivateContent: () -> Unit = {},
     onNavigateToDebug: () -> Unit = {},
     onNavigateToStorage: () -> Unit = {},
+    onNavigateToBackup: () -> Unit = {},
     onNavigateToRss: () -> Unit = {},
     onNavigateToKeywords: () -> Unit = {},
     onResetDiscoverHistory: (suspend () -> Unit)? = null
@@ -132,6 +134,9 @@ fun SettingsScreen(
                 SettingsGroup {
                     SettingsNavigationRow(stringResource(R.string.summary_title), stringResource(R.string.summary_subtitle),
                         ImageVector.vectorResource(R.drawable.ic_summarize), onNavigateToStorage)
+                    SettingsDivider()
+                    SettingsNavigationRow(stringResource(R.string.backup_title), stringResource(R.string.backup_subtitle),
+                        Icons.Default.SettingsBackupRestore, onNavigateToBackup)
                     SettingsDivider()
                     SettingsNavigationRow(stringResource(R.string.rss_title), stringResource(R.string.rss_subtitle),
                         Icons.Default.RssFeed, onNavigateToRss)

@@ -25,8 +25,9 @@ app/src/main/java/me/bubblespark/tidilo/
 │   ├── EntityCandidateExtractor.kt / EntitySkeletonKey.kt / EntityTagPolicy.kt
 │   ├── TaggingSessionRepository.kt / SessionVocabulary.kt / TaggingSkipStore.kt  # Tagging Session eligibility, page-matched vocabulary, skips, and Accept
 │   ├── Taxonomy.kt / TextSegmenter.kt
+│   ├── backup/                          # BackupRepository (run states), BackupSnapshotWriter (file content), AndroidBackupStorage
 │   ├── cache/                           # MediaCacheStore, OgImageStore, DomainIconStore, MediaColorPalette
-│   ├── db/                              # AppDatabase, DAOs (Bookmark/Collection/DomainPolicy/Import*/Rss*/TaggingSession/Trash), Entities, BookmarkQueries, Migrations
+│   ├── db/                              # AppDatabase, DAOs (Backup/Bookmark/Collection/DomainPolicy/Import*/Rss*/TaggingSession/Trash), Entities, BookmarkQueries, Migrations
 │   ├── debug/                           # CrashLogManager
 │   ├── maintenance/                     # RetentionPolicy, LibraryMaintenanceRepository, Scheduler, Worker
 │   ├── notifications/                   # NotificationCoordinator, NotificationErrorDetail, NotificationPermissionPolicy, RssNotificationRunPolicy
@@ -63,7 +64,7 @@ app/src/main/java/me/bubblespark/tidilo/
     │   ├── importscreen/                # ImportUrlDialog.kt, ImportViewModel.kt
     │   ├── library/                     # LibraryScreen, LibraryViewModel, SearchScreen, BookmarkDetailScreen, BookmarkAiReviewScreen, BookmarkCard, BookmarkItem, BookmarkTagEditDialog, EntityTagPickerBottomSheet, CollectionCard, CollectionEditorBottomSheet, CollectionMembershipBottomSheet, DomainCard, RssFeedCard, TagSelectionScreen, PagingFeedback
     │   ├── notifications/               # NotificationListItem.kt, NotificationScreen.kt
-    │   ├── settings/                    # SettingsScreen, AiAnalysisScreen, PrivateSettingsScreen, RssSettingsScreen, StorageScreen, KeywordsScreen, GenerateContentRequestScreen, SettingsDebugScreen, SettingsComponents, ThemeBlurSetting
+    │   ├── settings/                    # SettingsScreen, AiAnalysisScreen, PrivateSettingsScreen, RssSettingsScreen, StorageScreen, BackupRestoreScreen, KeywordsScreen, GenerateContentRequestScreen, SettingsDebugScreen, SettingsComponents, ThemeBlurSetting
     │   ├── tagging/                     # TaggingSessionScreen.kt, TaggingSessionViewModel.kt (foreground Tagging Session)
     │   └── trash/                       # TrashScreen.kt, TrashUiState.kt, TrashViewModel.kt
     │

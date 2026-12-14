@@ -39,6 +39,8 @@ class TidiloApplication : Application() {
             AppConfig.initializeAiAnalysisMode(isFreshInstallation)
         }
         applicationScope.launch { AiCoreUsageRepository.getInstance(this@TidiloApplication).initialize() }
+        // Deletes a temporary file, possibly with Private content, that a killed backup left behind.
+        applicationScope.launch { val _ = me.bubblespark.tidilo.data.backup.BackupRepository.getInstance(this@TidiloApplication) }
         applicationScope.launch {
             try { me.bubblespark.tidilo.data.maintenance.LibraryMaintenanceScheduler.reschedule(this@TidiloApplication) }
             catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }

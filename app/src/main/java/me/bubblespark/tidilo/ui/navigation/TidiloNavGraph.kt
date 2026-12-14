@@ -37,7 +37,9 @@ import androidx.navigation.navArgument
 import me.bubblespark.tidilo.ui.screens.library.BookmarkAiReviewScreen
 import me.bubblespark.tidilo.ui.screens.library.BookmarkDetailScreen
 import me.bubblespark.tidilo.ui.screens.settings.SettingsScreen
+import me.bubblespark.tidilo.data.backup.BackupRepository
 import me.bubblespark.tidilo.ui.screens.settings.AiAnalysisScreen
+import me.bubblespark.tidilo.ui.screens.settings.BackupRestoreScreen
 import androidx.lifecycle.compose.dropUnlessResumed
 import me.bubblespark.tidilo.ui.screens.settings.SettingsDebugScreen
 import me.bubblespark.tidilo.ui.screens.settings.GenerateContentRequestScreen
@@ -71,7 +73,8 @@ fun TidiloNavGraph(
     discoverScrollToTopTrigger: Int = 0,
     libraryScrollToTopTrigger: Int = 0,
     onOpenNavigation: () -> Unit = {},
-    onOpenManualImport: () -> Unit = {}
+    onOpenManualImport: () -> Unit = {},
+    backupRepository: BackupRepository = BackupRepository.getInstance(LocalContext.current)
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -283,6 +286,7 @@ fun TidiloNavGraph(
                     onNavigateToRss = { navController.navigateIfCurrent(backStackEntry, Screen.RssSettings.route) },
                     onNavigateToKeywords = { navController.navigateIfCurrent(backStackEntry, Screen.Keywords.route) },
                     onNavigateToStorage = { navController.navigateIfCurrent(backStackEntry, Screen.Storage.route) },
+                    onNavigateToBackup = { navController.navigateIfCurrent(backStackEntry, Screen.BackupRestore.route) },
                     onNavigateToDebug = { navController.navigateIfCurrent(backStackEntry, Screen.SettingsDebug.route) }
                 )
             }
@@ -315,6 +319,12 @@ fun TidiloNavGraph(
             composable(Screen.Storage.route) { backStackEntry ->
                 me.bubblespark.tidilo.ui.screens.settings.StorageScreen(
                     onNavigateBack = { navController.popBackStackIfCurrent(backStackEntry) }
+                )
+            }
+            composable(Screen.BackupRestore.route) { backStackEntry ->
+                BackupRestoreScreen(
+                    onNavigateBack = { navController.popBackStackIfCurrent(backStackEntry) },
+                    repository = backupRepository
                 )
             }
             composable(Screen.PrivateContent.route) { backStackEntry ->

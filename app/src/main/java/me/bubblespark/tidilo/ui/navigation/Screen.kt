@@ -74,6 +74,11 @@ sealed class Screen(
         unselectedIcon = Icons.Outlined.CollectionsBookmark
     )
 
+    data object BackupRestore : Screen(
+        route = "settings_backup", title = "Backup & restore", titleRes = R.string.backup_title,
+        selectedIcon = Icons.Filled.CollectionsBookmark, unselectedIcon = Icons.Outlined.CollectionsBookmark
+    )
+
     data object SettingsDebug : Screen(
         route = "settings_debug",
         title = "Debug",

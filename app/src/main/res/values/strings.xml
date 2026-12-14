@@ -693,4 +693,35 @@
         <item quantity="one">%1$d bookmark</item>
         <item quantity="other">%1$d bookmarks</item>
     </plurals>
+    <!-- Backup & restore -->
+    <string name="backup_title">Backup &amp; restore</string>
+    <string name="backup_subtitle">Save the library to a file</string>
+    <string name="backup_section">Backup</string>
+    <string name="backup_include_private_title">Include Private content</string>
+    <string name="backup_include_private_subtitle">Private bookmarks, domains, and keywords</string>
+    <string name="backup_not_encrypted">The file is not encrypted. Anyone who can open it can read it.</string>
+    <string name="backup_action">Back up</string>
+    <string name="backup_phase_collecting">Collecting the library…</string>
+    <string name="backup_phase_saving">Saving the file…</string>
+    <string name="backup_progress_count">%1$,d of %2$,d bookmarks</string>
+    <string name="backup_saved_title">Backup saved</string>
+    <plurals name="backup_saved_bookmarks">
+        <item quantity="one">%1$,d bookmark</item>
+        <item quantity="other">%1$,d bookmarks</item>
+    </plurals>
+    <plurals name="backup_saved_collections">
+        <item quantity="one">%1$,d collection</item>
+        <item quantity="other">%1$,d collections</item>
+    </plurals>
+    <plurals name="backup_saved_subscriptions">
+        <item quantity="one">%1$,d subscription</item>
+        <item quantity="other">%1$,d subscriptions</item>
+    </plurals>
+    <string name="backup_no_picker">No app is available to choose where to save the file.</string>
+    <string name="backup_not_started">The backup was not started. Please try again.</string>
+    <string name="backup_failed_title">Backup not saved</string>
+    <string name="backup_failed_write">The file could not be written. Check the free space and the storage app, then try again.</string>
+    <string name="backup_failed_no_space">There is not enough free space on this device to prepare the backup.</string>
+    <string name="backup_interrupted_title">The last backup may not have finished</string>
+    <string name="backup_interrupted_body">“%1$s” may be incomplete. Do not rely on it, and back up again.</string>
 </resources>

@@ -96,7 +96,7 @@ interface EntityMergeDao {
     suspend fun deleteAllDismissals()
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertDismissals(rows: List<EntityMergeDismissalEntity>)
+    suspend fun insertDismissals(rows: List<EntityMergeDismissalEntity>): List<Long>
 
     @Query("SELECT * FROM entity_merge_dismissals ORDER BY firstKey, secondKey")
     suspend fun dismissedPairs(): List<EntityMergeDismissalEntity>

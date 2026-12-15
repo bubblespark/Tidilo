@@ -172,9 +172,17 @@ class RestoreDialogsTest {
         composeRule.onNode(hasText(string(R.string.restore_done_nothing_new_title))).assertExists()
         assertEquals(0, count(string(R.string.restore_done_title)))
 
-        result = result.copy(subscriptions = 1)
-        composeRule.waitForIdle()
-        composeRule.onNode(hasText(string(R.string.restore_done_title))).assertExists()
+        for (changed in listOf(
+            result.copy(subscriptions = 1),
+            result.copy(aliases = 1),
+            result.copy(dismissals = 1),
+            result.copy(mutes = 1),
+            result.copy(privateDomains = 1)
+        )) {
+            result = changed
+            composeRule.waitForIdle()
+            composeRule.onNode(hasText(string(R.string.restore_done_title))).assertExists()
+        }
         onButton(R.string.common_close).performClick()
         composeRule.runOnIdle { assertEquals("close", calls.last()) }
     }

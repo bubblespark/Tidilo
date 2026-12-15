@@ -205,9 +205,8 @@ internal fun RestoreResultPage(
     LifecycleStartEffect(Unit) {
         onStopOrDispose { revealed = emptySet() }
     }
-    val nothingAdded = result.added == 0 && result.collections.isEmpty() && result.subscriptions == 0
     RestorePage(
-        title = stringResource(if (nothingAdded) R.string.restore_done_nothing_new_title else R.string.restore_done_title),
+        title = stringResource(if (result.hasChanges) R.string.restore_done_title else R.string.restore_done_nothing_new_title),
         onBack = onClose,
         actions = {
             Button(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.common_close)) }

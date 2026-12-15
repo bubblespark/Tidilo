@@ -209,8 +209,10 @@ class EntityMergeRepository internal constructor(
     /** Stops future resolution of [fromKey]; stored entities stay as they are. */
     suspend fun deleteAlias(fromKey: String) = withContext(Dispatchers.IO) { dao.deleteAlias(fromKey) }
 
-    suspend fun dismiss(a: String, b: String, reason: String) = withContext(Dispatchers.IO) {
-        dao.insertDismissals(listOf(EntityMergeDismissalEntity.of(a, b, reason, nowMillis())))
+    suspend fun dismiss(a: String, b: String, reason: String) {
+        withContext(Dispatchers.IO) {
+            dao.insertDismissals(listOf(EntityMergeDismissalEntity.of(a, b, reason, nowMillis())))
+        }
     }
 
     suspend fun restoreDismissal(firstKey: String, secondKey: String) = withContext(Dispatchers.IO) {

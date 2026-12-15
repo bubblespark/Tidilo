@@ -41,8 +41,17 @@ data class RestoreResult(
     val collections: List<RestoredCollection>,
     val subscriptions: Int,
     val dailyFetchOff: Boolean,
-    val problems: List<RestoreProblem>
-)
+    val problems: List<RestoreProblem>,
+    val aliases: Int = 0,
+    val dismissals: Int = 0,
+    val mutes: Int = 0,
+    val privateDomains: Int = 0
+) {
+    /** True when the restore added or changed at least one library item or policy. */
+    val hasChanges: Boolean
+        get() = added > 0 || collections.isNotEmpty() || subscriptions > 0 ||
+            aliases > 0 || dismissals > 0 || mutes > 0 || privateDomains > 0
+}
 
 /**
  * A checked file. [rssRanks] orders its RSS bookmarks by position, newest first. [sampleDates] are the creation
@@ -203,6 +212,7 @@ internal class BackupRestorer(
         private lateinit var collectionIds: Set<String>
         private var existing = 0
         private var done = 0
+        private var privateDomainChanges = 0
 
         suspend fun write(): RestoreResult {
             onProgress(0, backup.preview.bookmarks)
@@ -215,10 +225,18 @@ internal class BackupRestorer(
             val created = writeCollections()
             val subscriptions = writeFeeds()
             // Before the bookmarks: only keywords of this device may block an alias, and no added bookmark may hold a source.
-            writeAliases()
+            val addedAliases = writeAliases()
             readPages(file, ::writePage)
-            if (contents.dismissals.isNotEmpty()) database.entityMergeDao().insertDismissals(contents.dismissals)
-            if (contents.mutes.isNotEmpty()) database.discoverDao().insertMutes(contents.mutes)
+            val addedDismissals = if (contents.dismissals.isNotEmpty()) {
+                database.entityMergeDao().insertDismissals(contents.dismissals).count { it != -1L }
+            } else {
+                0
+            }
+            val addedMutes = if (contents.mutes.isNotEmpty()) {
+                database.discoverDao().insertMutes(contents.mutes).count { it != -1L }
+            } else {
+                0
+            }
             database.discoverDao().markAllStale()
             return RestoreResult(
                 added = addedUrls.size,
@@ -229,7 +247,11 @@ internal class BackupRestorer(
                 dailyFetchOff = subscriptions > 0 && !dailyFetchOn,
                 problems = contents.problems.map { problem ->
                     if (problem.domains.any { it in privateDomains }) problem.copy(isPrivate = true) else problem
-                }
+                },
+                aliases = addedAliases,
+                dismissals = addedDismissals,
+                mutes = addedMutes,
+                privateDomains = privateDomainChanges
             )
         }
 
@@ -241,7 +263,10 @@ internal class BackupRestorer(
                 val current = policies.getByDomain(row.domain)
                 val merged = current?.copy(isPrivate = current.isPrivate || row.isPrivate,
                     displayName = current.displayName.ifBlank { row.displayName }) ?: row
-                if (merged != current) policies.upsert(merged)
+                if (merged != current) {
+                    policies.upsert(merged)
+                    if (merged.isPrivate) privateDomainChanges++
+                }
                 domains += merged
                 // Not for a domain that already was Private: the user may have made some of its bookmarks public.
                 if (row.isPrivate && current?.isPrivate != true) bookmarkDao.updateDomainPrivate(row.domain, true)
@@ -276,12 +301,17 @@ internal class BackupRestorer(
         }
 
         /** Each row is checked against the ones added before it too, so the file cannot bring in a chain. */
-        private suspend fun writeAliases() {
+        private suspend fun writeAliases(): Int {
+            var added = 0
             for (alias in contents.aliases) {
                 val blocked = dao.hasKeyword(alias.fromKey) || bookmarkDao.aliasFor(alias.fromKey) != null ||
                     dao.isAliasTarget(alias.fromKey) || bookmarkDao.aliasFor(alias.toKey) != null
-                if (!blocked) database.entityMergeDao().upsertAlias(alias)
+                if (!blocked) {
+                    database.entityMergeDao().upsertAlias(alias)
+                    added++
+                }
             }
+            return added
         }
 
         private suspend fun writePage(page: List<BackupBookmark>) {

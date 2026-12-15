@@ -129,9 +129,12 @@ class BackupFileReaderTest {
         assertEquals(true, read(backup(header = """"format": "tidilo-backup", "version": 1, "includesPrivate": "no"""")).includesPrivate)
 
         val longUrl = "https://a.example/" + "x".repeat(3000)
-        val problems = read(backup(bookmarks = """{"title": "Blank", "url": "   ", "isPrivate": false}, {"title": "Long", "url": "$longUrl"}""")).problems
+        val titlelessLongUrl = "https://a.example/" + "y".repeat(250)
+        val problems = read(backup(bookmarks = """{"title": "Blank", "url": "   ", "isPrivate": false}, {"title": "Long", "url": "$longUrl"}, {"url": "$titlelessLongUrl", "isPrivate": false}""")).problems
         assertNull(problems[0].url)
         assertEquals(2048, problems[1].url?.length)
+        assertEquals(titlelessLongUrl, problems[2].name)
+        assertNull(problems[2].url)
     }
 
     @Test fun everyUrlTheAppCouldSaveIsAccepted() {

@@ -364,9 +364,18 @@ private class ItemReader(private val exportedAt: Long?, private val includesPriv
         kind: RestoreItemKind, position: Int, name: String?, reason: RestoreProblemReason,
         isPrivate: Boolean, urls: List<String?> = emptyList(), url: String? = null
     ) {
-        problems += RestoreProblem(kind, position, name?.ifBlank { null }?.take(MAX_NAME_LENGTH), reason, isPrivate,
+        val cleanName = name?.ifBlank { null }
+        val cleanUrl = url?.ifBlank { null }
+        val nameIsUrl = cleanName != null && cleanName == cleanUrl
+        problems += RestoreProblem(
+            kind,
+            position,
+            cleanName?.take(if (nameIsUrl) MAX_URL_LENGTH else MAX_NAME_LENGTH),
+            reason,
+            isPrivate,
             urls.mapNotNull { candidate -> candidate?.let { DomainIconManager.extractDomain(it.lowercase()) } }.distinct(),
-            url?.ifBlank { null }?.take(MAX_URL_LENGTH))
+            cleanUrl?.takeUnless { nameIsUrl }?.take(MAX_URL_LENGTH)
+        )
     }
 
     private fun Map<*, *>?.string(key: String) = this?.get(key) as? String

@@ -162,11 +162,12 @@ class RestoreDialogsTest {
     @Test fun maskedNamesAreRevealedOneByOneAndMaskedAgain() {
         fun problem(position: Int, name: String?, isPrivate: Boolean, url: String? = null) =
             RestoreProblem(RestoreItemKind.BOOKMARK, position, name, RestoreProblemReason.NO_URL, isPrivate, url = url)
+        val longNoTitleUrl = "https://notitle.example/" + "a".repeat(220)
         result = RestoreResult(0, 0, emptyList(), 0, false, listOf(
             problem(1, "Secret one", true, url = "https://secret.example/1"),
             problem(2, "Secret two", true, url = "https://secret.example/2"),
             problem(3, "Open", false, url = "https://open.example/3"),
-            problem(4, "https://notitle.example/4", false, url = "https://notitle.example/4"),
+            problem(4, longNoTitleUrl, false, url = null),
             problem(5, null, false)
         ))
         showResult()
@@ -184,7 +185,7 @@ class RestoreDialogsTest {
             if ("Secret one" !in labels) assertEquals(0, count("https://secret.example/1"))
             if ("Secret two" !in labels) assertEquals(0, count("https://secret.example/2"))
         }
-        assertRows(mask, mask, "Open", "https://notitle.example/4", fallback)
+        assertRows(mask, mask, "Open", longNoTitleUrl, fallback)
 
         composeRule.onNode(hasScrollToNodeAction()).performScrollToKey("BOOKMARK-1")
         assertEquals(1, lockCount("BOOKMARK-1"))
@@ -196,22 +197,22 @@ class RestoreDialogsTest {
         assertEquals(0, lockCount("BOOKMARK-3"))
         composeRule.onNode(hasTestTag("restore_problem_BOOKMARK-3")).assert(hasText("https://open.example/3"))
         composeRule.onNode(hasScrollToNodeAction()).performScrollToKey("BOOKMARK-4")
-        assertEquals(1, count("https://notitle.example/4"))
+        assertEquals(1, count(longNoTitleUrl))
 
         composeRule.onNode(hasScrollToNodeAction()).performScrollToKey("BOOKMARK-1")
         composeRule.onNode(hasTestTag("restore_problem_BOOKMARK-1")).performClick()
         assertEquals(0, lockCount("BOOKMARK-1"))
         composeRule.onNode(hasTestTag("restore_problem_BOOKMARK-1")).assert(hasText("https://secret.example/1"))
-        assertRows("Secret one", mask, "Open", "https://notitle.example/4", fallback)
+        assertRows("Secret one", mask, "Open", longNoTitleUrl, fallback)
 
         composeRule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         composeRule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-        assertRows(mask, mask, "Open", "https://notitle.example/4", fallback)
+        assertRows(mask, mask, "Open", longNoTitleUrl, fallback)
         composeRule.onNode(hasScrollToNodeAction()).performScrollToKey("BOOKMARK-1")
         assertEquals(1, lockCount("BOOKMARK-1"))
 
         showPrivate = true
-        assertRows("Secret one", "Secret two", "Open", "https://notitle.example/4", fallback)
+        assertRows("Secret one", "Secret two", "Open", longNoTitleUrl, fallback)
         composeRule.onNode(hasScrollToNodeAction()).performScrollToKey("BOOKMARK-1")
         assertEquals(0, lockCount("BOOKMARK-1"))
     }

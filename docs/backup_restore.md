@@ -48,7 +48,7 @@ One UTF-8 JSON object, uncompressed. The suggested name is `tidilo-backup-YYYYMM
 }
 ```
 
-- Every key is always written. A missing value is `null`, and an empty list is `[]`. `suppression` is `null` for a bookmark that is not hidden from Discover.
+- Every key is always written. A missing value is `null`, and an empty list is `[]`. `suppression` is `null` for a bookmark that is not hidden from Discover. A missing or non-boolean `includesPrivate` is read as `true`.
 - Times are epoch milliseconds. Bookmarks are ordered by ID, and `events` by time.
 - `type`, `surface`, and `axis` are the persisted append-only codes `EngagementType`, `EngagementSurface`, and `TopicAxis`.
 - `pageTags` are the bookmark's entity candidates. `entities` keeps the stored order.

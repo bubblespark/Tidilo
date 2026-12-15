@@ -109,4 +109,21 @@ class BackupNotificationDeferralTest {
         composeRule.onNode(text(R.string.restore_done_title)).assertExists()
         assertEquals("notifications", notification)
     }
+
+    @Test fun openRssSettingsFromRestoreResultClosesResultAndOpensRssSettings() = HeldBackup().use { backup ->
+        launchApp(backup)
+        click(hasContentDescription(composeRule.activity.getString(R.string.navigation_open)))
+        click(text(R.string.title_settings))
+        click(text(R.string.backup_title))
+        await(text(R.string.backup_action))
+        composeRule.runOnUiThread { check(backup.repository.startRestore("source")) }
+        await(text(R.string.restore_confirm_title))
+        composeRule.runOnUiThread { backup.repository.confirmRestore(RestoreOptions()) }
+        backup.restored.complete(RestoreResult(1, 0, emptyList(), 1, dailyFetchOff = true, emptyList()))
+        await(text(R.string.restore_open_rss_settings))
+
+        click(text(R.string.restore_open_rss_settings))
+        await(text(R.string.rss_title))
+        composeRule.runOnIdle { assertEquals(BackupState.Idle, backup.repository.state.value) }
+    }
 }

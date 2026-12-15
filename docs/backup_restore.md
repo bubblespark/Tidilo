@@ -96,7 +96,7 @@ As a result, display names, mutes, and aliases that nothing uses are not saved w
 
 Deleting is best effort, since the storage app can refuse.
 
-**Counts.** The result shows bookmarks, collections, and subscriptions. Subscriptions include feeds whose fetching is off; only unsubscribed feeds are not counted.
+**Counts.** The result names the file and shows bookmarks, collections, and subscriptions. Subscriptions include feeds whose fetching is off; only unsubscribed feeds are not counted.
 
 **Errors.** No space for the temporary file has its own message. Any other error, including one from the storage app, reports that the file could not be written.
 
@@ -116,7 +116,7 @@ Deleting is best effort, since the storage app can refuse.
 
 - `launchRun` starts a run and hands it to a function with the steps. A restore is one run from the copy to the result; it waits for the user's choice in between.
 - A run changes the state, marker, and temporary file only while it is the current one (`ifCurrent`). A cancelled run that a storage app still blocks can return at any time without touching the next run.
-- **Cancel** returns to `Idle` at once, even when the storage app does not respond. If the run had already ended, its result stays.
+- **Cancel** returns to `Idle` at once, even when the storage app does not respond, and shows a short snackbar ("Restore cancelled. Nothing was changed." for a restore; "Backup cancelled." for a backup, without claiming the file was deleted). If the run had already ended, its restore was already committing, or an interrupted-run message takes over, no cancel message is shown and the result stays.
 - A new run on the same destination first waits for cancelled runs on it. When they return, they leave the file to the new backup instead of deleting it, and the new backup deletes it if it fails. A restore waits too, but never takes over or causes a deletion. This wait can be cancelled. Other destinations do not wait.
 - The screen opens one file picker at a time. If the chosen file cannot start a run, a message says so, and the file is deleted when its size is reported as 0 and no run uses it.
 - **Cancel during a restore** rolls the transaction back. Its last step closes Cancel off: from then on Cancel does nothing and the result follows, so it can never report "nothing changed" for a restore that was committed.
@@ -151,7 +151,7 @@ A run requested before the old marker was read gives way to this message, so it 
 
 1. The picker accepts any file type, because storage apps report JSON files in many ways.
 2. The chosen file is copied to a temporary file (§3) and checked. Nothing is written yet. All later steps read the copy, so it does not matter when the original changes or a storage app is slow. The chosen file is never changed or deleted.
-3. The confirmation shows the backup time, the number of bookmarks, collections, and subscriptions, how many bookmarks are new or already here, and the options.
+3. The confirmation shows the file name under the title, the backup time, whether the backup was made without Private content (`includesPrivate` is `false`), the number of bookmarks, collections, and subscriptions, how many bookmarks are new or already here, the number of unreadable items when there are any, and the options.
 4. Everything is written in one Room transaction under `DiscoverRepository.withSnapshotLock`, 500 bookmarks at a time. Every comparison with the library is repeated inside it, since an RSS fetch can run while the confirmation is open. Other writers wait and then go on.
 5. After the commit, the in-memory Private domains take over the committed rows without reading the table again, the result is shown, and Discover and the RSS schedule are refreshed. A kill in between loses nothing: the Discover stale mark is part of the transaction, and startup reloads the rest.
 
@@ -163,7 +163,7 @@ A run requested before the old marker was read gives way to this message, so it 
 | **Restore collections only** (default) | Bookmarks already here keep their memberships. A deleted collection can come back empty |
 | **Restore collections and reassign bookmarks** | Bookmarks already here are also added to the collections they were in. No membership is removed |
 
-The collection choice appears only when at least one bookmark already here would gain a membership. Like, hidden cards, and muted topics are restored with either setting. No `COLLECTION_ADD` event is recorded.
+**Restore reading history** appears only when at least one bookmark is new. The collection choice appears only when at least one bookmark already here would gain a membership. Like, hidden cards, and muted topics are restored with either setting. No `COLLECTION_ADD` event is recorded.
 
 ### What Is Added
 
@@ -186,7 +186,7 @@ The collection choice appears only when at least one bookmark already here would
 
 ### Result
 
-Bookmarks added and already here, collections that were created or gained bookmarks (labeling created collections as created, and showing both created and added count when a created collection also gained bookmarks), subscriptions added, and the items that could not be read. If a subscription was added while Daily fetch is off, a note says so. The result is not stored.
+Bookmarks added and already here, collections that were created or gained bookmarks (labeling created collections as created, and showing both created and added count when a created collection also gained bookmarks), subscriptions added, and the items that could not be read. When nothing was added (no bookmark, collection, or subscription), the title is "Nothing new to restore" instead of "Library restored". If a subscription was added while Daily fetch is off, a note says so with an **Open RSS settings** button that closes the result and opens RSS settings. The result is not stored.
 
 ### Files That Cannot Be Used
 
@@ -202,7 +202,7 @@ Bookmarks added and already here, collections that were created or gained bookma
 
 ## 7. Items in the File
 
-Sections can come in any order. An item without a required value is skipped and listed with its name and the reason; a bad optional value costs only itself.
+Sections can come in any order. An item without a required value is skipped and listed with its name, its URL underneath when present and distinct from the name, and the reason; a bad optional value costs only itself.
 
 | Item | Required | Defaults of other values |
 | :--- | :--- | :--- |
@@ -216,7 +216,7 @@ Sections can come in any order. An item without a required value is skipped and 
 
 - A Private flag is required because restoring the item as public could expose it.
 - URLs are checked only for the scheme and a host; a user name or a port alone is no host. `java.net.URI` rejects some that the app could save.
-- **Masking.** While Private content is hidden, the name of an unreadable item is replaced by "Private item – tap to show" when the item is Private, its domain is Private in the file or on the device, or its Private state is unknown, as for every dismissed pair and muted topic. The reason stays visible. A tap reveals one row, and leaving the screen masks it again. Collection names are never masked, since the Library always shows them.
+- **Masking.** While Private content is hidden, the name of an unreadable item is replaced by "Private item – tap to show" with a decorative lock icon (TalkBack reads only the masked text and reason), and its URL is hidden too when the item is Private, its domain is Private in the file or on the device, or its Private state is unknown, as for every dismissed pair and muted topic. The reason stays visible. A tap reveals one row (both name and URL), and leaving the screen masks it again. Collection names are never masked, since the Library always shows them.
 
 ---
 

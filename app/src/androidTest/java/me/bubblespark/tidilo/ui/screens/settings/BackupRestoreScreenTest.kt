@@ -32,6 +32,7 @@ import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.backup.BackupCounts
 import me.bubblespark.tidilo.data.backup.BackupPhase
 import me.bubblespark.tidilo.data.backup.BackupState
+import me.bubblespark.tidilo.data.backup.CancelledRun
 import me.bubblespark.tidilo.data.backup.HeldBackup
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
 import org.junit.Assert.assertEquals
@@ -49,14 +50,16 @@ class BackupRestoreScreenTest {
         SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
 
     private var state: BackupState by mutableStateOf(BackupState.Idle)
+    private var cancelResult: CancelledRun? = null
     private val calls = mutableListOf<String>()
 
     private fun showContent() = composeRule.setContent {
         TidiloTheme(blurEnabled = false, dynamicColor = false) {
             BackupRestoreContent(state, showPrivate = true, includePrivate = true, onIncludePrivateChange = { calls += "switch" },
                 onBackUp = { calls += "start" }, onRestore = { calls += "restore" },
-                onConfirmRestore = { calls += "confirm" }, onCancel = { calls += "cancel" }, onResultShown = { calls += "shown" },
-                onClose = { calls += "close" }, onNavigateBack = { calls += "back" })
+                onConfirmRestore = { calls += "confirm" }, onCancel = { calls += "cancel"; cancelResult },
+                onResultShown = { calls += "shown" }, onClose = { calls += "close" },
+                onOpenRssSettings = { calls += "rss" }, onNavigateBack = { calls += "back" })
         }
     }
 
@@ -81,8 +84,9 @@ class BackupRestoreScreenTest {
 
     @Test fun resultsAreShownAndClosed() {
         showContent()
-        state = BackupState.Finished(BackupCounts(1200, 1, 0))
+        state = BackupState.Finished(BackupCounts(1200, 1, 0), "tidilo-backup-20261215.json")
         fun count(id: Int, count: Int) = composeRule.activity.resources.getQuantityString(id, count, count)
+        composeRule.onNode(hasText("tidilo-backup-20261215.json")).assertExists()
         composeRule.onNode(hasText(listOf(count(R.plurals.backup_saved_bookmarks, 1200),
             count(R.plurals.backup_saved_collections, 1), count(R.plurals.backup_saved_subscriptions, 0)).joinToString("\n"))).assertExists()
         composeRule.runOnIdle { assertEquals(listOf("shown"), calls) }
@@ -94,6 +98,31 @@ class BackupRestoreScreenTest {
         composeRule.runOnIdle { assertEquals("shown", calls.last()) }
         state = BackupState.Interrupted("tidilo-backup.json", restore = true)
         composeRule.onNode(hasText(string(R.string.restore_interrupted_body, "tidilo-backup.json"))).assertExists()
+    }
+
+    @Test fun cancelShowsMessageOnlyWhenCancelSucceeded() {
+        showContent()
+        cancelResult = CancelledRun.BACKUP
+        state = BackupState.Running(BackupPhase.COLLECTING, 1, 2)
+        onButton(R.string.common_cancel).performClick()
+        state = BackupState.Idle
+        composeRule.onNode(hasText(string(R.string.backup_cancelled))).assertExists()
+
+        state = BackupState.Running(BackupPhase.READING)
+        composeRule.waitForIdle()
+        assertEquals(0, composeRule.onAllNodes(hasText(string(R.string.backup_cancelled))).fetchSemanticsNodes().size)
+
+        cancelResult = CancelledRun.RESTORE
+        onButton(R.string.common_cancel).performClick()
+        state = BackupState.Idle
+        composeRule.onNode(hasText(string(R.string.restore_cancelled))).assertExists()
+
+        cancelResult = null
+        state = BackupState.Running(BackupPhase.RESTORING, 1, 2)
+        onButton(R.string.common_cancel).performClick()
+        composeRule.waitForIdle()
+        assertEquals(0, composeRule.onAllNodes(hasText(string(R.string.restore_cancelled))).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodes(hasText(string(R.string.backup_cancelled))).fetchSemanticsNodes().size)
     }
 
     private val pickers = mutableListOf<Int>()
@@ -110,7 +139,7 @@ class BackupRestoreScreenTest {
     private fun showScreen(backup: HeldBackup) = StateRestorationTester(composeRule).apply {
         setContent {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides registryOwner) {
-                TidiloTheme(blurEnabled = false, dynamicColor = false) { BackupRestoreScreen({}, backup.repository) }
+                TidiloTheme(blurEnabled = false, dynamicColor = false) { BackupRestoreScreen({}, {}, backup.repository) }
             }
         }
     }

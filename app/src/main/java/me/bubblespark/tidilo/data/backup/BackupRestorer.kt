@@ -27,7 +27,9 @@ data class RestorePreview(
     val subscriptions: Int,
     val newBookmarks: Int,
     val existingBookmarks: Int,
-    val reassignable: Int
+    val reassignable: Int,
+    val includesPrivate: Boolean = true,
+    val problems: Int = 0
 )
 
 data class RestoredCollection(val id: String, val title: String, val added: Int, val created: Boolean)
@@ -115,7 +117,8 @@ internal class BackupRestorer(
         }
         return InspectedBackup(
             preview = RestorePreview(contents.exportedAt, total, contents.collections.size, contents.feeds.count { !it.deleted },
-                newBookmarks = total - existing, existingBookmarks = existing, reassignable = reassignable),
+                newBookmarks = total - existing, existingBookmarks = existing, reassignable = reassignable,
+                includesPrivate = contents.includesPrivate, problems = contents.problems.size),
             contents = contents,
             rssRanks = rss.sortedWith(compareByDescending<Pair<Int, Long>> { it.second }.thenBy { it.first })
                 .mapIndexed { rank, (position, _) -> position to rank }.toMap(),

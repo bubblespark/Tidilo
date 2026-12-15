@@ -69,7 +69,7 @@ class BackupRepositoryTest {
             counts.also { snapshotEnded = true }
         })
         assertTrue(repository.start(create(), includePrivate = true))
-        assertEquals(BackupState.Finished(counts), repository.state.value)
+        assertEquals(BackupState.Finished(counts, "new.json"), repository.state.value)
         assertTrue(endedAtOpen)
         assertEquals("library", files.contents.getValue("new").decodeToString())
         assertNoTemporaryFile()
@@ -84,7 +84,7 @@ class BackupRepositoryTest {
         assertEquals(expected, markers.marker)
         repository.onResultShown()
         assertNull(markers.marker)
-        assertEquals(BackupState.Finished(counts), repository.state.value)
+        assertEquals(BackupState.Finished(counts, "new.json"), repository.state.value)
         repository.close()
         assertEquals(BackupState.Idle, repository.state.value)
     }
@@ -142,7 +142,8 @@ class BackupRepositoryTest {
         })
         repository.start(create(), includePrivate = true)
         assertEquals(BackupState.Running(BackupPhase.COLLECTING, 1, 2), repository.state.value)
-        repository.cancel()
+        assertEquals(CancelledRun.BACKUP, repository.cancel())
+        assertNull(repository.cancel())
         assertEquals(BackupState.Idle, repository.state.value)
         assertNull(markers.marker)
         assertFalse("new" in files.contents)
@@ -152,8 +153,8 @@ class BackupRepositoryTest {
     @Test fun cancelAfterTheEndKeepsTheResult() {
         val repository = repository()
         repository.start(create(), includePrivate = true)
-        repository.cancel()
-        assertEquals(BackupState.Finished(counts), repository.state.value)
+        assertNull(repository.cancel())
+        assertEquals(BackupState.Finished(counts, "new.json"), repository.state.value)
         assertEquals("library", files.contents.getValue("new").decodeToString())
     }
 
@@ -176,7 +177,7 @@ class BackupRepositoryTest {
             release.countDown()
         }
         waitUntil { "blocked" !in files.contents }
-        assertEquals(BackupState.Finished(counts), repository.state.value)
+        assertEquals(BackupState.Finished(counts, "other.json"), repository.state.value)
         assertEquals(BackupMarker(BackupMarker.BACKUP, "other.json"), markers.marker)
         assertEquals("library", files.contents.getValue("other").decodeToString())
     }
@@ -225,7 +226,7 @@ class BackupRepositoryTest {
 
     @Test fun secondRunSavesToTheFileOfACancelledRun() = withSecondRunOnTheSameFile { repository, release ->
         release()
-        assertEquals(BackupState.Finished(counts), repository.await { it !is BackupState.Running })
+        assertEquals(BackupState.Finished(counts, "new.json"), repository.await { it !is BackupState.Running })
         assertEquals("library", files.contents.getValue("new").decodeToString())
     }
 

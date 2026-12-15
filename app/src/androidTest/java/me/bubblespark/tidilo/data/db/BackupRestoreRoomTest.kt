@@ -136,6 +136,20 @@ class BackupRestoreRoomTest {
         assertEquals(1, db.bookmarkDao().getCount() - 1)
     }
 
+    @Test fun previewCarriesPrivacyFlagAndProblemCount(): Unit = runBlocking {
+        val file = backup(
+            bookmark("ok"),
+            json("title" to "No URL", "isPrivate" to false),
+            json("url" to "https://site.example/bad", "title" to "Missing flag")
+        ).apply { put("includesPrivate", false) }
+        val result = fixture.restore(file)
+        assertEquals(false, fixture.preview.includesPrivate)
+        assertEquals(2, fixture.preview.problems)
+        assertEquals(1, result.added)
+        assertEquals(2, result.problems.size)
+        assertEquals("https://site.example/bad", result.problems[1].url)
+    }
+
     @Test fun derivedDataFollowsTheCommit(): Unit = runBlocking {
         db.discoverDao().upsertMeta(DiscoverSnapshotMetaEntity(DiscoverSnapshotMetaEntity.SCOPE_DAILY, 1, 0, true, 1))
         fixture.onCommit = { fixture.log += "commit" }

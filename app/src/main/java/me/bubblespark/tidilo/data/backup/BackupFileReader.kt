@@ -41,7 +41,8 @@ data class RestoreProblem(
     val name: String?,
     val reason: RestoreProblemReason,
     val isPrivate: Boolean,
-    val domains: List<String> = emptyList()
+    val domains: List<String> = emptyList(),
+    val url: String? = null
 )
 
 /** The file as a whole cannot be used. */
@@ -66,15 +67,16 @@ internal class BackupContents(
     val aliases: List<EntityAliasEntity>,
     val dismissals: List<EntityMergeDismissalEntity>,
     val mutes: List<RediscoveryTopicMuteEntity>,
-    val problems: List<RestoreProblem>
+    val problems: List<RestoreProblem>,
+    val includesPrivate: Boolean = true
 )
 
 /** Streams a backup file and checks every item against the rules of `docs/backup_restore.md`. */
 internal class BackupFileReader(private val clock: () -> Long = System::currentTimeMillis) {
     /** Throws [BackupFormatException] when the file cannot be used. Exceptions of [onBookmark] pass through. */
     suspend fun read(file: File, onBookmark: suspend (BackupBookmark) -> Unit): BackupContents {
-        val exportedAt = readHeader(file)
-        val items = ItemReader(exportedAt, exportedAt ?: clock())
+        val header = readHeader(file)
+        val items = ItemReader(header.exportedAt, header.includesPrivate, header.exportedAt ?: clock())
         JsonReader(file.bufferedReader()).use { json ->
             var hasBookmarks = false
             parsing { json.beginObject() }
@@ -104,24 +106,28 @@ internal class BackupFileReader(private val clock: () -> Long = System::currentT
         return items.contents()
     }
 
-    /** Checks format and version before any item is interpreted, wherever they are. Returns the export time. */
-    private fun readHeader(file: File): Long? = parsing {
+    private class Header(val exportedAt: Long?, val includesPrivate: Boolean)
+
+    /** Checks format and version before any item is interpreted, wherever they are. */
+    private fun readHeader(file: File): Header = parsing {
         JsonReader(file.bufferedReader()).use { json ->
             var format: String? = null
             var version: Long? = null
             var exportedAt: Long? = null
+            var includesPrivate: Boolean? = null
             json.beginObject()
-            while (json.hasNext() && (format == null || version == null || exportedAt == null)) {
+            while (json.hasNext() && (format == null || version == null || exportedAt == null || includesPrivate == null)) {
                 when (json.nextName()) {
                     "format" -> format = json.value() as? String
                     "version" -> version = json.value() as? Long
                     "exportedAt" -> exportedAt = json.value() as? Long
+                    "includesPrivate" -> includesPrivate = json.value() as? Boolean
                     else -> json.skipValue()
                 }
             }
             if (format != FORMAT || version == null || version < 1) throw damaged()
             if (version > VERSION) throw BackupFormatException(RestoreFailure.NEWER)
-            exportedAt
+            Header(exportedAt, includesPrivate != false)
         }
     }
 
@@ -178,7 +184,7 @@ internal class BackupFileReader(private val clock: () -> Long = System::currentT
 }
 
 /** Turns the raw items of one file into entities, and notes those that lack a required value. */
-private class ItemReader(private val exportedAt: Long?, private val defaultTime: Long) {
+private class ItemReader(private val exportedAt: Long?, private val includesPrivate: Boolean, private val defaultTime: Long) {
     private val collections = mutableListOf<CollectionEntity>()
     private val feeds = mutableListOf<RssFeedEntity>()
     private val domains = mutableListOf<DomainPolicyEntity>()
@@ -188,7 +194,7 @@ private class ItemReader(private val exportedAt: Long?, private val defaultTime:
     private val problems = mutableListOf<RestoreProblem>()
     private val positions = mutableMapOf<RestoreItemKind, Int>()
 
-    fun contents() = BackupContents(exportedAt, collections, feeds, domains, aliases, dismissals, mutes, problems)
+    fun contents() = BackupContents(exportedAt, collections, feeds, domains, aliases, dismissals, mutes, problems, includesPrivate)
 
     fun section(name: String): ((Map<*, *>?) -> Unit)? = when (name) {
         "collections" -> ::collection
@@ -208,7 +214,7 @@ private class ItemReader(private val exportedAt: Long?, private val defaultTime:
         val urlProblem = urlProblem(url)
         if (urlProblem != null || url == null || title == null || isPrivate == null) {
             val reason = urlProblem ?: if (title == null) RestoreProblemReason.NO_TITLE else RestoreProblemReason.NO_PRIVATE_STATE
-            report(RestoreItemKind.BOOKMARK, position, title?.ifBlank { null } ?: url, reason, isPrivate != false, listOf(url))
+            report(RestoreItemKind.BOOKMARK, position, title?.ifBlank { null } ?: url, reason, isPrivate != false, listOf(url), url)
             return null
         }
         val id = item.string("id")?.ifBlank { null } ?: UUID.randomUUID().toString()
@@ -281,7 +287,7 @@ private class ItemReader(private val exportedAt: Long?, private val defaultTime:
         val urlProblem = urlProblem(url)
         if (urlProblem != null || id == null || url == null) {
             report(RestoreItemKind.FEED, position, title ?: url, urlProblem ?: RestoreProblemReason.INCOMPLETE,
-                isPrivate = urlProblem != null, urls = listOf(url, siteUrl))
+                isPrivate = urlProblem != null, urls = listOf(url, siteUrl), url = url)
             return
         }
         feeds += RssFeedEntity(
@@ -356,10 +362,11 @@ private class ItemReader(private val exportedAt: Long?, private val defaultTime:
 
     private fun report(
         kind: RestoreItemKind, position: Int, name: String?, reason: RestoreProblemReason,
-        isPrivate: Boolean, urls: List<String?> = emptyList()
+        isPrivate: Boolean, urls: List<String?> = emptyList(), url: String? = null
     ) {
         problems += RestoreProblem(kind, position, name?.ifBlank { null }?.take(MAX_NAME_LENGTH), reason, isPrivate,
-            urls.mapNotNull { url -> url?.let { DomainIconManager.extractDomain(it.lowercase()) } }.distinct())
+            urls.mapNotNull { candidate -> candidate?.let { DomainIconManager.extractDomain(it.lowercase()) } }.distinct(),
+            url?.ifBlank { null }?.take(MAX_URL_LENGTH))
     }
 
     private fun Map<*, *>?.string(key: String) = this?.get(key) as? String
@@ -371,6 +378,7 @@ private class ItemReader(private val exportedAt: Long?, private val defaultTime:
 
     private companion object {
         const val MAX_NAME_LENGTH = 200
+        const val MAX_URL_LENGTH = 2048
         val HTTP_URL = Regex("^https?://(?:[^/?#\\s]*@)?[^/?#\\s@:][^/?#\\s@]*(?=[/?#\\s]|$)", RegexOption.IGNORE_CASE)
     }
 }

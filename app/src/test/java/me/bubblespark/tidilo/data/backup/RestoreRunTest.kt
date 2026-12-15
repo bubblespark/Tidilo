@@ -54,7 +54,7 @@ class RestoreRunTest {
 
     private fun confirming() = repository().also {
         assertTrue(it.startRestore("old"))
-        assertEquals(BackupState.Confirming(library.preview), it.state.value)
+        assertEquals(BackupState.Confirming("old.json", library.preview), it.state.value)
     }
 
     @After fun tearDown() {
@@ -77,7 +77,7 @@ class RestoreRunTest {
             assertEquals(0, library.refreshed)
         }
         repository.startRestore("old")
-        assertEquals(BackupState.Confirming(library.preview), repository.state.value)
+        assertEquals(BackupState.Confirming("old.json", library.preview), repository.state.value)
         assertEquals(marker, duringCopy)
         assertNull("Nothing is at risk while the user decides", markers.marker)
 
@@ -133,7 +133,8 @@ class RestoreRunTest {
 
     @Test fun cancelOfTheConfirmationOrTheWriteChangesNothing() {
         confirming().run {
-            cancel()
+            assertEquals(CancelledRun.RESTORE, cancel())
+            assertNull(cancel())
             assertEquals(BackupState.Idle, state.value)
         }
         assertCleanedUp()
@@ -141,7 +142,7 @@ class RestoreRunTest {
         library.beforeCommit = { CompletableDeferred<Unit>().await() }
         confirming().run {
             confirmRestore(RestoreOptions())
-            cancel()
+            assertEquals(CancelledRun.RESTORE, cancel())
             assertEquals(BackupState.Idle, state.value)
         }
         assertNull(markers.marker)
@@ -154,10 +155,11 @@ class RestoreRunTest {
         library.afterCommit = { committed.await() }
         val repository = confirming()
         repository.confirmRestore(RestoreOptions())
-        repository.cancel()
+        assertNull(repository.cancel())
         assertTrue(repository.state.value is BackupState.Running)
         committed.complete(Unit)
         assertEquals(BackupState.Restored(library.result), repository.state.value)
+        assertNull(repository.cancel())
     }
 
     @Test fun blockedStorageAppDoesNotHoldUpCancelAndLosesNoFile() {

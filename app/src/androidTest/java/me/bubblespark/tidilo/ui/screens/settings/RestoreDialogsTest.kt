@@ -5,6 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -41,7 +43,10 @@ class RestoreDialogsTest {
     private val calls = mutableListOf<String>()
 
     private fun string(id: Int, vararg args: Any) = composeRule.activity.getString(id, *args)
+    private fun quantity(id: Int, quantity: Int) = composeRule.activity.resources.getQuantityString(id, quantity, quantity)
     private fun count(text: String) = composeRule.onAllNodes(hasText(text), useUnmergedTree = true).fetchSemanticsNodes().size
+    private fun lockCount(key: String) =
+        composeRule.onAllNodes(hasTestTag("restore_problem_lock_$key"), useUnmergedTree = true).fetchSemanticsNodes().size
     private fun onOption(id: Int) = composeRule.onNode(hasText(string(id)) and (isSelectable() or isToggleable()))
     private fun onButton(id: Int) = composeRule.onNode(hasText(string(id)) and hasClickAction())
 
@@ -49,9 +54,11 @@ class RestoreDialogsTest {
         val restoration = StateRestorationTester(composeRule)
         restoration.setContent {
             TidiloTheme(blurEnabled = false, dynamicColor = false) {
-                RestoreConfirmation(RestorePreview(0, 3, 1, 1, 2, 1, reassignable = 1), { confirmed += it }, { calls += "cancel" })
+                RestoreConfirmation("my-backup.json", RestorePreview(0, 3, 1, 1, 2, 1, reassignable = 1),
+                    { confirmed += it }, { calls += "cancel" })
             }
         }
+        composeRule.onNode(hasText("my-backup.json")).assertExists()
         composeRule.onNode(hasText(string(R.string.restore_new_and_existing, 2, 1))).assertExists()
         onOption(R.string.restore_history_title).performScrollTo().assertIsOn().performClick()
         onOption(R.string.restore_collections_only).performScrollTo().assertIsSelected()
@@ -67,15 +74,40 @@ class RestoreDialogsTest {
     @Test fun collectionChoiceIsLeftOutWhenNothingWouldChangeAndBackCancels() {
         composeRule.setContent {
             TidiloTheme(blurEnabled = false, dynamicColor = false) {
-                RestoreConfirmation(RestorePreview(null, 3, 1, 1, 3, 0, reassignable = 0), { confirmed += it }, { calls += "cancel" })
+                RestoreConfirmation("backup.json", RestorePreview(null, 3, 1, 1, 3, 0, reassignable = 0),
+                    { confirmed += it }, { calls += "cancel" })
             }
         }
+        composeRule.onNode(hasText("backup.json")).assertExists()
         composeRule.onNode(hasText(string(R.string.restore_history_title))).assertExists()
         assertEquals(0, count(string(R.string.restore_collections_only)))
+        assertEquals(0, count(string(R.string.restore_without_private)))
         InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
         composeRule.waitUntil(5_000) { calls.isNotEmpty() }
         assertEquals(listOf("cancel"), calls)
         assertEquals(emptyList<RestoreOptions>(), confirmed)
+    }
+
+    @Test fun confirmationShowsPrivacyNoticeProblemsAndHidesHistoryWhenNoNewBookmarks() {
+        var preview by mutableStateOf(
+            RestorePreview(0, 3, 1, 0, newBookmarks = 0, existingBookmarks = 3, reassignable = 0,
+                includesPrivate = false, problems = 3)
+        )
+        composeRule.setContent {
+            TidiloTheme(blurEnabled = false, dynamicColor = false) {
+                RestoreConfirmation("public-only.json", preview, { confirmed += it }, { calls += "cancel" })
+            }
+        }
+        composeRule.onNode(hasText("public-only.json")).assertExists()
+        composeRule.onNode(hasText(string(R.string.restore_without_private))).assertExists()
+        composeRule.onNode(hasText(quantity(R.plurals.restore_preview_problems, 3))).assertExists()
+        assertEquals(0, count(string(R.string.restore_history_title)))
+
+        preview = preview.copy(newBookmarks = 1, existingBookmarks = 2, includesPrivate = true, problems = 1)
+        composeRule.waitForIdle()
+        assertEquals(0, count(string(R.string.restore_without_private)))
+        composeRule.onNode(hasText(quantity(R.plurals.restore_preview_problems, 1))).assertExists()
+        composeRule.onNode(hasText(string(R.string.restore_history_title))).assertExists()
     }
 
     private var result by mutableStateOf(
@@ -93,54 +125,94 @@ class RestoreDialogsTest {
 
     private fun showResult() = composeRule.setContent {
         TidiloTheme(blurEnabled = false, dynamicColor = false) {
-            RestoreResultPage(result, showPrivate, onShown = { calls += "shown" }, onClose = { calls += "close" })
+            RestoreResultPage(result, showPrivate, onShown = { calls += "shown" }, onClose = { calls += "close" },
+                onOpenRssSettings = { calls += "rss" })
         }
     }
 
     @Test fun resultListsWhatWasAdded() {
         showResult()
+        composeRule.onNode(hasText(string(R.string.restore_done_title))).assertExists()
         composeRule.onNode(hasText(string(R.string.restore_done_counts, 5, 2))).assertExists()
         composeRule.onNode(hasText(string(R.string.restore_done_collection, "Reading", 4))).assertExists()
         composeRule.onNode(hasText(string(R.string.restore_done_collection_created, "Empty"))).assertExists()
         composeRule.onNode(hasText(string(R.string.restore_done_collection_created_added, "Fresh", 2))).assertExists()
         assertEquals(1, count(string(R.string.restore_daily_fetch_off)))
+        onButton(R.string.restore_open_rss_settings).performClick()
+        composeRule.runOnIdle { assertEquals(listOf("shown", "rss"), calls) }
         assertEquals(0, count(string(R.string.restore_problems_section)))
-        composeRule.runOnIdle { assertEquals(listOf("shown"), calls) }
 
         result = result.copy(dailyFetchOff = false)
         composeRule.waitForIdle()
         assertEquals(0, count(string(R.string.restore_daily_fetch_off)))
+        assertEquals(0, count(string(R.string.restore_open_rss_settings)))
+
+        result = RestoreResult(0, 2, emptyList(), 0, false, emptyList())
+        composeRule.waitForIdle()
+        composeRule.onNode(hasText(string(R.string.restore_done_nothing_new_title))).assertExists()
+        assertEquals(0, count(string(R.string.restore_done_title)))
+
+        result = result.copy(subscriptions = 1)
+        composeRule.waitForIdle()
+        composeRule.onNode(hasText(string(R.string.restore_done_title))).assertExists()
         onButton(R.string.common_close).performClick()
         composeRule.runOnIdle { assertEquals("close", calls.last()) }
     }
 
     @Test fun maskedNamesAreRevealedOneByOneAndMaskedAgain() {
-        fun problem(position: Int, name: String?, isPrivate: Boolean) =
-            RestoreProblem(RestoreItemKind.BOOKMARK, position, name, RestoreProblemReason.NO_URL, isPrivate)
-        result = RestoreResult(0, 0, emptyList(), 0, false, listOf(problem(1, "Secret one", true), problem(2, "Secret two", true),
-            problem(3, "Open", false), problem(4, null, false)))
+        fun problem(position: Int, name: String?, isPrivate: Boolean, url: String? = null) =
+            RestoreProblem(RestoreItemKind.BOOKMARK, position, name, RestoreProblemReason.NO_URL, isPrivate, url = url)
+        result = RestoreResult(0, 0, emptyList(), 0, false, listOf(
+            problem(1, "Secret one", true, url = "https://secret.example/1"),
+            problem(2, "Secret two", true, url = "https://secret.example/2"),
+            problem(3, "Open", false, url = "https://open.example/3"),
+            problem(4, "https://notitle.example/4", false, url = "https://notitle.example/4"),
+            problem(5, null, false)
+        ))
         showResult()
         val mask = string(R.string.restore_problem_masked)
-        val fallback = string(R.string.restore_item_bookmark, 4)
+        val reason = string(R.string.restore_reason_no_url)
+        val fallback = string(R.string.restore_item_bookmark, 5)
         composeRule.waitForIdle()
         // Nothing hidden is in the tree, whichever rows are composed.
         fun assertRows(vararg labels: String) = labels.forEachIndexed { index, label ->
-            composeRule.onNode(hasScrollToNodeAction()).performScrollToKey("BOOKMARK-${index + 1}")
-            composeRule.onNode(hasTestTag("restore_problem_BOOKMARK-${index + 1}"))
-                .assert(hasText(label)).assert(hasText(string(R.string.restore_reason_no_url)))
-            for (name in listOf("Secret one", "Secret two") - labels.toSet()) assertEquals(0, count(name))
+            val key = "BOOKMARK-${index + 1}"
+            composeRule.onNode(hasScrollToNodeAction()).performScrollToKey(key)
+            composeRule.onNode(hasTestTag("restore_problem_$key"))
+                .assert(hasText(label)).assert(hasText(reason))
+            for (secret in listOf("Secret one", "Secret two") - labels.toSet()) assertEquals(0, count(secret))
+            if ("Secret one" !in labels) assertEquals(0, count("https://secret.example/1"))
+            if ("Secret two" !in labels) assertEquals(0, count("https://secret.example/2"))
         }
-        assertRows(mask, mask, "Open", fallback)
+        assertRows(mask, mask, "Open", "https://notitle.example/4", fallback)
+
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToKey("BOOKMARK-1")
+        assertEquals(1, lockCount("BOOKMARK-1"))
+        val maskedNode = composeRule.onNode(hasTestTag("restore_problem_BOOKMARK-1")).fetchSemanticsNode()
+        assertEquals(null, maskedNode.config.getOrNull(SemanticsProperties.ContentDescription))
+        assertEquals(listOf(mask, reason), maskedNode.config[SemanticsProperties.Text].map { it.text })
+
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToKey("BOOKMARK-3")
+        assertEquals(0, lockCount("BOOKMARK-3"))
+        composeRule.onNode(hasTestTag("restore_problem_BOOKMARK-3")).assert(hasText("https://open.example/3"))
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToKey("BOOKMARK-4")
+        assertEquals(1, count("https://notitle.example/4"))
 
         composeRule.onNode(hasScrollToNodeAction()).performScrollToKey("BOOKMARK-1")
         composeRule.onNode(hasTestTag("restore_problem_BOOKMARK-1")).performClick()
-        assertRows("Secret one", mask, "Open", fallback)
+        assertEquals(0, lockCount("BOOKMARK-1"))
+        composeRule.onNode(hasTestTag("restore_problem_BOOKMARK-1")).assert(hasText("https://secret.example/1"))
+        assertRows("Secret one", mask, "Open", "https://notitle.example/4", fallback)
 
         composeRule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         composeRule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-        assertRows(mask, mask, "Open", fallback)
+        assertRows(mask, mask, "Open", "https://notitle.example/4", fallback)
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToKey("BOOKMARK-1")
+        assertEquals(1, lockCount("BOOKMARK-1"))
 
         showPrivate = true
-        assertRows("Secret one", "Secret two", "Open", fallback)
+        assertRows("Secret one", "Secret two", "Open", "https://notitle.example/4", fallback)
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToKey("BOOKMARK-1")
+        assertEquals(0, lockCount("BOOKMARK-1"))
     }
 }

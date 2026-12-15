@@ -117,6 +117,21 @@ class BackupFileReaderTest {
             "DISMISSAL 1 a INCOMPLETE true", "MUTE 1 k INCOMPLETE true"
         ), contents.problems.map { "${it.kind} ${it.position} ${it.name} ${it.reason} ${it.isPrivate}" })
         assertEquals(listOf("site.example"), contents.problems.first { it.name == "https://Site.example/rss" }.domains)
+        assertEquals(null, contents.problems.first { it.kind == RestoreItemKind.BOOKMARK && it.position == 1 }.url)
+        assertEquals("https://a.example/2", contents.problems.first { it.kind == RestoreItemKind.BOOKMARK && it.position == 5 }.url)
+        assertEquals("ftp://x", contents.problems.first { it.kind == RestoreItemKind.FEED && it.position == 1 }.url)
+    }
+
+    @Test fun includesPrivateHeaderAndProblemUrlsFollowRules() {
+        assertEquals(false, read(backup(header = """"format": "tidilo-backup", "version": 1, "includesPrivate": false""")).includesPrivate)
+        assertEquals(true, read(backup(header = """"format": "tidilo-backup", "version": 1, "includesPrivate": true""")).includesPrivate)
+        assertEquals(true, read(backup(header = """"format": "tidilo-backup", "version": 1""")).includesPrivate)
+        assertEquals(true, read(backup(header = """"format": "tidilo-backup", "version": 1, "includesPrivate": "no"""")).includesPrivate)
+
+        val longUrl = "https://a.example/" + "x".repeat(3000)
+        val problems = read(backup(bookmarks = """{"title": "Blank", "url": "   ", "isPrivate": false}, {"title": "Long", "url": "$longUrl"}""")).problems
+        assertNull(problems[0].url)
+        assertEquals(2048, problems[1].url?.length)
     }
 
     @Test fun everyUrlTheAppCouldSaveIsAccepted() {

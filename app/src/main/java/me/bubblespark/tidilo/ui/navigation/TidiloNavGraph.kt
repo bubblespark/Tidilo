@@ -324,6 +324,7 @@ fun TidiloNavGraph(
             composable(Screen.BackupRestore.route) { backStackEntry ->
                 BackupRestoreScreen(
                     onNavigateBack = { navController.popBackStackIfCurrent(backStackEntry) },
+                    onOpenRssSettings = { navController.navigateIfCurrent(backStackEntry, Screen.RssSettings.route) },
                     repository = backupRepository
                 )
             }

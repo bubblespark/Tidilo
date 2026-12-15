@@ -6,11 +6,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -19,8 +21,11 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -78,11 +83,29 @@ internal fun FullWindowDialog(onDismissRequest: () -> Unit, dismissOnBack: Boole
 
 /** A title, content that scrolls by itself, and actions that stay in view. */
 @Composable
-private fun RestorePage(title: String, onBack: () -> Unit, actions: @Composable () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+private fun RestorePage(
+    title: String,
+    onBack: () -> Unit,
+    actions: @Composable () -> Unit,
+    subtitle: String? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
     FullWindowDialog(onBack, dismissOnBack = true, modifier = Modifier.semantics { paneTitle = title }) {
         Column(Modifier.widthIn(max = SettingsContentMaxWidth).fillMaxSize().padding(horizontal = 20.dp)) {
-            Text(title, Modifier.padding(start = 4.dp, top = 24.dp, end = 4.dp, bottom = 16.dp).semantics { heading() },
-                style = MaterialTheme.typography.headlineSmall)
+            Text(
+                title,
+                Modifier.padding(start = 4.dp, top = 24.dp, end = 4.dp, bottom = if (subtitle == null) 16.dp else 4.dp)
+                    .semantics { heading() },
+                style = MaterialTheme.typography.headlineSmall
+            )
+            if (subtitle != null) {
+                Text(
+                    subtitle,
+                    Modifier.padding(start = 4.dp, end = 4.dp, bottom = 16.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             content()
             FlowRow(
                 Modifier.fillMaxWidth().padding(vertical = 12.dp),
@@ -93,11 +116,17 @@ private fun RestorePage(title: String, onBack: () -> Unit, actions: @Composable 
 }
 
 @Composable
-internal fun RestoreConfirmation(preview: RestorePreview, onConfirm: (RestoreOptions) -> Unit, onCancel: () -> Unit) {
+internal fun RestoreConfirmation(
+    fileName: String,
+    preview: RestorePreview,
+    onConfirm: (RestoreOptions) -> Unit,
+    onCancel: () -> Unit
+) {
     var readingHistory by rememberSaveable { mutableStateOf(true) }
     var reassign by rememberSaveable { mutableStateOf(false) }
     RestorePage(
         title = stringResource(R.string.restore_confirm_title),
+        subtitle = fileName,
         onBack = onCancel,
         actions = {
             TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.common_cancel)) }
@@ -116,17 +145,35 @@ internal fun RestoreConfirmation(preview: RestorePreview, onConfirm: (RestoreOpt
                 }
                 Text(stringResource(R.string.restore_made_on, time), textPadding, style = MaterialTheme.typography.titleMedium)
             }
+            if (!preview.includesPrivate) {
+                Text(
+                    stringResource(R.string.restore_without_private),
+                    textPadding,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             Text(savedCounts(BackupCounts(preview.bookmarks, preview.collections, preview.subscriptions)), textPadding,
                 style = MaterialTheme.typography.bodyLarge)
             Text(stringResource(R.string.restore_new_and_existing, preview.newBookmarks, preview.existingBookmarks), textPadding,
                 style = MaterialTheme.typography.bodyLarge)
-            PrivateOptionCard(
-                icon = Icons.Default.History,
-                title = stringResource(R.string.restore_history_title),
-                subtitle = stringResource(R.string.restore_history_subtitle),
-                checked = readingHistory,
-                onCheckedChange = { readingHistory = it }
-            )
+            if (preview.problems > 0) {
+                Text(
+                    pluralStringResource(R.plurals.restore_preview_problems, preview.problems, preview.problems),
+                    textPadding,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            if (preview.newBookmarks > 0) {
+                PrivateOptionCard(
+                    icon = Icons.Default.History,
+                    title = stringResource(R.string.restore_history_title),
+                    subtitle = stringResource(R.string.restore_history_subtitle),
+                    checked = readingHistory,
+                    onCheckedChange = { readingHistory = it }
+                )
+            }
             if (preview.reassignable > 0) {
                 Column {
                     SettingsSectionTitle(stringResource(R.string.restore_collections_section))
@@ -144,9 +191,15 @@ internal fun RestoreConfirmation(preview: RestorePreview, onConfirm: (RestoreOpt
     }
 }
 
-/** [showPrivate] false masks the names of Private items until each is tapped. */
+/** [showPrivate] false masks the names and URLs of Private items until each is tapped. */
 @Composable
-internal fun RestoreResultPage(result: RestoreResult, showPrivate: Boolean, onShown: () -> Unit, onClose: () -> Unit) {
+internal fun RestoreResultPage(
+    result: RestoreResult,
+    showPrivate: Boolean,
+    onShown: () -> Unit,
+    onClose: () -> Unit,
+    onOpenRssSettings: () -> Unit
+) {
     // A result that arrives in the background has not been seen yet, so wait for RESUMED.
     LifecycleResumeEffect(result) {
         onShown()
@@ -157,8 +210,9 @@ internal fun RestoreResultPage(result: RestoreResult, showPrivate: Boolean, onSh
     LifecycleStartEffect(Unit) {
         onStopOrDispose { revealed = emptySet() }
     }
+    val nothingAdded = result.added == 0 && result.collections.isEmpty() && result.subscriptions == 0
     RestorePage(
-        title = stringResource(R.string.restore_done_title),
+        title = stringResource(if (nothingAdded) R.string.restore_done_nothing_new_title else R.string.restore_done_title),
         onBack = onClose,
         actions = {
             Button(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.common_close)) }
@@ -171,8 +225,13 @@ internal fun RestoreResultPage(result: RestoreResult, showPrivate: Boolean, onSh
             if (result.subscriptions > 0) item(key = "subscriptions", contentType = "text") {
                 ResultText(pluralStringResource(R.plurals.restore_done_subscriptions, result.subscriptions, result.subscriptions))
             }
-            if (result.dailyFetchOff) item(key = "daily-fetch", contentType = "text") {
-                ResultText(stringResource(R.string.restore_daily_fetch_off))
+            if (result.dailyFetchOff) item(key = "daily-fetch", contentType = "daily-fetch") {
+                Column(Modifier.padding(horizontal = 4.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.restore_daily_fetch_off), style = MaterialTheme.typography.bodyLarge)
+                    OutlinedButton(onClick = onOpenRssSettings, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.restore_open_rss_settings))
+                    }
+                }
             }
             if (result.collections.isNotEmpty()) {
                 item(key = "collections", contentType = "title") { ResultSection(stringResource(R.string.restore_collections_section)) }
@@ -192,8 +251,11 @@ internal fun RestoreResultPage(result: RestoreResult, showPrivate: Boolean, onSh
             if (result.problems.isNotEmpty()) {
                 item(key = "problems", contentType = "title") { ResultSection(stringResource(R.string.restore_problems_section)) }
                 items(result.problems, key = RestoreProblem::key, contentType = { "problem" }) { problem ->
-                    ProblemRow(problem, masked = problem.isPrivate && !showPrivate && problem.key !in revealed,
-                        onReveal = { revealed = revealed + problem.key })
+                    ProblemRow(
+                        problem = problem,
+                        isMasked = { problem.isPrivate && !showPrivate && problem.key !in revealed },
+                        onReveal = { revealed = revealed + problem.key }
+                    )
                 }
             }
         }
@@ -210,22 +272,50 @@ private fun ResultText(text: String) =
 private fun ResultSection(title: String) = SettingsSectionTitle(title, Modifier.padding(top = 20.dp))
 
 @Composable
-private fun ProblemRow(problem: RestoreProblem, masked: Boolean, onReveal: () -> Unit) {
+private fun ProblemRow(problem: RestoreProblem, isMasked: () -> Boolean, onReveal: () -> Unit) {
+    val masked = isMasked()
     val reveal = if (masked) Modifier.clickable(role = Role.Button, onClick = onReveal) else Modifier
-    Column(
-        Modifier.testTag("restore_problem_${problem.key}").fillMaxWidth().heightIn(min = 48.dp).then(reveal).semantics(mergeDescendants = true) {}.padding(horizontal = 4.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.Center
+    Row(
+        Modifier
+            .testTag("restore_problem_${problem.key}")
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .then(reveal)
+            .semantics(mergeDescendants = true) {}
+            .padding(horizontal = 4.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(
-            when {
-                masked -> stringResource(R.string.restore_problem_masked)
-                problem.name != null -> problem.name
-                else -> stringResource(problem.kind.label, problem.position)
-            },
-            style = MaterialTheme.typography.bodyLarge
-        )
-        Text(stringResource(problem.reason.label), style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (masked) {
+            Icon(
+                imageVector = Icons.Default.Lock,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp).testTag("restore_problem_lock_${problem.key}")
+            )
+        }
+        Column(verticalArrangement = Arrangement.Center) {
+            Text(
+                when {
+                    masked -> stringResource(R.string.restore_problem_masked)
+                    problem.name != null -> problem.name
+                    else -> stringResource(problem.kind.label, problem.position)
+                },
+                style = MaterialTheme.typography.bodyLarge
+            )
+            if (!masked && problem.url != null && problem.url != problem.name) {
+                Text(
+                    problem.url,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Text(
+                stringResource(problem.reason.label),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 

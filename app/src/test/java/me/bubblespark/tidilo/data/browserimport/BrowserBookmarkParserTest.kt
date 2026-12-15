@@ -186,6 +186,19 @@ class BrowserBookmarkParserTest {
     }
 
     @Test
+    fun markedFolderInsideUserFolder_keepsItsName() {
+        val result = parse(bookmarkFile("""
+            <DT><H3>Work</H3>
+            <DL><p>
+                <DT><H3 PERSONAL_TOOLBAR_FOLDER="true">Bar</H3>
+                <DL><p><DT><A HREF="https://example.com/a">A</A></DL><p>
+            </DL><p>
+        """.trimIndent()))
+
+        assertEquals(listOf(listOf("Work", "Bar")), result.byTitle("A").folders)
+    }
+
+    @Test
     fun noteFromDd() {
         val result = parse(bookmarkFile("""
             <DT><A HREF="https://example.com/a">A</A>

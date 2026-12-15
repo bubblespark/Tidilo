@@ -81,29 +81,31 @@ internal object BrowserBookmarkParser {
         var sawLink = false
         var noteTarget: Entry? = null
         var lastRowWasLink = false
-        val input = file.inputStream().buffered().apply { repeat(bomBytes) { read() } }
-        StreamParser(Parser.htmlParser()).use { parser ->
-            parser.parse(InputStreamReader(input, charset), "")
-            for (element in parser.stream()) {
-                when (element.normalName()) {
-                    "a" -> {
-                        if (!element.hasAttr("href")) continue
-                        sawLink = true
-                        noteTarget = read(element, bookmarks, unreadable)
-                        element.remove()
-                    }
-                    "dt" -> {
-                        lastRowWasLink = element.children().none { it.normalName() == "h3" }
-                        // A folder row stays: links read later need its heading.
-                        if (lastRowWasLink) element.remove()
-                    }
-                    "dd" -> {
-                        // A <DD> after a folder heading describes the folder and holds its list.
-                        if (lastRowWasLink && element.selectFirst("dl") == null) {
-                            noteTarget?.let { it.note = it.note.ifEmpty { element.text().trim() } }
+        file.inputStream().buffered().use { input ->
+            repeat(bomBytes) { input.read() }
+            StreamParser(Parser.htmlParser()).use { parser ->
+                parser.parse(InputStreamReader(input, charset), "")
+                for (element in parser.stream()) {
+                    when (element.normalName()) {
+                        "a" -> {
+                            if (!element.hasAttr("href")) continue
+                            sawLink = true
+                            noteTarget = read(element, bookmarks, unreadable)
+                            element.remove()
                         }
-                        noteTarget = null
-                        element.remove()
+                        "dt" -> {
+                            lastRowWasLink = element.children().none { it.normalName() == "h3" }
+                            // A folder row stays: links read later need its heading.
+                            if (lastRowWasLink) element.remove()
+                        }
+                        "dd" -> {
+                            // A <DD> after a folder heading describes the folder and holds its list.
+                            if (lastRowWasLink && element.selectFirst("dl") == null) {
+                                noteTarget?.let { it.note = it.note.ifEmpty { element.text().trim() } }
+                            }
+                            noteTarget = null
+                            element.remove()
+                        }
                     }
                 }
             }

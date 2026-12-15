@@ -10,21 +10,23 @@ internal object BrowserBookmarkRules {
     /**
      * Distinct, valid collection titles for [paths], given in file order. A folder takes its own name; parents are prefixed
      * only while names collide, long names lose their start, and names that still collide get " (2)", " (3)".
-     * [untitled] is the localized name of a folder without one.
+     * [untitled] is the localized name of a folder without one. Paths may repeat; equal paths, also after blank names
+     * become [untitled], get one title.
      */
     fun collectionNames(paths: List<List<String>>, untitled: String): Map<List<String>, String> {
-        val clean = paths.associateWith { path -> path.map { it.trim().ifEmpty { untitled } } }
-        val depth = paths.associateWith { 1 }.toMutableMap()
-        fun nameOf(path: List<String>) = clean.getValue(path).takeLast(depth.getValue(path)).joinToString(SEPARATOR)
+        val cleanPaths = paths.associateWith { path -> path.map { it.trim().ifEmpty { untitled } } }
+        val folders = cleanPaths.values.distinct()
+        val depth = folders.associateWith { 1 }.toMutableMap()
+        fun nameOf(path: List<String>) = path.takeLast(depth.getValue(path)).joinToString(SEPARATOR)
         do {
             var raised = false
-            paths.groupBy(::nameOf).values.filter { group -> group.map(clean::getValue).distinct().size > 1 }.flatten()
+            folders.groupBy(::nameOf).values.filter { it.size > 1 }.flatten()
                 .filter { depth.getValue(it) < it.size }
                 .forEach { depth[it] = depth.getValue(it) + 1; raised = true }
         } while (raised)
 
         val used = mutableSetOf<String>()
-        return paths.associateWith { path ->
+        val names = folders.associateWith { path ->
             val full = nameOf(path)
             var name = shorten(full, MAX_NAME_GRAPHEMES)
             var copy = 1
@@ -35,6 +37,7 @@ internal object BrowserBookmarkRules {
             used += name
             name
         }
+        return cleanPaths.mapValues { names.getValue(it.value) }
     }
 
     /**

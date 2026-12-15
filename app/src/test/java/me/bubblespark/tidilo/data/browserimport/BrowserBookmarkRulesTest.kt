@@ -67,6 +67,20 @@ class BrowserBookmarkRulesTest {
     }
 
     @Test
+    fun repeatedPaths_getTheSameNameAsOnce() {
+        assertEquals(listOf("Work", "Work"), names(listOf("Work"), listOf("Work")))
+        assertEquals(
+            listOf("A › News", "A › News", "B › News"),
+            names(listOf("A", "News"), listOf("A", "News"), listOf("B", "News"))
+        )
+    }
+
+    @Test
+    fun pathsEqualAfterUntitled_getOneName() {
+        assertEquals(listOf("Untitled folder", "Untitled folder"), names(listOf(" "), listOf("Untitled folder")))
+    }
+
+    @Test
     fun createdAt_missingDatesKeepFileOrder() {
         assertEquals(listOf(1000L, 999L, 998L), BrowserBookmarkRules.createdAt(listOf(null, null, null), now = 1000L))
     }

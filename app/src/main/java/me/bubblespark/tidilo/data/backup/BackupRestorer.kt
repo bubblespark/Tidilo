@@ -265,7 +265,7 @@ internal class BackupRestorer(
                     displayName = current.displayName.ifBlank { row.displayName }) ?: row
                 if (merged != current) {
                     policies.upsert(merged)
-                    if (merged.isPrivate) privateDomainChanges++
+                    if (merged.isPrivate && current?.isPrivate != true) privateDomainChanges++
                 }
                 domains += merged
                 // Not for a domain that already was Private: the user may have made some of its bookmarks public.

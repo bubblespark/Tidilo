@@ -180,6 +180,13 @@ class BackupRestoreRoomTest {
         assertEquals(1, domainFirst.privateDomains)
         assertTrue(domainFirst.hasChanges)
         assertFalse(fixture.restore(domainOnly).hasChanges)
+
+        val displayNameOnly = backup(domains = listOf(
+            json("domain" to "secret.example", "isPrivate" to true, "displayName" to "Secret")
+        ))
+        val displayNameResult = fixture.restore(displayNameOnly)
+        assertEquals(0, displayNameResult.privateDomains)
+        assertFalse(displayNameResult.hasChanges)
     }
 
     @Test fun derivedDataFollowsTheCommit(): Unit = runBlocking {

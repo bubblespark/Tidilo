@@ -176,8 +176,17 @@ internal fun RestoreResultPage(result: RestoreResult, showPrivate: Boolean, onSh
             }
             if (result.collections.isNotEmpty()) {
                 item(key = "collections", contentType = "title") { ResultSection(stringResource(R.string.restore_collections_section)) }
-                items(result.collections, key = { "collection-${it.id}" }, contentType = { "text" }) {
-                    ResultText(stringResource(R.string.restore_done_collection, it.title, it.added))
+                items(result.collections, key = { "collection-${it.id}" }, contentType = { "text" }) { collection ->
+                    ResultText(
+                        when {
+                            collection.created && collection.added > 0 ->
+                                stringResource(R.string.restore_done_collection_created_added, collection.title, collection.added)
+                            collection.created ->
+                                stringResource(R.string.restore_done_collection_created, collection.title)
+                            else ->
+                                stringResource(R.string.restore_done_collection, collection.title, collection.added)
+                        }
+                    )
                 }
             }
             if (result.problems.isNotEmpty()) {

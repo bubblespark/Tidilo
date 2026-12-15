@@ -78,7 +78,17 @@ class RestoreDialogsTest {
         assertEquals(emptyList<RestoreOptions>(), confirmed)
     }
 
-    private var result by mutableStateOf(RestoreResult(5, 2, listOf(RestoredCollection("c", "Reading", 4)), 1, true, emptyList()))
+    private var result by mutableStateOf(
+        RestoreResult(
+            5, 2,
+            listOf(
+                RestoredCollection("c1", "Reading", 4, created = false),
+                RestoredCollection("c2", "Empty", 0, created = true),
+                RestoredCollection("c3", "Fresh", 2, created = true)
+            ),
+            1, true, emptyList()
+        )
+    )
     private var showPrivate by mutableStateOf(false)
 
     private fun showResult() = composeRule.setContent {
@@ -91,6 +101,8 @@ class RestoreDialogsTest {
         showResult()
         composeRule.onNode(hasText(string(R.string.restore_done_counts, 5, 2))).assertExists()
         composeRule.onNode(hasText(string(R.string.restore_done_collection, "Reading", 4))).assertExists()
+        composeRule.onNode(hasText(string(R.string.restore_done_collection_created, "Empty"))).assertExists()
+        composeRule.onNode(hasText(string(R.string.restore_done_collection_created_added, "Fresh", 2))).assertExists()
         assertEquals(1, count(string(R.string.restore_daily_fetch_off)))
         assertEquals(0, count(string(R.string.restore_problems_section)))
         composeRule.runOnIdle { assertEquals(listOf("shown"), calls) }

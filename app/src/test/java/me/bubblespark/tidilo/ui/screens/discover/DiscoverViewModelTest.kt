@@ -542,31 +542,95 @@ class DiscoverViewModelTest {
         assertEquals(listOf("b"), state.value.deck.cards.map { it.id })
     }
 
-    @Test fun removingEveryDealtCardKeepsEndOfDeckWhileLibraryHasBookmarks() = runTest(UnconfinedTestDispatcher()) {
+    @Test fun removingEveryDealtCardDealsFreshDeckWhileLibraryHasBookmarks() = runTest(UnconfinedTestDispatcher()) {
         val source = FakeSource()
         source.snapshot.value = snapshot(10)
         source.deck = listOf(item("a"), item("b"))
         val state = viewModel(source)
         assertEquals(1, source.deals)
-        // Deleting every dealt card while other bookmarks remain in the library shows end-of-deck without auto-dealing.
-        source.stored.value = mapOf("a" to null, "b" to null)
-        assertTrue(state.value.deck.cards.isEmpty())
-        assertNull(state.value.deck.current)
-        assertTrue(state.value.deck.exhausted)
-        assertTrue(DiscoverShelf.DECK in state.value.presentShelves)
-        assertEquals(1, source.deals)
-        // Explicitly dealing another replaces the emptied state with fresh cards.
+        // Deleting every dealt card while other bookmarks remain in the library deals a fresh deck.
         source.deck = listOf(item("c"))
-        lastVm!!.dealAnother()
+        source.stored.value = mapOf("a" to null, "b" to null)
         assertEquals(2, source.deals)
         assertEquals("c", state.value.deck.current?.id)
         assertFalse(state.value.deck.exhausted)
-        // Hiding the only remaining card as Private while Private content is hidden also reaches end-of-deck.
+        assertEquals(0, state.value.deck.dealGeneration)
+        // Hiding the only remaining card as Private while Private content is hidden also deals a fresh deck.
+        source.deck = listOf(item("d"))
         source.privateVisible.value = false
         source.stored.value = mapOf("a" to null, "b" to null, "c" to item("c").copy(isPrivate = true))
-        assertTrue(state.value.deck.cards.isEmpty())
+        assertEquals(3, source.deals)
+        assertEquals("d", state.value.deck.current?.id)
+        assertFalse(state.value.deck.exhausted)
+        assertEquals(0, state.value.deck.dealGeneration)
+    }
+
+    @Test fun flickedSampleRemovedByRestoreDealsRestoredBookmarks() = runTest(UnconfinedTestDispatcher()) {
+        val source = FakeSource()
+        source.snapshot.value = snapshot(1)
+        source.deck = listOf(item("sample"))
+        val state = viewModel(source)
+        // User flicks the sample bookmark to the end of the 1-card deck before restoring.
+        lastVm!!.nextCard("sample")
+        assertNull(state.value.deck.current)
         assertTrue(state.value.deck.exhausted)
-        assertTrue(DiscoverShelf.DECK in state.value.presentShelves)
+        // Restore removes the untouched sample and adds restored bookmarks.
+        source.deck = listOf(item("r1"), item("r2"))
+        source.stored.value = mapOf("sample" to null)
+        source.snapshot.value = snapshot(13)
+        assertEquals(2, source.deals)
+        assertEquals(listOf("r1", "r2"), state.value.deck.cards.map { it.id })
+        assertEquals(0, state.value.deck.index)
+        assertEquals("r1", state.value.deck.current?.id)
+        assertFalse(state.value.deck.exhausted)
+        assertEquals(0, state.value.deck.dealGeneration)
+    }
+
+    @Test fun exhaustingDeckByNextCardKeepsEndOfDeckEvenWhenLibraryGrows() = runTest(UnconfinedTestDispatcher()) {
+        val source = FakeSource()
+        source.snapshot.value = snapshot(2)
+        source.deck = listOf(item("a"), item("b"))
+        val state = viewModel(source)
+        lastVm!!.nextCard("a")
+        lastVm!!.nextCard("b")
+        assertNull(state.value.deck.current)
+        assertTrue(state.value.deck.exhausted)
+        assertEquals(1, source.deals)
+        // Library grows without removing the passed cards: end-of-deck stays until Deal another.
+        source.snapshot.value = snapshot(13)
+        assertNull(state.value.deck.current)
+        assertTrue(state.value.deck.exhausted)
+        assertEquals(1, source.deals)
+    }
+
+    @Test fun autoDealStopsWhenDealReturnsEmpty() = runTest(UnconfinedTestDispatcher()) {
+        val source = FakeSource()
+        source.snapshot.value = snapshot(10)
+        source.deck = listOf(item("a"))
+        val state = viewModel(source)
+        source.deck = emptyList()
+        source.stored.value = mapOf("a" to null)
+        assertEquals(2, source.deals)
+        assertTrue(state.value.deck.cards.isEmpty())
+        assertFalse(state.value.deck.exhausted)
+        assertFalse(DiscoverShelf.DECK in state.value.presentShelves)
+    }
+
+    @Test fun emptyingDeckWhileDealIsInFlightDealsOnce() = runTest(UnconfinedTestDispatcher()) {
+        val source = FakeSource()
+        source.snapshot.value = snapshot(10)
+        source.deck = listOf(item("a"))
+        val state = viewModel(source)
+        val gate = CompletableDeferred<Unit>()
+        source.dealGate = gate
+        source.deck = listOf(item("b"))
+        source.stored.value = mapOf("a" to null)
+        // Another emission while the auto-deal is in flight does not trigger a second deal.
+        source.snapshot.value = snapshot(11)
+        assertEquals(2, source.deals)
+        gate.complete(Unit)
+        assertEquals("b", state.value.deck.current?.id)
+        assertEquals(2, source.deals)
     }
 
     @Test fun deletingUpcomingOrPassedDeckCardKeepsTopCard() = runTest(UnconfinedTestDispatcher()) {

@@ -2,15 +2,19 @@ package me.bubblespark.tidilo.ui.screens.settings
 
 import android.accessibilityservice.AccessibilityService
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
@@ -108,6 +112,22 @@ class RestoreDialogsTest {
         assertEquals(0, count(string(R.string.restore_without_private)))
         composeRule.onNode(hasText(quantity(R.plurals.restore_preview_problems, 1))).assertExists()
         composeRule.onNode(hasText(string(R.string.restore_history_title))).assertExists()
+    }
+
+    @Test fun longFileNameAtLargeFontKeepsConfirmationActionsVisible() {
+        val longName = "tidilo-backup-" + "a".repeat(236) + ".json"
+        composeRule.setContent {
+            val base = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(base.density, fontScale = 2f)) {
+                TidiloTheme(blurEnabled = false, dynamicColor = false) {
+                    RestoreConfirmation(longName, RestorePreview(0, 3, 1, 1, 2, 1, reassignable = 1),
+                        { confirmed += it }, { calls += "cancel" })
+                }
+            }
+        }
+        composeRule.onNode(hasText(longName)).assertExists()
+        onButton(R.string.common_cancel).assertIsDisplayed()
+        onButton(R.string.restore_action).assertIsDisplayed()
     }
 
     private var result by mutableStateOf(

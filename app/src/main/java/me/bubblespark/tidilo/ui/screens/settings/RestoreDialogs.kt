@@ -87,25 +87,15 @@ private fun RestorePage(
     title: String,
     onBack: () -> Unit,
     actions: @Composable () -> Unit,
-    subtitle: String? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     FullWindowDialog(onBack, dismissOnBack = true, modifier = Modifier.semantics { paneTitle = title }) {
         Column(Modifier.widthIn(max = SettingsContentMaxWidth).fillMaxSize().padding(horizontal = 20.dp)) {
             Text(
                 title,
-                Modifier.padding(start = 4.dp, top = 24.dp, end = 4.dp, bottom = if (subtitle == null) 16.dp else 4.dp)
-                    .semantics { heading() },
+                Modifier.padding(start = 4.dp, top = 24.dp, end = 4.dp, bottom = 16.dp).semantics { heading() },
                 style = MaterialTheme.typography.headlineSmall
             )
-            if (subtitle != null) {
-                Text(
-                    subtitle,
-                    Modifier.padding(start = 4.dp, end = 4.dp, bottom = 16.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
             content()
             FlowRow(
                 Modifier.fillMaxWidth().padding(vertical = 12.dp),
@@ -126,7 +116,6 @@ internal fun RestoreConfirmation(
     var reassign by rememberSaveable { mutableStateOf(false) }
     RestorePage(
         title = stringResource(R.string.restore_confirm_title),
-        subtitle = fileName,
         onBack = onCancel,
         actions = {
             TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.common_cancel)) }
@@ -139,6 +128,12 @@ internal fun RestoreConfirmation(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            Text(
+                fileName,
+                textPadding,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             if (preview.exportedAt != null) {
                 val time = remember(preview.exportedAt) {
                     Instant.ofEpochMilli(preview.exportedAt).atZone(ZoneId.systemDefault()).format(exportTime)

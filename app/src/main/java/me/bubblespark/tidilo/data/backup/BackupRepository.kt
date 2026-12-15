@@ -40,14 +40,17 @@ enum class BackupFailure { NO_SPACE, WRITE }
 /** [UNREADABLE]: the storage app did not deliver the file. [DAMAGED]: it did, but this is no usable backup. */
 enum class RestoreFailure { NO_SPACE, UNREADABLE, DAMAGED, NEWER, WRITE }
 
+/** Which kind of run [BackupRepository.cancel] actually stopped. */
+enum class CancelledRun { BACKUP, RESTORE }
+
 sealed interface BackupState {
     data object Idle : BackupState
     data class Running(val phase: BackupPhase, val done: Int = 0, val total: Int? = null) : BackupState
-    data class Finished(val counts: BackupCounts) : BackupState
+    data class Finished(val counts: BackupCounts, val fileName: String) : BackupState
     data class Failed(val reason: BackupFailure) : BackupState
 
     /** The file is checked. Nothing is written before [BackupRepository.confirmRestore]. */
-    data class Confirming(val preview: RestorePreview) : BackupState
+    data class Confirming(val fileName: String, val preview: RestorePreview) : BackupState
     data class Restored(val result: RestoreResult) : BackupState
     data class RestoreFailed(val reason: RestoreFailure) : BackupState
 
@@ -104,7 +107,7 @@ class BackupRepository internal constructor(
     private val scope: CoroutineScope
 ) {
     /** [earlier]: unfinished runs on the same target. They hand the cleanup of the file over to this run. */
-    private class Run(val target: String, val earlier: List<Run>) {
+    private class Run(val target: String, val earlier: List<Run>, val restore: Boolean) {
         lateinit var job: Job
         var temp: File? = null
         var ownsMarker = false
@@ -153,7 +156,7 @@ class BackupRepository internal constructor(
      * Reads and checks the backup at [source], then waits in [BackupState.Confirming]. Returns false, changing nothing,
      * unless the state is [BackupState.Idle].
      */
-    fun startRestore(source: String): Boolean = launchRun(source, BackupPhase.READING, ownsTarget = false, steps = ::restore)
+    fun startRestore(source: String): Boolean = launchRun(source, BackupPhase.READING, restore = true, steps = ::restore)
 
     /** Writes the confirmed backup into the library. Does nothing unless the state is [BackupState.Confirming]. */
     fun confirmRestore(options: RestoreOptions) {
@@ -166,19 +169,18 @@ class BackupRepository internal constructor(
     }
 
     /**
-     * Returns control at once, even while a storage app blocks the run. Does nothing once the run has ended or its
-     * restore is being committed; the result then follows.
+     * Returns control at once, even while a storage app blocks the run. Returns which kind of run was cancelled, or
+     * null when the run had already ended, its restore is being committed, or an interrupted run was already reported.
      */
-    fun cancel() {
-        synchronized(lock) {
-            val run = current ?: return
-            if (run.committing) return
-            end(BackupState.Idle)
-            showLeftover()
-            if (run.ownsMarker) markers.clear()
-            run.temp?.let { temp -> scope.launch { temp.delete() } }
-            run.job.cancel()
-        }
+    fun cancel(): CancelledRun? = synchronized(lock) {
+        val run = current ?: return null
+        if (run.committing) return null
+        end(BackupState.Idle)
+        val interrupted = showLeftover()
+        if (run.ownsMarker) markers.clear()
+        run.temp?.let { temp -> scope.launch { temp.delete() } }
+        run.job.cancel()
+        if (interrupted) null else if (run.restore) CancelledRun.RESTORE else CancelledRun.BACKUP
     }
 
     /** Deletes the file the user chose for a run that [start] refused, if it is new and no run uses it. */
@@ -199,15 +201,15 @@ class BackupRepository internal constructor(
 
     /**
      * Every step sequence begins with [awaitTurn], inside its own cleanup, so a cancelled wait leaves nothing behind.
-     * Without [ownsTarget], the run only reads the file and never takes over deleting it from an earlier run.
+     * A [restore] run only reads the file and never takes over deleting it from an earlier run.
      */
     @OptIn(DelicateCoroutinesApi::class)
     private fun launchRun(
-        target: String, phase: BackupPhase, ownsTarget: Boolean = true, steps: suspend (Run) -> Unit
+        target: String, phase: BackupPhase, restore: Boolean = false, steps: suspend (Run) -> Unit
     ): Boolean = synchronized(lock) {
         if (_state.value != BackupState.Idle) return false
-        val run = Run(target, unfinished.filter { it.target == target })
-        run.cleanedUp = !ownsTarget
+        val run = Run(target, unfinished.filter { it.target == target }, restore)
+        run.cleanedUp = restore
         current = run
         unfinished += run
         _state.value = BackupState.Running(phase)
@@ -260,7 +262,8 @@ class BackupRepository internal constructor(
         var saved = false
         try {
             awaitTurn(run)
-            writeMarker(run, BackupMarker(BackupMarker.BACKUP, fileName(run.target)))
+            val name = fileName(run.target)
+            writeMarker(run, BackupMarker(BackupMarker.BACKUP, name))
             val temp = createTemp(run)
             val counts = temp.outputStream().use { out ->
                 snapshot.write(out, includePrivate) { done, total ->
@@ -273,7 +276,7 @@ class BackupRepository internal constructor(
                 synchronized(lock) { run.emptiedTarget = true }
                 temp.inputStream().use { copy(it, out) }
             }
-            ifCurrent(run) { end(BackupState.Finished(counts)) }
+            ifCurrent(run) { end(BackupState.Finished(counts, name)) }
             saved = true
         } catch (e: CancellationException) {
             throw e
@@ -291,7 +294,8 @@ class BackupRepository internal constructor(
         var failure = RestoreFailure.WRITE
         try {
             awaitTurn(run)
-            val marker = BackupMarker(BackupMarker.RESTORE, fileName(run.target))
+            val name = fileName(run.target)
+            val marker = BackupMarker(BackupMarker.RESTORE, name)
             writeMarker(run, marker)
             val temp = createTemp(run)
             failure = RestoreFailure.UNREADABLE
@@ -306,7 +310,7 @@ class BackupRepository internal constructor(
                 // Nothing can be lost while the user decides.
                 run.ownsMarker = false
                 markers.clear()
-                _state.value = BackupState.Confirming(backup.preview)
+                _state.value = BackupState.Confirming(name, backup.preview)
             }
             val options = run.choice.await()
             writeMarker(run, marker)

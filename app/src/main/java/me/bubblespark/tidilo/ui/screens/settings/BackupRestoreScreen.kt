@@ -22,11 +22,17 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,6 +51,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.launch
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.data.backup.BackupCounts
@@ -52,17 +59,23 @@ import me.bubblespark.tidilo.data.backup.BackupFailure
 import me.bubblespark.tidilo.data.backup.BackupPhase
 import me.bubblespark.tidilo.data.backup.BackupRepository
 import me.bubblespark.tidilo.data.backup.BackupState
+import me.bubblespark.tidilo.data.backup.CancelledRun
 import me.bubblespark.tidilo.data.backup.RestoreFailure
 import me.bubblespark.tidilo.data.backup.RestoreOptions
 import me.bubblespark.tidilo.ui.components.TidiloAlertDialog
 import me.bubblespark.tidilo.ui.components.TidiloPageHeader
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
+import me.bubblespark.tidilo.ui.components.screenActionInsets
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
 
 private val fileNameTime = DateTimeFormatter.ofPattern("yyyyMMdd-HHmm", Locale.ROOT)
 
 @Composable
-fun BackupRestoreScreen(onNavigateBack: () -> Unit, repository: BackupRepository) {
+fun BackupRestoreScreen(
+    onNavigateBack: () -> Unit,
+    onOpenRssSettings: () -> Unit,
+    repository: BackupRepository
+) {
     val context = LocalContext.current
     val state by repository.state.collectAsStateWithLifecycle()
     // Read when the picker returns, possibly after Android recreated the Activity or the process.
@@ -115,6 +128,10 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit, repository: BackupRepository
         onCancel = repository::cancel,
         onResultShown = repository::onResultShown,
         onClose = repository::close,
+        onOpenRssSettings = {
+            repository.close()
+            onOpenRssSettings()
+        },
         onNavigateBack = onNavigateBack
     )
 }
@@ -128,14 +145,41 @@ internal fun BackupRestoreContent(
     onBackUp: () -> Unit,
     onRestore: () -> Unit,
     onConfirmRestore: (RestoreOptions) -> Unit,
-    onCancel: () -> Unit,
+    onCancel: () -> CancelledRun?,
     onResultShown: () -> Unit,
     onClose: () -> Unit,
+    onOpenRssSettings: () -> Unit,
     onNavigateBack: () -> Unit
 ) {
-    TidiloScreenScaffold(contentWindowInsets = screenSystemInsets(), header = {
-        TidiloPageHeader(title = stringResource(R.string.backup_title), onNavigateBack = onNavigateBack)
-    }) { contentPadding ->
+    val snackbarHostState = remember { SnackbarHostState() }
+    val snackbarScope = rememberCoroutineScope()
+    val backupCancelledText = stringResource(R.string.backup_cancelled)
+    val restoreCancelledText = stringResource(R.string.restore_cancelled)
+    if (state != BackupState.Idle) {
+        SideEffect { snackbarHostState.currentSnackbarData?.dismiss() }
+    }
+    val handleCancel: () -> Unit = {
+        val message = when (onCancel()) {
+            CancelledRun.BACKUP -> backupCancelledText
+            CancelledRun.RESTORE -> restoreCancelledText
+            null -> null
+        }
+        if (message != null) {
+            snackbarScope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(message, duration = SnackbarDuration.Short)
+            }
+        }
+    }
+    TidiloScreenScaffold(
+        contentWindowInsets = screenSystemInsets(),
+        header = {
+            TidiloPageHeader(title = stringResource(R.string.backup_title), onNavigateBack = onNavigateBack)
+        },
+        overlay = {
+            SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).screenActionInsets())
+        }
+    ) { contentPadding ->
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding).padding(bottom = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -190,10 +234,10 @@ internal fun BackupRestoreContent(
             done = state.done,
             total = state.total,
             determinate = state.phase == BackupPhase.COLLECTING || state.phase == BackupPhase.RESTORING,
-            onCancel = onCancel
+            onCancel = handleCancel
         )
         is BackupState.Finished -> ResultDialog(state, stringResource(R.string.backup_saved_title),
-            savedCounts(state.counts), onResultShown, onClose)
+            savedCounts(state.counts), onResultShown, onClose, header = state.fileName)
         is BackupState.Failed -> ResultDialog(state, stringResource(R.string.backup_failed_title),
             stringResource(
                 when (state.reason) {
@@ -201,8 +245,8 @@ internal fun BackupRestoreContent(
                     BackupFailure.WRITE -> R.string.backup_failed_write
                 }
             ), onResultShown, onClose)
-        is BackupState.Confirming -> RestoreConfirmation(state.preview, onConfirmRestore, onCancel)
-        is BackupState.Restored -> RestoreResultPage(state.result, showPrivate, onResultShown, onClose)
+        is BackupState.Confirming -> RestoreConfirmation(state.fileName, state.preview, onConfirmRestore, handleCancel)
+        is BackupState.Restored -> RestoreResultPage(state.result, showPrivate, onResultShown, onClose, onOpenRssSettings)
         is BackupState.RestoreFailed -> ResultDialog(state, stringResource(R.string.restore_failed_title),
             stringResource(
                 when (state.reason) {
@@ -255,7 +299,14 @@ private fun TransferProgress(label: String, done: Int, total: Int?, determinate:
 }
 
 @Composable
-private fun ResultDialog(state: BackupState, title: String, text: String, onShown: () -> Unit, onClose: () -> Unit) {
+private fun ResultDialog(
+    state: BackupState,
+    title: String,
+    text: String,
+    onShown: () -> Unit,
+    onClose: () -> Unit,
+    header: String? = null
+) {
     // A result that arrives in the background has not been seen yet, so wait for RESUMED.
     LifecycleResumeEffect(state) {
         onShown()
@@ -265,6 +316,15 @@ private fun ResultDialog(state: BackupState, title: String, text: String, onShow
         onDismissRequest = onClose,
         confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.common_close)) } },
         title = { Text(title) },
-        text = { Text(text, Modifier.verticalScroll(rememberScrollState())) }
+        text = {
+            if (header != null) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(header, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(text)
+                }
+            } else {
+                Text(text, Modifier.verticalScroll(rememberScrollState()))
+            }
+        }
     )
 }

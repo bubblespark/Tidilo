@@ -705,6 +705,7 @@
     <string name="backup_phase_saving">Saving the file…</string>
     <string name="backup_progress_count">%1$,d of %2$,d bookmarks</string>
     <string name="backup_saved_title">Backup saved</string>
+    <string name="backup_cancelled">Backup cancelled.</string>
     <plurals name="backup_saved_bookmarks">
         <item quantity="one">%1$,d bookmark</item>
         <item quantity="other">%1$,d bookmarks</item>
@@ -731,6 +732,12 @@
     <string name="restore_phase_reading">Reading the file…</string>
     <string name="restore_phase_restoring">Restoring the library…</string>
     <string name="restore_confirm_title">Restore this backup?</string>
+    <string name="restore_without_private">This backup does not include Private content.</string>
+    <plurals name="restore_preview_problems">
+        <item quantity="one">%1$,d item cannot be read and will be skipped.</item>
+        <item quantity="other">%1$,d items cannot be read and will be skipped.</item>
+    </plurals>
+    <string name="restore_cancelled">Restore cancelled. Nothing was changed.</string>
     <string name="restore_made_on">Backup from %1$s</string>
     <string name="restore_new_and_existing">%1$,d new, %2$,d already here</string>
     <string name="restore_history_title">Restore reading history</string>
@@ -744,12 +751,14 @@
         <item quantity="other">Adds %1$,d bookmarks already here back to their collections.</item>
     </plurals>
     <string name="restore_done_title">Library restored</string>
+    <string name="restore_done_nothing_new_title">Nothing new to restore</string>
     <string name="restore_done_counts">%1$,d added, %2$,d already here</string>
     <plurals name="restore_done_subscriptions">
         <item quantity="one">%1$,d subscription added</item>
         <item quantity="other">%1$,d subscriptions added</item>
     </plurals>
     <string name="restore_daily_fetch_off">New articles are not fetched automatically until you turn on Daily fetch in RSS settings.</string>
+    <string name="restore_open_rss_settings">Open RSS settings</string>
     <string name="restore_done_collection">%1$s: %2$,d added</string>
     <string name="restore_done_collection_created">%1$s: created</string>
     <string name="restore_done_collection_created_added">%1$s: created, %2$,d added</string>

@@ -683,6 +683,7 @@
     <string name="backup_phase_saving">ファイルを保存しています…</string>
     <string name="backup_progress_count">ブックマーク %1$,d / %2$,d</string>
     <string name="backup_saved_title">バックアップを保存しました</string>
+    <string name="backup_cancelled">バックアップをキャンセルしました。</string>
     <plurals name="backup_saved_bookmarks">
         <item quantity="other">ブックマーク %1$,d件</item>
     </plurals>
@@ -706,6 +707,11 @@
     <string name="restore_phase_reading">ファイルを読み込んでいます…</string>
     <string name="restore_phase_restoring">ライブラリを復元しています…</string>
     <string name="restore_confirm_title">このバックアップを復元しますか？</string>
+    <string name="restore_without_private">このバックアップにはプライベートコンテンツが含まれていません。</string>
+    <plurals name="restore_preview_problems">
+        <item quantity="other">読み込めない項目が %1$,d件あり、スキップされます。</item>
+    </plurals>
+    <string name="restore_cancelled">復元をキャンセルしました。何も変更していません。</string>
     <string name="restore_made_on">%1$s のバックアップ</string>
     <string name="restore_new_and_existing">新規 %1$,d件、登録済み %2$,d件</string>
     <string name="restore_history_title">閲覧履歴を復元</string>
@@ -718,11 +724,13 @@
         <item quantity="other">登録済みのブックマーク %1$,d件を元のコレクションに追加します。</item>
     </plurals>
     <string name="restore_done_title">ライブラリを復元しました</string>
+    <string name="restore_done_nothing_new_title">新しく復元する項目はありませんでした</string>
     <string name="restore_done_counts">追加 %1$,d件、登録済み %2$,d件</string>
     <plurals name="restore_done_subscriptions">
         <item quantity="other">フィード購読を %1$,d件追加</item>
     </plurals>
     <string name="restore_daily_fetch_off">RSS設定で定期取得をオンにするまで、新しい記事は自動で取得されません。</string>
+    <string name="restore_open_rss_settings">RSS設定を開く</string>
     <string name="restore_done_collection">%1$s: %2$,d件追加</string>
     <string name="restore_done_collection_created">%1$s: 作成</string>
     <string name="restore_done_collection_created_added">%1$s: 作成、%2$,d件追加</string>

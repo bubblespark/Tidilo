@@ -59,6 +59,8 @@ class BackupRestoreRoomTest {
         assertEquals(library, plain(fixture.snapshot()))
         assertEquals(listOf(0, 13, 0), listOf(result.added, result.existing, result.subscriptions))
         assertEquals(emptyList<Any>(), result.collections)
+        assertEquals(listOf(0, 0, 0, 0), listOf(result.aliases, result.dismissals, result.mutes, result.privateDomains))
+        assertFalse(result.hasChanges)
         assertEquals(listOf(0, 13, 0), fixture.preview.let { listOf(it.newBookmarks, it.existingBookmarks, it.reassignable) })
     }
 
@@ -134,6 +136,57 @@ class BackupRestoreRoomTest {
         }
         assertNotNull(db.importTaskDao().getTaskById("i"))
         assertEquals(1, db.bookmarkDao().getCount() - 1)
+    }
+
+    @Test fun previewCarriesPrivacyFlagAndProblemCount(): Unit = runBlocking {
+        val file = backup(
+            bookmark("ok"),
+            json("title" to "No URL", "isPrivate" to false),
+            json("url" to "https://site.example/bad", "title" to "Missing flag")
+        ).apply { put("includesPrivate", false) }
+        val result = fixture.restore(file)
+        assertEquals(false, fixture.preview.includesPrivate)
+        assertEquals(2, fixture.preview.problems)
+        assertEquals(1, result.added)
+        assertEquals(2, result.problems.size)
+        assertEquals("https://site.example/bad", result.problems[1].url)
+    }
+
+    @Test fun auxiliaryChangesCountForRestoreResult(): Unit = runBlocking {
+        val aliasOnly = backup(aliases = listOf(json("fromKey" to "js", "fromValue" to "JS", "fromPrivateOnly" to false,
+            "toKey" to "javascript", "toValue" to "JavaScript", "createdAt" to 1L)))
+        val aliasFirst = fixture.restore(aliasOnly)
+        assertEquals(1, aliasFirst.aliases)
+        assertTrue(aliasFirst.hasChanges)
+        assertFalse(fixture.restore(aliasOnly).hasChanges)
+
+        val dismissalOnly = backup(dismissals = listOf(json("firstKey" to "a", "secondKey" to "b", "reason" to "USER", "createdAt" to 1L)))
+        val dismissalFirst = fixture.restore(dismissalOnly)
+        assertEquals(1, dismissalFirst.dismissals)
+        assertTrue(dismissalFirst.hasChanges)
+        assertFalse(fixture.restore(dismissalOnly).hasChanges)
+
+        val muteOnly = backup(mutes = listOf(json("axis" to 1, "key" to "ads")))
+        val muteFirst = fixture.restore(muteOnly)
+        assertEquals(1, muteFirst.mutes)
+        assertTrue(muteFirst.hasChanges)
+        assertFalse(fixture.restore(muteOnly).hasChanges)
+
+        val domainOnly = backup(domains = listOf(
+            json("domain" to "public.example", "isPrivate" to false, "displayName" to "Public"),
+            json("domain" to "secret.example", "isPrivate" to true, "displayName" to "")
+        ))
+        val domainFirst = fixture.restore(domainOnly)
+        assertEquals(1, domainFirst.privateDomains)
+        assertTrue(domainFirst.hasChanges)
+        assertFalse(fixture.restore(domainOnly).hasChanges)
+
+        val displayNameOnly = backup(domains = listOf(
+            json("domain" to "secret.example", "isPrivate" to true, "displayName" to "Secret")
+        ))
+        val displayNameResult = fixture.restore(displayNameOnly)
+        assertEquals(0, displayNameResult.privateDomains)
+        assertFalse(displayNameResult.hasChanges)
     }
 
     @Test fun derivedDataFollowsTheCommit(): Unit = runBlocking {

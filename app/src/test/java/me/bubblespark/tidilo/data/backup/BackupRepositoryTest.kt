@@ -286,7 +286,7 @@ class BackupRepositoryTest {
 
     @Test fun cancelBeforeStartupEndsKeepsTheInterruptedMessage() = withSlowStartup { repository, finishStartup ->
         assertTrue(repository.start(create(), includePrivate = true))
-        repository.cancel()
+        assertEquals(CancelledRun.BACKUP, repository.cancel())
         finishStartup()
         repository.await { it == BackupState.Interrupted("lost.json") }
         assertEquals("lost.json", markers.marker?.fileName)

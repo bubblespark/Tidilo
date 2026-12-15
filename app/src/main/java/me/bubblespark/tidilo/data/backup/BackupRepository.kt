@@ -170,7 +170,7 @@ class BackupRepository internal constructor(
 
     /**
      * Returns control at once, even while a storage app blocks the run. Returns which kind of run was cancelled, or
-     * null when the run had already ended, its restore is being committed, or an interrupted run takes over.
+     * null when the run had already ended, its restore is being committed, or an interrupted run was already reported.
      */
     fun cancel(): CancelledRun? = synchronized(lock) {
         val run = current ?: return null

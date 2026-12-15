@@ -186,7 +186,7 @@ The collection choice appears only when at least one bookmark already here would
 
 ### Result
 
-Bookmarks added and already here, collections that were created or gained bookmarks, subscriptions added, and the items that could not be read. If a subscription was added while Daily fetch is off, a note says so. The result is not stored.
+Bookmarks added and already here, collections that were created or gained bookmarks (labeling created collections as created, and showing both created and added count when a created collection also gained bookmarks), subscriptions added, and the items that could not be read. If a subscription was added while Daily fetch is off, a note says so. The result is not stored.
 
 ### Files That Cannot Be Used
 
@@ -194,7 +194,7 @@ Bookmarks added and already here, collections that were created or gained bookma
 | :--- | :--- |
 | Not JSON, cut off, another format, no `bookmarks` | `DAMAGED` |
 | The storage app does not deliver the file | `UNREADABLE` |
-| Newer `version` | `NEWER`. Format and version are read before any item, wherever they are in the file |
+| Newer `version` | `NEWER`. Format and version are read before any item, wherever they are in the file; reports that nothing was changed |
 | No space for the temporary file | `NO_SPACE` |
 | Error while writing | `WRITE`. Everything is rolled back |
 

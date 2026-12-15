@@ -47,7 +47,7 @@ class BackupRestoreRoomTest {
         assertEquals(plain(expected(sample())), plain(fixture.snapshot()))
         assertEquals(listOf(13, 0, 1), listOf(result.added, result.existing, result.subscriptions))
         assertEquals(9, result.collections.size)
-        assertEquals(RestoredCollection("collection-0", "Collection 0", 2), result.collections.first())
+        assertEquals(RestoredCollection("collection-0", "Collection 0", 2, created = true), result.collections.first())
         assertEquals(emptyList<Any>(), result.problems)
     }
 
@@ -86,7 +86,7 @@ class BackupRestoreRoomTest {
         assertEquals(emptyList<Any>(), db.engagementDao().eventsFor("here"))
         assertEquals("Kept here", db.collectionDao().getById("kept")?.title)
         assertEquals(listOf("kept"), db.collectionDao().membershipIds("b"))
-        assertEquals(listOf(RestoredCollection("gone", "Gone", 0), RestoredCollection("kept", "Kept here", 1)), result.collections)
+        assertEquals(listOf(RestoredCollection("gone", "Gone", 0, created = true), RestoredCollection("kept", "Kept here", 1, created = false)), result.collections)
         // The URL of "b" is in the file twice.
         assertEquals(listOf(1, 2), listOf(result.added, result.existing))
         assertEquals(listOf(3, 1, 2, 1), fixture.preview.let { listOf(it.bookmarks, it.newBookmarks, it.existingBookmarks, it.reassignable) })
@@ -96,7 +96,7 @@ class BackupRestoreRoomTest {
         seedCollectedBookmark()
         val result = fixture.restore(collected, RestoreOptions(reassign = true))
         assertEquals(setOf("kept", "gone"), db.collectionDao().membershipIds("here").toSet())
-        assertEquals(listOf(RestoredCollection("gone", "Gone", 1), RestoredCollection("kept", "Kept here", 1)), result.collections)
+        assertEquals(listOf(RestoredCollection("gone", "Gone", 1, created = true), RestoredCollection("kept", "Kept here", 1, created = false)), result.collections)
         assertEquals(emptyList<Any>(), db.engagementDao().eventsFor("here"))
     }
 

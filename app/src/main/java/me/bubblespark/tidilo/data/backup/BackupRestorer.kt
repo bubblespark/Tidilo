@@ -30,7 +30,7 @@ data class RestorePreview(
     val reassignable: Int
 )
 
-data class RestoredCollection(val id: String, val title: String, val added: Int)
+data class RestoredCollection(val id: String, val title: String, val added: Int, val created: Boolean)
 
 /** [collections] were created or gained bookmarks. [dailyFetchOff] is set only when a subscription was added. */
 data class RestoreResult(
@@ -221,7 +221,7 @@ internal class BackupRestorer(
                 added = addedUrls.size,
                 existing = existing,
                 collections = dao.collections().filter { it.id in created || it.id in addedTo }
-                    .map { RestoredCollection(it.id, it.title, addedTo[it.id] ?: 0) }.sortedBy { it.title },
+                    .map { RestoredCollection(it.id, it.title, addedTo[it.id] ?: 0, created = it.id in created) }.sortedBy { it.title },
                 subscriptions = subscriptions,
                 dailyFetchOff = subscriptions > 0 && !dailyFetchOn,
                 problems = contents.problems.map { problem ->

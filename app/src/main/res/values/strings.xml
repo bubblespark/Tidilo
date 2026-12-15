@@ -751,6 +751,8 @@
     </plurals>
     <string name="restore_daily_fetch_off">New articles are not fetched automatically until you turn on Daily fetch in RSS settings.</string>
     <string name="restore_done_collection">%1$s: %2$,d added</string>
+    <string name="restore_done_collection_created">%1$s: created</string>
+    <string name="restore_done_collection_created_added">%1$s: created, %2$,d added</string>
     <string name="restore_problems_section">Items that could not be read</string>
     <string name="restore_problem_masked">Private item – tap to show</string>
     <string name="restore_item_bookmark">Bookmark %1$,d</string>
@@ -769,7 +771,7 @@
     <string name="restore_failed_no_space">There is not enough free space on this device to read the backup.</string>
     <string name="restore_failed_unreadable">The file could not be read from where it is stored. Check the storage app and try again.</string>
     <string name="restore_failed_damaged">The file is damaged or is not a Tidilo backup. Nothing was changed.</string>
-    <string name="restore_failed_newer">This backup was made with a newer version of Tidilo. Update the app and try again.</string>
+    <string name="restore_failed_newer">This backup was made with a newer version of Tidilo. Update the app and try again. Nothing was changed.</string>
     <string name="restore_failed_write">The library could not be written. Nothing was changed.</string>
     <string name="restore_interrupted_title">The last restore may not have finished</string>
     <string name="restore_interrupted_body">Restoring “%1$s” again is safe and adds no duplicates.</string>

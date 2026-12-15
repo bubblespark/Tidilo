@@ -158,7 +158,7 @@ data class DeckState(
 ) {
     val current: BookmarkItem? get() = cards.getOrNull(index)
     val upcoming: BookmarkItem? get() = cards.getOrNull(index + 1)
-    val exhausted: Boolean get() = (cards.isNotEmpty() || emptied) && index >= cards.size
+    val exhausted: Boolean get() = cards.isNotEmpty() && index >= cards.size
     fun isLiked(item: BookmarkItem): Boolean = likes[item.id] ?: item.isLiked
 
     fun next(): DeckState = if (current == null) this else copy(index = index + 1)
@@ -310,6 +310,7 @@ class DiscoverViewModel internal constructor(
     private var seen: Set<DiscoverShelf>? = null
     private val caption = MutableStateFlow<DiscoverShelf?>(null)
     private var lastLibraryCount: Int? = null
+    private var autoDealtEmpty = false
     private val extras = MutableStateFlow(Extras())
     /** Refresh points for live shelves; an emission with no collector is dropped, since resubscribing re-selects anyway. */
     private val liveRefresh = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
@@ -355,6 +356,7 @@ class DiscoverViewModel internal constructor(
         source.privateVisible
     ) { current, (observedIds, stored), visible ->
         val synced = current.sync(observedIds, stored, visible)
+        if (synced.cards.any { it.id in observedIds }) autoDealtEmpty = false
         if (synced != current) deck.update { it.sync(observedIds, stored, visible) }
         synced
     }.distinctUntilChanged()
@@ -379,8 +381,13 @@ class DiscoverViewModel internal constructor(
     ) { snapshot, justSaved, freshRss, taskEntries, (deckState, captionShelf, extra, held, tagging) ->
         val count = snapshot.libraryCount
         if (count > 0) noteEntrance(snapshot.day)
-        // The first save into an empty library deals the deck that the empty open could not.
-        if (lastLibraryCount == 0 && count > 0 && deckState.cards.isEmpty()) deal(explicit = false)
+        // Deal again when the first save fills an empty library or sync emptied every dealt card.
+        val firstSave = lastLibraryCount == 0 && count > 0
+        val emptiedWithItems = deckState.emptied && count > 0 && !autoDealtEmpty
+        if ((firstSave || emptiedWithItems) && deckState.cards.isEmpty()) {
+            if (emptiedWithItems) autoDealtEmpty = true
+            deal(explicit = false)
+        }
         lastLibraryCount = count
         val connection = snapshot.connection?.let { (a, b) -> ConnectionPair(snapshot.connectionEntity.orEmpty(), a, b) }
         val state = if (count == 0) {

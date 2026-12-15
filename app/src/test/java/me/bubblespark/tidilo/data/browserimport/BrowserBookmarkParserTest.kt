@@ -128,6 +128,22 @@ class BrowserBookmarkParserTest {
     }
 
     @Test
+    fun firefoxExport_isRead() {
+        val result = parse(fixture("firefox.html"))
+
+        assertEquals(emptyList<UnreadableLink>(), result.unreadable)
+        val mozilla = listOf(listOf("Mozilla Firefox"))
+        assertEquals(
+            listOf(mozilla, mozilla, mozilla, mozilla, emptyList(), listOf(listOf("test_folder")),
+                listOf(listOf("test_folder", "test_folder2"))),
+            result.bookmarks.map { it.folders }
+        )
+        assertEquals(1_786_797_834_000L, result.bookmarks.first().addDateMillis)
+        assertEquals(1_797_350_885_000L, result.bookmarks.last().addDateMillis)
+        assertTrue(result.byTitle("Customize Firefox").url.contains("utm_source=firefox-browser&utm_medium="))
+    }
+
+    @Test
     fun browserFolderNames_doNotMatter() {
         val renamed = fixture("chrome.html").readText().replace("ブックマーク バー", "Bookmarks bar")
 

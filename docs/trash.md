@@ -12,6 +12,8 @@ A small Already in Library label marks URLs present in the active bookmarks tabl
 
 ## Persistence and restoration
 
+Restoring a [library backup](backup_restore.md#6-restoring) can bring a trashed bookmark back into the Library. Its Trash row stays, shows Already in Library, and can only be deleted. Moving the bookmark to Trash again replaces that row. A bookmark from the backup whose ID a Trash row uses for another URL gets a new ID, so it never replaces that row.
+
 Trash continues to use `trashed_bookmarks`. Its existing startup purge keeps records for 30 days, and moving items to Trash enforces the existing 100-item limit. This feature adds queries and transactions without a schema migration.
 
 Restore re-reads the selected row and checks active URL and ID ownership in the same Room transaction. It refuses newly conflicting records without modifying either version. A matching QUEUED, PROCESSING or ERROR import also prevents restoration with actionable feedback; completed import history does not. Import conflicts are not labeled as active Library duplicates.

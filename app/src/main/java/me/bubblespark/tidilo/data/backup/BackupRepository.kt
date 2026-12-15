@@ -2,8 +2,10 @@ package me.bubblespark.tidilo.data.backup
 
 import android.content.Context
 import java.io.File
+import java.io.InputStream
 import java.io.OutputStream
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -23,11 +25,20 @@ import me.bubblespark.tidilo.BuildConfig
 import me.bubblespark.tidilo.data.BookmarkRepository
 import me.bubblespark.tidilo.data.DomainPolicyStore
 import me.bubblespark.tidilo.data.db.AppDatabase
+import me.bubblespark.tidilo.data.discover.DiscoverRepository
+import me.bubblespark.tidilo.data.rss.RssPreferences
+import me.bubblespark.tidilo.data.rss.RssScheduler
 
-/** [COLLECTING] reads the library into a private temporary file; [SAVING] copies that file to the destination. */
-enum class BackupPhase { COLLECTING, SAVING }
+/**
+ * Backup: [COLLECTING] reads the library into a private temporary file; [SAVING] copies that file to the destination.
+ * Restore: [READING] copies the chosen file to a temporary one and checks it; [RESTORING] writes the library.
+ */
+enum class BackupPhase { COLLECTING, SAVING, READING, RESTORING }
 
 enum class BackupFailure { NO_SPACE, WRITE }
+
+/** [UNREADABLE]: the storage app did not deliver the file. [DAMAGED]: it did, but this is no usable backup. */
+enum class RestoreFailure { NO_SPACE, UNREADABLE, DAMAGED, NEWER, WRITE }
 
 sealed interface BackupState {
     data object Idle : BackupState
@@ -35,17 +46,23 @@ sealed interface BackupState {
     data class Finished(val counts: BackupCounts) : BackupState
     data class Failed(val reason: BackupFailure) : BackupState
 
-    /** The process ended before the result of the run writing [fileName] was shown. It may have finished. */
-    data class Interrupted(val fileName: String) : BackupState
+    /** The file is checked. Nothing is written before [BackupRepository.confirmRestore]. */
+    data class Confirming(val preview: RestorePreview) : BackupState
+    data class Restored(val result: RestoreResult) : BackupState
+    data class RestoreFailed(val reason: RestoreFailure) : BackupState
+
+    /** The process ended before the result of the run on [fileName] was shown. It may have finished. */
+    data class Interrupted(val fileName: String, val restore: Boolean = false) : BackupState
 
     /** Nothing may navigate away from the screen that shows this state. */
-    val holdsScreen: Boolean get() = this is Running || this is Finished || this is Failed
+    val holdsScreen: Boolean get() = this != Idle && this !is Interrupted
 }
 
 /** Stored while a run works and until its result was shown. [kind] tells backup and restore apart. */
 internal data class BackupMarker(val kind: String, val fileName: String) {
     companion object {
         const val BACKUP = "BACKUP"
+        const val RESTORE = "RESTORE"
     }
 }
 
@@ -66,6 +83,9 @@ internal interface BackupDestination {
 
     /** Empties the file. */
     fun open(target: String): OutputStream
+
+    /** The file a restore reads. */
+    fun read(target: String): InputStream
     fun delete(target: String)
 }
 
@@ -76,6 +96,7 @@ internal interface BackupDestination {
  */
 class BackupRepository internal constructor(
     private val snapshot: BackupSnapshot,
+    private val library: LibraryRestore,
     private val destination: BackupDestination,
     private val markers: BackupMarkerStore,
     private val tempDir: File,
@@ -91,6 +112,12 @@ class BackupRepository internal constructor(
         /** This run, or an earlier one that handed over, opened the file, so it holds no older backup. */
         var emptiedTarget = false
         var cleanedUp = false
+
+        /** Completed when the user confirms a restore. */
+        val choice = CompletableDeferred<RestoreOptions>()
+
+        /** The transaction of a restore is about to end, so Cancel can no longer undo it. */
+        var committing = false
     }
 
     private val _state = MutableStateFlow<BackupState>(BackupState.Idle)
@@ -120,12 +147,32 @@ class BackupRepository internal constructor(
 
     /** Starts a backup to [target]. Returns false, changing nothing, unless the state is [BackupState.Idle]. */
     fun start(target: String, includePrivate: Boolean): Boolean =
-        launchRun(target) { run -> backUp(run, includePrivate) }
+        launchRun(target, BackupPhase.COLLECTING) { run -> backUp(run, includePrivate) }
 
-    /** Returns control at once, even while a storage app blocks the run. Does nothing once the run has ended. */
+    /**
+     * Reads and checks the backup at [source], then waits in [BackupState.Confirming]. Returns false, changing nothing,
+     * unless the state is [BackupState.Idle].
+     */
+    fun startRestore(source: String): Boolean = launchRun(source, BackupPhase.READING, ownsTarget = false, steps = ::restore)
+
+    /** Writes the confirmed backup into the library. Does nothing unless the state is [BackupState.Confirming]. */
+    fun confirmRestore(options: RestoreOptions) {
+        val run = synchronized(lock) {
+            val preview = (_state.value as? BackupState.Confirming)?.preview ?: return
+            _state.value = BackupState.Running(BackupPhase.RESTORING, 0, preview.bookmarks)
+            current ?: return
+        }
+        run.choice.complete(options)
+    }
+
+    /**
+     * Returns control at once, even while a storage app blocks the run. Does nothing once the run has ended or its
+     * restore is being committed; the result then follows.
+     */
     fun cancel() {
         synchronized(lock) {
             val run = current ?: return
+            if (run.committing) return
             end(BackupState.Idle)
             showLeftover()
             if (run.ownsMarker) markers.clear()
@@ -150,14 +197,20 @@ class BackupRepository internal constructor(
         synchronized(lock) { if (current == null) _state.value = BackupState.Idle }
     }
 
-    /** Every step sequence begins with [awaitTurn], inside its own cleanup, so a cancelled wait leaves nothing behind. */
+    /**
+     * Every step sequence begins with [awaitTurn], inside its own cleanup, so a cancelled wait leaves nothing behind.
+     * Without [ownsTarget], the run only reads the file and never takes over deleting it from an earlier run.
+     */
     @OptIn(DelicateCoroutinesApi::class)
-    private fun launchRun(target: String, steps: suspend (Run) -> Unit): Boolean = synchronized(lock) {
+    private fun launchRun(
+        target: String, phase: BackupPhase, ownsTarget: Boolean = true, steps: suspend (Run) -> Unit
+    ): Boolean = synchronized(lock) {
         if (_state.value != BackupState.Idle) return false
         val run = Run(target, unfinished.filter { it.target == target })
+        run.cleanedUp = !ownsTarget
         current = run
         unfinished += run
-        _state.value = BackupState.Running(BackupPhase.COLLECTING)
+        _state.value = BackupState.Running(phase)
         // ATOMIC: a run cancelled before it was dispatched still cleans up.
         run.job = scope.launch(start = CoroutineStart.ATOMIC) { steps(run) }
         run.job.invokeOnCompletion { synchronized(lock) { unfinished -= run } }
@@ -176,7 +229,7 @@ class BackupRepository internal constructor(
     private fun showLeftover(): Boolean {
         val marker = leftover ?: return false
         leftover = null
-        end(BackupState.Interrupted(marker.fileName))
+        end(BackupState.Interrupted(marker.fileName, restore = marker.kind == BackupMarker.RESTORE))
         return true
     }
 
@@ -218,7 +271,7 @@ class BackupRepository internal constructor(
             destination.open(run.target).use { out ->
                 opened = true
                 synchronized(lock) { run.emptiedTarget = true }
-                copy(temp, out)
+                temp.inputStream().use { copy(it, out) }
             }
             ifCurrent(run) { end(BackupState.Finished(counts)) }
             saved = true
@@ -232,6 +285,49 @@ class BackupRepository internal constructor(
             run.temp?.delete()
             if (!saved) cleanUpTarget(run)
         }
+    }
+
+    private suspend fun restore(run: Run) {
+        var failure = RestoreFailure.WRITE
+        try {
+            awaitTurn(run)
+            val marker = BackupMarker(BackupMarker.RESTORE, fileName(run.target))
+            writeMarker(run, marker)
+            val temp = createTemp(run)
+            failure = RestoreFailure.UNREADABLE
+            destination.read(run.target).use { input ->
+                // Opening the output would bring back the file that Cancel deleted while the storage app blocked.
+                currentCoroutineContext().ensureActive()
+                temp.outputStream().use { copy(input, it) }
+            }
+            failure = RestoreFailure.WRITE
+            val backup = library.inspect(temp)
+            ifCurrent(run) {
+                // Nothing can be lost while the user decides.
+                run.ownsMarker = false
+                markers.clear()
+                _state.value = BackupState.Confirming(backup.preview)
+            }
+            val options = run.choice.await()
+            writeMarker(run, marker)
+            val result = library.restore(temp, backup, options,
+                onProgress = { done, total -> ifCurrent(run) { _state.value = BackupState.Running(BackupPhase.RESTORING, done, total) } },
+                onCommit = { ifCurrent(run) { run.committing = true } })
+            ifCurrent(run) { end(BackupState.Restored(result)) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val reason = when {
+                e is BackupFormatException -> e.reason
+                isNoSpace(e) -> RestoreFailure.NO_SPACE
+                else -> failure
+            }
+            synchronized(lock) { if (current === run) end(BackupState.RestoreFailed(reason)) }
+            return
+        } finally {
+            run.temp?.delete()
+        }
+        library.refresh()
     }
 
     /** A later run on the same file takes over: deleting the file now would leave that run nothing to write to. */
@@ -248,7 +344,7 @@ class BackupRepository internal constructor(
         deleteUnfinished(run.target, emptied)
     }
 
-    private suspend fun copy(from: File, to: OutputStream) = from.inputStream().use { input ->
+    private suspend fun copy(input: InputStream, to: OutputStream) {
         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
         while (true) {
             currentCoroutineContext().ensureActive()
@@ -290,21 +386,32 @@ class BackupRepository internal constructor(
             INSTANCE ?: create(context.applicationContext).also { INSTANCE = it }
         }
 
-        private fun create(context: Context) = BackupRepository(
-            snapshot = { out, includePrivate, onProgress ->
-                awaitMigratedLibrary(context)
-                BackupSnapshotWriter(AppDatabase.getInstance(context), BuildConfig.VERSION_NAME)
-                    .write(out, includePrivate, onProgress)
-            },
-            destination = ContentResolverBackupDestination(context.contentResolver),
-            markers = PreferencesBackupMarkerStore(context.getSharedPreferences("tidilo_backup", Context.MODE_PRIVATE)),
-            // Not cacheDir: the system or Storage > Clear cache could delete the file during a run.
-            tempDir = File(context.noBackupFilesDir, "backup"),
-            isNoSpace = ::isNoSpaceError,
-            scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-        )
+        private fun create(context: Context): BackupRepository {
+            val database = AppDatabase.getInstance(context)
+            val discover = DiscoverRepository.getInstance(context)
+            return BackupRepository(
+                snapshot = { out, includePrivate, onProgress ->
+                    awaitMigratedLibrary(context)
+                    BackupSnapshotWriter(database, BuildConfig.VERSION_NAME).write(out, includePrivate, onProgress)
+                },
+                library = BackupRestorer(
+                    database = database,
+                    awaitLibrary = { awaitMigratedLibrary(context) },
+                    snapshotLock = { block -> discover.withSnapshotLock { block() } },
+                    isDailyFetchOn = { RssPreferences.getInstance(context).run { initialize(); state.value.dailyEnabled } },
+                    onDomainsCommitted = { DomainPolicyStore.getInstance(context).mergeCommitted(it) },
+                    refreshers = listOf({ discover.recomputeToday() }, { RssScheduler.reschedule(context) })
+                ),
+                destination = ContentResolverBackupDestination(context.contentResolver),
+                markers = PreferencesBackupMarkerStore(context.getSharedPreferences("tidilo_backup", Context.MODE_PRIVATE)),
+                // Not cacheDir: the system or Storage > Clear cache could delete the file during a run.
+                tempDir = File(context.noBackupFilesDir, "backup"),
+                isNoSpace = ::isNoSpaceError,
+                scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+            )
+        }
 
-        /** Startup moves data of old versions into Room; a backup before that would miss it. */
+        /** Startup moves data of old versions into Room; a backup or restore before that would miss it. */
         private suspend fun awaitMigratedLibrary(context: Context) {
             DomainPolicyStore.getInstance(context).awaitReady()
             val bookmarks = BookmarkRepository.getInstance(context)

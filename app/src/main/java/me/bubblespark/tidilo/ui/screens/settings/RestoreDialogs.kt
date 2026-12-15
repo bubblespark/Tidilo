@@ -1,0 +1,241 @@
+package me.bubblespark.tidilo.ui.screens.settings
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import me.bubblespark.tidilo.R
+import me.bubblespark.tidilo.data.backup.BackupCounts
+import me.bubblespark.tidilo.data.backup.RestoreItemKind
+import me.bubblespark.tidilo.data.backup.RestoreOptions
+import me.bubblespark.tidilo.data.backup.RestorePreview
+import me.bubblespark.tidilo.data.backup.RestoreProblem
+import me.bubblespark.tidilo.data.backup.RestoreProblemReason
+import me.bubblespark.tidilo.data.backup.RestoreResult
+
+/** Lines text up with the section titles. */
+private val textPadding = Modifier.padding(horizontal = 4.dp)
+
+private val exportTime = DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm", Locale.ROOT)
+
+/** Covers the window. Being a dialog, it keeps touch, keyboard, and TalkBack away from everything behind it. */
+@Composable
+internal fun FullWindowDialog(onDismissRequest: () -> Unit, dismissOnBack: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(dismissOnBackPress = dismissOnBack, dismissOnClickOutside = false,
+            usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+            Box(Modifier.safeDrawingPadding().fillMaxSize(), contentAlignment = Alignment.Center) { content() }
+        }
+    }
+}
+
+/** A title, content that scrolls by itself, and actions that stay in view. */
+@Composable
+private fun RestorePage(title: String, onBack: () -> Unit, actions: @Composable () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    FullWindowDialog(onBack, dismissOnBack = true, modifier = Modifier.semantics { paneTitle = title }) {
+        Column(Modifier.widthIn(max = SettingsContentMaxWidth).fillMaxSize().padding(horizontal = 20.dp)) {
+            Text(title, Modifier.padding(start = 4.dp, top = 24.dp, end = 4.dp, bottom = 16.dp).semantics { heading() },
+                style = MaterialTheme.typography.headlineSmall)
+            content()
+            FlowRow(
+                Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+            ) { actions() }
+        }
+    }
+}
+
+@Composable
+internal fun RestoreConfirmation(preview: RestorePreview, onConfirm: (RestoreOptions) -> Unit, onCancel: () -> Unit) {
+    var readingHistory by rememberSaveable { mutableStateOf(true) }
+    var reassign by rememberSaveable { mutableStateOf(false) }
+    RestorePage(
+        title = stringResource(R.string.restore_confirm_title),
+        onBack = onCancel,
+        actions = {
+            TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.common_cancel)) }
+            Button(onClick = { onConfirm(RestoreOptions(readingHistory, reassign)) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.restore_action))
+            }
+        }
+    ) {
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            if (preview.exportedAt != null) {
+                val time = remember(preview.exportedAt) {
+                    Instant.ofEpochMilli(preview.exportedAt).atZone(ZoneId.systemDefault()).format(exportTime)
+                }
+                Text(stringResource(R.string.restore_made_on, time), textPadding, style = MaterialTheme.typography.titleMedium)
+            }
+            Text(savedCounts(BackupCounts(preview.bookmarks, preview.collections, preview.subscriptions)), textPadding,
+                style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(R.string.restore_new_and_existing, preview.newBookmarks, preview.existingBookmarks), textPadding,
+                style = MaterialTheme.typography.bodyLarge)
+            PrivateOptionCard(
+                icon = Icons.Default.History,
+                title = stringResource(R.string.restore_history_title),
+                subtitle = stringResource(R.string.restore_history_subtitle),
+                checked = readingHistory,
+                onCheckedChange = { readingHistory = it }
+            )
+            if (preview.reassignable > 0) {
+                Column {
+                    SettingsSectionTitle(stringResource(R.string.restore_collections_section))
+                    SettingsGroup(Modifier.selectableGroup()) {
+                        SettingsRadioRow(stringResource(R.string.restore_collections_only), !reassign,
+                            onClick = { reassign = false }, subtitle = stringResource(R.string.restore_collections_only_desc))
+                        SettingsDivider()
+                        SettingsRadioRow(stringResource(R.string.restore_collections_reassign), reassign,
+                            onClick = { reassign = true },
+                            subtitle = pluralStringResource(R.plurals.restore_collections_reassign_desc, preview.reassignable, preview.reassignable))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** [showPrivate] false masks the names of Private items until each is tapped. */
+@Composable
+internal fun RestoreResultPage(result: RestoreResult, showPrivate: Boolean, onShown: () -> Unit, onClose: () -> Unit) {
+    // A result that arrives in the background has not been seen yet, so wait for RESUMED.
+    LifecycleResumeEffect(result) {
+        onShown()
+        onPauseOrDispose {}
+    }
+    // Not saved, and cleared on stop: leaving the screen masks the names again.
+    var revealed by remember { mutableStateOf(emptySet<String>()) }
+    LifecycleStartEffect(Unit) {
+        onStopOrDispose { revealed = emptySet() }
+    }
+    RestorePage(
+        title = stringResource(R.string.restore_done_title),
+        onBack = onClose,
+        actions = {
+            Button(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.common_close)) }
+        }
+    ) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+            item(key = "counts", contentType = "text") {
+                ResultText(stringResource(R.string.restore_done_counts, result.added, result.existing))
+            }
+            if (result.subscriptions > 0) item(key = "subscriptions", contentType = "text") {
+                ResultText(pluralStringResource(R.plurals.restore_done_subscriptions, result.subscriptions, result.subscriptions))
+            }
+            if (result.dailyFetchOff) item(key = "daily-fetch", contentType = "text") {
+                ResultText(stringResource(R.string.restore_daily_fetch_off))
+            }
+            if (result.collections.isNotEmpty()) {
+                item(key = "collections", contentType = "title") { ResultSection(stringResource(R.string.restore_collections_section)) }
+                items(result.collections, key = { "collection-${it.id}" }, contentType = { "text" }) {
+                    ResultText(stringResource(R.string.restore_done_collection, it.title, it.added))
+                }
+            }
+            if (result.problems.isNotEmpty()) {
+                item(key = "problems", contentType = "title") { ResultSection(stringResource(R.string.restore_problems_section)) }
+                items(result.problems, key = RestoreProblem::key, contentType = { "problem" }) { problem ->
+                    ProblemRow(problem, masked = problem.isPrivate && !showPrivate && problem.key !in revealed,
+                        onReveal = { revealed = revealed + problem.key })
+                }
+            }
+        }
+    }
+}
+
+private val RestoreProblem.key: String get() = "$kind-$position"
+
+@Composable
+private fun ResultText(text: String) =
+    Text(text, Modifier.padding(horizontal = 4.dp, vertical = 4.dp), style = MaterialTheme.typography.bodyLarge)
+
+@Composable
+private fun ResultSection(title: String) = SettingsSectionTitle(title, Modifier.padding(top = 20.dp))
+
+@Composable
+private fun ProblemRow(problem: RestoreProblem, masked: Boolean, onReveal: () -> Unit) {
+    val reveal = if (masked) Modifier.clickable(role = Role.Button, onClick = onReveal) else Modifier
+    Column(
+        Modifier.testTag("restore_problem_${problem.key}").fillMaxWidth().heightIn(min = 48.dp).then(reveal).semantics(mergeDescendants = true) {}.padding(horizontal = 4.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            when {
+                masked -> stringResource(R.string.restore_problem_masked)
+                problem.name != null -> problem.name
+                else -> stringResource(problem.kind.label, problem.position)
+            },
+            style = MaterialTheme.typography.bodyLarge
+        )
+        Text(stringResource(problem.reason.label), style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+private val RestoreItemKind.label: Int
+    get() = when (this) {
+        RestoreItemKind.BOOKMARK -> R.string.restore_item_bookmark
+        RestoreItemKind.COLLECTION -> R.string.restore_item_collection
+        RestoreItemKind.FEED -> R.string.restore_item_feed
+        RestoreItemKind.DOMAIN -> R.string.restore_item_domain
+        RestoreItemKind.ALIAS -> R.string.restore_item_alias
+        RestoreItemKind.DISMISSAL -> R.string.restore_item_dismissal
+        RestoreItemKind.MUTE -> R.string.restore_item_mute
+    }
+
+private val RestoreProblemReason.label: Int
+    get() = when (this) {
+        RestoreProblemReason.NO_URL -> R.string.restore_reason_no_url
+        RestoreProblemReason.INVALID_URL -> R.string.restore_reason_invalid_url
+        RestoreProblemReason.NO_TITLE -> R.string.restore_reason_no_title
+        RestoreProblemReason.NO_PRIVATE_STATE -> R.string.restore_reason_no_private_state
+        RestoreProblemReason.INCOMPLETE -> R.string.restore_reason_incomplete
+    }

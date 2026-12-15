@@ -53,8 +53,9 @@ class BackupRestoreScreenTest {
 
     private fun showContent() = composeRule.setContent {
         TidiloTheme(blurEnabled = false, dynamicColor = false) {
-            BackupRestoreContent(state, includePrivate = true, onIncludePrivateChange = { calls += "switch" },
-                onBackUp = { calls += "start" }, onCancel = { calls += "cancel" }, onResultShown = { calls += "shown" },
+            BackupRestoreContent(state, showPrivate = true, includePrivate = true, onIncludePrivateChange = { calls += "switch" },
+                onBackUp = { calls += "start" }, onRestore = { calls += "restore" },
+                onConfirmRestore = { calls += "confirm" }, onCancel = { calls += "cancel" }, onResultShown = { calls += "shown" },
                 onClose = { calls += "close" }, onNavigateBack = { calls += "back" })
         }
     }
@@ -91,13 +92,17 @@ class BackupRestoreScreenTest {
         state = BackupState.Interrupted("tidilo-backup.json")
         composeRule.onNode(hasText(string(R.string.backup_interrupted_body, "tidilo-backup.json"))).assertExists()
         composeRule.runOnIdle { assertEquals("shown", calls.last()) }
+        state = BackupState.Interrupted("tidilo-backup.json", restore = true)
+        composeRule.onNode(hasText(string(R.string.restore_interrupted_body, "tidilo-backup.json"))).assertExists()
     }
 
     private val pickers = mutableListOf<Int>()
+    private val inputs = mutableListOf<Any?>()
     private val registryOwner = object : ActivityResultRegistryOwner {
         override val activityResultRegistry = object : ActivityResultRegistry() {
             override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) {
                 pickers += requestCode
+                inputs += input
             }
         }
     }
@@ -152,5 +157,21 @@ class BackupRestoreScreenTest {
         pickerReturns(Uri.parse("content://test/second"))
         composeRule.waitUntil(5_000) { backup.deleted.isNotEmpty() }
         assertEquals(listOf("content://test/second"), backup.deleted.toList())
+    }
+
+    @Test fun restorePickerAcceptsAnyFileTypeAndDeletesNothing(): Unit = HeldBackup().use { backup ->
+        showScreen(backup)
+        onButton(R.string.restore_action).performScrollTo().performClick()
+        composeRule.runOnIdle { assertEquals(listOf("*/*"), (inputs.single() as Array<*>).toList()) }
+        composeRule.runOnUiThread { assertTrue(backup.repository.start("other", includePrivate = true)) }
+        pickerReturns(Uri.parse("content://test/refused"))
+        composeRule.runOnUiThread { backup.repository.cancel() }
+        composeRule.waitUntil(5_000) { backup.deleted.isNotEmpty() }
+        assertEquals(listOf("other"), backup.deleted.toList())
+
+        onButton(R.string.restore_action).performScrollTo().performClick()
+        pickerReturns(Uri.parse("content://test/backup"))
+        composeRule.waitUntil(5_000) { backup.repository.state.value is BackupState.Confirming }
+        composeRule.onNode(hasText(string(R.string.restore_confirm_title))).assertExists()
     }
 }

@@ -695,7 +695,7 @@
     </plurals>
     <!-- Backup & restore -->
     <string name="backup_title">Backup &amp; restore</string>
-    <string name="backup_subtitle">Save the library to a file</string>
+    <string name="backup_subtitle">Save or restore the library</string>
     <string name="backup_section">Backup</string>
     <string name="backup_include_private_title">Include Private content</string>
     <string name="backup_include_private_subtitle">Private bookmarks, domains, and keywords</string>
@@ -724,4 +724,53 @@
     <string name="backup_failed_no_space">There is not enough free space on this device to prepare the backup.</string>
     <string name="backup_interrupted_title">The last backup may not have finished</string>
     <string name="backup_interrupted_body">“%1$s” may be incomplete. Do not rely on it, and back up again.</string>
+    <string name="restore_action">Restore</string>
+    <string name="restore_note">Adds what is missing here from a backup file. Nothing you saved in this library is deleted.</string>
+    <string name="restore_no_picker">No app is available to choose a file.</string>
+    <string name="restore_not_started">The restore was not started. Please try again.</string>
+    <string name="restore_phase_reading">Reading the file…</string>
+    <string name="restore_phase_restoring">Restoring the library…</string>
+    <string name="restore_confirm_title">Restore this backup?</string>
+    <string name="restore_made_on">Backup from %1$s</string>
+    <string name="restore_new_and_existing">%1$,d new, %2$,d already here</string>
+    <string name="restore_history_title">Restore reading history</string>
+    <string name="restore_history_subtitle">Without it, Discover treats every restored bookmark as never opened, and restored RSS articles fill “Unread from RSS”.</string>
+    <string name="restore_collections_section">Collections</string>
+    <string name="restore_collections_only">Restore collections only</string>
+    <string name="restore_collections_only_desc">Bookmarks already here keep their collections. A deleted collection can come back empty.</string>
+    <string name="restore_collections_reassign">Restore collections and reassign bookmarks</string>
+    <plurals name="restore_collections_reassign_desc">
+        <item quantity="one">Adds %1$,d bookmark already here back to its collections.</item>
+        <item quantity="other">Adds %1$,d bookmarks already here back to their collections.</item>
+    </plurals>
+    <string name="restore_done_title">Library restored</string>
+    <string name="restore_done_counts">%1$,d added, %2$,d already here</string>
+    <plurals name="restore_done_subscriptions">
+        <item quantity="one">%1$,d subscription added</item>
+        <item quantity="other">%1$,d subscriptions added</item>
+    </plurals>
+    <string name="restore_daily_fetch_off">New articles are not fetched automatically until you turn on Daily fetch in RSS settings.</string>
+    <string name="restore_done_collection">%1$s: %2$,d added</string>
+    <string name="restore_problems_section">Items that could not be read</string>
+    <string name="restore_problem_masked">Private item – tap to show</string>
+    <string name="restore_item_bookmark">Bookmark %1$,d</string>
+    <string name="restore_item_collection">Collection %1$,d</string>
+    <string name="restore_item_feed">Subscription %1$,d</string>
+    <string name="restore_item_domain">Domain setting %1$,d</string>
+    <string name="restore_item_alias">Keyword alias %1$,d</string>
+    <string name="restore_item_dismissal">Dismissed keyword pair %1$,d</string>
+    <string name="restore_item_mute">Muted topic %1$,d</string>
+    <string name="restore_reason_no_url">No URL</string>
+    <string name="restore_reason_invalid_url">The URL is not valid</string>
+    <string name="restore_reason_no_title">No title</string>
+    <string name="restore_reason_no_private_state">The Private setting is missing or not valid</string>
+    <string name="restore_reason_incomplete">A required value is missing or not valid</string>
+    <string name="restore_failed_title">Library not restored</string>
+    <string name="restore_failed_no_space">There is not enough free space on this device to read the backup.</string>
+    <string name="restore_failed_unreadable">The file could not be read from where it is stored. Check the storage app and try again.</string>
+    <string name="restore_failed_damaged">The file is damaged or is not a Tidilo backup. Nothing was changed.</string>
+    <string name="restore_failed_newer">This backup was made with a newer version of Tidilo. Update the app and try again.</string>
+    <string name="restore_failed_write">The library could not be written. Nothing was changed.</string>
+    <string name="restore_interrupted_title">The last restore may not have finished</string>
+    <string name="restore_interrupted_body">Restoring “%1$s” again is safe and adds no duplicates.</string>
 </resources>

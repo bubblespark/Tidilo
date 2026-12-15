@@ -7,16 +7,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -68,6 +65,7 @@ import me.bubblespark.tidilo.data.backup.RestoreOptions
 import me.bubblespark.tidilo.ui.components.TidiloAlertDialog
 import me.bubblespark.tidilo.ui.components.TidiloPageHeader
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
+import me.bubblespark.tidilo.ui.components.screenActionInsets
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
 
 private val fileNameTime = DateTimeFormatter.ofPattern("yyyyMMdd-HHmm", Locale.ROOT)
@@ -179,12 +177,7 @@ internal fun BackupRestoreContent(
             TidiloPageHeader(title = stringResource(R.string.backup_title), onNavigateBack = onNavigateBack)
         },
         overlay = {
-            SnackbarHost(
-                snackbarHostState,
-                Modifier.align(Alignment.BottomCenter).windowInsetsPadding(
-                    screenSystemInsets().only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
-                )
-            )
+            SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).screenActionInsets())
         }
     ) { contentPadding ->
         Column(

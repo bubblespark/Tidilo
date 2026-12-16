@@ -22,8 +22,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import me.bubblespark.tidilo.BuildConfig
+import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.BookmarkRepository
 import me.bubblespark.tidilo.data.DomainPolicyStore
+import me.bubblespark.tidilo.data.browserimport.BrowserBookmarkAdder
 import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.discover.DiscoverRepository
 import me.bubblespark.tidilo.data.rss.RssPreferences
@@ -31,17 +33,35 @@ import me.bubblespark.tidilo.data.rss.RssScheduler
 
 /**
  * Backup: [COLLECTING] reads the library into a private temporary file; [SAVING] copies that file to the destination.
- * Restore: [READING] copies the chosen file to a temporary one and checks it; [RESTORING] writes the library.
+ * Restore and browser bookmarks: [READING] copies the chosen file to a temporary one and checks it; [RESTORING] and
+ * [ADDING] write the library.
  */
-enum class BackupPhase { COLLECTING, SAVING, READING, RESTORING }
+enum class BackupPhase { COLLECTING, SAVING, READING, RESTORING, ADDING }
 
 enum class BackupFailure { NO_SPACE, WRITE }
 
-/** [UNREADABLE]: the storage app did not deliver the file. [DAMAGED]: it did, but this is no usable backup. */
-enum class RestoreFailure { NO_SPACE, UNREADABLE, DAMAGED, NEWER, WRITE }
+/**
+ * [UNREADABLE]: the storage app did not deliver the file. [DAMAGED]: it did, but this is no usable backup.
+ * [NOT_BOOKMARKS] and [TOO_LARGE] are for browser bookmark files.
+ */
+enum class RestoreFailure { NO_SPACE, UNREADABLE, DAMAGED, NEWER, WRITE, NOT_BOOKMARKS, TOO_LARGE }
 
-/** Which kind of run [BackupRepository.cancel] actually stopped. */
-enum class CancelledRun { BACKUP, RESTORE }
+/** The kind of a run. Its name is stored in the marker, so BACKUP and RESTORE keep the strings of older versions. */
+enum class RunKind { BACKUP, RESTORE, BROWSER_BOOKMARKS }
+
+/** What a checked file would add: a restore or browser bookmarks. */
+sealed interface TransferPreview {
+    val bookmarks: Int
+}
+
+/** What a run that read a file has written. */
+sealed interface TransferResult {
+    /** True when the run added or changed at least one library item or policy. */
+    val hasChanges: Boolean
+}
+
+/** The user's choices on the confirmation. */
+sealed interface TransferOptions
 
 sealed interface BackupState {
     data object Idle : BackupState
@@ -49,23 +69,29 @@ sealed interface BackupState {
     data class Finished(val counts: BackupCounts, val fileName: String) : BackupState
     data class Failed(val reason: BackupFailure) : BackupState
 
-    /** The file is checked. Nothing is written before [BackupRepository.confirmRestore]. */
-    data class Confirming(val fileName: String, val preview: RestorePreview) : BackupState
-    data class Restored(val result: RestoreResult) : BackupState
-    data class RestoreFailed(val reason: RestoreFailure) : BackupState
+    /** The file is checked. Nothing is written before the user confirms. */
+    data class Confirming(val fileName: String, val preview: TransferPreview) : BackupState
+
+    /** A restore or browser bookmarks run has written the library. */
+    data class Restored(val result: TransferResult) : BackupState
+    data class RestoreFailed(val reason: RestoreFailure, val kind: RunKind = RunKind.RESTORE) : BackupState
 
     /** The process ended before the result of the run on [fileName] was shown. It may have finished. */
-    data class Interrupted(val fileName: String, val restore: Boolean = false) : BackupState
+    data class Interrupted(val fileName: String, val kind: RunKind = RunKind.BACKUP) : BackupState
 
     /** Nothing may navigate away from the screen that shows this state. */
     val holdsScreen: Boolean get() = this != Idle && this !is Interrupted
 }
 
-/** Stored while a run works and until its result was shown. [kind] tells backup and restore apart. */
+/** Stored while a run works and until its result was shown. [kind] is a [RunKind] name. */
 internal data class BackupMarker(val kind: String, val fileName: String) {
+    /** An unknown kind was written by a later version; the backup text claims the least. */
+    val runKind: RunKind get() = RunKind.entries.firstOrNull { it.name == kind } ?: RunKind.BACKUP
+
     companion object {
         const val BACKUP = "BACKUP"
         const val RESTORE = "RESTORE"
+        const val BROWSER_BOOKMARKS = "BROWSER_BOOKMARKS"
     }
 }
 
@@ -92,6 +118,25 @@ internal interface BackupDestination {
     fun delete(target: String)
 }
 
+/** The library side of a run that reads a chosen file, waits for the user's choice, and writes. */
+internal interface FileTransfer<I, O : TransferOptions> {
+    /** Copying stops with [RestoreFailure.TOO_LARGE] once the file has more bytes; null for no limit. */
+    val maxBytes: Long? get() = null
+
+    /** Checks [file] and compares it with the library without writing. Throws [BackupFormatException]. */
+    suspend fun inspect(file: File): I
+    fun preview(inspected: I): TransferPreview
+
+    /** Writes everything in one transaction. [onCommit] is its last step and can still roll it back by throwing. */
+    suspend fun write(
+        file: File, inspected: I, options: O,
+        onProgress: (done: Int, total: Int) -> Unit, onCommit: () -> Unit
+    ): TransferResult
+
+    /** Updates what is derived from the library. When a kill prevents it, the next start does it. */
+    suspend fun refresh()
+}
+
 /**
  * Owns the one library transfer that may run in the process. Runs outlive the screen, which shows [state].
  * A run may change the state, the marker, and its temporary file only while it is [current], so a cancelled run
@@ -104,10 +149,11 @@ class BackupRepository internal constructor(
     private val markers: BackupMarkerStore,
     private val tempDir: File,
     private val isNoSpace: (Throwable) -> Boolean,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    private val browserBookmarks: FileTransfer<*, BrowserBookmarkOptions>
 ) {
     /** [earlier]: unfinished runs on the same target. They hand the cleanup of the file over to this run. */
-    private class Run(val target: String, val earlier: List<Run>, val restore: Boolean) {
+    private class Run(val target: String, val earlier: List<Run>, val kind: RunKind) {
         lateinit var job: Job
         var temp: File? = null
         var ownsMarker = false
@@ -116,10 +162,10 @@ class BackupRepository internal constructor(
         var emptiedTarget = false
         var cleanedUp = false
 
-        /** Completed when the user confirms a restore. */
-        val choice = CompletableDeferred<RestoreOptions>()
+        /** Completed when the user confirms. */
+        val choice = CompletableDeferred<TransferOptions>()
 
-        /** The transaction of a restore is about to end, so Cancel can no longer undo it. */
+        /** The transaction is about to end, so Cancel can no longer undo it. */
         var committing = false
     }
 
@@ -156,23 +202,36 @@ class BackupRepository internal constructor(
      * Reads and checks the backup at [source], then waits in [BackupState.Confirming]. Returns false, changing nothing,
      * unless the state is [BackupState.Idle].
      */
-    fun startRestore(source: String): Boolean = launchRun(source, BackupPhase.READING, restore = true, steps = ::restore)
+    fun startRestore(source: String): Boolean =
+        launchRun(source, BackupPhase.READING, RunKind.RESTORE) { run -> transfer(run, library, BackupPhase.RESTORING) }
 
-    /** Writes the confirmed backup into the library. Does nothing unless the state is [BackupState.Confirming]. */
-    fun confirmRestore(options: RestoreOptions) {
+    /** Like [startRestore], for a browser bookmark export file. */
+    fun startBrowserBookmarks(source: String): Boolean =
+        launchRun(source, BackupPhase.READING, RunKind.BROWSER_BOOKMARKS) { run ->
+            transfer(run, browserBookmarks, BackupPhase.ADDING)
+        }
+
+    /** Writes the confirmed backup into the library. Does nothing unless a restore is in [BackupState.Confirming]. */
+    fun confirmRestore(options: RestoreOptions) = confirm(RunKind.RESTORE, options, BackupPhase.RESTORING)
+
+    /** Adds the confirmed browser bookmarks. Does nothing unless such a run is in [BackupState.Confirming]. */
+    fun confirmBrowserBookmarks(options: BrowserBookmarkOptions) = confirm(RunKind.BROWSER_BOOKMARKS, options, BackupPhase.ADDING)
+
+    private fun confirm(kind: RunKind, options: TransferOptions, writing: BackupPhase) {
         val run = synchronized(lock) {
             val preview = (_state.value as? BackupState.Confirming)?.preview ?: return
-            _state.value = BackupState.Running(BackupPhase.RESTORING, 0, preview.bookmarks)
-            current ?: return
+            val run = current?.takeIf { it.kind == kind } ?: return
+            _state.value = BackupState.Running(writing, 0, preview.bookmarks)
+            run
         }
         run.choice.complete(options)
     }
 
     /**
      * Returns control at once, even while a storage app blocks the run. Returns which kind of run was cancelled, or
-     * null when the run had already ended, its restore is being committed, or an interrupted run was already reported.
+     * null when the run had already ended, its write is being committed, or an interrupted run was already reported.
      */
-    fun cancel(): CancelledRun? = synchronized(lock) {
+    fun cancel(): RunKind? = synchronized(lock) {
         val run = current ?: return null
         if (run.committing) return null
         end(BackupState.Idle)
@@ -180,7 +239,7 @@ class BackupRepository internal constructor(
         if (run.ownsMarker) markers.clear()
         run.temp?.let { temp -> scope.launch { temp.delete() } }
         run.job.cancel()
-        if (interrupted) null else if (run.restore) CancelledRun.RESTORE else CancelledRun.BACKUP
+        if (interrupted) null else run.kind
     }
 
     /** Deletes the file the user chose for a run that [start] refused, if it is new and no run uses it. */
@@ -201,15 +260,15 @@ class BackupRepository internal constructor(
 
     /**
      * Every step sequence begins with [awaitTurn], inside its own cleanup, so a cancelled wait leaves nothing behind.
-     * A [restore] run only reads the file and never takes over deleting it from an earlier run.
+     * Only a backup writes the file; other runs never take over deleting it from an earlier run.
      */
     @OptIn(DelicateCoroutinesApi::class)
     private fun launchRun(
-        target: String, phase: BackupPhase, restore: Boolean = false, steps: suspend (Run) -> Unit
+        target: String, phase: BackupPhase, kind: RunKind = RunKind.BACKUP, steps: suspend (Run) -> Unit
     ): Boolean = synchronized(lock) {
         if (_state.value != BackupState.Idle) return false
-        val run = Run(target, unfinished.filter { it.target == target }, restore)
-        run.cleanedUp = restore
+        val run = Run(target, unfinished.filter { it.target == target }, kind)
+        run.cleanedUp = kind != RunKind.BACKUP
         current = run
         unfinished += run
         _state.value = BackupState.Running(phase)
@@ -231,7 +290,7 @@ class BackupRepository internal constructor(
     private fun showLeftover(): Boolean {
         val marker = leftover ?: return false
         leftover = null
-        end(BackupState.Interrupted(marker.fileName, restore = marker.kind == BackupMarker.RESTORE))
+        end(BackupState.Interrupted(marker.fileName, marker.runKind))
         return true
     }
 
@@ -290,32 +349,35 @@ class BackupRepository internal constructor(
         }
     }
 
-    private suspend fun restore(run: Run) {
+    /** Copies the chosen file, checks it, waits for the user's choice, and writes it with [library]. */
+    private suspend fun <I, O : TransferOptions> transfer(run: Run, library: FileTransfer<I, O>, writing: BackupPhase) {
         var failure = RestoreFailure.WRITE
         try {
             awaitTurn(run)
             val name = fileName(run.target)
-            val marker = BackupMarker(BackupMarker.RESTORE, name)
+            val marker = BackupMarker(run.kind.name, name)
             writeMarker(run, marker)
             val temp = createTemp(run)
             failure = RestoreFailure.UNREADABLE
             destination.read(run.target).use { input ->
                 // Opening the output would bring back the file that Cancel deleted while the storage app blocked.
                 currentCoroutineContext().ensureActive()
-                temp.outputStream().use { copy(input, it) }
+                temp.outputStream().use { copy(input, it, library.maxBytes) }
             }
             failure = RestoreFailure.WRITE
-            val backup = library.inspect(temp)
+            val inspected = library.inspect(temp)
             ifCurrent(run) {
                 // Nothing can be lost while the user decides.
                 run.ownsMarker = false
                 markers.clear()
-                _state.value = BackupState.Confirming(name, backup.preview)
+                _state.value = BackupState.Confirming(name, library.preview(inspected))
             }
-            val options = run.choice.await()
+            // confirmRestore and confirmBrowserBookmarks complete only the run of their own kind.
+            @Suppress("UNCHECKED_CAST")
+            val options = run.choice.await() as O
             writeMarker(run, marker)
-            val result = library.restore(temp, backup, options,
-                onProgress = { done, total -> ifCurrent(run) { _state.value = BackupState.Running(BackupPhase.RESTORING, done, total) } },
+            val result = library.write(temp, inspected, options,
+                onProgress = { done, total -> ifCurrent(run) { _state.value = BackupState.Running(writing, done, total) } },
                 onCommit = { ifCurrent(run) { run.committing = true } })
             ifCurrent(run) { end(BackupState.Restored(result)) }
         } catch (e: CancellationException) {
@@ -326,7 +388,7 @@ class BackupRepository internal constructor(
                 isNoSpace(e) -> RestoreFailure.NO_SPACE
                 else -> failure
             }
-            synchronized(lock) { if (current === run) end(BackupState.RestoreFailed(reason)) }
+            synchronized(lock) { if (current === run) end(BackupState.RestoreFailed(reason, run.kind)) }
             return
         } finally {
             run.temp?.delete()
@@ -348,12 +410,16 @@ class BackupRepository internal constructor(
         deleteUnfinished(run.target, emptied)
     }
 
-    private suspend fun copy(input: InputStream, to: OutputStream) {
+    /** Stops with [RestoreFailure.TOO_LARGE] past [maxBytes], before the rest of a large file arrives. */
+    private suspend fun copy(input: InputStream, to: OutputStream, maxBytes: Long? = null) {
         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        var copied = 0L
         while (true) {
             currentCoroutineContext().ensureActive()
             val read = input.read(buffer)
             if (read < 0) break
+            copied += read
+            if (maxBytes != null && copied > maxBytes) throw BackupFormatException(RestoreFailure.TOO_LARGE)
             to.write(buffer, 0, read)
         }
     }
@@ -393,6 +459,7 @@ class BackupRepository internal constructor(
         private fun create(context: Context): BackupRepository {
             val database = AppDatabase.getInstance(context)
             val discover = DiscoverRepository.getInstance(context)
+            val domains = DomainPolicyStore.getInstance(context)
             return BackupRepository(
                 snapshot = { out, includePrivate, onProgress ->
                     awaitMigratedLibrary(context)
@@ -403,7 +470,7 @@ class BackupRepository internal constructor(
                     awaitLibrary = { awaitMigratedLibrary(context) },
                     snapshotLock = { block -> discover.withSnapshotLock { block() } },
                     isDailyFetchOn = { RssPreferences.getInstance(context).run { initialize(); state.value.dailyEnabled } },
-                    onDomainsCommitted = { DomainPolicyStore.getInstance(context).mergeCommitted(it) },
+                    onDomainsCommitted = { domains.mergeCommitted(it) },
                     refreshers = listOf({ discover.recomputeToday() }, { RssScheduler.reschedule(context) })
                 ),
                 destination = ContentResolverBackupDestination(context.contentResolver),
@@ -411,7 +478,15 @@ class BackupRepository internal constructor(
                 // Not cacheDir: the system or Storage > Clear cache could delete the file during a run.
                 tempDir = File(context.noBackupFilesDir, "backup"),
                 isNoSpace = ::isNoSpaceError,
-                scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+                scope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
+                browserBookmarks = BrowserBookmarkAdder(
+                    database = database,
+                    awaitLibrary = { awaitMigratedLibrary(context) },
+                    snapshotLock = { block -> discover.withSnapshotLock { block() } },
+                    untitledFolder = { context.getString(R.string.browser_bookmarks_untitled_folder) },
+                    onDomainsCommitted = { domains.mergeCommitted(it) },
+                    refreshers = listOf { discover.recomputeToday() }
+                )
             )
         }
 

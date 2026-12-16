@@ -143,10 +143,11 @@ sequenceDiagram
 
 ---
 
-## 6. Persistence & Room Schema (`AppDatabase` v26)
+## 6. Persistence & Room Schema (`AppDatabase` v27)
 
-- **Room Tables (22 entities in `AppDatabase` v26)**:
+- **Room Tables (23 entities in `AppDatabase` v27)**:
   - Core & derived: `bookmarks`, `bookmark_entities` (`bookmarkId, position, value, searchValue, skeletonKey`), `entity_candidates` (`bookmarkId, position` key; `value`, `skeletonKey`; foreign key to `bookmarks(id)` `ON DELETE CASCADE`, so Trash, purge, and RSS expiry remove candidates and restore does not recreate them), `trashed_bookmarks`, `domain_policies` (`domain, isPrivate, displayName`), `import_tasks` (including `pageTags`, default `[]`), `entity_aliases` (`fromKey` key; `fromValue`, `fromPrivateOnly`, `toKey` (indexed), `toValue`, `createdAt`; every row points at a final target), `entity_merge_dismissals` (`firstKey, secondKey` key, sorted so either direction is one pair; `reason` `USER`, or `AI` in rows from versions that dismissed on AI's answer, `createdAt`; skeleton keys only).
+  - Page details queue: `bookmark_enrichment_queue` (`bookmarkId` key with a foreign key to `bookmarks(id)` `ON DELETE CASCADE`; `attempts`, `retryAt` (epoch ms, `0` = now), `state` `WAITING` or `FAILED`). Adding browser bookmarks writes one `WAITING` row per added bookmark in its transaction, so a kill loses nothing. Not `import_tasks`, whose rows are URLs that are not bookmarks yet and whose failures appear in Needs attention.
   - Collections & RSS: `collections`, `bookmark_collection_cross_ref`, `rss_feeds` (including `iconUrl`, `siteUrl`), `rss_seen_items`, `rss_image_cleanup`.
   - Engagement: `engagement_events` (autoincrement `id`, `bookmarkId`, `type`, `surface`, `at`; indexed by `bookmarkId` and `at`).
   - Discover: `discover_snapshot` (`day, shelf, position` key; `bookmarkId`, `reasonCode`, `reasonArg`, `topicKey`), `discover_map` (`week, position` key; `skeletonKey`, `value`, `weight`), `discover_snapshot_meta` (`scope, day` key; `dealCount`, `privateVisible`, `computedAt`, `stale`), `rediscovery_suppressions` (`bookmarkId` key; `until`, `permanent`), `rediscovery_topic_mutes` (`axis, key`). None has a foreign key; see [rediscovery.md](rediscovery.md).
@@ -162,4 +163,5 @@ sequenceDiagram
   - `MIGRATION_23_24`: Creates the five empty Discover tables. It reads and changes no existing row.
   - `MIGRATION_24_25`: Creates the empty `entity_candidates` table and adds `import_tasks.pageTags` (`'[]'`). It changes no stored entity.
   - `MIGRATION_25_26`: Creates the empty `entity_aliases` and `entity_merge_dismissals` tables and adds `discover_snapshot_meta.stale` (`0`). It changes no stored entity.
+  - `MIGRATION_26_27`: Creates the empty `bookmark_enrichment_queue` table. It changes no stored entity.
   - `MIGRATION_17_18`: Maps legacy `READY`, `WAITING_AI`, `PROCESSING_AI`, and awaiting-acquisition `ERROR` tasks to `QUEUED` and resets modes to `DIRECT`.

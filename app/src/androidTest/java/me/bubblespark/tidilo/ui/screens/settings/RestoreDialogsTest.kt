@@ -29,6 +29,9 @@ import androidx.compose.ui.unit.Density
 import androidx.lifecycle.Lifecycle
 import androidx.test.platform.app.InstrumentationRegistry
 import me.bubblespark.tidilo.R
+import me.bubblespark.tidilo.data.backup.BrowserBookmarkOptions
+import me.bubblespark.tidilo.data.backup.BrowserBookmarkPreview
+import me.bubblespark.tidilo.data.backup.BrowserBookmarkResult
 import me.bubblespark.tidilo.data.backup.RestoreItemKind
 import me.bubblespark.tidilo.data.backup.RestoreOptions
 import me.bubblespark.tidilo.data.backup.RestorePreview
@@ -243,5 +246,100 @@ class RestoreDialogsTest {
         assertRows("Secret one", "Secret two", "Open", longNoTitleUrl, fallback)
         composeRule.onNode(hasScrollToNodeAction()).performScrollToKey("BOOKMARK-1")
         assertEquals(0, lockCount("BOOKMARK-1"))
+    }
+
+    private val browserConfirmed = mutableListOf<BrowserBookmarkOptions>()
+
+    private fun showBrowserConfirmation(preview: BrowserBookmarkPreview, restoration: StateRestorationTester? = null) {
+        val content: @androidx.compose.runtime.Composable () -> Unit = {
+            TidiloTheme(blurEnabled = false, dynamicColor = false) {
+                BrowserBookmarkConfirmation("bookmarks.html", preview, { browserConfirmed += it }, { calls += "cancel" })
+            }
+        }
+        if (restoration != null) restoration.setContent(content) else composeRule.setContent(content)
+    }
+
+    @Test fun browserConfirmation_showsOptionsByRule() {
+        var preview by mutableStateOf(BrowserBookmarkPreview(bookmarks = 3, folders = 0, newBookmarks = 3,
+            existingBookmarks = 0, reassignable = 0, problems = 0))
+        composeRule.setContent {
+            TidiloTheme(blurEnabled = false, dynamicColor = false) {
+                BrowserBookmarkConfirmation("bookmarks.html", preview, { browserConfirmed += it }, { calls += "cancel" })
+            }
+        }
+        composeRule.onNode(hasText("bookmarks.html")).assertExists()
+        assertEquals(0, count(string(R.string.browser_bookmarks_folders_section)))
+        assertEquals(0, count(string(R.string.browser_bookmarks_existing_section)))
+        onOption(R.string.browser_bookmarks_fetch_title).performScrollTo().assertIsOn()
+
+        preview = preview.copy(folders = 2, newBookmarks = 2, existingBookmarks = 1, reassignable = 1, problems = 2)
+        composeRule.waitForIdle()
+        composeRule.onNode(hasText(listOf(quantity(R.plurals.browser_bookmarks_count, 3),
+            quantity(R.plurals.browser_bookmarks_folder_count, 2)).joinToString("\n"))).assertExists()
+        composeRule.onNode(hasText(quantity(R.plurals.restore_preview_problems, 2))).assertExists()
+        onOption(R.string.browser_bookmarks_folders_collections).performScrollTo().assertIsSelected()
+        onOption(R.string.browser_bookmarks_existing_new_only).performScrollTo().assertIsSelected()
+
+        onOption(R.string.browser_bookmarks_folders_none).performScrollTo().performClick()
+        assertEquals(0, count(string(R.string.browser_bookmarks_existing_section)))
+
+        preview = preview.copy(newBookmarks = 0, existingBookmarks = 3)
+        composeRule.waitForIdle()
+        assertEquals(0, count(string(R.string.browser_bookmarks_fetch_title)))
+    }
+
+    @Test fun browserConfirmation_keepsOptionsAcrossRecreationAndConfirmsThem() {
+        val restoration = StateRestorationTester(composeRule)
+        showBrowserConfirmation(BrowserBookmarkPreview(3, folders = 1, newBookmarks = 2, existingBookmarks = 1,
+            reassignable = 1, problems = 0), restoration)
+        onOption(R.string.browser_bookmarks_existing_reassign).performScrollTo().performClick()
+        onOption(R.string.browser_bookmarks_fetch_title).performScrollTo().performClick()
+
+        restoration.emulateSavedInstanceStateRestore()
+        onOption(R.string.browser_bookmarks_existing_reassign).performScrollTo().assertIsSelected()
+        onOption(R.string.browser_bookmarks_fetch_title).performScrollTo().assertIsOff()
+        onButton(R.string.browser_bookmarks_confirm_action).performClick()
+        composeRule.runOnIdle {
+            assertEquals(listOf(BrowserBookmarkOptions(collections = true, reassign = true, fetchDetails = false)), browserConfirmed)
+        }
+    }
+
+    @Test fun browserConfirmation_noCollectionsDropsTheReassignChoice() {
+        showBrowserConfirmation(BrowserBookmarkPreview(3, folders = 1, newBookmarks = 2, existingBookmarks = 1,
+            reassignable = 1, problems = 0))
+        onOption(R.string.browser_bookmarks_existing_reassign).performScrollTo().performClick()
+        onOption(R.string.browser_bookmarks_folders_none).performScrollTo().performClick()
+        onButton(R.string.browser_bookmarks_confirm_action).performClick()
+        composeRule.runOnIdle {
+            assertEquals(listOf(BrowserBookmarkOptions(collections = false, reassign = false, fetchDetails = true)), browserConfirmed)
+        }
+    }
+
+    @Test fun browserResult_showsFetchingLineCollectionsAndMaskedProblems() {
+        var browserResult by mutableStateOf(BrowserBookmarkResult(3, 1, listOf(RestoredCollection("n", "News", 2, created = true)),
+            listOf(RestoreProblem(RestoreItemKind.BOOKMARK, 1, "Secret", RestoreProblemReason.INVALID_URL, isPrivate = true,
+                url = "https://secret.example:x/"), RestoreProblem(RestoreItemKind.BOOKMARK, 2, "Settings",
+                RestoreProblemReason.NOT_WEB, isPrivate = false, url = "chrome://settings")), fetchingDetails = true))
+        composeRule.setContent {
+            TidiloTheme(blurEnabled = false, dynamicColor = false) {
+                BrowserBookmarkResultPage(browserResult, showPrivate = false, onShown = { calls += "shown" }, onClose = { calls += "close" })
+            }
+        }
+        composeRule.onNode(hasText(string(R.string.browser_bookmarks_done_title))).assertExists()
+        composeRule.onNode(hasText(string(R.string.restore_done_counts, 3, 1))).assertExists()
+        composeRule.onNode(hasText(string(R.string.browser_bookmarks_done_fetching))).assertExists()
+        composeRule.onNode(hasText(string(R.string.restore_done_collection_created_added, "News", 2))).assertExists()
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToKey("BOOKMARK-1")
+        assertEquals(1, lockCount("BOOKMARK-1"))
+        assertEquals(0, count("Secret"))
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToKey("BOOKMARK-2")
+        composeRule.onNode(hasTestTag("restore_problem_BOOKMARK-2"))
+            .assert(hasText("chrome://settings")).assert(hasText(string(R.string.restore_reason_not_web)))
+        composeRule.runOnIdle { assertEquals(listOf("shown"), calls) }
+
+        browserResult = BrowserBookmarkResult(0, 3, emptyList(), emptyList(), fetchingDetails = false)
+        composeRule.waitForIdle()
+        composeRule.onNode(hasText(string(R.string.browser_bookmarks_done_nothing_new_title))).assertExists()
+        assertEquals(0, count(string(R.string.browser_bookmarks_done_fetching)))
     }
 }

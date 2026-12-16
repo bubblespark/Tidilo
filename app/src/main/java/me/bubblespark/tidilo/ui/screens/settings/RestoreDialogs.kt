@@ -15,12 +15,14 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -55,12 +57,17 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.backup.BackupCounts
+import me.bubblespark.tidilo.data.backup.BrowserBookmarkOptions
+import me.bubblespark.tidilo.data.backup.BrowserBookmarkPreview
+import me.bubblespark.tidilo.data.backup.BrowserBookmarkResult
 import me.bubblespark.tidilo.data.backup.RestoreItemKind
 import me.bubblespark.tidilo.data.backup.RestoreOptions
 import me.bubblespark.tidilo.data.backup.RestorePreview
 import me.bubblespark.tidilo.data.backup.RestoreProblem
 import me.bubblespark.tidilo.data.backup.RestoreProblemReason
 import me.bubblespark.tidilo.data.backup.RestoreResult
+import me.bubblespark.tidilo.data.backup.RestoredCollection
+import me.bubblespark.tidilo.data.backup.TransferResult
 
 /** Lines text up with the section titles. */
 private val textPadding = Modifier.padding(horizontal = 4.dp)
@@ -105,23 +112,27 @@ private fun RestorePage(
     }
 }
 
+/**
+ * A checked file before anything is written: the file name, [summary] rows, how many items cannot be read, and the
+ * [options], above Cancel and [confirmLabel].
+ */
 @Composable
-internal fun RestoreConfirmation(
+internal fun ConfirmationPage(
+    title: String,
     fileName: String,
-    preview: RestorePreview,
-    onConfirm: (RestoreOptions) -> Unit,
-    onCancel: () -> Unit
+    confirmLabel: String,
+    problems: Int,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit,
+    summary: @Composable ColumnScope.() -> Unit,
+    options: @Composable ColumnScope.() -> Unit
 ) {
-    var readingHistory by rememberSaveable { mutableStateOf(true) }
-    var reassign by rememberSaveable { mutableStateOf(false) }
     RestorePage(
-        title = stringResource(R.string.restore_confirm_title),
+        title = title,
         onBack = onCancel,
         actions = {
             TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.common_cancel)) }
-            Button(onClick = { onConfirm(RestoreOptions(readingHistory, reassign)) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.restore_action))
-            }
+            Button(onClick = onConfirm, modifier = Modifier.heightIn(min = 48.dp)) { Text(confirmLabel) }
         }
     ) {
         Column(
@@ -134,6 +145,62 @@ internal fun RestoreConfirmation(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            summary()
+            if (problems > 0) {
+                Text(
+                    pluralStringResource(R.plurals.restore_preview_problems, problems, problems),
+                    textPadding,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            options()
+        }
+    }
+}
+
+/** A large summary line of a confirmation. */
+@Composable
+private fun SummaryText(text: String) = Text(text, textPadding, style = MaterialTheme.typography.bodyLarge)
+
+/** Whether bookmarks already in the library join collections too. Shown only when that changes at least one. */
+@Composable
+internal fun ReassignChoice(
+    title: String,
+    keepLabel: String,
+    keepDescription: String,
+    reassignLabel: String,
+    reassignDescription: String,
+    reassign: Boolean,
+    onChange: (Boolean) -> Unit
+) {
+    Column {
+        SettingsSectionTitle(title)
+        SettingsGroup(Modifier.selectableGroup()) {
+            SettingsRadioRow(keepLabel, !reassign, onClick = { onChange(false) }, subtitle = keepDescription)
+            SettingsDivider()
+            SettingsRadioRow(reassignLabel, reassign, onClick = { onChange(true) }, subtitle = reassignDescription)
+        }
+    }
+}
+
+@Composable
+internal fun RestoreConfirmation(
+    fileName: String,
+    preview: RestorePreview,
+    onConfirm: (RestoreOptions) -> Unit,
+    onCancel: () -> Unit
+) {
+    var readingHistory by rememberSaveable { mutableStateOf(true) }
+    var reassign by rememberSaveable { mutableStateOf(false) }
+    ConfirmationPage(
+        title = stringResource(R.string.restore_confirm_title),
+        fileName = fileName,
+        confirmLabel = stringResource(R.string.restore_action),
+        problems = preview.problems,
+        onConfirm = { onConfirm(RestoreOptions(readingHistory, reassign)) },
+        onCancel = onCancel,
+        summary = {
             if (preview.exportedAt != null) {
                 val time = remember(preview.exportedAt) {
                     Instant.ofEpochMilli(preview.exportedAt).atZone(ZoneId.systemDefault()).format(exportTime)
@@ -148,52 +215,113 @@ internal fun RestoreConfirmation(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Text(savedCounts(BackupCounts(preview.bookmarks, preview.collections, preview.subscriptions)), textPadding,
-                style = MaterialTheme.typography.bodyLarge)
-            Text(stringResource(R.string.restore_new_and_existing, preview.newBookmarks, preview.existingBookmarks), textPadding,
-                style = MaterialTheme.typography.bodyLarge)
-            if (preview.problems > 0) {
-                Text(
-                    pluralStringResource(R.plurals.restore_preview_problems, preview.problems, preview.problems),
-                    textPadding,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-            if (preview.newBookmarks > 0) {
-                PrivateOptionCard(
-                    icon = Icons.Default.History,
-                    title = stringResource(R.string.restore_history_title),
-                    subtitle = stringResource(R.string.restore_history_subtitle),
-                    checked = readingHistory,
-                    onCheckedChange = { readingHistory = it }
-                )
-            }
-            if (preview.reassignable > 0) {
-                Column {
-                    SettingsSectionTitle(stringResource(R.string.restore_collections_section))
-                    SettingsGroup(Modifier.selectableGroup()) {
-                        SettingsRadioRow(stringResource(R.string.restore_collections_only), !reassign,
-                            onClick = { reassign = false }, subtitle = stringResource(R.string.restore_collections_only_desc))
-                        SettingsDivider()
-                        SettingsRadioRow(stringResource(R.string.restore_collections_reassign), reassign,
-                            onClick = { reassign = true },
-                            subtitle = pluralStringResource(R.plurals.restore_collections_reassign_desc, preview.reassignable, preview.reassignable))
-                    }
-                }
-            }
+            SummaryText(savedCounts(BackupCounts(preview.bookmarks, preview.collections, preview.subscriptions)))
+            SummaryText(stringResource(R.string.restore_new_and_existing, preview.newBookmarks, preview.existingBookmarks))
+        }
+    ) {
+        if (preview.newBookmarks > 0) {
+            PrivateOptionCard(
+                icon = Icons.Default.History,
+                title = stringResource(R.string.restore_history_title),
+                subtitle = stringResource(R.string.restore_history_subtitle),
+                checked = readingHistory,
+                onCheckedChange = { readingHistory = it }
+            )
+        }
+        if (preview.reassignable > 0) {
+            ReassignChoice(
+                title = stringResource(R.string.restore_collections_section),
+                keepLabel = stringResource(R.string.restore_collections_only),
+                keepDescription = stringResource(R.string.restore_collections_only_desc),
+                reassignLabel = stringResource(R.string.restore_collections_reassign),
+                reassignDescription = pluralStringResource(R.plurals.restore_collections_reassign_desc, preview.reassignable, preview.reassignable),
+                reassign = reassign,
+                onChange = { reassign = it }
+            )
         }
     }
 }
 
-/** [showPrivate] false masks the names and URLs of Private items until each is tapped. */
 @Composable
-internal fun RestoreResultPage(
-    result: RestoreResult,
+internal fun BrowserBookmarkConfirmation(
+    fileName: String,
+    preview: BrowserBookmarkPreview,
+    onConfirm: (BrowserBookmarkOptions) -> Unit,
+    onCancel: () -> Unit
+) {
+    var collections by rememberSaveable { mutableStateOf(true) }
+    var reassign by rememberSaveable { mutableStateOf(false) }
+    var fetchDetails by rememberSaveable { mutableStateOf(true) }
+    ConfirmationPage(
+        title = stringResource(R.string.browser_bookmarks_confirm_title),
+        fileName = fileName,
+        confirmLabel = stringResource(R.string.browser_bookmarks_confirm_action),
+        problems = preview.problems,
+        // A hidden choice adds nothing.
+        onConfirm = {
+            val folders = collections && preview.folders > 0
+            onConfirm(BrowserBookmarkOptions(folders, folders && reassign && preview.reassignable > 0, fetchDetails))
+        },
+        onCancel = onCancel,
+        summary = {
+            SummaryText(
+                listOf(
+                    pluralStringResource(R.plurals.browser_bookmarks_count, preview.bookmarks, preview.bookmarks),
+                    pluralStringResource(R.plurals.browser_bookmarks_folder_count, preview.folders, preview.folders)
+                ).joinToString("\n")
+            )
+            SummaryText(stringResource(R.string.restore_new_and_existing, preview.newBookmarks, preview.existingBookmarks))
+        }
+    ) {
+        if (preview.folders > 0) {
+            Column {
+                SettingsSectionTitle(stringResource(R.string.browser_bookmarks_folders_section))
+                SettingsGroup(Modifier.selectableGroup()) {
+                    SettingsRadioRow(stringResource(R.string.browser_bookmarks_folders_collections), collections,
+                        onClick = { collections = true }, subtitle = stringResource(R.string.browser_bookmarks_folders_collections_desc))
+                    SettingsDivider()
+                    SettingsRadioRow(stringResource(R.string.browser_bookmarks_folders_none), !collections, onClick = { collections = false })
+                }
+            }
+            if (collections && preview.reassignable > 0) {
+                ReassignChoice(
+                    title = stringResource(R.string.browser_bookmarks_existing_section),
+                    keepLabel = stringResource(R.string.browser_bookmarks_existing_new_only),
+                    keepDescription = stringResource(R.string.browser_bookmarks_existing_new_only_desc),
+                    reassignLabel = stringResource(R.string.browser_bookmarks_existing_reassign),
+                    reassignDescription = pluralStringResource(R.plurals.browser_bookmarks_existing_reassign_desc,
+                        preview.reassignable, preview.reassignable),
+                    reassign = reassign,
+                    onChange = { reassign = it }
+                )
+            }
+        }
+        if (preview.newBookmarks > 0) {
+            PrivateOptionCard(
+                icon = Icons.Default.Language,
+                title = stringResource(R.string.browser_bookmarks_fetch_title),
+                subtitle = stringResource(R.string.browser_bookmarks_fetch_subtitle),
+                checked = fetchDetails,
+                onCheckedChange = { fetchDetails = it }
+            )
+        }
+    }
+}
+
+/**
+ * What a run wrote: [summary] rows, the collections that were created or gained bookmarks, and the items that could
+ * not be read. [showPrivate] false masks the names and URLs of Private items until each is tapped.
+ */
+@Composable
+internal fun ResultPage(
+    result: TransferResult,
+    title: String,
+    collections: List<RestoredCollection>,
+    problems: List<RestoreProblem>,
     showPrivate: Boolean,
     onShown: () -> Unit,
     onClose: () -> Unit,
-    onOpenRssSettings: () -> Unit
+    summary: LazyListScope.() -> Unit
 ) {
     // A result that arrives in the background has not been seen yet, so wait for RESUMED.
     LifecycleResumeEffect(result) {
@@ -206,30 +334,17 @@ internal fun RestoreResultPage(
         onStopOrDispose { revealed = emptySet() }
     }
     RestorePage(
-        title = stringResource(if (result.hasChanges) R.string.restore_done_title else R.string.restore_done_nothing_new_title),
+        title = title,
         onBack = onClose,
         actions = {
             Button(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.common_close)) }
         }
     ) {
         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-            item(key = "counts", contentType = "text") {
-                ResultText(stringResource(R.string.restore_done_counts, result.added, result.existing))
-            }
-            if (result.subscriptions > 0) item(key = "subscriptions", contentType = "text") {
-                ResultText(pluralStringResource(R.plurals.restore_done_subscriptions, result.subscriptions, result.subscriptions))
-            }
-            if (result.dailyFetchOff) item(key = "daily-fetch", contentType = "daily-fetch") {
-                Column(Modifier.padding(horizontal = 4.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.restore_daily_fetch_off), style = MaterialTheme.typography.bodyLarge)
-                    OutlinedButton(onClick = onOpenRssSettings, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(stringResource(R.string.restore_open_rss_settings))
-                    }
-                }
-            }
-            if (result.collections.isNotEmpty()) {
+            summary()
+            if (collections.isNotEmpty()) {
                 item(key = "collections", contentType = "title") { ResultSection(stringResource(R.string.restore_collections_section)) }
-                items(result.collections, key = { "collection-${it.id}" }, contentType = { "text" }) { collection ->
+                items(collections, key = { "collection-${it.id}" }, contentType = { "text" }) { collection ->
                     ResultText(
                         when {
                             collection.created && collection.added > 0 ->
@@ -242,9 +357,9 @@ internal fun RestoreResultPage(
                     )
                 }
             }
-            if (result.problems.isNotEmpty()) {
+            if (problems.isNotEmpty()) {
                 item(key = "problems", contentType = "title") { ResultSection(stringResource(R.string.restore_problems_section)) }
-                items(result.problems, key = RestoreProblem::key, contentType = { "problem" }) { problem ->
+                items(problems, key = RestoreProblem::key, contentType = { "problem" }) { problem ->
                     ProblemRow(
                         problem = problem,
                         isMasked = { problem.isPrivate && !showPrivate && problem.key !in revealed },
@@ -252,6 +367,60 @@ internal fun RestoreResultPage(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+internal fun RestoreResultPage(
+    result: RestoreResult,
+    showPrivate: Boolean,
+    onShown: () -> Unit,
+    onClose: () -> Unit,
+    onOpenRssSettings: () -> Unit
+) {
+    ResultPage(
+        result = result,
+        title = stringResource(if (result.hasChanges) R.string.restore_done_title else R.string.restore_done_nothing_new_title),
+        collections = result.collections,
+        problems = result.problems,
+        showPrivate = showPrivate,
+        onShown = onShown,
+        onClose = onClose
+    ) {
+        item(key = "counts", contentType = "text") {
+            ResultText(stringResource(R.string.restore_done_counts, result.added, result.existing))
+        }
+        if (result.subscriptions > 0) item(key = "subscriptions", contentType = "text") {
+            ResultText(pluralStringResource(R.plurals.restore_done_subscriptions, result.subscriptions, result.subscriptions))
+        }
+        if (result.dailyFetchOff) item(key = "daily-fetch", contentType = "daily-fetch") {
+            Column(Modifier.padding(horizontal = 4.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.restore_daily_fetch_off), style = MaterialTheme.typography.bodyLarge)
+                OutlinedButton(onClick = onOpenRssSettings, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.restore_open_rss_settings))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun BrowserBookmarkResultPage(result: BrowserBookmarkResult, showPrivate: Boolean, onShown: () -> Unit, onClose: () -> Unit) {
+    ResultPage(
+        result = result,
+        title = stringResource(if (result.hasChanges) R.string.browser_bookmarks_done_title else R.string.browser_bookmarks_done_nothing_new_title),
+        collections = result.collections,
+        problems = result.problems,
+        showPrivate = showPrivate,
+        onShown = onShown,
+        onClose = onClose
+    ) {
+        item(key = "counts", contentType = "text") {
+            ResultText(stringResource(R.string.restore_done_counts, result.added, result.existing))
+        }
+        if (result.fetchingDetails) item(key = "fetching", contentType = "text") {
+            ResultText(stringResource(R.string.browser_bookmarks_done_fetching))
         }
     }
 }
@@ -331,4 +500,5 @@ private val RestoreProblemReason.label: Int
         RestoreProblemReason.NO_TITLE -> R.string.restore_reason_no_title
         RestoreProblemReason.NO_PRIVATE_STATE -> R.string.restore_reason_no_private_state
         RestoreProblemReason.INCOMPLETE -> R.string.restore_reason_incomplete
+        RestoreProblemReason.NOT_WEB -> R.string.restore_reason_not_web
     }

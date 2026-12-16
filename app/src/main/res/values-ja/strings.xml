@@ -756,4 +756,43 @@
     <string name="restore_failed_write">ライブラリに書き込めませんでした。何も変更していません。</string>
     <string name="restore_interrupted_title">前回の復元は完了していない可能性があります</string>
     <string name="restore_interrupted_body">「%1$s」をもう一度復元しても安全です。重複は追加されません。</string>
+    <string name="restore_reason_not_web">ウェブページへのリンクではありません</string>
+    <string name="browser_bookmarks_section">ブラウザのブックマーク</string>
+    <string name="browser_bookmarks_note">ブラウザから書き出したファイルのブックマークを追加します。フォルダはコレクションにできます。このライブラリに保存済みの内容は変更しません。</string>
+    <string name="browser_bookmarks_action">ブラウザのブックマークを追加</string>
+    <string name="browser_bookmarks_not_started">ブックマークの追加を開始できませんでした。もう一度お試しください。</string>
+    <string name="browser_bookmarks_phase_adding">ブックマークを追加しています…</string>
+    <string name="browser_bookmarks_confirm_title">これらのブックマークを追加しますか？</string>
+    <string name="browser_bookmarks_confirm_action">追加</string>
+    <plurals name="browser_bookmarks_count">
+        <item quantity="other">ブックマーク %1$,d件</item>
+    </plurals>
+    <plurals name="browser_bookmarks_folder_count">
+        <item quantity="other">フォルダ %1$,d個</item>
+    </plurals>
+    <string name="browser_bookmarks_folders_section">フォルダ</string>
+    <string name="browser_bookmarks_folders_collections">フォルダをコレクションにする</string>
+    <string name="browser_bookmarks_folders_collections_desc">同じ名前のコレクションがあれば、そこに追加します。</string>
+    <string name="browser_bookmarks_folders_none">コレクションを作成しない</string>
+    <string name="browser_bookmarks_existing_section">ライブラリに登録済みのブックマーク</string>
+    <string name="browser_bookmarks_existing_new_only">新しいブックマークのみ</string>
+    <string name="browser_bookmarks_existing_new_only_desc">登録済みのブックマークのコレクションは変更しません。</string>
+    <string name="browser_bookmarks_existing_reassign">登録済みのブックマークもコレクションに追加</string>
+    <plurals name="browser_bookmarks_existing_reassign_desc">
+        <item quantity="other">登録済みのブックマーク %1$,d件をフォルダのコレクションに追加します。</item>
+    </plurals>
+    <string name="browser_bookmarks_fetch_title">ページの詳細を取得</string>
+    <string name="browser_bookmarks_fetch_subtitle">各ページの説明と画像をバックグラウンドで取得します。ブックマーク1件につき1回通信します。「Wi-Fi接続時のみ取得」の設定に従います。</string>
+    <string name="browser_bookmarks_done_title">ブックマークを追加しました</string>
+    <string name="browser_bookmarks_done_nothing_new_title">新しく追加する項目はありませんでした</string>
+    <string name="browser_bookmarks_done_fetching">説明と画像はバックグラウンドで順に表示されます。</string>
+    <string name="browser_bookmarks_cancelled">キャンセルしました。ブックマークは追加していません。</string>
+    <string name="browser_bookmarks_failed_title">ブックマークを追加できませんでした</string>
+    <string name="browser_bookmarks_failed_not_bookmarks">ブラウザのブックマークのファイルではありません。ブラウザからブックマークを HTML ファイルとして書き出して、もう一度お試しください。何も変更していません。</string>
+    <string name="browser_bookmarks_failed_too_large">ファイルが 20 MB を超えています。何も変更していません。</string>
+    <string name="browser_bookmarks_failed_no_space">ファイルを読み込むための空き容量が端末に足りません。</string>
+    <string name="browser_bookmarks_failed_write">ブックマークを書き込めませんでした。何も変更していません。</string>
+    <string name="browser_bookmarks_interrupted_title">前回のブックマークの追加は完了していない可能性があります</string>
+    <string name="browser_bookmarks_interrupted_body">「%1$s」のブックマークの追加が完了していない可能性があります。同じファイルをもう一度追加すると、重複なしで完了します。</string>
+    <string name="browser_bookmarks_untitled_folder">名前のないフォルダ</string>
 </resources>

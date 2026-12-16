@@ -526,6 +526,7 @@ class MediaCacheStoreTest {
                 override fun taggingSessionDao() = baseDb.taggingSessionDao()
                 override fun entityMergeDao() = baseDb.entityMergeDao()
                 override fun backupDao() = baseDb.backupDao()
+                override fun bookmarkEnrichmentDao() = baseDb.bookmarkEnrichmentDao()
                 override fun createInvalidationTracker(): InvalidationTracker =
                     InvalidationTracker(this, emptyMap(), emptyMap(), "bookmarks")
                 @Deprecated("Deprecated in Java")

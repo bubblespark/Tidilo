@@ -29,7 +29,8 @@ import me.bubblespark.tidilo.ui.screens.library.Tag
 
 enum class RestoreItemKind { BOOKMARK, COLLECTION, FEED, DOMAIN, ALIAS, DISMISSAL, MUTE }
 
-enum class RestoreProblemReason { NO_URL, INVALID_URL, NO_TITLE, NO_PRIVATE_STATE, INCOMPLETE }
+/** [NOT_WEB]: a browser bookmark that is no web page, such as `chrome://` or `javascript:`. */
+enum class RestoreProblemReason { NO_URL, INVALID_URL, NO_TITLE, NO_PRIVATE_STATE, INCOMPLETE, NOT_WEB }
 
 /**
  * An item of the file that cannot be restored. [position] counts from 1 within its section.

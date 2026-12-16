@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import me.bubblespark.tidilo.data.backup.BackupFormatException
 import me.bubblespark.tidilo.data.backup.BrowserBookmarkOptions
@@ -170,6 +171,29 @@ class BrowserBookmarkAdderTest {
         val problem = result.problems.single()
         assertEquals(RestoreProblemReason.INVALID_URL, problem.reason)
         assertTrue(problem.isPrivate)
+    }
+
+    @Test fun uppercaseSchemeOnPrivateDomain_savesPrivate(): Unit = runBlocking {
+        db.domainPolicyDao().upsert(DomainPolicyEntity("secret.example", isPrivate = true))
+        write(link("HTTPS://secret.example/a"), link("https://WWW.Secret.Example/b"), link("HTTPS://secret.example:x/broken"))
+
+        val result = add()
+
+        for (bookmark in allBookmarks()) {
+            assertEquals("secret.example", bookmark.domain)
+            assertTrue(bookmark.isPrivate)
+        }
+        assertEquals(2, allBookmarks().size)
+        assertTrue(result.problems.single().isPrivate)
+    }
+
+    @Test fun newCollections_keepTheFileFolderOrder(): Unit = runBlocking {
+        write(folder("Zeta", link("https://a.example/1")), folder("Alpha", link("https://b.example/2")),
+            folder("Mid", link("https://c.example/3")))
+
+        add()
+
+        assertEquals(listOf("Zeta", "Alpha", "Mid"), db.collectionDao().observeCollections(true).first().map { it.collection.title })
     }
 
     @Test fun nonWebLink_isAProblem(): Unit = runBlocking {

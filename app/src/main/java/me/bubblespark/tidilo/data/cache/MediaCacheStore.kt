@@ -197,14 +197,14 @@ internal class MediaCacheLayout(
             return try {
                 val trimmed = url.trim()
                 val uri = URI(
-                    if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) {
+                    if (!trimmed.startsWith("http://", ignoreCase = true) && !trimmed.startsWith("https://", ignoreCase = true)) {
                         "https://$trimmed"
                     } else {
                         trimmed
                     }
                 )
                 val host = uri.host ?: return null
-                host.removePrefix("www.").lowercase().substringBefore(':')
+                host.lowercase().removePrefix("www.").substringBefore(':')
             } catch (_: Exception) {
                 null
             }

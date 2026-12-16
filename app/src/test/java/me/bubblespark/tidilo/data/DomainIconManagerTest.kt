@@ -31,6 +31,13 @@ class DomainIconManagerTest {
     }
 
     @Test
+    fun extractDomain_ignoresSchemeAndHostCase() {
+        assertEquals("secret.example", DomainIconManager.extractDomain("HTTPS://secret.example/a"))
+        assertEquals("secret.example", DomainIconManager.extractDomain("Http://WWW.Secret.Example/a"))
+        assertNull(DomainIconManager.extractDomain("HTTPS://secret.example:x/"))
+    }
+
+    @Test
     fun extractDomain_returnsNullForInvalidUrl() {
         assertNull(DomainIconManager.extractDomain("   "))
     }

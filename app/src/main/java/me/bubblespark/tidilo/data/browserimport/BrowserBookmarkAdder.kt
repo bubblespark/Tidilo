@@ -194,9 +194,10 @@ internal class BrowserBookmarkAdder(
                 if (bookmark.url !in existing || options.reassign) bookmark.folders.mapTo(wanted) { inspected.names.getValue(it) }
             }
             val here = collectionsByTitle()
+            // Collections list newest first, so earlier folders get later times to keep the file's order.
             val rows = wanted.filter { it !in here }.mapIndexed { index, title ->
                 CollectionEntity(UUID.randomUUID().toString(), title, description = "", presetIconId = "folder",
-                    customSymbol = null, colorIndex = index % COLORS, createdAt = now, updatedAt = now)
+                    customSymbol = null, colorIndex = index % COLORS, createdAt = now - index, updatedAt = now - index)
             }
             if (rows.isNotEmpty()) database.collectionDao().insertAll(rows)
             return here + rows.associate { it.title to it.id } to rows.mapTo(HashSet()) { it.id }

@@ -1,6 +1,7 @@
 package me.bubblespark.tidilo.parser
 
 import android.content.Context
+import android.net.Network
 import android.net.http.HttpEngine
 import android.net.http.HttpException
 import android.net.http.NetworkException
@@ -39,15 +40,22 @@ internal fun formatDirectNetworkFailure(errorCode: Int?, rawMessage: String?): S
     }
 }
 
-/** Direct import transport with cancellation delegated to Android's HTTP engine. */
-internal class DirectArticleNetwork(context: Context) : ArticleNetwork {
+/**
+ * Direct import transport with cancellation delegated to Android's HTTP engine. With [network], every request uses only
+ * that network and fails when it is gone.
+ */
+internal class DirectArticleNetwork(context: Context, private val network: Network? = null) : ArticleNetwork {
     override val scopeKey = "direct-article"
     private val engine by lazy {
         HttpEngine.Builder(context.applicationContext)
             .setUserAgent(WebPageParser.USER_AGENT)
             .setEnableHttpCache(HttpEngine.Builder.HTTP_CACHE_DISABLED, 0)
             .build()
+            .also { engine -> network?.let(engine::bindToNetwork) }
     }
+
+    /** Releases the engine of a transport that is not [shared]. */
+    fun shutdown() = engine.shutdown()
     private val callbacks = Executor { Dispatchers.IO.dispatch(EmptyCoroutineContext, it) }
 
     override suspend fun fetch(url: String): ArticleResponse = suspendCancellableCoroutine { continuation ->

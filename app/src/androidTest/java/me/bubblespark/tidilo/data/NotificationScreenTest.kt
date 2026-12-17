@@ -178,6 +178,23 @@ class NotificationScreenTest {
         }
     }
 
+    @Test fun browserDetailsSummary_showsHeadingAndCount_withoutUrlOrAction() {
+        composeRule.setContent {
+            TidiloTheme(blurEnabled = false, dynamicColor = false) {
+                NotificationContent(NotificationSections(emptyList(), listOf(history(id = 1, domain = "", url = "",
+                    message = ImportNotificationMessages.browserDetailsFailed(300), createdAt = 2))), emptySet(), {}, {}, {}, {}, {})
+            }
+        }
+
+        val text = context.resources.getQuantityString(R.plurals.notification_history_browser_details_failed, 300, 300)
+        await(text)
+        assertTrue(nodes(hasText(string(R.string.browser_bookmarks_section))).isNotEmpty())
+        assertTrue(nodes(hasText(string(R.string.import_open_saved_page))).isEmpty())
+        assertTrue("No empty text may be rendered", nodes(SemanticsMatcher("empty text") { node ->
+            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text.isEmpty() } == true
+        }).isEmpty())
+    }
+
     @Test fun clearHistoryKeepsFailuresAndDisablesWithFailuresOnly() {
         val failure = NotificationListItem.Failure(ImportTask("task", "https://task.invalid/page", "Task fixture",
             TaskStatus.ERROR, "Failed", errorMessage = "Article HTTP 503", createdAt = 1))

@@ -42,4 +42,8 @@ For a saved duplicate or an RSS promotion, Notification history offers **Open sa
 
 Manual AI review reports generation errors inside the review screen.
 
+## Page details of added browser bookmarks
+
+Filling in the page details of added browser bookmarks ([backup_restore.md](backup_restore.md) §9) reports failures once, not per bookmark, and posts no OS notification. When nothing waits any more, one `import_notifications` row is written with `type = INFO`, empty `url` and `domain`, and the stored message `Browser bookmark details failed: <count>`. History shows it with the heading "Browser bookmarks", the text "Page details could not be fetched for N bookmarks" (plural, localized), and its time, without a URL line and without **Open saved page**.
+
 Each notification uses an immutable destination-specific PendingIntent. MainActivity consumes destination intents on cold start and `onNewIntent`, opening Notification, Library, or RSS Settings as specified. Legacy import destination extras are normalized to Notification. The Library rail's bell opens the in-app Notification list; Room history and ordinary Snackbar/Toast feedback remain independent of these OS channels. See [Library Navigation](library_navigation.md) for the Needs attention and History sections, failure explanations, Retry/Delete actions and second-precision creation timestamps.

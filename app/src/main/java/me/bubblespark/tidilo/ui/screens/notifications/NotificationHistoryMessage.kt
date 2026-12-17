@@ -9,6 +9,8 @@ enum class HistoryKind(@StringRes val messageRes: Int?, val opensSavedPage: Bool
     DUPLICATE_IN_LIBRARY(R.string.notification_history_duplicate_library, true),
     PROMOTED_TO_LIBRARY(R.string.notification_history_promoted, true),
     DUPLICATE_IN_QUEUE(R.string.notification_history_duplicate_queue, false),
+    /** Added browser bookmarks whose page details could not be fetched; one row without URL, its count in the message. */
+    DETAILS_NOT_FETCHED(null, false),
     /** Legacy or unrecognized history; its stored message is displayed as is. */
     UNKNOWN(null, false)
 }
@@ -17,5 +19,6 @@ fun historyKind(message: String): HistoryKind = when (message) {
     ImportNotificationMessages.DUPLICATE_IN_LIBRARY -> HistoryKind.DUPLICATE_IN_LIBRARY
     ImportNotificationMessages.PROMOTED_TO_LIBRARY -> HistoryKind.PROMOTED_TO_LIBRARY
     ImportNotificationMessages.DUPLICATE_IN_QUEUE -> HistoryKind.DUPLICATE_IN_QUEUE
-    else -> HistoryKind.UNKNOWN
+    else -> if (ImportNotificationMessages.browserDetailsFailedCount(message) != null) HistoryKind.DETAILS_NOT_FETCHED
+        else HistoryKind.UNKNOWN
 }

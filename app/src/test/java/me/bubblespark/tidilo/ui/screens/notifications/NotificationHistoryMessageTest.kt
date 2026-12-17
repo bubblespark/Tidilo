@@ -18,6 +18,15 @@ class NotificationHistoryMessageTest {
         assertEquals("Promoted from RSS to Library", ImportNotificationMessages.PROMOTED_TO_LIBRARY)
     }
 
+    @Test fun browserDetailsSummaryCarriesItsCount() {
+        val message = ImportNotificationMessages.browserDetailsFailed(300)
+        assertEquals("Browser bookmark details failed: 300", message)
+        assertEquals(HistoryKind.DETAILS_NOT_FETCHED, historyKind(message))
+        assertEquals(300, ImportNotificationMessages.browserDetailsFailedCount(message))
+        assertNull(ImportNotificationMessages.browserDetailsFailedCount("Saved"))
+        assertEquals(HistoryKind.UNKNOWN, historyKind("Browser bookmark details failed: many"))
+    }
+
     @Test fun unknownTextIsUnknownWithoutActionOrMessage() {
         listOf("", "Saved", "duplicate url (already in library)").forEach {
             assertEquals(it, HistoryKind.UNKNOWN, historyKind(it))

@@ -95,6 +95,9 @@
     <string name="notification_bookmark_unavailable">保存済みのページは利用できなくなりました</string>
     <string name="notification_history_duplicate_library">ライブラリに保存済みです</string>
     <string name="notification_history_promoted">RSSからライブラリに移動しました</string>
+    <plurals name="notification_history_browser_details_failed">
+        <item quantity="other">%d 件のブックマークでページの詳細を取得できませんでした</item>
+    </plurals>
     <string name="notification_history_duplicate_queue">保存処理中です</string>
     <string name="notification_failure_server_unavailable">サイトが一時的に利用できません。しばらくしてから再試行してください。</string>
     <string name="notification_failure_rate_limited">サイトへのアクセスが一時的に制限されています。しばらくしてから再試行してください。</string>

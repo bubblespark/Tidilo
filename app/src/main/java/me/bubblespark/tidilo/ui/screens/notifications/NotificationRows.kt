@@ -1,5 +1,6 @@
 package me.bubblespark.tidilo.ui.screens.notifications
 
+import me.bubblespark.tidilo.data.ImportNotificationMessages
 import me.bubblespark.tidilo.data.rss.LOCAL_NETWORK_PERMISSION_REQUIRED
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -162,11 +164,19 @@ internal fun HistoryRow(row: NotificationListItem.History, zone: ZoneId,
     onOpenSavedPage: (NotificationListItem.History) -> Unit) {
     val notification = row.notification
     val kind = remember(notification.message) { historyKind(notification.message) }
+    val failedDetails = ImportNotificationMessages.browserDetailsFailedCount(notification.message)
     Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(notification.domain, style = MaterialTheme.typography.titleSmall)
-        Text(kind.messageRes?.let { stringResource(it) } ?: notification.message,
+        Text(if (failedDetails != null) stringResource(R.string.browser_bookmarks_section) else notification.domain,
+            style = MaterialTheme.typography.titleSmall)
+        Text(
+            when {
+                failedDetails != null ->
+                    pluralStringResource(R.plurals.notification_history_browser_details_failed, failedDetails, failedDetails)
+                else -> kind.messageRes?.let { stringResource(it) } ?: notification.message
+            },
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-        NotificationMetadata(notification.url, row.createdAt, zone)
+        // The summary of a fill stands for many bookmarks, so it has no URL.
+        NotificationMetadata(notification.url.takeIf { failedDetails == null }, row.createdAt, zone)
         if (kind.opensSavedPage) {
             TextButton(onClick = { onOpenSavedPage(row) }) { Text(stringResource(R.string.import_open_saved_page)) }
         }
@@ -174,8 +184,8 @@ internal fun HistoryRow(row: NotificationListItem.History, zone: ZoneId,
 }
 
 @Composable
-private fun NotificationMetadata(url: String, createdAt: Long, zone: ZoneId) {
-    Text(url, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun NotificationMetadata(url: String?, createdAt: Long, zone: ZoneId) {
+    if (url != null) Text(url, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Text(formatNotificationTimestamp(createdAt, zone), style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

@@ -51,6 +51,12 @@ class TidiloApplication : Application() {
             catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
             catch (error: Exception) { android.util.Log.w("RssScheduler", "Could not reconcile RSS schedule", error) }
         }
+        // Resumes page details of added browser bookmarks that a kill left waiting.
+        applicationScope.launch {
+            try { me.bubblespark.tidilo.data.browserimport.BookmarkEnrichmentScheduler.schedule(this@TidiloApplication) }
+            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            catch (error: Exception) { android.util.Log.w("BookmarkEnrichment", "Could not schedule page details", error) }
+        }
         NotificationCoordinator.getInstance(this).apply {
             createChannels()
             start(applicationScope)

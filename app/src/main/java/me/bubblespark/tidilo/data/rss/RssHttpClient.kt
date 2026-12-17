@@ -39,14 +39,7 @@ internal class RssHttpClient(context: Context, private val wifiOnly: () -> Boole
     private val appContext = context.applicationContext
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
 
-    // Enumerate non-default routes too: prefer validated Wi-Fi and bind requests to it without cellular fallback.
-    @Suppress("DEPRECATION")
-    fun availableNetwork(): Network? = selectRssNetwork(connectivity.allNetworks.mapNotNull { network ->
-        val caps = connectivity.getNetworkCapabilities(network) ?: return@mapNotNull null
-        if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))
-            network to caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) else null
-    }, wifiOnly())
+    fun availableNetwork(): Network? = selectRssNetwork(validatedNetworks(connectivity), wifiOnly())
 
     suspend fun request(url: String, headers: Map<String, String>, maxBytes: Int = MAX_BYTES): RssHttpPage = withContext(Dispatchers.IO) {
         val network = availableNetwork() ?: throw RssWifiUnavailable()
@@ -130,6 +123,22 @@ internal class RssHttpClient(context: Context, private val wifiOnly: () -> Boole
     }
 
     companion object { private const val MAX_BYTES = 2 * 1024 * 1024 }
+}
+
+/**
+ * Every validated Internet network with whether it is Wi-Fi. Non-default routes are listed too, so requests can prefer
+ * validated Wi-Fi and bind to it without cellular fallback.
+ */
+@Suppress("DEPRECATION")
+internal fun validatedNetworks(connectivity: ConnectivityManager): List<Pair<Network, Boolean>> =
+    connectivity.allNetworks.mapNotNull { network -> isValidatedWifi(connectivity, network)?.let { network to it } }
+
+/** Whether [network] is Wi-Fi; null when it is gone or not a validated Internet network. */
+internal fun isValidatedWifi(connectivity: ConnectivityManager, network: Network): Boolean? {
+    val caps = connectivity.getNetworkCapabilities(network) ?: return null
+    return if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) else null
 }
 
 /** Candidates have already passed Internet validation; Wi-Fi wins regardless of enumeration order. */

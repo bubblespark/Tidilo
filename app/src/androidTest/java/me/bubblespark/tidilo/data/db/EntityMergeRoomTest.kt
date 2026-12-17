@@ -376,6 +376,18 @@ class EntityMergeRoomTest {
         assertEquals(1, repo.dismissals(true).first().size)
     }
 
+    @Test fun descriptionFilledWithoutNewUpdatedAt_countsAsEvidence() = runBlocking {
+        seed(row("a", "Coroutine"), row("b", "Coroutine"), row("c", "Coroutines"))
+        assertEquals("Coroutine", repo.suggestions(true).single().target.value)
+
+        // A background fill writes the description and keeps updatedAt.
+        listOf("a", "b").forEach { id ->
+            db.bookmarkDao().insertOrUpdate(db.bookmarkDao().getBookmarkById(id)!!.copy(description = "All about coroutines"))
+        }
+
+        assertEquals("Coroutines", repo.suggestions(true).single().target.value)
+    }
+
     @Test fun suggestionsHidePrivateOnlyKeysWhileHidden() = runBlocking {
         seed(row("a", "Coroutine"), row("p", "Coroutines", isPrivate = true))
         assertTrue(repo.suggestions(false).isEmpty())

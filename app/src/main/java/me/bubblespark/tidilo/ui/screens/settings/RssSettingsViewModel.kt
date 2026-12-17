@@ -34,6 +34,7 @@ import me.bubblespark.tidilo.data.notifications.shouldOfferNotificationPermissio
 import me.bubblespark.tidilo.data.notifications.shouldPromptNotificationPermissionOnRssEvent
 import me.bubblespark.tidilo.data.rss.RssPreferences
 import me.bubblespark.tidilo.data.rss.RssRepository
+import me.bubblespark.tidilo.data.browserimport.BookmarkEnrichmentScheduler
 import me.bubblespark.tidilo.data.rss.RssScheduler
 import me.bubblespark.tidilo.data.rss.RssSettings
 import me.bubblespark.tidilo.data.rss.RssRegistrationSnapshot
@@ -203,6 +204,8 @@ class RssSettingsViewModel internal constructor(
         val previousDaily = settings.value.dailyEnabled
         preferences.save(value)
         RssScheduler.reschedule(getApplication())
+        // Fetch only over Wi-Fi also applies to page details of added browser bookmarks.
+        BookmarkEnrichmentScheduler.schedule(getApplication())
         evaluateNotificationRationale(
             permissionGranted = permissionGranted,
             previousDailyEnabled = previousDaily,

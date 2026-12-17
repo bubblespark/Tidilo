@@ -25,6 +25,7 @@ import me.bubblespark.tidilo.BuildConfig
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.BookmarkRepository
 import me.bubblespark.tidilo.data.DomainPolicyStore
+import me.bubblespark.tidilo.data.browserimport.BookmarkEnrichmentScheduler
 import me.bubblespark.tidilo.data.browserimport.BrowserBookmarkAdder
 import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.discover.DiscoverRepository
@@ -485,7 +486,7 @@ class BackupRepository internal constructor(
                     snapshotLock = { block -> discover.withSnapshotLock { block() } },
                     untitledFolder = { context.getString(R.string.browser_bookmarks_untitled_folder) },
                     onDomainsCommitted = { domains.mergeCommitted(it) },
-                    refreshers = listOf { discover.recomputeToday() }
+                    refreshers = listOf({ discover.recomputeToday() }, { BookmarkEnrichmentScheduler.schedule(context) })
                 )
             )
         }

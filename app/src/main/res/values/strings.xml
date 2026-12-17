@@ -100,6 +100,10 @@
     <string name="notification_bookmark_unavailable">The saved page is no longer available</string>
     <string name="notification_history_duplicate_library">Already saved in your library</string>
     <string name="notification_history_promoted">Moved from RSS to your library</string>
+    <plurals name="notification_history_browser_details_failed">
+        <item quantity="one">Page details could not be fetched for %d bookmark</item>
+        <item quantity="other">Page details could not be fetched for %d bookmarks</item>
+    </plurals>
     <string name="notification_history_duplicate_queue">Already being saved</string>
     <string name="notification_failure_server_unavailable">The site is temporarily unavailable. Try again later.</string>
     <string name="notification_failure_rate_limited">The site is limiting requests right now. Try again later.</string>

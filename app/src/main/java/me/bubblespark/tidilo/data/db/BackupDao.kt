@@ -86,6 +86,10 @@ interface BackupDao {
     @Query("SELECT id, url FROM bookmarks WHERE url IN (:urls)")
     suspend fun identitiesByUrl(urls: List<String>): List<BookmarkIdentity>
 
+    /** Moves RSS articles at these URLs into the Library, as a manual save of the URL does, so retention keeps them. */
+    @Query("UPDATE bookmarks SET rssFeedId = NULL WHERE url IN (:urls) AND rssFeedId IS NOT NULL")
+    suspend fun keepRssArticles(urls: List<String>)
+
     /** Active and trashed bookmarks. */
     @Query("SELECT id, url FROM bookmarks WHERE id IN (:ids) UNION ALL SELECT id, url FROM trashed_bookmarks WHERE id IN (:ids)")
     suspend fun identitiesById(ids: List<String>): List<BookmarkIdentity>

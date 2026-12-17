@@ -1,6 +1,6 @@
 # Library Backup and Restore
 
-Settings > Data Management > **Backup & restore** (`Screen.BackupRestore`, route `settings_backup`) saves the whole library to one file that the user places through the system file picker, and restores such a file into an empty or used library. Nothing else leaves the device. A restore only adds: it never changes the text, keywords, note, Like, or dates of a bookmark already in the library.
+Settings > Data Management > **Backup & restore** (`Screen.BackupRestore`, route `settings_backup`) saves the whole library to one file that the user places through the system file picker, and restores such a file into an empty or used library. The same screen adds the bookmarks of a browser's bookmark export file (§9). Nothing else leaves the device. A restore or an add only adds: it never changes the text, keywords, note, Like, or dates of a bookmark already in the library.
 
 The UI never calls this Import or Export: Import means saving a URL.
 
@@ -12,6 +12,7 @@ The UI never calls this Import or Export: Import means saving a URL.
 | Reading and checking a file | `data/backup/BackupFileReader.kt` |
 | Comparing with the library and writing it | `data/backup/BackupRestorer.kt` |
 | Storage app and marker access | `data/backup/AndroidBackupStorage.kt` |
+| Browser bookmark files: reading, naming, writing | `data/browserimport/BrowserBookmarkParser.kt`, `BrowserBookmarkRules.kt`, `BrowserBookmarkAdder.kt` |
 
 ---
 
@@ -104,17 +105,17 @@ Deleting is best effort, since the storage app can refuse.
 
 ## 4. Runs and States
 
-`BackupRepository` is process-wide and allows one run at a time, whatever its kind. `state` is the only source of truth, and the screen draws it: leaving and reopening the screen, or losing the Activity, shows the current progress or result again.
+`BackupRepository` is process-wide and allows one run at a time, whatever its kind (`RunKind`: backup, restore, browser bookmarks). `state` is the only source of truth, and the screen draws it: leaving and reopening the screen, or losing the Activity, shows the current progress or result again.
 
 | State | Screen | Next |
 | :--- | :--- | :--- |
 | `Idle` | Backup and Restore sections | `Running` |
-| `Running` (`COLLECTING`, `SAVING`; `READING`, `RESTORING`) | Progress | `Finished`, `Failed`; `Confirming`, `Restored`, `RestoreFailed`; or `Idle` after Cancel |
-| `Confirming` | Restore confirmation | `Running` (`RESTORING`), or `Idle` on Cancel or Back |
+| `Running` (`COLLECTING`, `SAVING`; `READING`, `RESTORING`, `ADDING`) | Progress | `Finished`, `Failed`; `Confirming`, `Restored`, `RestoreFailed`; or `Idle` after Cancel |
+| `Confirming` | Restore or browser bookmarks confirmation | `Running` (`RESTORING`, `ADDING`), or `Idle` on Cancel or Back |
 | `Finished`, `Failed`, `Restored`, `RestoreFailed` | Result | `Idle` on Close |
 | `Interrupted` | Message about the last run | `Idle` on Close |
 
-- `launchRun` starts a run and hands it to a function with the steps. A restore is one run from the copy to the result; it waits for the user's choice in between.
+- `launchRun` starts a run and hands it to a function with the steps. A restore or a browser bookmarks run is one run from the copy to the result (`transfer`, with a `FileTransfer` for the library side); it waits for the user's choice in between. `confirmRestore` and `confirmBrowserBookmarks` each complete only a run of their own kind.
 - A run changes the state, marker, and temporary file only while it is the current one (`ifCurrent`). A cancelled run that a storage app still blocks can return at any time without touching the next run.
 - **Cancel** returns to `Idle` at once, even when the storage app does not respond, and shows a short snackbar ("Restore cancelled. Nothing was changed." for a restore; "Backup cancelled." for a backup, without claiming the file was deleted). If the run had already ended, its restore was already committing, or an interrupted-run message takes over, no cancel message is shown and the result stays.
 - A new run on the same destination first waits for cancelled runs on it. When they return, they leave the file to the new backup instead of deleting it, and the new backup deletes it if it fails. A restore waits too, but never takes over or causes a deletion. This wait can be cancelled. Other destinations do not wait.
@@ -132,7 +133,7 @@ Limit: when a storage app never responds again, a cancelled run cannot delete it
 | Home, switching apps, screen off | The run goes on while Android keeps the process. There is no foreground service |
 | Process ends | The run stops and does not resume |
 
-A marker (`kind`, file name) is stored before the work starts and cleared once the result is on a resumed screen, or on Cancel. It is also cleared while a restore waits for the confirmation, since nothing is at risk then. A marker found at process start becomes `Interrupted`. The next visit to the screen then names the file once. The run may have finished just before the kill, so the text does not claim a failure. For a restore, it says that restoring the same file again is safe.
+A marker (`kind`, the `RunKind` name, and the file name) is stored before the work starts and cleared once the result is on a resumed screen, or on Cancel. It is also cleared while a restore waits for the confirmation, since nothing is at risk then. A marker found at process start becomes `Interrupted`. The next visit to the screen then names the file once. The run may have finished just before the kill, so the text does not claim a failure. For a restore, it says that restoring the same file again is safe; for browser bookmarks, that adding the same file again completes it without duplicates. A kind this version does not know reads as a backup.
 
 A run requested before the old marker was read gives way to this message, so it cannot replace the marker unseen. When a marker cannot be saved, the run fails before the destination is opened.
 
@@ -227,3 +228,70 @@ A backup made with 0.6.3 must stay restorable in every later version.
 - **Keep reading.** Every version reads format version 1 and all later ones up to its own. Unknown keys are ignored and missing optional values get their default, so adding an optional value does not raise `version`.
 - **Raise `version` when a meaning changes.** An app update converts the database but not backup files. A change to the meaning of a saved value, such as renaming a category, reusing a code, or building keyword keys differently, raises `version` and converts older files on reading, in the same pull request.
 - **Sample file.** `app/src/androidTest/assets/backup-v1.json` uses every key, category, code, and icon of version 1. An Android test restores it completely. The JVM test `BackupSampleCompatibilityTest` checks that its values still mean the same, because pull requests run only JVM tests. Never edit the file to make a later change pass.
+
+---
+
+## 9. Adding Browser Bookmarks
+
+**Add browser bookmarks** reads the HTML file that every desktop and mobile browser exports (Netscape Bookmark File format) and adds its bookmarks. The UI never calls this Import: Import means saving a URL. Page details are fetched afterwards in the background from `bookmark_enrichment_queue` ([data_models.md](data_models.md)).
+
+### Flow
+
+1. The picker asks for `text/html` but accepts any type, since some storage apps report the wrong one.
+2. The file is copied to a temporary file and read as in §6. Copying stops at 20 MB (`TOO_LARGE`). Nothing is written yet.
+3. The confirmation shows the file name, the number of bookmarks and of collections the folders would make, how many bookmarks are new or already here, how many items cannot be read, and the options.
+4. **Add** writes the bookmarks, collections, memberships, and queue rows in one Room transaction under `DiscoverRepository.withSnapshotLock`, 500 bookmarks at a time. Every comparison with the library is repeated inside it. The Discover stale mark is part of the transaction; Discover is recomputed after the commit.
+
+### Options
+
+| Option | Effect |
+| :--- | :--- |
+| **Folders** (shown when the file has folders): **Turn folders into collections** (default) or **Don't create collections** | Without collections, no membership is written |
+| **Bookmarks already in the Library** (shown when collections are on and at least one bookmark already here would gain a membership): **New bookmarks only** (default) or **Also add existing bookmarks to the collections** | Like the collection choice of §6. No membership is removed |
+| **Fetch page details** (on; shown when at least one bookmark is new) | One queue row per added bookmark. Off: bookmarks keep only what the file holds |
+
+### File
+
+`BrowserBookmarkParser` reads the file with jsoup's `StreamParser` and drops each link once read, so a large file never becomes a full DOM.
+
+| Source | Result |
+| :--- | :--- |
+| Charset | BOM, else `charset=` in the first 4 KB, else UTF-8 |
+| `<A HREF>` | Only when the raw `HREF` starts with `http://` or `https://`; then `WebPageParser.normalizeUrl`. Other schemes (`chrome://`, `javascript:`, `place:`, `file:`) and broken URLs are unreadable items |
+| Text of `<A>` | Title; the URL when empty |
+| `ADD_DATE` | `createdAt` and `updatedAt`. Missing, zero or less, or in the future: the time of adding minus the position in the file in ms, so the file's first bookmark is the newest. Repeated dates step back 1 ms the same way |
+| `<DD>` after a link | Note. A `<DD>` after a folder heading describes the folder and is ignored |
+| `TAGS` (Firefox) | Entity candidates, like page tags, without promotion |
+| Everything else (`ICON`, `LAST_VISIT`, …) | Ignored |
+
+The same URL in several places is one bookmark, with the first occurrence's title, date, note, and tags, in each folder's collection. A file without the `NETSCAPE-Bookmark-file-1` doctype or without any `<A HREF>` is rejected (`NOT_BOOKMARKS`).
+
+### Folders
+
+Only folders that directly hold bookmarks become collections. Nested folders are flattened. Browser folders, and the bookmarks directly in them or in the root list, make no collection. A browser folder is a root-level `<H3>` marked `PERSONAL_TOOLBAR_FOLDER` (the bookmarks bar) or `UNFILED_BOOKMARKS_FOLDER` (Firefox's Other Bookmarks), recognized by the marker and not by its name, which changes with the UI language. Chrome and Edge write the contents of Other bookmarks and Mobile bookmarks directly into the root list, and Firefox writes the Bookmarks Menu as the root list, so the user's own folders there sit at the root and do become collections. Naming and reuse follow [collections.md](collections.md).
+
+### What Is Added
+
+| Case | Behavior |
+| :--- | :--- |
+| Same URL in the Library | Skipped; it keeps its title, description, note, keywords, Like, and dates. Only memberships are added, by the option |
+| Same URL only as an RSS article | Moved into the Library as a manual save of the URL does ([rss.md](rss.md)), so RSS retention no longer deletes it; otherwise as above, and counted as already here |
+| Only in Trash | Added as new. The Trash row stays |
+| Saved by a manual save or share at the same time | No special handling: that save's own duplicate check finds the bookmark |
+
+Added bookmarks have an empty description, no image or classification, no Like, no `lastInteractedAt`, and no engagement events. They are Private when their domain is Private here. No AI keywords are generated.
+
+### Result
+
+Bookmarks added and already here, collections created or extended with their counts, a line saying that descriptions and images arrive in the background when the queue got rows, and the unreadable items with the masking of §7: an item is masked when its domain is Private here, also for a broken URL. The title is "Nothing new to add" when no bookmark or membership was added.
+
+### Failures
+
+| Case | Message |
+| :--- | :--- |
+| Not a browser bookmark file, empty, or no link | Not a browser bookmark file |
+| Larger than 20 MB | Too large |
+| The storage app does not deliver the file | As §6 (`UNREADABLE`) |
+| No space for the temporary file | Not enough space to read the file |
+| Error, Cancel, or kill while writing | Everything is rolled back |
+

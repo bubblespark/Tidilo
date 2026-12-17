@@ -29,7 +29,8 @@ import me.bubblespark.tidilo.ui.screens.library.Tag
 
 enum class RestoreItemKind { BOOKMARK, COLLECTION, FEED, DOMAIN, ALIAS, DISMISSAL, MUTE }
 
-enum class RestoreProblemReason { NO_URL, INVALID_URL, NO_TITLE, NO_PRIVATE_STATE, INCOMPLETE }
+/** [NOT_WEB]: a browser bookmark that is no web page, such as `chrome://` or `javascript:`. */
+enum class RestoreProblemReason { NO_URL, INVALID_URL, NO_TITLE, NO_PRIVATE_STATE, INCOMPLETE, NOT_WEB }
 
 /**
  * An item of the file that cannot be restored. [position] counts from 1 within its section.
@@ -44,6 +45,23 @@ data class RestoreProblem(
     val domains: List<String> = emptyList(),
     val url: String? = null
 )
+
+/** A problem row with its name and URL cut to what the result page shows; a name that is its URL is shown once. */
+internal fun restoreProblem(
+    kind: RestoreItemKind, position: Int, name: String?, reason: RestoreProblemReason,
+    isPrivate: Boolean, domains: List<String>, url: String?
+): RestoreProblem {
+    val cleanName = name?.ifBlank { null }
+    val cleanUrl = url?.ifBlank { null }
+    val nameIsUrl = cleanName != null && cleanName == cleanUrl
+    return RestoreProblem(
+        kind, position, cleanName?.take(if (nameIsUrl) MAX_PROBLEM_URL else MAX_PROBLEM_NAME), reason, isPrivate, domains,
+        cleanUrl?.takeUnless { nameIsUrl }?.take(MAX_PROBLEM_URL)
+    )
+}
+
+private const val MAX_PROBLEM_NAME = 200
+private const val MAX_PROBLEM_URL = 2048
 
 /** The file as a whole cannot be used. */
 internal class BackupFormatException(val reason: RestoreFailure) : Exception(reason.name)
@@ -364,17 +382,9 @@ private class ItemReader(private val exportedAt: Long?, private val includesPriv
         kind: RestoreItemKind, position: Int, name: String?, reason: RestoreProblemReason,
         isPrivate: Boolean, urls: List<String?> = emptyList(), url: String? = null
     ) {
-        val cleanName = name?.ifBlank { null }
-        val cleanUrl = url?.ifBlank { null }
-        val nameIsUrl = cleanName != null && cleanName == cleanUrl
-        problems += RestoreProblem(
-            kind,
-            position,
-            cleanName?.take(if (nameIsUrl) MAX_URL_LENGTH else MAX_NAME_LENGTH),
-            reason,
-            isPrivate,
-            urls.mapNotNull { candidate -> candidate?.let { DomainIconManager.extractDomain(it.lowercase()) } }.distinct(),
-            cleanUrl?.takeUnless { nameIsUrl }?.take(MAX_URL_LENGTH)
+        problems += restoreProblem(
+            kind, position, name, reason, isPrivate,
+            urls.mapNotNull { candidate -> candidate?.let { DomainIconManager.extractDomain(it.lowercase()) } }.distinct(), url
         )
     }
 
@@ -386,8 +396,6 @@ private class ItemReader(private val exportedAt: Long?, private val includesPriv
     private fun Map<*, *>?.strings(key: String) = list(key).filterIsInstance<String>()
 
     private companion object {
-        const val MAX_NAME_LENGTH = 200
-        const val MAX_URL_LENGTH = 2048
         val HTTP_URL = Regex("^https?://(?:[^/?#\\s]*@)?[^/?#\\s@:][^/?#\\s@]*(?=[/?#\\s]|$)", RegexOption.IGNORE_CASE)
     }
 }

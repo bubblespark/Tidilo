@@ -784,4 +784,46 @@
     <string name="restore_failed_write">The library could not be written. Nothing was changed.</string>
     <string name="restore_interrupted_title">The last restore may not have finished</string>
     <string name="restore_interrupted_body">Restoring “%1$s” again is safe and adds no duplicates.</string>
+    <string name="restore_reason_not_web">Not a link to a web page</string>
+    <string name="browser_bookmarks_section">Browser bookmarks</string>
+    <string name="browser_bookmarks_note">Adds the bookmarks of a file your browser exported. Folders can become collections. Nothing you saved in this library is deleted.</string>
+    <string name="browser_bookmarks_action">Add browser bookmarks</string>
+    <string name="browser_bookmarks_not_started">Adding bookmarks was not started. Please try again.</string>
+    <string name="browser_bookmarks_phase_adding">Adding bookmarks…</string>
+    <string name="browser_bookmarks_confirm_title">Add these bookmarks?</string>
+    <string name="browser_bookmarks_confirm_action">Add</string>
+    <plurals name="browser_bookmarks_count">
+        <item quantity="one">%1$,d bookmark</item>
+        <item quantity="other">%1$,d bookmarks</item>
+    </plurals>
+    <plurals name="browser_bookmarks_folder_count">
+        <item quantity="one">%1$,d folder</item>
+        <item quantity="other">%1$,d folders</item>
+    </plurals>
+    <string name="browser_bookmarks_folders_section">Folders</string>
+    <string name="browser_bookmarks_folders_collections">Turn folders into collections</string>
+    <string name="browser_bookmarks_folders_collections_desc">A collection with the same name is used again.</string>
+    <string name="browser_bookmarks_folders_none">Don’t create collections</string>
+    <string name="browser_bookmarks_existing_section">Bookmarks already in the Library</string>
+    <string name="browser_bookmarks_existing_new_only">New bookmarks only</string>
+    <string name="browser_bookmarks_existing_new_only_desc">Bookmarks already here keep their collections.</string>
+    <string name="browser_bookmarks_existing_reassign">Also add existing bookmarks to the collections</string>
+    <plurals name="browser_bookmarks_existing_reassign_desc">
+        <item quantity="one">Adds %1$,d bookmark already here to its folder’s collection.</item>
+        <item quantity="other">Adds %1$,d bookmarks already here to their folders’ collections.</item>
+    </plurals>
+    <string name="browser_bookmarks_fetch_title">Fetch page details</string>
+    <string name="browser_bookmarks_fetch_subtitle">Fetches the description and image of each page in the background, one request per bookmark. The Fetch only over Wi-Fi setting applies.</string>
+    <string name="browser_bookmarks_done_title">Bookmarks added</string>
+    <string name="browser_bookmarks_done_nothing_new_title">Nothing new to add</string>
+    <string name="browser_bookmarks_done_fetching">Descriptions and images arrive in the background.</string>
+    <string name="browser_bookmarks_cancelled">Cancelled. No bookmarks were added.</string>
+    <string name="browser_bookmarks_failed_title">Bookmarks not added</string>
+    <string name="browser_bookmarks_failed_not_bookmarks">This is not a browser bookmark file. Export the bookmarks from your browser as an HTML file and try again. Nothing was changed.</string>
+    <string name="browser_bookmarks_failed_too_large">The file is larger than 20 MB. Nothing was changed.</string>
+    <string name="browser_bookmarks_failed_no_space">There is not enough free space on this device to read the file.</string>
+    <string name="browser_bookmarks_failed_write">The bookmarks could not be written. Nothing was changed.</string>
+    <string name="browser_bookmarks_interrupted_title">Adding bookmarks may not have finished</string>
+    <string name="browser_bookmarks_interrupted_body">Adding the bookmarks of “%1$s” may not have finished. Adding the same file again completes it without duplicates.</string>
+    <string name="browser_bookmarks_untitled_folder">Untitled folder</string>
 </resources>

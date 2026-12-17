@@ -17,12 +17,12 @@ import me.bubblespark.tidilo.data.db.EntityCandidateEntity
 import me.bubblespark.tidilo.data.entitySkeletonKey
 
 /** [reassign] also puts bookmarks already in the library back into their collections. */
-data class RestoreOptions(val readingHistory: Boolean = true, val reassign: Boolean = false)
+data class RestoreOptions(val readingHistory: Boolean = true, val reassign: Boolean = false) : TransferOptions
 
 /** [reassignable] counts the bookmarks already in the library that [RestoreOptions.reassign] would change. */
 data class RestorePreview(
     val exportedAt: Long?,
-    val bookmarks: Int,
+    override val bookmarks: Int,
     val collections: Int,
     val subscriptions: Int,
     val newBookmarks: Int,
@@ -30,7 +30,7 @@ data class RestorePreview(
     val reassignable: Int,
     val includesPrivate: Boolean = true,
     val problems: Int = 0
-)
+) : TransferPreview
 
 data class RestoredCollection(val id: String, val title: String, val added: Int, val created: Boolean)
 
@@ -46,9 +46,8 @@ data class RestoreResult(
     val dismissals: Int = 0,
     val mutes: Int = 0,
     val privateDomains: Int = 0
-) {
-    /** True when the restore added or changed at least one library item or policy. */
-    val hasChanges: Boolean
+) : TransferResult {
+    override val hasChanges: Boolean
         get() = added > 0 || collections.isNotEmpty() || subscriptions > 0 ||
             aliases > 0 || dismissals > 0 || mutes > 0 || privateDomains > 0
 }
@@ -64,18 +63,13 @@ internal class InspectedBackup(
     val sampleDates: Set<Long>
 )
 
-internal interface LibraryRestore {
-    /** Checks [file] and compares it with the library without writing. Throws [BackupFormatException]. */
-    suspend fun inspect(file: File): InspectedBackup
+internal interface LibraryRestore : FileTransfer<InspectedBackup, RestoreOptions> {
+    override fun preview(inspected: InspectedBackup): TransferPreview = inspected.preview
 
-    /** Writes everything in one transaction. [onCommit] is its last step and can still roll it back by throwing. */
-    suspend fun restore(
-        file: File, backup: InspectedBackup, options: RestoreOptions,
+    override suspend fun write(
+        file: File, inspected: InspectedBackup, options: RestoreOptions,
         onProgress: (done: Int, total: Int) -> Unit, onCommit: () -> Unit
     ): RestoreResult
-
-    /** Updates what is derived from the library. When a kill prevents it, the next start does it. */
-    suspend fun refresh()
 }
 
 internal class BackupRestorer(
@@ -135,14 +129,14 @@ internal class BackupRestorer(
         )
     }
 
-    override suspend fun restore(
-        file: File, backup: InspectedBackup, options: RestoreOptions,
+    override suspend fun write(
+        file: File, inspected: InspectedBackup, options: RestoreOptions,
         onProgress: (done: Int, total: Int) -> Unit, onCommit: () -> Unit
     ): RestoreResult {
         val dailyFetchOn = isDailyFetchOn()
         lateinit var result: RestoreResult
         snapshotLock {
-            val writer = Writer(file, backup, options, dailyFetchOn, onProgress)
+            val writer = Writer(file, inspected, options, dailyFetchOn, onProgress)
             result = database.withTransaction {
                 writer.write().also {
                     currentCoroutineContext().ensureActive()
@@ -380,18 +374,8 @@ internal class BackupRestorer(
             )
         }
 
-        /** Not through EntityCandidateStore, which would promote tags and change keywords of other bookmarks. */
-        private suspend fun writePageTags(added: List<Pair<String, BackupBookmark>>) {
-            val values = added.flatMapTo(LinkedHashSet()) { (_, bookmark) -> bookmark.pageTags + bookmark.entity.entities }.toList()
-            val resolved = values.zip(bookmarkDao.resolveAliasSpellings(values)).toMap()
-            val rows = added.flatMap { (id, bookmark) ->
-                val owned = bookmark.entity.entities.mapTo(HashSet()) { entitySkeletonKey(resolved.getValue(it)) }
-                bookmark.pageTags.map { resolved.getValue(it) }
-                    .filter { tag -> entitySkeletonKey(tag).let { it.isNotEmpty() && owned.add(it) } }
-                    .mapIndexed { position, value -> EntityCandidateEntity(id, position, value) }
-            }
-            if (rows.isNotEmpty()) database.entityCandidateDao().insertAll(rows)
-        }
+        private suspend fun writePageTags(added: List<Pair<String, BackupBookmark>>) = insertPageTags(database,
+            added.map { (id, bookmark) -> PageTags(id, bookmark.pageTags, bookmark.entity.entities) })
 
         /** Maintenance takes the highest row ID for the latest event, so the events of a bookmark go in by time. */
         private suspend fun writeEvents(added: List<Pair<String, BackupBookmark>>) {
@@ -433,4 +417,24 @@ internal class BackupRestorer(
         /** Also the most values one query takes. */
         const val PAGE_SIZE = 500
     }
+}
+
+/** The page tags of a newly written bookmark [id] that already holds the keywords [entities]. */
+internal class PageTags(val id: String, val tags: List<String>, val entities: List<String> = emptyList())
+
+/**
+ * Writes page tags as entity candidates, spelled as aliases say, skipping repeats and the bookmark's own keywords.
+ * Not through EntityCandidateStore, which would promote tags and change keywords of other bookmarks.
+ */
+internal suspend fun insertPageTags(database: AppDatabase, bookmarks: List<PageTags>) {
+    val values = bookmarks.flatMapTo(LinkedHashSet()) { it.tags + it.entities }.toList()
+    if (values.isEmpty()) return
+    val resolved = values.zip(database.bookmarkDao().resolveAliasSpellings(values)).toMap()
+    val rows = bookmarks.flatMap { bookmark ->
+        val owned = bookmark.entities.mapTo(HashSet()) { entitySkeletonKey(resolved.getValue(it)) }
+        bookmark.tags.map { resolved.getValue(it) }
+            .filter { tag -> entitySkeletonKey(tag).let { it.isNotEmpty() && owned.add(it) } }
+            .mapIndexed { position, value -> EntityCandidateEntity(bookmark.id, position, value) }
+    }
+    if (rows.isNotEmpty()) database.entityCandidateDao().insertAll(rows)
 }

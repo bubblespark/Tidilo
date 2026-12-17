@@ -32,7 +32,7 @@ internal class HeldBackup : AutoCloseable {
                 RestorePreview(0, bookmarks = 1, collections = 0, subscriptions = 0, newBookmarks = 1, existingBookmarks = 0, reassignable = 0),
                 BackupContents(0, emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList()),
                 emptyMap(), emptySet())
-            override suspend fun restore(file: File, backup: InspectedBackup, options: RestoreOptions,
+            override suspend fun write(file: File, inspected: InspectedBackup, options: RestoreOptions,
                 onProgress: (Int, Int) -> Unit, onCommit: () -> Unit): RestoreResult = restored.await().also { onCommit() }
             override suspend fun refresh() = Unit
         },
@@ -50,7 +50,14 @@ internal class HeldBackup : AutoCloseable {
         },
         tempDir = tempDir,
         isNoSpace = { false },
-        scope = scope
+        scope = scope,
+        browserBookmarks = object : FileTransfer<Unit, BrowserBookmarkOptions> {
+            override suspend fun inspect(file: File) = throw BackupFormatException(RestoreFailure.NOT_BOOKMARKS)
+            override fun preview(inspected: Unit): TransferPreview = error("Never inspected")
+            override suspend fun write(file: File, inspected: Unit, options: BrowserBookmarkOptions,
+                onProgress: (Int, Int) -> Unit, onCommit: () -> Unit): TransferResult = error("Never inspected")
+            override suspend fun refresh() = Unit
+        }
     )
 
     override fun close() {

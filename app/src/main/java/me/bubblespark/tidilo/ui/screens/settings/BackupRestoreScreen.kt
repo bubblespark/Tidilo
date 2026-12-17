@@ -59,9 +59,14 @@ import me.bubblespark.tidilo.data.backup.BackupFailure
 import me.bubblespark.tidilo.data.backup.BackupPhase
 import me.bubblespark.tidilo.data.backup.BackupRepository
 import me.bubblespark.tidilo.data.backup.BackupState
-import me.bubblespark.tidilo.data.backup.CancelledRun
+import me.bubblespark.tidilo.data.backup.BrowserBookmarkOptions
+import me.bubblespark.tidilo.data.backup.BrowserBookmarkPreview
+import me.bubblespark.tidilo.data.backup.BrowserBookmarkResult
 import me.bubblespark.tidilo.data.backup.RestoreFailure
 import me.bubblespark.tidilo.data.backup.RestoreOptions
+import me.bubblespark.tidilo.data.backup.RestorePreview
+import me.bubblespark.tidilo.data.backup.RestoreResult
+import me.bubblespark.tidilo.data.backup.RunKind
 import me.bubblespark.tidilo.ui.components.TidiloAlertDialog
 import me.bubblespark.tidilo.ui.components.TidiloPageHeader
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
@@ -95,6 +100,23 @@ fun BackupRestoreScreen(
             Toast.makeText(context, R.string.restore_not_started, Toast.LENGTH_LONG).show()
         }
     }
+    val browserPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        pickerOpen = false
+        if (uri != null && !repository.startBrowserBookmarks(uri.toString())) {
+            Toast.makeText(context, R.string.browser_bookmarks_not_started, Toast.LENGTH_LONG).show()
+        }
+    }
+    // One picker at a time: a quick second tap must not open another one.
+    fun openPicker(launch: () -> Unit, noPicker: Int) {
+        if (pickerOpen) return
+        pickerOpen = true
+        try {
+            launch()
+        } catch (_: ActivityNotFoundException) {
+            pickerOpen = false
+            Toast.makeText(context, noPicker, Toast.LENGTH_LONG).show()
+        }
+    }
     val showPrivate by AppConfig.isPrivateContentVisible.collectAsStateWithLifecycle()
     BackupRestoreContent(
         state = state,
@@ -102,29 +124,14 @@ fun BackupRestoreScreen(
         includePrivate = includePrivate,
         onIncludePrivateChange = { includePrivate = it },
         onBackUp = {
-            if (!pickerOpen) {
-                pickerOpen = true
-                try {
-                    picker.launch("tidilo-backup-${LocalDateTime.now().format(fileNameTime)}.json")
-                } catch (_: ActivityNotFoundException) {
-                    pickerOpen = false
-                    Toast.makeText(context, R.string.backup_no_picker, Toast.LENGTH_LONG).show()
-                }
-            }
+            openPicker({ picker.launch("tidilo-backup-${LocalDateTime.now().format(fileNameTime)}.json") }, R.string.backup_no_picker)
         },
-        onRestore = {
-            if (!pickerOpen) {
-                pickerOpen = true
-                try {
-                    // Any type: storage apps report JSON files as text, as unknown data, or as something else.
-                    restorePicker.launch(arrayOf("*/*"))
-                } catch (_: ActivityNotFoundException) {
-                    pickerOpen = false
-                    Toast.makeText(context, R.string.restore_no_picker, Toast.LENGTH_LONG).show()
-                }
-            }
-        },
+        // Any type: storage apps report JSON files as text, as unknown data, or as something else.
+        onRestore = { openPicker({ restorePicker.launch(arrayOf("*/*")) }, R.string.restore_no_picker) },
+        // HTML first, but any type, since some storage apps report the wrong one.
+        onAddBrowserBookmarks = { openPicker({ browserPicker.launch(arrayOf("text/html", "*/*")) }, R.string.restore_no_picker) },
         onConfirmRestore = repository::confirmRestore,
+        onConfirmBrowserBookmarks = repository::confirmBrowserBookmarks,
         onCancel = repository::cancel,
         onResultShown = repository::onResultShown,
         onClose = repository::close,
@@ -144,8 +151,10 @@ internal fun BackupRestoreContent(
     onIncludePrivateChange: (Boolean) -> Unit,
     onBackUp: () -> Unit,
     onRestore: () -> Unit,
+    onAddBrowserBookmarks: () -> Unit,
     onConfirmRestore: (RestoreOptions) -> Unit,
-    onCancel: () -> CancelledRun?,
+    onConfirmBrowserBookmarks: (BrowserBookmarkOptions) -> Unit,
+    onCancel: () -> RunKind?,
     onResultShown: () -> Unit,
     onClose: () -> Unit,
     onOpenRssSettings: () -> Unit,
@@ -155,13 +164,15 @@ internal fun BackupRestoreContent(
     val snackbarScope = rememberCoroutineScope()
     val backupCancelledText = stringResource(R.string.backup_cancelled)
     val restoreCancelledText = stringResource(R.string.restore_cancelled)
+    val browserCancelledText = stringResource(R.string.browser_bookmarks_cancelled)
     if (state != BackupState.Idle) {
         SideEffect { snackbarHostState.currentSnackbarData?.dismiss() }
     }
     val handleCancel: () -> Unit = {
         val message = when (onCancel()) {
-            CancelledRun.BACKUP -> backupCancelledText
-            CancelledRun.RESTORE -> restoreCancelledText
+            RunKind.BACKUP -> backupCancelledText
+            RunKind.RESTORE -> restoreCancelledText
+            RunKind.BROWSER_BOOKMARKS -> browserCancelledText
             null -> null
         }
         if (message != null) {
@@ -216,6 +227,18 @@ internal fun BackupRestoreContent(
                 Button(onClick = onRestore, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Text(stringResource(R.string.restore_action))
                 }
+                Spacer(Modifier.height(32.dp))
+                SettingsSectionTitle(stringResource(R.string.browser_bookmarks_section))
+                Text(
+                    stringResource(R.string.browser_bookmarks_note),
+                    Modifier.padding(horizontal = 4.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(16.dp))
+                Button(onClick = onAddBrowserBookmarks, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.browser_bookmarks_action))
+                }
             }
         }
     }
@@ -229,11 +252,12 @@ internal fun BackupRestoreContent(
                     BackupPhase.SAVING -> R.string.backup_phase_saving
                     BackupPhase.READING -> R.string.restore_phase_reading
                     BackupPhase.RESTORING -> R.string.restore_phase_restoring
+                    BackupPhase.ADDING -> R.string.browser_bookmarks_phase_adding
                 }
             ),
             done = state.done,
             total = state.total,
-            determinate = state.phase == BackupPhase.COLLECTING || state.phase == BackupPhase.RESTORING,
+            determinate = state.phase in listOf(BackupPhase.COLLECTING, BackupPhase.RESTORING, BackupPhase.ADDING),
             onCancel = handleCancel
         )
         is BackupState.Finished -> ResultDialog(state, stringResource(R.string.backup_saved_title),
@@ -245,23 +269,48 @@ internal fun BackupRestoreContent(
                     BackupFailure.WRITE -> R.string.backup_failed_write
                 }
             ), onResultShown, onClose)
-        is BackupState.Confirming -> RestoreConfirmation(state.fileName, state.preview, onConfirmRestore, handleCancel)
-        is BackupState.Restored -> RestoreResultPage(state.result, showPrivate, onResultShown, onClose, onOpenRssSettings)
-        is BackupState.RestoreFailed -> ResultDialog(state, stringResource(R.string.restore_failed_title),
-            stringResource(
-                when (state.reason) {
-                    RestoreFailure.NO_SPACE -> R.string.restore_failed_no_space
-                    RestoreFailure.UNREADABLE -> R.string.restore_failed_unreadable
-                    RestoreFailure.DAMAGED -> R.string.restore_failed_damaged
-                    RestoreFailure.NEWER -> R.string.restore_failed_newer
-                    RestoreFailure.WRITE -> R.string.restore_failed_write
-                }
-            ), onResultShown, onClose)
+        is BackupState.Confirming -> when (val preview = state.preview) {
+            is RestorePreview -> RestoreConfirmation(state.fileName, preview, onConfirmRestore, handleCancel)
+            is BrowserBookmarkPreview -> BrowserBookmarkConfirmation(state.fileName, preview, onConfirmBrowserBookmarks, handleCancel)
+        }
+        is BackupState.Restored -> when (val result = state.result) {
+            is RestoreResult -> RestoreResultPage(result, showPrivate, onResultShown, onClose, onOpenRssSettings)
+            is BrowserBookmarkResult -> BrowserBookmarkResultPage(result, showPrivate, onResultShown, onClose)
+        }
+        is BackupState.RestoreFailed -> {
+            val browser = state.kind == RunKind.BROWSER_BOOKMARKS
+            ResultDialog(state, stringResource(if (browser) R.string.browser_bookmarks_failed_title else R.string.restore_failed_title),
+                stringResource(failureText(state.reason, browser)), onResultShown, onClose)
+        }
         is BackupState.Interrupted -> ResultDialog(state,
-            stringResource(if (state.restore) R.string.restore_interrupted_title else R.string.backup_interrupted_title),
-            stringResource(if (state.restore) R.string.restore_interrupted_body else R.string.backup_interrupted_body, state.fileName),
+            stringResource(
+                when (state.kind) {
+                    RunKind.BACKUP -> R.string.backup_interrupted_title
+                    RunKind.RESTORE -> R.string.restore_interrupted_title
+                    RunKind.BROWSER_BOOKMARKS -> R.string.browser_bookmarks_interrupted_title
+                }
+            ),
+            stringResource(
+                when (state.kind) {
+                    RunKind.BACKUP -> R.string.backup_interrupted_body
+                    RunKind.RESTORE -> R.string.restore_interrupted_body
+                    RunKind.BROWSER_BOOKMARKS -> R.string.browser_bookmarks_interrupted_body
+                },
+                state.fileName
+            ),
             onResultShown, onClose)
     }
+}
+
+/** A storage app that does not deliver the file gets the same text in both flows. */
+private fun failureText(reason: RestoreFailure, browser: Boolean): Int = when (reason) {
+    RestoreFailure.UNREADABLE -> R.string.restore_failed_unreadable
+    RestoreFailure.NO_SPACE -> if (browser) R.string.browser_bookmarks_failed_no_space else R.string.restore_failed_no_space
+    RestoreFailure.WRITE -> if (browser) R.string.browser_bookmarks_failed_write else R.string.restore_failed_write
+    RestoreFailure.DAMAGED, RestoreFailure.NOT_BOOKMARKS ->
+        if (browser) R.string.browser_bookmarks_failed_not_bookmarks else R.string.restore_failed_damaged
+    RestoreFailure.NEWER -> R.string.restore_failed_newer
+    RestoreFailure.TOO_LARGE -> R.string.browser_bookmarks_failed_too_large
 }
 
 @Composable

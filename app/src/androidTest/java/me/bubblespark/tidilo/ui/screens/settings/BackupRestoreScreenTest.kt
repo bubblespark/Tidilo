@@ -32,8 +32,9 @@ import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.backup.BackupCounts
 import me.bubblespark.tidilo.data.backup.BackupPhase
 import me.bubblespark.tidilo.data.backup.BackupState
-import me.bubblespark.tidilo.data.backup.CancelledRun
 import me.bubblespark.tidilo.data.backup.HeldBackup
+import me.bubblespark.tidilo.data.backup.RestoreFailure
+import me.bubblespark.tidilo.data.backup.RunKind
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -50,14 +51,15 @@ class BackupRestoreScreenTest {
         SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
 
     private var state: BackupState by mutableStateOf(BackupState.Idle)
-    private var cancelResult: CancelledRun? = null
+    private var cancelResult: RunKind? = null
     private val calls = mutableListOf<String>()
 
     private fun showContent() = composeRule.setContent {
         TidiloTheme(blurEnabled = false, dynamicColor = false) {
             BackupRestoreContent(state, showPrivate = true, includePrivate = true, onIncludePrivateChange = { calls += "switch" },
-                onBackUp = { calls += "start" }, onRestore = { calls += "restore" },
-                onConfirmRestore = { calls += "confirm" }, onCancel = { calls += "cancel"; cancelResult },
+                onBackUp = { calls += "start" }, onRestore = { calls += "restore" }, onAddBrowserBookmarks = { calls += "browser" },
+                onConfirmRestore = { calls += "confirm" }, onConfirmBrowserBookmarks = { calls += "confirm-browser:$it" },
+                onCancel = { calls += "cancel"; cancelResult },
                 onResultShown = { calls += "shown" }, onClose = { calls += "close" },
                 onOpenRssSettings = { calls += "rss" }, onNavigateBack = { calls += "back" })
         }
@@ -96,13 +98,13 @@ class BackupRestoreScreenTest {
         state = BackupState.Interrupted("tidilo-backup.json")
         composeRule.onNode(hasText(string(R.string.backup_interrupted_body, "tidilo-backup.json"))).assertExists()
         composeRule.runOnIdle { assertEquals("shown", calls.last()) }
-        state = BackupState.Interrupted("tidilo-backup.json", restore = true)
+        state = BackupState.Interrupted("tidilo-backup.json", RunKind.RESTORE)
         composeRule.onNode(hasText(string(R.string.restore_interrupted_body, "tidilo-backup.json"))).assertExists()
     }
 
     @Test fun cancelShowsMessageOnlyWhenCancelSucceeded() {
         showContent()
-        cancelResult = CancelledRun.BACKUP
+        cancelResult = RunKind.BACKUP
         state = BackupState.Running(BackupPhase.COLLECTING, 1, 2)
         onButton(R.string.common_cancel).performClick()
         state = BackupState.Idle
@@ -112,7 +114,7 @@ class BackupRestoreScreenTest {
         composeRule.waitForIdle()
         assertEquals(0, composeRule.onAllNodes(hasText(string(R.string.backup_cancelled))).fetchSemanticsNodes().size)
 
-        cancelResult = CancelledRun.RESTORE
+        cancelResult = RunKind.RESTORE
         onButton(R.string.common_cancel).performClick()
         state = BackupState.Idle
         composeRule.onNode(hasText(string(R.string.restore_cancelled))).assertExists()
@@ -123,6 +125,30 @@ class BackupRestoreScreenTest {
         composeRule.waitForIdle()
         assertEquals(0, composeRule.onAllNodes(hasText(string(R.string.restore_cancelled))).fetchSemanticsNodes().size)
         assertEquals(0, composeRule.onAllNodes(hasText(string(R.string.backup_cancelled))).fetchSemanticsNodes().size)
+    }
+
+    @Test fun browserRunTextsHaveTheirOwnWording() {
+        state = BackupState.Interrupted("bookmarks.html", RunKind.BROWSER_BOOKMARKS)
+        showContent()
+        composeRule.onNode(hasText(string(R.string.browser_bookmarks_interrupted_body, "bookmarks.html"))).assertExists()
+
+        for ((reason, text) in listOf(
+            RestoreFailure.NOT_BOOKMARKS to R.string.browser_bookmarks_failed_not_bookmarks,
+            RestoreFailure.TOO_LARGE to R.string.browser_bookmarks_failed_too_large,
+            RestoreFailure.UNREADABLE to R.string.restore_failed_unreadable,
+            RestoreFailure.WRITE to R.string.browser_bookmarks_failed_write
+        )) {
+            state = BackupState.RestoreFailed(reason, RunKind.BROWSER_BOOKMARKS)
+            composeRule.onNode(hasText(string(R.string.browser_bookmarks_failed_title))).assertExists()
+            composeRule.onNode(hasText(string(text))).assertExists()
+        }
+
+        state = BackupState.Running(BackupPhase.ADDING, 1, 2)
+        composeRule.onNode(hasText(string(R.string.browser_bookmarks_phase_adding))).assertExists()
+        cancelResult = RunKind.BROWSER_BOOKMARKS
+        onButton(R.string.common_cancel).performClick()
+        state = BackupState.Idle
+        composeRule.onNode(hasText(string(R.string.browser_bookmarks_cancelled))).assertExists()
     }
 
     private val pickers = mutableListOf<Int>()
@@ -186,6 +212,14 @@ class BackupRestoreScreenTest {
         pickerReturns(Uri.parse("content://test/second"))
         composeRule.waitUntil(5_000) { backup.deleted.isNotEmpty() }
         assertEquals(listOf("content://test/second"), backup.deleted.toList())
+    }
+
+    @Test fun browserPickerPrefersHtmlAndSharesTheOpenPicker() = HeldBackup().use { backup ->
+        showScreen(backup)
+        onButton(R.string.browser_bookmarks_action).performScrollTo().performClick()
+        composeRule.runOnIdle { assertEquals(listOf("text/html", "*/*"), (inputs.single() as Array<*>).toList()) }
+        onButton(R.string.backup_action).performScrollTo().performClick()
+        composeRule.runOnIdle { assertEquals(1, pickers.size) }
     }
 
     @Test fun restorePickerAcceptsAnyFileTypeAndDeletesNothing(): Unit = HeldBackup().use { backup ->

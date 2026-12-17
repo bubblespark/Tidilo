@@ -38,7 +38,7 @@ internal class RestoreFixture(var now: Long = 1_800_000_000_000) : AutoCloseable
         file.writeText(json.toString())
         val backup = restorer.inspect(file)
         preview = backup.preview
-        return restorer.restore(file, backup, options, { done, total -> onProgress(done, total) }, { onCommit() })
+        return restorer.write(file, backup, options, { done, total -> onProgress(done, total) }, { onCommit() })
     }
 
     suspend fun refresh() = restorer.refresh()

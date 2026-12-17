@@ -36,7 +36,7 @@ class BackupRepositoryTest {
             out.write("library".toByteArray())
             counts
         }
-    ) = BackupRepository(snapshot, FakeRestore(), files, markers, tempDir, { it is NoSpace }, scope)
+    ) = BackupRepository(snapshot, FakeRestore(), files, markers, tempDir, { it is NoSpace }, scope, FakeBrowserBookmarks())
 
     /** What the picker returns for a new file. */
     private fun create(target: String = "new") = target.also { files.contents[it] = ByteArray(0) }
@@ -142,7 +142,7 @@ class BackupRepositoryTest {
         })
         repository.start(create(), includePrivate = true)
         assertEquals(BackupState.Running(BackupPhase.COLLECTING, 1, 2), repository.state.value)
-        assertEquals(CancelledRun.BACKUP, repository.cancel())
+        assertEquals(RunKind.BACKUP, repository.cancel())
         assertNull(repository.cancel())
         assertEquals(BackupState.Idle, repository.state.value)
         assertNull(markers.marker)
@@ -286,7 +286,7 @@ class BackupRepositoryTest {
 
     @Test fun cancelBeforeStartupEndsKeepsTheInterruptedMessage() = withSlowStartup { repository, finishStartup ->
         assertTrue(repository.start(create(), includePrivate = true))
-        assertEquals(CancelledRun.BACKUP, repository.cancel())
+        assertEquals(RunKind.BACKUP, repository.cancel())
         finishStartup()
         repository.await { it == BackupState.Interrupted("lost.json") }
         assertEquals("lost.json", markers.marker?.fileName)

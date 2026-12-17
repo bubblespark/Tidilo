@@ -33,7 +33,7 @@ class RestoreRunTest {
     private class NoSpace : IOException()
 
     private fun repository(scope: CoroutineScope = direct) =
-        BackupRepository({ _, _, _ -> BackupCounts(0, 0, 0) }, library, files, markers, tempDir, { it is NoSpace }, scope)
+        BackupRepository({ _, _, _ -> BackupCounts(0, 0, 0) }, library, files, markers, tempDir, { it is NoSpace }, scope, FakeBrowserBookmarks())
 
     private fun BackupRepository.await(predicate: (BackupState) -> Boolean): BackupState =
         runBlocking { withTimeout(5_000) { state.first(predicate) } }
@@ -133,7 +133,7 @@ class RestoreRunTest {
 
     @Test fun cancelOfTheConfirmationOrTheWriteChangesNothing() {
         confirming().run {
-            assertEquals(CancelledRun.RESTORE, cancel())
+            assertEquals(RunKind.RESTORE, cancel())
             assertNull(cancel())
             assertEquals(BackupState.Idle, state.value)
         }
@@ -142,7 +142,7 @@ class RestoreRunTest {
         library.beforeCommit = { CompletableDeferred<Unit>().await() }
         confirming().run {
             confirmRestore(RestoreOptions())
-            assertEquals(CancelledRun.RESTORE, cancel())
+            assertEquals(RunKind.RESTORE, cancel())
             assertEquals(BackupState.Idle, state.value)
         }
         assertNull(markers.marker)
@@ -202,7 +202,7 @@ class RestoreRunTest {
         markers.marker = marker
         File(tempDir, "backup1.json").writeText("private")
         val repository = repository()
-        assertEquals(BackupState.Interrupted("old.json", restore = true), repository.state.value)
+        assertEquals(BackupState.Interrupted("old.json", RunKind.RESTORE), repository.state.value)
         assertFalse(repository.startRestore("old"))
         repository.onResultShown()
         repository.close()

@@ -70,4 +70,44 @@ class EnrichmentNetworkGateTest {
         }
         assertEquals(1, calls)
     }
+
+    private fun failingGate(afterFailure: () -> Unit) = GatedArticleNetwork(
+        candidates = { networks },
+        isWifi = { name -> networks.firstOrNull { it.first == name }?.second },
+        wifiOnly = { wifiOnly },
+        open = {
+            object : ArticleNetwork {
+                override val scopeKey = "wifi"
+                override suspend fun fetch(url: String): ArticleResponse {
+                    afterFailure()
+                    throw java.io.IOException("Unable to resolve host")
+                }
+            }
+        }
+    )
+
+    @Test fun wifiLostDuringRequest_waitsWithoutAnAttempt() {
+        networks = listOf("wifi" to true)
+        val gate = failingGate { networks = listOf("cell" to false) }
+        runBlocking {
+            try {
+                gate.fetch("https://a.example/")
+                fail("Expected no allowed network")
+            } catch (_: EnrichmentNetworkUnavailable) {
+            }
+        }
+    }
+
+    @Test fun failureOnAStillAllowedNetwork_isReported() {
+        networks = listOf("wifi" to true)
+        val gate = failingGate {}
+        runBlocking {
+            try {
+                gate.fetch("https://a.example/")
+                fail("Expected the request failure")
+            } catch (e: java.io.IOException) {
+                assertTrue(e !is EnrichmentNetworkUnavailable)
+            }
+        }
+    }
 }

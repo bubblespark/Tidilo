@@ -1,11 +1,18 @@
 package me.bubblespark.tidilo.data.browserimport
 
 import android.annotation.SuppressLint
+import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.impl.WorkManagerImpl
 import androidx.work.testing.WorkManagerTestInitHelper
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import me.bubblespark.tidilo.data.ImportNotificationMessages
+import me.bubblespark.tidilo.data.db.AppDatabase
+import me.bubblespark.tidilo.data.db.BookmarkEnrichmentEntity
+import me.bubblespark.tidilo.data.db.BookmarkEntity
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -90,6 +97,26 @@ class BookmarkEnrichmentSchedulerTest {
         val next = pending().single { it.id != running.id }
         assertEquals(WorkInfo.State.BLOCKED, next.state)
         assertEquals(running.id, pending().single { it.id == running.id }.id)
+    }
+
+    @Test fun onlyFailedRowsLeft_afterAKill_areSummarizedWithoutARun(): Unit = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+        try {
+            // A kill after the last row failed and before the summary was written leaves only failed rows.
+            db.bookmarkDao().insertAll(listOf("a", "b").map { BookmarkEntity(it, it, "https://$it.example/", "", createdAt = 1, updatedAt = 1) })
+            db.bookmarkEnrichmentDao().insertAll(listOf("a", "b").map {
+                BookmarkEnrichmentEntity(it, state = BookmarkEnrichmentEntity.FAILED, attempts = 1)
+            })
+
+            BookmarkEnrichmentScheduler.schedule(context, database = db)
+
+            val row = db.importNotificationDao().observeNotifications().first().single()
+            assertEquals(2, ImportNotificationMessages.browserDetailsFailedCount(row.message))
+            assertTrue(db.bookmarkEnrichmentDao().all().isEmpty())
+            assertTrue(pending().isEmpty())
+        } finally {
+            db.close()
+        }
     }
 
     @Test fun noAllowedNetwork_waitsBeforeTryingAgain() {

@@ -67,8 +67,9 @@ class EntityMergeRepository internal constructor(
 
     private val cacheLock = Mutex()
     private var cacheVocabulary: Set<String> = emptySet()
-    // bookmarkId -> (updatedAt, mentioned vocabulary keys); valid while the vocabulary only shrinks.
-    private val mentionCache = HashMap<String, Pair<Long, Set<String>>>()
+    // bookmarkId -> ((updatedAt, description), mentioned vocabulary keys); valid while the vocabulary only shrinks.
+    // The description is part of the key because a page details fill writes it without a new updatedAt.
+    private val mentionCache = HashMap<String, Pair<Pair<Long, String>, Set<String>>>()
 
     suspend fun suggestions(showPrivate: Boolean): List<MergeSuggestion> {
         val (entries, texts, aliases, dismissed) = withContext(Dispatchers.IO) {
@@ -100,10 +101,11 @@ class EntityMergeRepository internal constructor(
             val live = texts.mapTo(HashSet()) { it.id }
             mentionCache.keys.retainAll(live)
             texts.map { text ->
-                val cached = mentionCache[text.id]?.takeIf { it.first == text.updatedAt }?.second
+                val key = text.updatedAt to text.description
+                val cached = mentionCache[text.id]?.takeIf { it.first == key }?.second
                 val mentioned = cached?.filterTo(HashSet()) { it in vocabulary }
                     ?: mentionedKeys(extractor, text.title, text.description, text.url, index)
-                mentionCache[text.id] = text.updatedAt to mentioned
+                mentionCache[text.id] = key to mentioned
                 EvidenceBookmark(text.id, text.isPrivate, keysById[text.id].orEmpty(), mentioned)
             }
         }

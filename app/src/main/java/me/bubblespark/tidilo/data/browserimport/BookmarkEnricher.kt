@@ -67,15 +67,8 @@ internal class BookmarkEnricher(
         return !waiting.get()
     }
 
-    /** When nothing waits any more, replaces the failed rows by one history row. Returns whether it wrote one. */
-    suspend fun finishIfDone(): Boolean = database.withTransaction {
-        val failed = queue.failedCount()
-        if (failed == 0 || queue.waitingCount() > 0) return@withTransaction false
-        database.importNotificationDao().insert(ImportNotificationEntity(type = NotificationType.INFO.name, domain = "",
-            url = "", message = ImportNotificationMessages.browserDetailsFailed(failed), createdAt = clock()))
-        queue.deleteFailed()
-        true
-    }
+    /** See [finishBrowserBookmarkDetails]. */
+    suspend fun finishIfDone(): Boolean = finishBrowserBookmarkDetails(database, clock())
 
     private enum class Outcome { FILLED, WAITING, DONE }
 
@@ -131,6 +124,20 @@ internal class BookmarkEnricher(
     }
 }
 
+/**
+ * When nothing waits any more, replaces the failed rows by one history row. Returns whether it wrote one. Needs no
+ * network, so the scheduler runs it on every call, also after a kill left only failed rows.
+ */
+internal suspend fun finishBrowserBookmarkDetails(database: AppDatabase, now: Long): Boolean = database.withTransaction {
+    val queue = database.bookmarkEnrichmentDao()
+    val failed = queue.failedCount()
+    if (failed == 0 || queue.waitingCount() > 0) return@withTransaction false
+    database.importNotificationDao().insert(ImportNotificationEntity(type = NotificationType.INFO.name, domain = "",
+        url = "", message = ImportNotificationMessages.browserDetailsFailed(failed), createdAt = now))
+    queue.deleteFailed()
+    true
+}
+
 /** No network may be used now (Wi-Fi only without Wi-Fi). Waiting is never a failure. */
 internal class EnrichmentNetworkUnavailable : IOException("Waiting for an allowed network")
 
@@ -148,7 +155,7 @@ internal fun enrichmentFailure(error: Throwable): EnrichmentFailure = when {
 /**
  * Fetches over the network RSS would pick (validated Wi-Fi first; none when Wi-Fi only is on without Wi-Fi) through a
  * transport bound to it, so a lost Wi-Fi cannot fall back to mobile data. The setting and the transport are checked
- * again right before each request.
+ * again right before each request, and after a failed one.
  */
 internal class GatedArticleNetwork<T>(
     private val candidates: () -> List<Pair<T, Boolean>>,
@@ -163,7 +170,14 @@ internal class GatedArticleNetwork<T>(
         val network = selectRssNetwork(candidates(), wifiOnly()) ?: throw EnrichmentNetworkUnavailable()
         val wifi = isWifi(network)
         if (wifi == null || (wifiOnly() && !wifi)) throw EnrichmentNetworkUnavailable()
-        return open(network).fetch(url)
+        return try {
+            open(network).fetch(url)
+        } catch (e: IOException) {
+            // A bound request fails when its network goes away; that is waiting, not a failure of the page.
+            val wifiNow = isWifi(network)
+            if (wifiNow == null || (wifiOnly() && !wifiNow)) throw EnrichmentNetworkUnavailable()
+            throw e
+        }
     }
 }
 

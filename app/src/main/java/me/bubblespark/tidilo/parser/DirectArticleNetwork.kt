@@ -46,16 +46,23 @@ internal fun formatDirectNetworkFailure(errorCode: Int?, rawMessage: String?): S
  */
 internal class DirectArticleNetwork(context: Context, private val network: Network? = null) : ArticleNetwork {
     override val scopeKey = "direct-article"
-    private val engine by lazy {
+    private val engineLazy = lazy {
         HttpEngine.Builder(context.applicationContext)
             .setUserAgent(WebPageParser.USER_AGENT)
             .setEnableHttpCache(HttpEngine.Builder.HTTP_CACHE_DISABLED, 0)
             .build()
             .also { engine -> network?.let(engine::bindToNetwork) }
     }
+    private val engine by engineLazy
+    internal val engineCreated: Boolean get() = engineLazy.isInitialized()
 
-    /** Releases the engine of a transport that is not [shared]. */
-    fun shutdown() = engine.shutdown()
+    /**
+     * Releases the engine of a transport that is not [shared]; one never used is not created. A request ended by
+     * `cancel()` no longer counts as running, so this may follow a cancelled fetch at once.
+     */
+    fun shutdown() {
+        if (engineCreated) engine.shutdown()
+    }
     private val callbacks = Executor { Dispatchers.IO.dispatch(EmptyCoroutineContext, it) }
 
     override suspend fun fetch(url: String): ArticleResponse = suspendCancellableCoroutine { continuation ->

@@ -31,9 +31,7 @@ class BookmarkEnrichmentWorker(context: Context, parameters: WorkerParameters) :
             val enricher = BookmarkEnricher(AppDatabase.getInstance(context),
                 fetch = { url -> WebArticleExtractor.extract(url, network) },
                 markDiscoverStale = { DiscoverRepository.getInstance(context).markStale() })
-            val done = enricher.run()
-            enricher.finishIfDone()
-            !done
+            !enricher.run()
         } finally {
             synchronized(transports) { transports.values.forEach { it.shutdown() } }
         }

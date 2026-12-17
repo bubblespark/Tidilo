@@ -144,6 +144,19 @@ class BrowserBookmarkAdderTest {
         assertEquals(1, reassigned.collections.single().added)
     }
 
+    @Test fun rssArticle_isKeptInTheLibrary(): Unit = runBlocking {
+        val article = existing("article", "https://feed.example/a").copy(rssFeedId = "feed")
+        db.bookmarkDao().insertAll(listOf(article))
+        write(link(article.url, "From the browser"), "<DD>Browser note")
+
+        val result = add()
+
+        assertEquals(1, result.existing)
+        val after = bookmark(article.url)
+        assertEquals(article.copy(rssFeedId = null, searchTitle = after.searchTitle, searchDescription = after.searchDescription,
+            searchUrl = after.searchUrl, domain = after.domain, ogImageKey = after.ogImageKey), after)
+    }
+
     @Test fun existingTitle_reusesOldestCollection(): Unit = runBlocking {
         db.collectionDao().insertAll(listOf(
             CollectionEntity("newer", "News", "", "star", null, 3, createdAt = 20, updatedAt = 20),
@@ -194,6 +207,20 @@ class BrowserBookmarkAdderTest {
         add()
 
         assertEquals(listOf("Zeta", "Alpha", "Mid"), db.collectionDao().observeCollections(true).first().map { it.collection.title })
+    }
+
+    @Test fun longUnreadableLinks_areCutToTheRestoreLimits(): Unit = runBlocking {
+        val script = "javascript:" + "x".repeat(5_000)
+        val data = "data:text/plain," + "y".repeat(5_000)
+        write(link(script, "Tool"), link(data, ""), link("chrome://a", "t".repeat(300)))
+
+        val (named, titleless, longName) = add().problems
+
+        assertEquals("Tool", named.name)
+        assertEquals(script.take(2_048), named.url)
+        assertEquals(data.take(2_048), titleless.name)
+        assertEquals(null, titleless.url)
+        assertEquals(200, longName.name?.length)
     }
 
     @Test fun nonWebLink_isAProblem(): Unit = runBlocking {

@@ -275,6 +275,7 @@ Only folders that directly hold bookmarks become collections. Nested folders are
 | Case | Behavior |
 | :--- | :--- |
 | Same URL in the Library | Skipped; it keeps its title, description, note, keywords, Like, and dates. Only memberships are added, by the option |
+| Same URL only as an RSS article | Moved into the Library as a manual save of the URL does ([rss.md](rss.md)), so RSS retention no longer deletes it; otherwise as above, and counted as already here |
 | Only in Trash | Added as new. The Trash row stays |
 | Saved by a manual save or share at the same time | No special handling: that save's own duplicate check finds the bookmark |
 

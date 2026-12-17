@@ -758,7 +758,7 @@
     <string name="restore_interrupted_body">「%1$s」をもう一度復元しても安全です。重複は追加されません。</string>
     <string name="restore_reason_not_web">ウェブページへのリンクではありません</string>
     <string name="browser_bookmarks_section">ブラウザのブックマーク</string>
-    <string name="browser_bookmarks_note">ブラウザから書き出したファイルのブックマークを追加します。フォルダはコレクションにできます。このライブラリに保存済みの内容は変更しません。</string>
+    <string name="browser_bookmarks_note">ブラウザから書き出したファイルのブックマークを追加します。フォルダはコレクションにできます。このライブラリに保存済みの内容は削除しません。</string>
     <string name="browser_bookmarks_action">ブラウザのブックマークを追加</string>
     <string name="browser_bookmarks_not_started">ブックマークの追加を開始できませんでした。もう一度お試しください。</string>
     <string name="browser_bookmarks_phase_adding">ブックマークを追加しています…</string>

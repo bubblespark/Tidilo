@@ -16,11 +16,11 @@ import me.bubblespark.tidilo.data.backup.FileTransfer
 import me.bubblespark.tidilo.data.backup.PageTags
 import me.bubblespark.tidilo.data.backup.RestoreFailure
 import me.bubblespark.tidilo.data.backup.RestoreItemKind
-import me.bubblespark.tidilo.data.backup.RestoreProblem
 import me.bubblespark.tidilo.data.backup.RestoreProblemReason
 import me.bubblespark.tidilo.data.backup.RestoredCollection
 import me.bubblespark.tidilo.data.backup.TransferPreview
 import me.bubblespark.tidilo.data.backup.insertPageTags
+import me.bubblespark.tidilo.data.backup.restoreProblem
 import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.db.BookmarkCollectionCrossRef
 import me.bubblespark.tidilo.data.db.BookmarkEnrichmentEntity
@@ -140,6 +140,7 @@ internal class BrowserBookmarkAdder(
             onProgress(0, bookmarks.size)
             val privateDomains = dao.privateDomains().toSet()
             val existing = idsByUrl(bookmarks)
+            existing.keys.chunked(PAGE_SIZE).forEach { dao.keepRssArticles(it) }
             val (collectionIds, created) = writeCollections(existing)
             val createdAt = BrowserBookmarkRules.createdAt(bookmarks.map { it.addDateMillis }, now)
             var added = 0
@@ -175,7 +176,7 @@ internal class BrowserBookmarkAdder(
                     .map { RestoredCollection(it.id, it.title, addedTo[it.id] ?: 0, created = it.id in created) }.sortedBy { it.title },
                 problems = inspected.file.unreadable.mapIndexed { index, link ->
                     val domain = problemDomain(link.href)
-                    RestoreProblem(RestoreItemKind.BOOKMARK, index + 1, link.title,
+                    restoreProblem(RestoreItemKind.BOOKMARK, index + 1, link.title,
                         if (link.reason == UnreadableLink.Reason.NOT_WEB) RestoreProblemReason.NOT_WEB else RestoreProblemReason.INVALID_URL,
                         isPrivate = domain != null && domain in privateDomains, domains = listOfNotNull(domain), url = link.href)
                 },

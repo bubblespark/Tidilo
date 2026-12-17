@@ -786,7 +786,7 @@
     <string name="restore_interrupted_body">Restoring “%1$s” again is safe and adds no duplicates.</string>
     <string name="restore_reason_not_web">Not a link to a web page</string>
     <string name="browser_bookmarks_section">Browser bookmarks</string>
-    <string name="browser_bookmarks_note">Adds the bookmarks of a file your browser exported. Folders can become collections. Nothing you saved in this library is changed.</string>
+    <string name="browser_bookmarks_note">Adds the bookmarks of a file your browser exported. Folders can become collections. Nothing you saved in this library is deleted.</string>
     <string name="browser_bookmarks_action">Add browser bookmarks</string>
     <string name="browser_bookmarks_not_started">Adding bookmarks was not started. Please try again.</string>
     <string name="browser_bookmarks_phase_adding">Adding bookmarks…</string>

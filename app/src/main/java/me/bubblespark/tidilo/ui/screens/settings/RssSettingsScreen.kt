@@ -3,7 +3,9 @@ package me.bubblespark.tidilo.ui.screens.settings
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.widget.Toast
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -71,7 +73,10 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.util.Locale
+import java.time.LocalDateTime
 import java.time.LocalTime
+import me.bubblespark.tidilo.data.rss.OpmlState
+import androidx.compose.ui.semantics.heading
 import java.time.format.DateTimeFormatter
 import me.bubblespark.tidilo.data.notifications.hasPostNotificationsPermission
 import me.bubblespark.tidilo.data.rss.replaceRssTriggerTime
@@ -87,6 +92,10 @@ private val TRIGGER_TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm", Locale
 
 @SuppressLint("InlinedApi") // Requested only when requiresLocalNetworkPermission, which defaults to API 37+.
 private const val ACCESS_LOCAL_NETWORK = Manifest.permission.ACCESS_LOCAL_NETWORK
+
+// Some apps save OPML as .xml or report no type, so every file stays selectable.
+private val OPML_TYPES = arrayOf("text/x-opml", "text/xml", "application/xml", "*/*")
+private val OPML_FILE_TIME = DateTimeFormatter.ofPattern("yyyyMMdd-HHmm", Locale.US)
 
 private fun openAppDetailsSettings(context: Context) {
     val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
@@ -122,6 +131,32 @@ fun RssSettingsScreen(
     val online by model.online.collectAsStateWithLifecycle()
     val settingsLoad by model.settingsLoad.collectAsStateWithLifecycle()
     val manualMobilePrompt by model.manualMobilePrompt.collectAsStateWithLifecycle()
+    val opmlState by model.opmlState.collectAsStateWithLifecycle()
+    val opmlNotice by model.opmlNotice.collectAsStateWithLifecycle()
+    // Read when a picker returns, possibly after Android recreated the Activity.
+    var opmlIncludePrivate by rememberSaveable { mutableStateOf(true) }
+    var showOpmlSave by rememberSaveable { mutableStateOf(false) }
+    // A quick second tap must not open a second picker.
+    var opmlPickerOpen by rememberSaveable { mutableStateOf(false) }
+    val opmlSavePicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/x-opml")) { uri ->
+        opmlPickerOpen = false
+        if (uri != null) model.saveOpml(uri.toString(), opmlIncludePrivate)
+    }
+    val opmlOpenPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        opmlPickerOpen = false
+        if (uri != null) model.openOpml(uri.toString())
+    }
+    fun launchOpmlPicker(launch: () -> Unit, noPicker: Int) {
+        if (opmlPickerOpen) return
+        opmlPickerOpen = true
+        try {
+            launch()
+        } catch (_: ActivityNotFoundException) {
+            opmlPickerOpen = false
+            Toast.makeText(context, noPicker, Toast.LENGTH_LONG).show()
+        }
+    }
+    val addFromOpml = { launchOpmlPicker({ opmlOpenPicker.launch(OPML_TYPES) }, R.string.restore_no_picker) }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
         model::onNotificationPermissionResult
@@ -181,8 +216,47 @@ fun RssSettingsScreen(
         onAllowLocalNetwork = model::requestLocalNetworkPermission,
         manualFetch = manualFetch,
         settingsLoad = settingsLoad,
-        onRetrySettings = model::retrySettings
+        onRetrySettings = model::retrySettings,
+        opmlCard = {
+            RssOpmlCard(
+                state = opmlState,
+                notice = opmlNotice,
+                hasFeeds = (feeds as? StorageLoad.Ready)?.value?.isNotEmpty() == true,
+                busy = busy,
+                onAdd = addFromOpml,
+                onSave = { showOpmlSave = true },
+                onCancel = model::cancelOpml,
+                onRetry = model::retryOpml,
+                onClose = model::closeOpml,
+                onDismissNotice = model::clearOpmlNotice
+            )
+        },
+        // Only one OPML session at a time; the card shows the one in progress.
+        onAddFromOpml = addFromOpml.takeIf { opmlState == OpmlState.Idle }
     )
+    if (showOpmlSave) {
+        RssOpmlSaveDialog(
+            includePrivate = opmlIncludePrivate,
+            onIncludePrivate = { opmlIncludePrivate = it },
+            onSave = {
+                showOpmlSave = false
+                launchOpmlPicker({ opmlSavePicker.launch("tidilo-feeds-${LocalDateTime.now().format(OPML_FILE_TIME)}.opml") },
+                    R.string.backup_no_picker)
+            },
+            onDismiss = { showOpmlSave = false }
+        )
+    }
+    (opmlState as? OpmlState.Previewing)?.let {
+        RssOpmlPreviewSheet(it.preview, model::toggleOpml, model::setOpmlFetching, model::startOpml, model::dismissOpmlPreview)
+    }
+    val opmlResult = (opmlState as? OpmlState.Finished)?.result
+    if (opmlResult?.askFirstFetch == true && initialFetch == null) {
+        RssOpmlFirstFetchDialog(
+            dailyOff = !settings.dailyEnabled,
+            onLater = { model.answerOpmlFirstFetch(fetchNow = false) },
+            onFetchNow = { model.answerOpmlFirstFetch(fetchNow = true) }
+        )
+    }
     if (manualMobilePrompt && settingsLoad is StorageLoad.Ready) {
         RssManualFetchDialog(
             busy = busy,
@@ -319,7 +393,9 @@ internal fun RssSettingsContent(
     manualFetch: ManualFetchStatus = ManualFetchStatus.Idle,
     settingsLoad: StorageLoad<Unit> = StorageLoad.Ready(Unit),
     onRetrySettings: () -> Unit = {},
-    onAllowLocalNetwork: (String) -> Unit = {}
+    onAllowLocalNetwork: (String) -> Unit = {},
+    opmlCard: @Composable () -> Unit = {},
+    onAddFromOpml: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     var showTime by rememberSaveable { mutableStateOf(false) }
@@ -394,6 +470,9 @@ internal fun RssSettingsContent(
                             Text(stringResource(R.string.rss_first_feed_example), style = MaterialTheme.typography.bodySmall)
                             Button(onClick = openNewFeed, enabled = !busy) {
                                 Text(stringResource(R.string.rss_add_feed))
+                            }
+                            if (onAddFromOpml != null) OutlinedButton(onClick = onAddFromOpml, enabled = !busy) {
+                                Text(stringResource(R.string.rss_opml_add))
                             }
                         }
                     }
@@ -481,6 +560,11 @@ internal fun RssSettingsContent(
                     onRemove = { deletingTriggerMinute = trigger.hour * 60 + trigger.minute },
                     onEdit = { timeToEdit = trigger.hour * 60 + trigger.minute; showTime = true })
             }
+            item(key = "opml-heading", contentType = "opml-heading") {
+                Text(stringResource(R.string.rss_opml_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            }
+            item(key = "opml", contentType = "opml") { opmlCard() }
 
         }
 
@@ -681,7 +765,7 @@ internal fun RssFeedEditor(original: RssFeedEntity?, onDismiss: () -> Unit, onDe
 }
 
 @Composable
-private fun RssCard(compact: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+internal fun RssCard(compact: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     TidiloSurface(role = SurfaceRole.SETTINGS_GROUP, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(if (compact) 16.dp else 20.dp),
             verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 12.dp), content = content)

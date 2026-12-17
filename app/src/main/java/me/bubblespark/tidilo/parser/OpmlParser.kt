@@ -1,0 +1,50 @@
+package me.bubblespark.tidilo.parser
+
+import java.io.ByteArrayInputStream
+import java.io.InputStream
+import org.jsoup.Jsoup
+import org.jsoup.parser.Parser
+
+/** [url] is the normalized feed URL, or null when the file's value is not credential-free HTTP(S). */
+internal data class OpmlFeed(val url: String?, val rawUrl: String, val title: String)
+
+internal class OpmlFormatException(val reason: Reason) : Exception(reason.name) {
+    enum class Reason { NOT_OPML, NO_FEEDS, TOO_LARGE, TOO_MANY }
+}
+
+internal const val MAX_OPML_BYTES = 2 * 1024 * 1024
+internal const val MAX_OPML_FEEDS = 500
+
+private val OPML_END = Regex("</\\s*opml\\s*>", RegexOption.IGNORE_CASE)
+
+/** Reads the feeds of an OPML subscription list. Jsoup's XML parser neither fetches nor expands DOCTYPE entities. */
+internal object OpmlParser {
+    /** Blocking; call on Dispatchers.IO. Reads at most [MAX_OPML_BYTES] + 1 bytes. */
+    fun parse(input: InputStream): List<OpmlFeed> {
+        val bytes = input.readNBytes(MAX_OPML_BYTES + 1)
+        if (bytes.size > MAX_OPML_BYTES) throw OpmlFormatException(OpmlFormatException.Reason.TOO_LARGE)
+        // shortcut: UTF-16 files fail this check and read as NOT_OPML; decode first if one is ever reported.
+        if (!OPML_END.containsMatchIn(String(bytes, Charsets.ISO_8859_1))) {
+            throw OpmlFormatException(OpmlFormatException.Reason.NOT_OPML)
+        }
+        // A null charset lets Jsoup honor a BOM and the XML declaration's encoding.
+        val document = Jsoup.parse(ByteArrayInputStream(bytes), null, "", Parser.xmlParser())
+        val root = document.children().firstOrNull()?.takeIf { it.tagName().substringAfterLast(':').equals("opml", true) }
+        val body = root?.children()?.firstOrNull { it.tagName().equals("body", true) }
+            ?: throw OpmlFormatException(OpmlFormatException.Reason.NOT_OPML)
+        val feeds = LinkedHashMap<String, OpmlFeed>()
+        for (outline in body.getElementsByTag("outline")) {
+            // Element.attr matches attribute names ignoring case, so "xmlurl" is read too.
+            if (!outline.hasAttr("xmlUrl")) continue
+            val raw = outline.attr("xmlUrl").trim()
+            val url = RssFeedParser.httpUrl(raw, raw)
+            val title = outline.attr("title").trim().ifBlank { outline.attr("text").trim() }.ifBlank { raw }
+            val key = url ?: raw
+            if (key in feeds) continue
+            if (feeds.size == MAX_OPML_FEEDS) throw OpmlFormatException(OpmlFormatException.Reason.TOO_MANY)
+            feeds[key] = OpmlFeed(url, raw, title)
+        }
+        if (feeds.isEmpty()) throw OpmlFormatException(OpmlFormatException.Reason.NO_FEEDS)
+        return feeds.values.toList()
+    }
+}

@@ -445,6 +445,65 @@
         <item quantity="one">%1$d feed</item>
         <item quantity="other">%1$d feeds</item>
     </plurals>
+    <string name="rss_opml_title">OPML</string>
+    <string name="rss_opml_description">Move your subscriptions to or from another feed reader.</string>
+    <string name="rss_opml_add">Add feeds from OPML</string>
+    <string name="rss_opml_save">Save feeds as OPML</string>
+    <string name="rss_opml_include_private_subtitle">When off, feeds on Private domains are left out.</string>
+    <string name="rss_opml_save_failed">The file could not be saved.</string>
+    <string name="rss_opml_nothing_to_save">Without Private content there are no feeds to save.</string>
+    <string name="rss_opml_not_opml">This file is not an OPML file.</string>
+    <string name="rss_opml_no_feeds">This OPML file has no feeds.</string>
+    <string name="rss_opml_too_large">Files over 2 MB cannot be used.</string>
+    <string name="rss_opml_too_many">Files with more than 500 feeds cannot be used.</string>
+    <string name="rss_opml_unreadable">The file could not be read.</string>
+    <string name="rss_opml_offline">No connection. Connect to the internet and try again.</string>
+    <string name="rss_opml_backup_running">Wait until Backup &amp; restore finishes.</string>
+    <string name="rss_opml_fetching">Fetch the added feeds</string>
+    <string name="rss_opml_fetching_subtitle">Applies to every feed added now. You can change each feed in RSS settings later.</string>
+    <string name="rss_opml_progress">Adding feeds %1$d / %2$d</string>
+    <string name="rss_opml_stopping">Stopping…</string>
+    <string name="rss_opml_result_title">Adding finished</string>
+    <string name="rss_opml_retry">Retry</string>
+    <string name="rss_opml_first_fetch_title">Fetch the added feeds now?</string>
+    <string name="rss_opml_first_fetch_message">Later waits for the next scheduled fetch.</string>
+    <string name="rss_opml_first_fetch_daily_off">Daily fetch is off, so Later fetches nothing until you turn on Daily fetch or use Fetch now.</string>
+    <plurals name="rss_opml_saved">
+        <item quantity="one">Saved %1$d feed to “%2$s”.</item>
+        <item quantity="other">Saved %1$d feeds to “%2$s”.</item>
+    </plurals>
+    <plurals name="rss_opml_group_new">
+        <item quantity="one">New (%d)</item>
+        <item quantity="other">New (%d)</item>
+    </plurals>
+    <plurals name="rss_opml_group_subscribed">
+        <item quantity="one">Already subscribed (%d)</item>
+        <item quantity="other">Already subscribed (%d)</item>
+    </plurals>
+    <plurals name="rss_opml_group_invalid">
+        <item quantity="one">Invalid (%d)</item>
+        <item quantity="other">Invalid (%d)</item>
+    </plurals>
+    <plurals name="rss_opml_add_count">
+        <item quantity="one">Add %d feed</item>
+        <item quantity="other">Add %d feeds</item>
+    </plurals>
+    <plurals name="rss_opml_result_added">
+        <item quantity="one">%d feed added</item>
+        <item quantity="other">%d feeds added</item>
+    </plurals>
+    <plurals name="rss_opml_result_subscribed">
+        <item quantity="one">%d already subscribed</item>
+        <item quantity="other">%d already subscribed</item>
+    </plurals>
+    <plurals name="rss_opml_result_failed">
+        <item quantity="one">Could not be added (%d)</item>
+        <item quantity="other">Could not be added (%d)</item>
+    </plurals>
+    <plurals name="rss_opml_result_not_attempted">
+        <item quantity="one">Not attempted (%d)</item>
+        <item quantity="other">Not attempted (%d)</item>
+    </plurals>
     <plurals name="rss_subtitle_bookmarks">
         <item quantity="one">%1$d bookmark</item>
         <item quantity="other">%1$d bookmarks</item>

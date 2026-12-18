@@ -53,7 +53,9 @@ internal class PageMetadata(
             meta.standardMetaTags["description"]?.isNotBlank() == true ||
             jsonLdNodes.any { it.has("@type") }
         val hasMetaRefresh = meta.metaTags.any { it.keyType == "http-equiv" && it.keyName.equals("refresh", ignoreCase = true) }
-        return hasChallengeMarkers || (!hasArticleMetadata && hasMetaRefresh && body.isBlank())
+        // Bot-check interstitial (e.g. support.mozilla.org) with a fixed title and no article metadata.
+        val isClientChallenge = title.equals("Client Challenge", ignoreCase = true)
+        return hasChallengeMarkers || (!hasArticleMetadata && (isClientChallenge || (hasMetaRefresh && body.isBlank())))
     }
 }
 

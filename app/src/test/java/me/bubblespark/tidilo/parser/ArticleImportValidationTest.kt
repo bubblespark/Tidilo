@@ -3,6 +3,7 @@ package me.bubblespark.tidilo.parser
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -94,6 +95,36 @@ class ArticleImportValidationTest {
         val prepared = WebArticleExtractor.extractHtml(url, html).article
         assertEquals("Understanding Anti-Bot Challenges", prepared.title)
         assertEquals("How WAF challenge forms work.", prepared.description)
+    }
+
+    @Test fun clientChallengePageIsRejected() {
+        val html = javaClass.getResourceAsStream("/article-ingestion/client-challenge.html")!!.bufferedReader().use { it.readText() }
+        assertThrows(ArticleAccessBlocked::class.java) {
+            WebArticleExtractor.extractHtml("https://support.mozilla.org/en-US/kb/get-started-firefox-overview-main-features", html)
+        }
+    }
+
+    @Test fun articleTitledClientChallengeWithMetadataIsSaved() {
+        val html = """
+            <html>
+            <head>
+                <title>Client Challenge</title>
+                <meta name="description" content="A puzzle game about client work." />
+            </head>
+            <body><article><p>Client Challenge is a puzzle game about handling demanding clients.</p></article></body>
+            </html>
+        """.trimIndent()
+        assertEquals("Client Challenge", WebArticleExtractor.extractHtml("https://example.com/game", html).article.title)
+    }
+
+    @Test fun articleMentioningClientChallengeIsSaved() {
+        val html = """
+            <html>
+            <head><title>Why our login broke</title></head>
+            <body><article><p>Our CDN showed a client challenge page to every visitor for an hour.</p></article></body>
+            </html>
+        """.trimIndent()
+        assertEquals("Why our login broke", WebArticleExtractor.extractHtml("https://example.com/postmortem", html).article.title)
     }
 
     @Test fun emptyHttp200HtmlThrowsArticleContentUnavailable() {

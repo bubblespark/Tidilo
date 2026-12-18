@@ -7,6 +7,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import me.bubblespark.tidilo.data.backup.BackupDestination
 import me.bubblespark.tidilo.data.backup.FakeDestination
 import me.bubblespark.tidilo.data.db.RssFeedEntity
 import me.bubblespark.tidilo.parser.OpmlFeed
@@ -224,6 +225,42 @@ class OpmlRepositoryTest {
         assertTrue(result.localNetwork.isEmpty())
         assertEquals(LOCAL_NETWORK_PERMISSION_REQUIRED, result.failed.single().reason)
         assertFalse(result.askFirstFetch)
+    }
+
+    @Test fun localNetworkGrant_whileBackupBusyOrOffline_leavesFeedsNotAttempted() = runTest {
+        onRegister = { _, onLocked -> onLocked(); throw RssLocalNetworkPermissionRequired() }
+        val busyRepo = started(url(1))
+        runCurrent()
+        busy = true
+        calls.clear()
+        assertEquals(OpmlStartRefusal.BACKUP_RUNNING, busyRepo.localNetworkAnswered(true))
+        runCurrent()
+        assertTrue(calls.isEmpty())
+        assertEquals(listOf(url(1)), busyRepo.result().notAttempted.urls())
+        assertTrue(busyRepo.result().localNetwork.isEmpty())
+        busy = false
+        val offlineRepo = started(url(2))
+        runCurrent()
+        calls.clear()
+        assertNull(offlineRepo.localNetworkAnswered(true, online = false))
+        runCurrent()
+        assertTrue(calls.isEmpty())
+        assertEquals(listOf(url(2)), offlineRepo.result().notAttempted.urls())
+    }
+
+    @Test fun open_readsFileNameOffTheCallingThread() = runTest {
+        file(url(1))
+        val caller = Thread.currentThread()
+        var nameThread: Thread? = null
+        val storage = object : BackupDestination by destination {
+            override fun displayName(target: String): String? {
+                nameThread = Thread.currentThread()
+                return destination.displayName(target)
+            }
+        }
+        OpmlRepository(backgroundScope, { _, _, _ -> }, { emptySet() }, { emptyList() }, { emptySet() }, storage, { false })
+            .open("file")
+        assertTrue(nameThread != null && nameThread !== caller)
     }
 
     @Test fun firstFetch_askedOnceOnlyWhenFetchingOn() = runTest {

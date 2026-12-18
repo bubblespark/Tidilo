@@ -247,12 +247,20 @@ fun RssSettingsScreen(
         )
     }
     (opmlState as? OpmlState.Previewing)?.let {
-        RssOpmlPreviewSheet(it.preview, model::toggleOpml, model::setOpmlFetching, model::startOpml, model::dismissOpmlPreview)
+        RssOpmlPreviewSheet(it.preview, opmlNotice, model::toggleOpml, model::setOpmlFetching, model::startOpml, model::dismissOpmlPreview)
     }
     val opmlResult = (opmlState as? OpmlState.Finished)?.result
-    if (opmlResult?.askFirstFetch == true && initialFetch == null) {
+    // Asked on a resumed screen with loaded settings, so the answer and dailyOff use the saved preferences.
+    if (opmlResult?.askFirstFetch == true && initialFetch == null && isResumed && settingsLoad is StorageLoad.Ready) {
         RssOpmlFirstFetchDialog(
             dailyOff = !settings.dailyEnabled,
+            // The same conditions as the Settings Fetch now button, so the answer is never a silent no-op.
+            fetchEnabled = !busy && manualFetch == ManualFetchStatus.Idle,
+            fetchStatus = when (manualFetch) {
+                ManualFetchStatus.Waiting -> stringResource(R.string.rss_fetch_waiting)
+                ManualFetchStatus.Running -> stringResource(R.string.rss_opml_fetch_running)
+                else -> null
+            },
             onLater = { model.answerOpmlFirstFetch(fetchNow = false) },
             onFetchNow = { model.answerOpmlFirstFetch(fetchNow = true) }
         )

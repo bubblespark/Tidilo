@@ -16,7 +16,27 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.SavedStateHandle
+import androidx.room.Room
+import java.io.InputStream
+import java.io.OutputStream
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import me.bubblespark.tidilo.R
+import me.bubblespark.tidilo.data.backup.BackupDestination
+import me.bubblespark.tidilo.data.db.AppDatabase
+import me.bubblespark.tidilo.data.rss.OpmlRepository
+import me.bubblespark.tidilo.data.rss.RssRepository
+import me.bubblespark.tidilo.ui.screens.settings.OpmlNotice
+import me.bubblespark.tidilo.ui.screens.settings.RssSettingsScreen
+import me.bubblespark.tidilo.ui.screens.settings.RssSettingsViewModel
+import org.junit.Assert.assertNull
 import me.bubblespark.tidilo.data.rss.OpmlFailure
 import me.bubblespark.tidilo.data.rss.OpmlPreview
 import me.bubblespark.tidilo.data.rss.OpmlResult
@@ -76,7 +96,8 @@ class RssOpmlCardTest {
         val preview = OpmlPreview("feeds.opml", listOf(feed(1), feed(2), feed(3)), listOf(feed(4)),
             listOf(OpmlFeed(null, "ftp://opml-card.example/x", "Broken")), selected = setOf(feed(1).url!!, feed(2).url!!))
         val toggled = mutableListOf<String>()
-        composeRule.setContent { Themed { RssOpmlPreviewSheet(preview, { toggled += it }, {}, {}, {}) } }
+        var notice by mutableStateOf<OpmlNotice?>(null)
+        composeRule.setContent { Themed { RssOpmlPreviewSheet(preview, notice, { toggled += it }, {}, {}, {}) } }
         composeRule.onNodeWithText(plural(R.plurals.rss_opml_group_new, 3)).assertExists()
         composeRule.onNodeWithText(plural(R.plurals.rss_opml_group_subscribed, 1)).assertExists()
         composeRule.onNodeWithText(plural(R.plurals.rss_opml_group_invalid, 1)).assertExists()
@@ -86,16 +107,24 @@ class RssOpmlCardTest {
         composeRule.onNodeWithText("Broken").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ToggleableState))
         composeRule.onNodeWithText("Feed 3").performClick()
         composeRule.runOnIdle { assertEquals(listOf(feed(3).url!!), toggled) }
+        // A refused Add is explained inside the sheet.
+        notice = OpmlNotice.Offline
+        composeRule.onNodeWithText(string(R.string.rss_opml_offline)).assert(liveRegion)
+        notice = OpmlNotice.BackupRunning
+        composeRule.onNodeWithText(string(R.string.rss_opml_backup_running)).assert(liveRegion)
     }
 
     @Test fun running_showsProgressThenStopping() {
         var state by mutableStateOf<OpmlState>(OpmlState.Running(5, 12, feed(6)))
         composeRule.setContent { Themed { Card(state) } }
-        composeRule.onNodeWithText(string(R.string.rss_opml_progress, 5, 12)).assert(liveRegion)
+        // Only the step is a live region; the count is read on focus.
+        composeRule.onNodeWithText(string(R.string.rss_opml_adding)).assert(liveRegion)
+        composeRule.onNodeWithText(string(R.string.rss_opml_progress, 5, 12)).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion))
         composeRule.onNodeWithText("Feed 6").assertExists()
         composeRule.onNodeWithText(string(R.string.rss_cancel)).assertExists()
         state = OpmlState.Running(5, 12, feed(6), stopping = true)
         composeRule.onNodeWithText(string(R.string.rss_opml_stopping)).assert(liveRegion)
+        composeRule.onNodeWithText(string(R.string.rss_opml_progress, 5, 12)).assertExists()
         composeRule.onNodeWithText(string(R.string.rss_cancel)).assertDoesNotExist()
     }
 
@@ -115,15 +144,68 @@ class RssOpmlCardTest {
         composeRule.runOnIdle { assertEquals(1, retried) }
     }
 
-    @Test fun firstFetchDialog_notesDailyOff() {
+    @Test fun firstFetchDialog_notesDailyOffAndBlockedFetch() {
         var later = 0
         var dailyOff by mutableStateOf(true)
-        composeRule.setContent { Themed { RssOpmlFirstFetchDialog(dailyOff, onLater = { later++ }, onFetchNow = {}) } }
+        var status by mutableStateOf<String?>(null)
+        composeRule.setContent {
+            Themed { RssOpmlFirstFetchDialog(dailyOff, fetchEnabled = status == null, fetchStatus = status, onLater = { later++ }, onFetchNow = {}) }
+        }
+        composeRule.onNodeWithText(string(R.string.rss_opml_first_fetch_title)).assertExists()
         composeRule.onNodeWithText(string(R.string.rss_opml_first_fetch_daily_off)).assertExists()
-        composeRule.onNodeWithText(string(R.string.rss_fetch_now)).assertExists()
+        composeRule.onNodeWithText(string(R.string.rss_fetch_now)).assertIsEnabled()
+        status = string(R.string.rss_opml_fetch_running)
+        composeRule.onNodeWithText(string(R.string.rss_opml_fetch_running)).assertExists()
+        composeRule.onNodeWithText(string(R.string.rss_fetch_now)).assertIsNotEnabled()
         dailyOff = false
         composeRule.onNodeWithText(string(R.string.rss_opml_first_fetch_daily_off)).assertDoesNotExist()
         composeRule.onNodeWithText(string(R.string.rss_later)).performClick()
         composeRule.runOnIdle { assertEquals(1, later) }
+    }
+
+    @Test fun savedNotice_withoutFileName_hasNoEmptyQuotes() {
+        composeRule.setContent {
+            Themed {
+                RssOpmlCard(OpmlState.Idle, OpmlNotice.Saved(null, 3), hasFeeds = true, busy = false,
+                    onAdd = {}, onSave = {}, onCancel = {}, onRetry = {}, onClose = {}, onDismissNotice = {})
+            }
+        }
+        composeRule.onNodeWithText(plural(R.plurals.rss_opml_saved_unnamed, 3)).assertExists()
+    }
+
+    @Test fun firstFetchDialog_waitsForLoadedSettings(): Unit = runBlocking {
+        val settingsLoaded = CompletableDeferred<Unit>()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val db = Room.inMemoryDatabaseBuilder(activity, AppDatabase::class.java).build()
+        try {
+            val file = """<opml version="2.0"><head/><body><outline xmlUrl="https://opml-card.example/1"/></body></opml>"""
+            val storage = object : BackupDestination {
+                override fun displayName(target: String) = "feeds.opml"
+                override fun isEmpty(target: String) = false
+                override fun open(target: String): OutputStream = throw UnsupportedOperationException()
+                override fun read(target: String): InputStream = file.byteInputStream()
+                override fun delete(target: String) = Unit
+            }
+            val opml = OpmlRepository(scope, { _, _, onLocked -> onLocked() }, { emptySet() }, { emptyList() },
+                { emptySet() }, storage, { false })
+            opml.open("file")
+            assertNull(opml.start())
+            withTimeout(5_000) { opml.state.first { it is OpmlState.Finished } }
+            val model = RssSettingsViewModel(activity.application, SavedStateHandle(),
+                RssRepository(activity, db, scheduleChanged = {}, enqueueInitial = { _, _, _ -> }),
+                networkStateOverride = { true to true }, initializeSettings = { settingsLoaded.await() }, opml = opml)
+            composeRule.setContent {
+                Themed { RssSettingsScreen(onNavigateBack = {}, model = model, isNotificationPermissionGranted = { true }) }
+            }
+            composeRule.waitForIdle()
+            composeRule.onNodeWithText(string(R.string.rss_opml_first_fetch_title)).assertDoesNotExist()
+            settingsLoaded.complete(Unit)
+            composeRule.waitUntil(5_000) {
+                composeRule.onAllNodes(hasText(string(R.string.rss_opml_first_fetch_title))).fetchSemanticsNodes().isNotEmpty()
+            }
+        } finally {
+            scope.cancel()
+            db.close()
+        }
     }
 }

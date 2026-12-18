@@ -168,12 +168,14 @@ class RssSettingsViewModel internal constructor(
         retry()
         restoreNotificationRationaleIfEligible()
         // Also picks up a run that finished while RSS Settings was closed; the screen launches the prompt once resumed.
-        viewModelScope.launch {
-            opml.state.collect { state ->
-                if (state is OpmlState.Finished && state.result.localNetwork.isNotEmpty() && localNetworkRetry == null) {
-                    requestLocalNetworkPermission(LocalNetworkRetry.Opml)
-                }
-            }
+        viewModelScope.launch { opml.state.collect { requestOpmlLocalNetworkIfPending() } }
+    }
+
+    /** One prompt slot: an OPML run's request waits while another prompt is open and is asked once that is answered. */
+    private fun requestOpmlLocalNetworkIfPending() {
+        val state = opml.state.value
+        if (state is OpmlState.Finished && state.result.localNetwork.isNotEmpty() && localNetworkRetry == null) {
+            requestLocalNetworkPermission(LocalNetworkRetry.Opml)
         }
     }
 
@@ -282,7 +284,15 @@ class RssSettingsViewModel internal constructor(
     internal fun onLocalNetworkPermissionResult(granted: Boolean, promptSuppressed: Boolean = false) {
         val retry = localNetworkRetry ?: return
         localNetworkRetry = null
-        if (retry == LocalNetworkRetry.Opml) opml.localNetworkAnswered(granted)
+        if (retry == LocalNetworkRetry.Opml) {
+            val online = !granted || updateNetwork().online
+            if (!online) _opmlNotice.value = OpmlNotice.Offline
+            if (opml.localNetworkAnswered(granted, online) == OpmlStartRefusal.BACKUP_RUNNING) {
+                _opmlNotice.value = OpmlNotice.BackupRunning
+            }
+        } else {
+            requestOpmlLocalNetworkIfPending()
+        }
         if (!granted) {
             _error.value = getApplication<Application>().getString(
                 if (promptSuppressed) R.string.rss_local_network_permission_settings
@@ -486,7 +496,10 @@ class RssSettingsViewModel internal constructor(
 
     fun toggleOpml(url: String) = opml.toggle(url)
     fun setOpmlFetching(on: Boolean) = opml.setFetching(on)
-    fun dismissOpmlPreview() = opml.dismissPreview()
+    fun dismissOpmlPreview() {
+        _opmlNotice.value = null
+        opml.dismissPreview()
+    }
     fun startOpml() = startOpmlRun(opml::start)
     fun retryOpml() = startOpmlRun(opml::retry)
     fun cancelOpml() = opml.cancel()

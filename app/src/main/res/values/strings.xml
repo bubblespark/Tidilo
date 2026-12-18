@@ -461,16 +461,22 @@
     <string name="rss_opml_backup_running">Wait until Backup &amp; restore finishes.</string>
     <string name="rss_opml_fetching">Fetch the added feeds</string>
     <string name="rss_opml_fetching_subtitle">Applies to every feed added now. You can change each feed in RSS settings later.</string>
-    <string name="rss_opml_progress">Adding feeds %1$d / %2$d</string>
+    <string name="rss_opml_adding">Adding feeds</string>
+    <string name="rss_opml_progress">%1$d / %2$d</string>
     <string name="rss_opml_stopping">Stopping…</string>
     <string name="rss_opml_result_title">Adding finished</string>
+    <string name="rss_opml_fetch_running">A fetch is already running.</string>
     <string name="rss_opml_retry">Retry</string>
-    <string name="rss_opml_first_fetch_title">Fetch the added feeds now?</string>
-    <string name="rss_opml_first_fetch_message">Later waits for the next scheduled fetch.</string>
+    <string name="rss_opml_first_fetch_title">Fetch all feeds now?</string>
+    <string name="rss_opml_first_fetch_message">Fetch now fetches every subscribed feed, including the added ones. Later waits for the next scheduled fetch.</string>
     <string name="rss_opml_first_fetch_daily_off">Daily fetch is off, so Later fetches nothing until you turn on Daily fetch or use Fetch now.</string>
     <plurals name="rss_opml_saved">
         <item quantity="one">Saved %1$d feed to “%2$s”.</item>
         <item quantity="other">Saved %1$d feeds to “%2$s”.</item>
+    </plurals>
+    <plurals name="rss_opml_saved_unnamed">
+        <item quantity="one">Saved %d feed.</item>
+        <item quantity="other">Saved %d feeds.</item>
     </plurals>
     <plurals name="rss_opml_group_new">
         <item quantity="one">New (%d)</item>

@@ -492,15 +492,20 @@
     <string name="rss_opml_backup_running">バックアップと復元が終わるまでお待ちください。</string>
     <string name="rss_opml_fetching">追加したフィードを取得する</string>
     <string name="rss_opml_fetching_subtitle">今回追加するすべてのフィードに適用します。あとから RSS 設定でフィードごとに変更できます。</string>
-    <string name="rss_opml_progress">フィードを追加中 %1$d / %2$d</string>
+    <string name="rss_opml_adding">フィードを追加中</string>
+    <string name="rss_opml_progress">%1$d / %2$d</string>
     <string name="rss_opml_stopping">停止しています…</string>
     <string name="rss_opml_result_title">追加が完了しました</string>
+    <string name="rss_opml_fetch_running">取得はすでに実行中です。</string>
     <string name="rss_opml_retry">再試行</string>
-    <string name="rss_opml_first_fetch_title">追加したフィードを今すぐ取得しますか？</string>
-    <string name="rss_opml_first_fetch_message">「あとで」を選ぶと、次の定期取得まで待ちます。</string>
+    <string name="rss_opml_first_fetch_title">すべてのフィードを今すぐ取得しますか？</string>
+    <string name="rss_opml_first_fetch_message">「今すぐ取得」は追加したフィードを含むすべての購読フィードを取得します。「あとで」を選ぶと、次の定期取得まで待ちます。</string>
     <string name="rss_opml_first_fetch_daily_off">定期取得がオフのため、「あとで」を選ぶと、定期取得をオンにするか「今すぐ取得」を使うまで何も取得しません。</string>
     <plurals name="rss_opml_saved">
         <item quantity="other">%1$d 件のフィードを「%2$s」に保存しました。</item>
+    </plurals>
+    <plurals name="rss_opml_saved_unnamed">
+        <item quantity="other">%d 件のフィードを保存しました。</item>
     </plurals>
     <plurals name="rss_opml_group_new">
         <item quantity="other">新規（%d）</item>

@@ -71,13 +71,15 @@ internal fun RssOpmlCard(
         when (state) {
             is OpmlState.Running -> {
                 LinearProgressIndicator(progress = { state.done.toFloat() / state.total }, modifier = Modifier.fillMaxWidth())
-                // Announced on start and on Stopping; the count is read on focus, as backup progress does.
-                Text(
-                    if (state.stopping) stringResource(R.string.rss_opml_stopping)
-                    else stringResource(R.string.rss_opml_progress, state.done, state.total),
-                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    style = MaterialTheme.typography.titleSmall
-                )
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    // Only the step is announced, as backup progress does; the count would interrupt TalkBack on every feed.
+                    Text(
+                        stringResource(if (state.stopping) R.string.rss_opml_stopping else R.string.rss_opml_adding),
+                        Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Text(stringResource(R.string.rss_opml_progress, state.done, state.total), style = MaterialTheme.typography.titleSmall)
+                }
                 Text(state.current.title, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (!state.stopping) TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text(stringResource(R.string.rss_cancel))
@@ -125,13 +127,18 @@ internal fun RssOpmlCard(
             }
         }
         if (notice != null) {
-            Text(noticeText(notice), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                color = if (notice is OpmlNotice.Saved) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)
+            OpmlNoticeText(notice)
             TextButton(onClick = onDismissNotice, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(stringResource(R.string.rss_dismiss))
             }
         }
     }
+}
+
+@Composable
+private fun OpmlNoticeText(notice: OpmlNotice, modifier: Modifier = Modifier) {
+    Text(noticeText(notice), modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        color = if (notice is OpmlNotice.Saved) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)
 }
 
 @Composable
@@ -145,7 +152,11 @@ private fun noticeText(notice: OpmlNotice): String = when (notice) {
     OpmlNotice.Unreadable -> stringResource(R.string.rss_opml_unreadable)
     OpmlNotice.Offline -> stringResource(R.string.rss_opml_offline)
     OpmlNotice.BackupRunning -> stringResource(R.string.rss_opml_backup_running)
-    is OpmlNotice.Saved -> pluralStringResource(R.plurals.rss_opml_saved, notice.count, notice.count, notice.fileName.orEmpty())
+    is OpmlNotice.Saved -> if (notice.fileName.isNullOrBlank()) {
+        pluralStringResource(R.plurals.rss_opml_saved_unnamed, notice.count, notice.count)
+    } else {
+        pluralStringResource(R.plurals.rss_opml_saved, notice.count, notice.count, notice.fileName)
+    }
     OpmlNotice.NothingToSave -> stringResource(R.string.rss_opml_nothing_to_save)
     OpmlNotice.SaveFailed -> stringResource(R.string.rss_opml_save_failed)
 }
@@ -176,6 +187,7 @@ private fun OpmlFeedRow(feed: OpmlFeed, detail: String? = null, modifier: Modifi
 @Composable
 internal fun RssOpmlPreviewSheet(
     preview: OpmlPreview,
+    notice: OpmlNotice?,
     onToggle: (String) -> Unit,
     onFetching: (Boolean) -> Unit,
     onAdd: () -> Unit,
@@ -221,6 +233,8 @@ internal fun RssOpmlPreviewSheet(
             group("subscribed", R.plurals.rss_opml_group_subscribed, preview.subscribed) { OpmlFeedRow(it) }
             group("invalid", R.plurals.rss_opml_group_invalid, preview.invalid) { OpmlFeedRow(it) }
         }
+        // A refused Add (offline, Backup & restore running) is explained here, not behind the sheet.
+        if (notice != null) OpmlNoticeText(notice, Modifier.fillMaxWidth().padding(horizontal = 24.dp))
         Button(onClick = onAdd, enabled = preview.selected.isNotEmpty(),
             modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp)) {
             Text(pluralStringResource(R.plurals.rss_opml_add_count, preview.selected.size, preview.selected.size))
@@ -261,9 +275,18 @@ internal fun RssOpmlSaveDialog(includePrivate: Boolean, onIncludePrivate: (Boole
     )
 }
 
-/** Asked once after a run added feeds with fetching on. Later is the emphasized choice. */
+/**
+ * Asked once after a run added feeds with fetching on. Later is the emphasized choice. Fetch now is offered only when
+ * the ordinary Fetch now can start; [fetchStatus] explains why it cannot.
+ */
 @Composable
-internal fun RssOpmlFirstFetchDialog(dailyOff: Boolean, onLater: () -> Unit, onFetchNow: () -> Unit) {
+internal fun RssOpmlFirstFetchDialog(
+    dailyOff: Boolean,
+    fetchEnabled: Boolean,
+    fetchStatus: String?,
+    onLater: () -> Unit,
+    onFetchNow: () -> Unit
+) {
     val surface = currentThemeSurfaces().resolve(SurfaceRole.DIALOG)
     TidiloAlertDialog(
         containerColor = surface.containerColor,
@@ -274,9 +297,14 @@ internal fun RssOpmlFirstFetchDialog(dailyOff: Boolean, onLater: () -> Unit, onF
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.rss_opml_first_fetch_message))
                 if (dailyOff) Text(stringResource(R.string.rss_opml_first_fetch_daily_off), color = MaterialTheme.colorScheme.error)
+                if (fetchStatus != null) Text(fetchStatus, style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = { Button(onClick = onLater) { Text(stringResource(R.string.rss_later)) } },
-        dismissButton = { TextButton(onClick = onFetchNow, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.rss_fetch_now)) } }
+        dismissButton = {
+            TextButton(onClick = onFetchNow, enabled = fetchEnabled, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.rss_fetch_now))
+            }
+        }
     )
 }

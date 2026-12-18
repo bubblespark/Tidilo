@@ -101,9 +101,10 @@ internal class OpmlRepository(
 
     /** Reads and checks [source]. Throws [OpmlFormatException], or [IOException] when the storage app does not deliver it. */
     suspend fun open(source: String) {
-        val parsed = withContext(Dispatchers.IO) {
+        val (parsed, fileName) = withContext(Dispatchers.IO) {
             try {
-                storage.read(source).use { OpmlParser.parse(it) }
+                // displayName queries the storage app too, so it stays off the caller's (main) thread.
+                storage.read(source).use { OpmlParser.parse(it) } to runCatching { storage.displayName(source) }.getOrNull()
             } catch (e: OpmlFormatException) {
                 throw e
             } catch (e: CancellationException) {
@@ -113,7 +114,6 @@ internal class OpmlRepository(
             }
         }
         val subscribed = subscribedUrls()
-        val fileName = runCatching { storage.displayName(source) }.getOrNull()
         val (valid, invalid) = parsed.partition { it.url != null }
         val (already, new) = valid.partition { it.url in subscribed }
         synchronized(lock) {
@@ -147,17 +147,22 @@ internal class OpmlRepository(
         null
     }
 
-    /** Granted: runs only the feeds that needed the permission. Denied: they become failures. */
-    fun localNetworkAnswered(granted: Boolean): Unit = synchronized(lock) {
-        if (_state.value !is OpmlState.Finished || session.localNetwork.isEmpty()) return
+    /**
+     * Granted: runs only the feeds that needed the permission, under the same conditions as [start]; when it cannot
+     * run now ([online] false, or a Backup & restore run), they wait as not attempted for Retry. Denied: they fail.
+     */
+    fun localNetworkAnswered(granted: Boolean, online: Boolean = true): OpmlStartRefusal? = synchronized(lock) {
+        if (_state.value !is OpmlState.Finished || session.localNetwork.isEmpty()) return null
         val waiting = session.localNetwork
         session = session.copy(localNetwork = emptyList(), localNetworkAsked = true)
-        if (granted) {
-            launchRun(waiting)
-        } else {
-            session = session.copy(failed = session.failed + waiting.map { OpmlFailure(it, LOCAL_NETWORK_PERMISSION_REQUIRED) })
-            _state.value = OpmlState.Finished(session)
+        val refusal = if (granted && backupBusy()) OpmlStartRefusal.BACKUP_RUNNING else null
+        when {
+            granted && online && refusal == null -> launchRun(waiting)
+            granted -> session = session.copy(notAttempted = session.notAttempted + waiting)
+            else -> session = session.copy(failed = session.failed + waiting.map { OpmlFailure(it, LOCAL_NETWORK_PERMISSION_REQUIRED) })
         }
+        if (_state.value is OpmlState.Finished) _state.value = OpmlState.Finished(session)
+        refusal
     }
 
     fun firstFetchAnswered(): Unit = synchronized(lock) {

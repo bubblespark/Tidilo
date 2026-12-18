@@ -56,6 +56,21 @@ class PageTagsTest {
         assertEquals(listOf("Hello, World", "Kotlin", "alpha", "beta"), tagsOf(head))
     }
 
+    @Test fun placeholderKeywordsGiveNoPageTag() {
+        assertEquals(emptyList<String>(), tagsOf("""<meta name="keywords" content="None">"""))
+    }
+
+    @Test fun placeholderIsDroppedFromDelimitedKeywords() {
+        assertEquals(listOf("Kotlin"), tagsOf("""<meta name="keywords" content="None, Kotlin">"""))
+    }
+
+    @Test fun placeholdersAreDroppedFromArticleTagAndJsonLd() {
+        val head = """<meta property="article:tag" content="null">
+            <script type="application/ld+json">{"@context":"https://schema.org","@type":"NewsArticle","keywords":["N/A","Kotlin"]}</script>
+            <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","keywords":"undefined, Compose"}</script>"""
+        assertEquals(listOf("Kotlin", "Compose"), tagsOf(head))
+    }
+
     @Test fun pagesWithoutTagsGiveNothing() {
         assertEquals(emptyList<String>(), tagsOf("""<meta name="description" content="GIGAZINE-like page">"""))
     }

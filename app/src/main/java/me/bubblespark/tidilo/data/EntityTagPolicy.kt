@@ -27,7 +27,8 @@ object EntityTagPolicy {
         "general", "misc", "other", "uncategorized", "ニュース", "ブログ", "記事", "その他", "未分類",
         "engineering", "software", "development", "software development", "programming",
         "pattern", "patterns", "practice", "practices", "user", "users", "type", "types",
-        "module", "modules", "documentation", "specification", "website"
+        "module", "modules", "documentation", "specification", "website",
+        "none", "null", "undefined", "nil", "n/a"
     ).map(::entitySkeletonKey).toSet()
 
     /**
@@ -108,7 +109,7 @@ object EntityTagPolicy {
 
     /**
      * Normalizes entities from automatic sources like [normalizeEntities], first dropping whole years
-     * (1900–2099), generic labels matched exactly by skeleton key, lowercase ASCII `key:value` tokens,
+     * (1900–2099), generic labels and placeholders (`None`, `null`, `N/A`) matched exactly by skeleton key, lowercase ASCII `key:value` tokens,
      * URLs or paths (`://`, trailing `/`, or two or more `/`), and entries longer than
      * [MAX_AUTOMATIC_ENTITY_LENGTH] code points.
      */

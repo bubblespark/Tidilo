@@ -1,12 +1,14 @@
 package me.bubblespark.tidilo.parser
 
 import java.io.ByteArrayInputStream
+import java.io.IOException
 import java.io.InputStream
 import javax.xml.parsers.SAXParserFactory
 import org.jsoup.Jsoup
 import org.jsoup.nodes.DocumentType
 import org.xml.sax.SAXException
-import org.xml.sax.helpers.DefaultHandler
+import org.xml.sax.InputSource
+import org.xml.sax.ext.DefaultHandler2
 import org.jsoup.parser.Parser
 
 /** [url] is the normalized feed URL, or null when the file's value is not credential-free HTTP(S). */
@@ -49,11 +51,27 @@ internal object OpmlParser {
         return feeds.values.toList()
     }
 
-    /** Jsoup repairs any markup, so a strict SAX pass decides whether the file is XML at all. */
+    /**
+     * Jsoup repairs any markup, so a strict SAX pass decides whether the file is XML at all. It refuses a DTD itself,
+     * since it can decode the bytes differently from Jsoup (UTF-16 without a BOM), and opens no entity.
+     */
     private fun isWellFormed(bytes: ByteArray): Boolean = try {
-        SAXParserFactory.newInstance().newSAXParser().parse(ByteArrayInputStream(bytes), DefaultHandler())
+        val handler = object : DefaultHandler2() {
+            override fun startDTD(name: String?, publicId: String?, systemId: String?) = throw SAXException("DOCTYPE")
+            override fun resolveEntity(name: String?, publicId: String?, baseURI: String?, systemId: String?): InputSource =
+                throw SAXException("External entity")
+        }
+        val reader = SAXParserFactory.newInstance().newSAXParser().xmlReader
+        // Where the platform reports DTDs, refusing at startDTD stops before any entity declaration is read.
+        runCatching { reader.setProperty("http://xml.org/sax/properties/lexical-handler", handler) }
+        reader.entityResolver = handler
+        reader.contentHandler = handler
+        reader.errorHandler = handler
+        reader.parse(InputSource(ByteArrayInputStream(bytes)))
         true
     } catch (_: SAXException) {
+        false
+    } catch (_: IOException) {
         false
     }
 }

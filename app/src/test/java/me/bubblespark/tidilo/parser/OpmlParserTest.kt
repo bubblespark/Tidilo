@@ -101,6 +101,16 @@ class OpmlParserTest {
         assertReason(OpmlFormatException.Reason.NOT_OPML) { parse(xml) }
     }
 
+    @Test fun doctypeInUtf16WithoutBom_isRejectedWithoutOpeningEntities() {
+        val missing = java.io.File(System.getProperty("java.io.tmpdir"), "opml-entity-${System.nanoTime()}.txt")
+        val xml = """<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE opml [<!ENTITY x SYSTEM "${missing.toURI()}">]>
+            <opml version="2.0"><head><title>&x;</title></head><body><outline xmlUrl="https://example.com/a"/></body></opml>"""
+        listOf(Charsets.UTF_16LE, Charsets.UTF_16BE).forEach { charset ->
+            // Opening the missing target would surface as an IOException instead of NOT_OPML.
+            assertReason(OpmlFormatException.Reason.NOT_OPML) { parse(xml.toByteArray(charset)) }
+        }
+    }
+
     @Test fun malformedXmlEndingWithOpml_isRejected() {
         assertReason(OpmlFormatException.Reason.NOT_OPML) {
             parse(opml("""<outline xmlUrl="https://example.com/a">"""))

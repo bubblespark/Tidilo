@@ -185,6 +185,12 @@ class EntityTagPolicyTest {
     )
 
     @Test
+    fun automaticEntitiesDropPlaceholderValues() = assertAutomatic(
+        dropped = listOf("None", "none", "NONE", "null", "Null", "undefined", "nil", "n/a", "N/A", " #None ", "-", "", "   "),
+        kept = listOf("Nonetheless", "Null Safety", "Undefined Behavior", "Nil Desperandum", "NA", "Na")
+    )
+
+    @Test
     fun automaticEntitiesDropLowercaseAsciiKeyValueTokens() = assertAutomatic(
         dropped = listOf("pagetype:stream", "section:tech-news"),
         kept = listOf("Re:Zero", "PageType:Stream", "作品:名前")

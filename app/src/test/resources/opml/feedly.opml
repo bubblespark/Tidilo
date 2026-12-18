@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="1.0">
+  <head>
+    <title>Reader subscriptions in feedly Cloud</title>
+  </head>
+  <body>
+    <outline text="Tech" title="Tech">
+      <outline type="rss" text="Example Tech" title="Example Tech" xmlUrl="https://tech.example.com/feed" htmlUrl="https://tech.example.com/"/>
+      <outline type="rss" text="Sample Dev" title="Sample Dev" xmlUrl="https://dev.example.org/rss.xml" htmlUrl="https://dev.example.org"/>
+    </outline>
+    <outline text="News" title="News">
+      <outline type="rss" text="Example News" title="Example News" xmlUrl="https://news.example.net/atom.xml" htmlUrl="https://news.example.net/"/>
+    </outline>
+  </body>
+</opml>

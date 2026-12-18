@@ -78,24 +78,32 @@ internal class RssRepository internal constructor(private val context: Context,
     val feeds = dao.observeFeeds()
     val settings = preferences.state
 
-    suspend fun register(url: String, confirmed: RssRegistrationSnapshot? = null): String = withContext(Dispatchers.IO) {
+    /**
+     * [anySavedCount] skips the saved-article consent, for runs that add many feeds at once.
+     * [onLocked] runs once the operation lock is held; a [CancellationException] it throws ends the call before any request.
+     */
+    suspend fun register(url: String, confirmed: RssRegistrationSnapshot? = null, enabled: Boolean = true,
+        anySavedCount: Boolean = false, onLocked: () -> Unit = {}): String = withContext(Dispatchers.IO) {
         preferences.initialize()
         val normalized = RssFeedParser.httpUrl(url, url) ?: throw IllegalArgumentException("Enter an HTTP or HTTPS feed URL")
         operation.withLock {
+            onLocked()
             val old = dao.feedByUrl(normalized)
-            require(old == null || old.deleted) { "This feed is already registered" }
+            if (old != null && !old.deleted) throw RssAlreadySubscribed()
             val snapshot = store.registrationSnapshot(normalized)
-            if (snapshot != null && snapshot != confirmed) throw RssRegistrationConfirmationRequired(snapshot)
+            if (snapshot != null && snapshot != confirmed && !anySavedCount) throw RssRegistrationConfirmationRequired(snapshot)
             val fetched = fetcher(registration = true).fetch(normalized, null, null)
             val document = requireNotNull(fetched.document) { "Feed returned no document" }
             val feed = RssFeedEntity(old?.id ?: UUID.randomUUID().toString(), normalized, document.title, "DIRECT",
-                revision = (old?.revision ?: -1) + 1, iconUrl = document.iconUrl, siteUrl = document.siteUrl)
+                revision = (old?.revision ?: -1) + 1, enabled = enabled, iconUrl = document.iconUrl, siteUrl = document.siteUrl)
             // XML validation discovers feed metadata only; ingestion has its own operation and validators.
-            store.registerFeed(feed, confirmed)
+            store.registerFeed(feed, confirmed, anySavedCount)
             scheduleChanged()
             feed.id
         }
     }
+
+    suspend fun subscribedUrls(): Set<String> = withContext(Dispatchers.IO) { dao.activeFeeds().mapTo(HashSet()) { it.url } }
 
     suspend fun delete(id: String) = withContext(Dispatchers.IO) {
         run {

@@ -14,6 +14,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
@@ -34,6 +35,11 @@ import me.bubblespark.tidilo.data.notifications.shouldOfferNotificationPermissio
 import me.bubblespark.tidilo.data.notifications.shouldPromptNotificationPermissionOnRssEvent
 import me.bubblespark.tidilo.data.rss.RssPreferences
 import me.bubblespark.tidilo.data.rss.RssRepository
+import me.bubblespark.tidilo.data.rss.OpmlRepository
+import me.bubblespark.tidilo.data.rss.OpmlSaveResult
+import me.bubblespark.tidilo.data.rss.OpmlStartRefusal
+import me.bubblespark.tidilo.data.rss.OpmlState
+import me.bubblespark.tidilo.parser.OpmlFormatException
 import me.bubblespark.tidilo.data.browserimport.BookmarkEnrichmentScheduler
 import me.bubblespark.tidilo.data.rss.RssScheduler
 import me.bubblespark.tidilo.data.rss.RssSettings
@@ -51,6 +57,18 @@ internal data class RssRegistrationRequest(
 internal sealed interface LocalNetworkRetry {
     data class Register(val original: RssFeedEntity?, val url: String, val snapshot: RssRegistrationSnapshot?) : LocalNetworkRetry
     data class Feed(val feedId: String) : LocalNetworkRetry
+    /** Feeds of the finished OPML run that need the permission. */
+    data object Opml : LocalNetworkRetry
+}
+
+internal sealed interface OpmlNotice {
+    data class FormatError(val reason: OpmlFormatException.Reason) : OpmlNotice
+    data object Unreadable : OpmlNotice
+    data object Offline : OpmlNotice
+    data object BackupRunning : OpmlNotice
+    data class Saved(val fileName: String?, val count: Int) : OpmlNotice
+    data object NothingToSave : OpmlNotice
+    data object SaveFailed : OpmlNotice
 }
 
 internal enum class ManualFetchStatus { Checking, Idle, Waiting, Running }
@@ -91,7 +109,8 @@ class RssSettingsViewModel internal constructor(
     },
     private val initializeSettings: suspend () -> Unit = {
         RssPreferences.getInstance(application).initialize()
-    }
+    },
+    private val opml: OpmlRepository = OpmlRepository.getInstance(application)
 ) : AndroidViewModel(application) {
     constructor(
         application: Application,
@@ -140,10 +159,24 @@ class RssSettingsViewModel internal constructor(
         override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) { updateNetwork() }
     }
 
+    internal val opmlState = opml.state
+    private val _opmlNotice = MutableStateFlow<OpmlNotice?>(null)
+    internal val opmlNotice = _opmlNotice.asStateFlow()
+
     init {
         retrySettings()
         retry()
         restoreNotificationRationaleIfEligible()
+        // Also picks up a run that finished while RSS Settings was closed; the screen launches the prompt once resumed.
+        viewModelScope.launch { opml.state.collect { requestOpmlLocalNetworkIfPending() } }
+    }
+
+    /** One prompt slot: an OPML run's request waits while another prompt is open and is asked once that is answered. */
+    private fun requestOpmlLocalNetworkIfPending() {
+        val state = opml.state.value
+        if (state is OpmlState.Finished && state.result.localNetwork.isNotEmpty() && localNetworkRetry == null) {
+            requestLocalNetworkPermission(LocalNetworkRetry.Opml)
+        }
     }
 
     internal fun retrySettings() = action {
@@ -251,6 +284,15 @@ class RssSettingsViewModel internal constructor(
     internal fun onLocalNetworkPermissionResult(granted: Boolean, promptSuppressed: Boolean = false) {
         val retry = localNetworkRetry ?: return
         localNetworkRetry = null
+        if (retry == LocalNetworkRetry.Opml) {
+            val online = !granted || updateNetwork().online
+            if (!online) _opmlNotice.value = OpmlNotice.Offline
+            if (opml.localNetworkAnswered(granted, online) == OpmlStartRefusal.BACKUP_RUNNING) {
+                _opmlNotice.value = OpmlNotice.BackupRunning
+            }
+        } else {
+            requestOpmlLocalNetworkIfPending()
+        }
         if (!granted) {
             _error.value = getApplication<Application>().getString(
                 if (promptSuppressed) R.string.rss_local_network_permission_settings
@@ -263,6 +305,7 @@ class RssSettingsViewModel internal constructor(
             when (retry) {
                 is LocalNetworkRetry.Register -> saveFeed(retry.original, retry.url, retry.snapshot)
                 is LocalNetworkRetry.Feed -> action { repository.retryXmlError(retry.feedId) }
+                LocalNetworkRetry.Opml -> Unit
             }
         }
     }
@@ -437,6 +480,56 @@ class RssSettingsViewModel internal constructor(
         savedState["manualMobilePrompt"] = false
     }
     fun clearError() { _error.value = null }
+
+    fun openOpml(uri: String) {
+        _opmlNotice.value = null
+        viewModelScope.launch {
+            try {
+                opml.open(uri)
+            } catch (e: OpmlFormatException) {
+                _opmlNotice.value = OpmlNotice.FormatError(e.reason)
+            } catch (_: IOException) {
+                _opmlNotice.value = OpmlNotice.Unreadable
+            }
+        }
+    }
+
+    fun toggleOpml(url: String) = opml.toggle(url)
+    fun setOpmlFetching(on: Boolean) = opml.setFetching(on)
+    fun dismissOpmlPreview() {
+        _opmlNotice.value = null
+        opml.dismissPreview()
+    }
+    fun startOpml() = startOpmlRun(opml::start)
+    fun retryOpml() = startOpmlRun(opml::retry)
+    fun cancelOpml() = opml.cancel()
+    fun closeOpml() = opml.close()
+    fun clearOpmlNotice() { _opmlNotice.value = null }
+
+    private fun startOpmlRun(start: () -> OpmlStartRefusal?) {
+        _opmlNotice.value = null
+        if (!updateNetwork().online) {
+            _opmlNotice.value = OpmlNotice.Offline
+            return
+        }
+        if (start() == OpmlStartRefusal.BACKUP_RUNNING) _opmlNotice.value = OpmlNotice.BackupRunning
+    }
+
+    fun answerOpmlFirstFetch(fetchNow: Boolean) {
+        opml.firstFetchAnswered()
+        if (fetchNow) fetchNow()
+    }
+
+    fun saveOpml(uri: String, includePrivate: Boolean) {
+        _opmlNotice.value = null
+        viewModelScope.launch {
+            _opmlNotice.value = when (val result = opml.save(uri, includePrivate)) {
+                is OpmlSaveResult.Saved -> OpmlNotice.Saved(result.fileName, result.count)
+                OpmlSaveResult.NothingToSave -> OpmlNotice.NothingToSave
+                OpmlSaveResult.Failed -> OpmlNotice.SaveFailed
+            }
+        }
+    }
 
     private fun action(block: suspend () -> Unit) {
         if (_busy.value) return

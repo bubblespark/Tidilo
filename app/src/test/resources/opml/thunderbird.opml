@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="1.0" xmlns:fz="urn:forumzilla:">
+  <head>
+    <title>Thunderbird OPML Export - Blogs &amp; News Feeds</title>
+    <dateCreated>Wed, 16 Dec 2026 10:00:00 GMT</dateCreated>
+  </head>
+  <body>
+    <outline title="Work" text="Work">
+      <outline title="Projects" text="Projects">
+        <outline type="rss" title="Example Project" text="Example Project" version="RSS" fz:quickMode="false" fz:options="{}" xmlUrl="https://project.example.com/rss" htmlUrl="https://project.example.com/"/>
+      </outline>
+    </outline>
+    <outline type="rss" title="Example Weekly" text="Example Weekly" version="RSS" fz:quickMode="true" xmlUrl="https://weekly.example.net/feed" htmlUrl="https://weekly.example.net/"/>
+  </body>
+</opml>

@@ -14,6 +14,10 @@ import me.bubblespark.tidilo.data.db.EntityCandidateEntity
 import me.bubblespark.tidilo.data.db.RediscoverySuppressionEntity
 import me.bubblespark.tidilo.data.db.RssFeedEntity
 
+/** Whether [url] is on one of [privateDomains]. Feeds keep the case of their XML, and extractDomain expects a lower-case scheme and "www.". */
+internal fun isOnPrivateDomain(url: String?, privateDomains: Set<String>): Boolean =
+    url != null && DomainIconManager.extractDomain(url.lowercase()) in privateDomains
+
 /** What a backup holds. [subscriptions] includes feeds with fetching off, but no unsubscribed ones. */
 data class BackupCounts(val bookmarks: Int, val collections: Int, val subscriptions: Int)
 
@@ -170,8 +174,7 @@ internal class BackupSnapshotWriter(
         val feeds = dao.feeds(includePrivate)
         if (includePrivate) return feeds
         val privateDomains = dao.privateDomains().toSet()
-        // Feeds keep the case of their XML, and extractDomain expects a lower-case scheme and "www.".
-        fun isPrivate(url: String?) = url != null && DomainIconManager.extractDomain(url.lowercase()) in privateDomains
+        fun isPrivate(url: String?) = isOnPrivateDomain(url, privateDomains)
         return feeds.filterNot { isPrivate(it.url) || isPrivate(it.siteUrl) }
             .map { if (isPrivate(it.iconUrl)) it.copy(iconUrl = null) else it }
     }

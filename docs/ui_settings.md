@@ -1,6 +1,6 @@
 # Settings & Diagnostic UI Specification
 
-> Dedicated feature settings also live in their domain specs: [Storage Dashboard](application_summary.md), [Backup and Restore](backup_restore.md), [RSS Subscriptions](rss.md), [Android OS Notifications](notifications.md), and [Library Navigation](library_navigation.md) (in-app Notification list).
+> Dedicated feature settings also live in their domain specs: [Storage Dashboard](application_summary.md), [Backup and Restore](backup_restore.md), [RSS Subscriptions](rss.md) (including [OPML](rss.md#opml)), [Android OS Notifications](notifications.md), and [Library Navigation](library_navigation.md) (in-app Notification list).
 
 ---
 

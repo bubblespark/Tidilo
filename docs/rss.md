@@ -40,6 +40,33 @@ Manual (non-RSS) imports are outside this handling.
 
 A [library backup](backup_restore.md#6-restoring) holds subscriptions with their fetch switch, but no receipts, validators, or fetch times. A restore matches feeds by URL: an existing subscription stays as it is, and an unsubscribed feed is subscribed again with the file's switch and without its old ETag and Last-Modified. Restored articles count as existing URLs for later fetches, and their retention starts over on the day of the restore. A restore fetches nothing itself.
 
+## OPML
+
+The **OPML** card at the end of RSS Settings exchanges the subscription list with other feed readers. It is not a library backup ([Backup and Restore](backup_restore.md) moves a whole library between Tidilo installs), and the UI never calls it Import or Export. The empty state also offers **Add feeds from OPML**.
+
+| Part | File |
+| :--- | :--- |
+| Reading a file | `parser/OpmlParser.kt` |
+| Writing a file | `data/rss/OpmlWriter.kt` |
+| Preview, run, result, save | `data/rss/OpmlRepository.kt` |
+| Card, preview sheet, dialogs | `ui/screens/settings/RssOpmlCard.kt` |
+
+### Save feeds as OPML
+
+Disabled with no subscriptions. A dialog first offers **Include Private content** (on), then the system picker creates `tidilo-feeds-YYYYMMDD-HHmm.opml` (local time, `text/x-opml`). The file is OPML 2.0 in UTF-8 with one flat `<outline type="rss" text title xmlUrl htmlUrl>` per current subscription, in the RSS Settings order: the stored title, the normalized feed URL, and `siteUrl` (left out when absent). Feeds with fetching off are included, unsubscribed feeds are not, and the fetch switch is not recorded. With the switch off, a feed whose feed URL or site URL is on a Private domain is left out by the [backup rule](backup_restore.md#2-without-private-content); when that leaves nothing, no file is written. A storage-app failure reports that the file could not be saved; a file this save emptied, or an empty one the picker just created, is deleted when possible.
+
+### Add feeds from OPML
+
+Adding only subscribes feeds that are not subscribed. It never changes an existing subscription.
+
+1. **Pick a file.** Any type can be chosen, since some apps save OPML as `.xml`. A file over 2 MB, a file that is not OPML (not well-formed XML, a DOCTYPE, root is not `opml`, or no `body`), a file with no `xmlUrl`, or one with more than 500 distinct `xmlUrl` values (invalid ones included) shows a message and nothing else. A strict XML pass decides well-formedness, since Jsoup repairs any markup; a DOCTYPE is refused before it, so no entity is ever resolved.
+2. **Preview.** A bottom sheet lists every `xmlUrl` of the file, folders flattened and the first of duplicate URLs kept. URLs are normalized with `RssFeedParser.httpUrl`. **New** feeds have no current subscription and are checked; **Already subscribed** feeds (fetching on or off) and **Invalid** values (not credential-free HTTP(S)) are shown but cannot be chosen. An unsubscribed feed counts as New and is subscribed again without the saved-article confirmation of the feed editor. **Fetch the added feeds** (on) decides `enabled` for every feed of the run. The button reads "Add N feeds".
+3. **Run.** Each chosen URL goes through `RssRepository.register`, one at a time and taking the RSS operation lock per feed, so XML validation and metadata discovery match adding one feed. `OpmlRepository` is process-wide and runs one session at a time, so the run continues when the user leaves the screen, and reopening RSS Settings shows its progress or result. No run starts without a connection, or while Backup & restore runs a backup, a restore, or an addition of browser bookmarks. Progress ("5 / 12" and the current feed), **Cancel**, and the result appear inline in the card. Cancel stops at once while a feed waits for the lock; while a request is in flight the card shows **Stopping** and waits for it. Feeds already added stay.
+4. **Result.** Added and already-subscribed counts (a URL subscribed during the run, for example by a restore, counts as already subscribed), failures with their reason (`rssErrorDetail`), and feeds not attempted after Cancel or a lost connection. **Retry** runs the failed and not-attempted feeds again with the same Fetching choice, without the preview. **Close** ends the session.
+5. **After a run**, in order and only once RSS Settings is resumed: the result; one [local network permission](#local-network-access) request when any feed was blocked, rerunning only those feeds when granted, under the same connection and Backup & restore conditions as a run (otherwise they wait as not attempted for **Retry**; a denial lists them as failures, as the feed editor does). When another permission prompt is open, this one is asked once that prompt is answered; then, only when the session added feeds with fetching on and the saved RSS preferences have loaded, one **Later** / **Fetch now** question. Later is emphasized and waits for the next scheduled fetch; with Daily fetch off it says that Later fetches nothing until Daily fetch is on or Fetch now is used. Fetch now is the ordinary Settings Fetch now, which fetches every subscribed feed, with its Wi-Fi and mobile-data rules; it is disabled with a note while another fetch is waiting or running. The per-feed initial-fetch dialog is not shown.
+
+TalkBack announces the run's start, Stopping, the result title, and notices (also inside the preview sheet when Add is refused) through polite live regions; the running count is read on focus. Group headings and the result headings are headings. No Room schema change.
+
 ## Parsing and images
 
 `RssFeedParser` uses the existing Jsoup XML parser. It handles namespaces, CDATA/escaped HTML, RSS GUIDs, Atom IDs and HTML alternate links, relative URLs, `xml:base`, and publication dates. Only HTTP(S) article/image URLs without embedded credentials are accepted. URL normalization preserves query strings and removes fragments. Missing titles fall back to the URL/host; missing publication dates use first-seen time for selection and retention. Atom updated time is not treated as publication time.

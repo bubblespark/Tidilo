@@ -21,15 +21,16 @@ internal class RssIngestionStore(
 
     suspend fun registrationSnapshot(url: String): RssRegistrationSnapshot? = database.withTransaction {
         val old = rss.feedByUrl(url) ?: return@withTransaction null
-        require(old.deleted) { "This feed is already registered" }
+        if (!old.deleted) throw RssAlreadySubscribed()
         val count = rss.savedCount(old.id)
         if (count == 0) null else RssRegistrationSnapshot(old.id, old.revision, count)
     }
 
     /** Recheck consent after network validation before enabling any retention or acquisition. */
-    suspend fun registerFeed(feed: RssFeedEntity, confirmed: RssRegistrationSnapshot?) = database.withTransaction {
+    suspend fun registerFeed(feed: RssFeedEntity, confirmed: RssRegistrationSnapshot?,
+        anySavedCount: Boolean = false) = database.withTransaction {
         val actual = registrationSnapshot(feed.url)
-        if (actual != null && actual != confirmed) throw RssRegistrationConfirmationRequired(actual)
+        if (actual != null && actual != confirmed && !anySavedCount) throw RssRegistrationConfirmationRequired(actual)
         val old = rss.feedByUrl(feed.url)
         require(feed.id == (old?.id ?: feed.id) && feed.revision == (old?.revision ?: -1) + 1) {
             "Subscription changed. Please try again."
@@ -161,6 +162,8 @@ internal class RssIngestionStore(
 
 internal class RssImportSkipped : Exception("RSS item already exists or its subscription was removed")
 
+/** Same message as before, so the single-feed editor shows the same error text. */
+internal class RssAlreadySubscribed : IllegalArgumentException("This feed is already registered")
 internal data class RssRegistrationSnapshot(val feedId: String, val revision: Long, val savedCount: Int)
 internal class RssRegistrationConfirmationRequired(val snapshot: RssRegistrationSnapshot) :
     Exception("Existing feed articles require confirmation")

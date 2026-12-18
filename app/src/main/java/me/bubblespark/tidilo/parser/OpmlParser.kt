@@ -2,7 +2,11 @@ package me.bubblespark.tidilo.parser
 
 import java.io.ByteArrayInputStream
 import java.io.InputStream
+import javax.xml.parsers.SAXParserFactory
 import org.jsoup.Jsoup
+import org.jsoup.nodes.DocumentType
+import org.xml.sax.SAXException
+import org.xml.sax.helpers.DefaultHandler
 import org.jsoup.parser.Parser
 
 /** [url] is the normalized feed URL, or null when the file's value is not credential-free HTTP(S). */
@@ -15,20 +19,17 @@ internal class OpmlFormatException(val reason: Reason) : Exception(reason.name) 
 internal const val MAX_OPML_BYTES = 2 * 1024 * 1024
 internal const val MAX_OPML_FEEDS = 500
 
-private val OPML_END = Regex("</\\s*opml\\s*>", RegexOption.IGNORE_CASE)
-
 /** Reads the feeds of an OPML subscription list. Jsoup's XML parser neither fetches nor expands DOCTYPE entities. */
 internal object OpmlParser {
     /** Blocking; call on Dispatchers.IO. Reads at most [MAX_OPML_BYTES] + 1 bytes. */
     fun parse(input: InputStream): List<OpmlFeed> {
         val bytes = input.readNBytes(MAX_OPML_BYTES + 1)
         if (bytes.size > MAX_OPML_BYTES) throw OpmlFormatException(OpmlFormatException.Reason.TOO_LARGE)
-        // shortcut: UTF-16 files fail this check and read as NOT_OPML; decode first if one is ever reported.
-        if (!OPML_END.containsMatchIn(String(bytes, Charsets.ISO_8859_1))) {
-            throw OpmlFormatException(OpmlFormatException.Reason.NOT_OPML)
-        }
         // A null charset lets Jsoup honor a BOM and the XML declaration's encoding.
         val document = Jsoup.parse(ByteArrayInputStream(bytes), null, "", Parser.xmlParser())
+        // OPML has no DTD; refusing one means no parser below ever sees an entity declaration.
+        if (document.childNodes().any { it is DocumentType }) throw OpmlFormatException(OpmlFormatException.Reason.NOT_OPML)
+        if (!isWellFormed(bytes)) throw OpmlFormatException(OpmlFormatException.Reason.NOT_OPML)
         val root = document.children().firstOrNull()?.takeIf { it.tagName().substringAfterLast(':').equals("opml", true) }
         val body = root?.children()?.firstOrNull { it.tagName().equals("body", true) }
             ?: throw OpmlFormatException(OpmlFormatException.Reason.NOT_OPML)
@@ -46,5 +47,13 @@ internal object OpmlParser {
         }
         if (feeds.isEmpty()) throw OpmlFormatException(OpmlFormatException.Reason.NO_FEEDS)
         return feeds.values.toList()
+    }
+
+    /** Jsoup repairs any markup, so a strict SAX pass decides whether the file is XML at all. */
+    private fun isWellFormed(bytes: ByteArray): Boolean = try {
+        SAXParserFactory.newInstance().newSAXParser().parse(ByteArrayInputStream(bytes), DefaultHandler())
+        true
+    } catch (_: SAXException) {
+        false
     }
 }

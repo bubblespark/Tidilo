@@ -2,7 +2,6 @@ package me.bubblespark.tidilo.parser
 
 import java.io.ByteArrayInputStream
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -96,12 +95,33 @@ class OpmlParserTest {
         }
     }
 
-    @Test fun externalEntity_isNotResolved() {
+    @Test fun doctypeWithExternalEntity_isRejectedUnresolved() {
         val xml = """<?xml version="1.0"?><!DOCTYPE opml [<!ENTITY x SYSTEM "file:///etc/hosts">]>
             <opml version="2.0"><head/><body><outline title="A &x; B" xmlUrl="https://example.com/a"/></body></opml>"""
-        val title = parse(xml).single().title
-        assertFalse(title.contains("localhost"))
-        assertTrue(title.startsWith("A"))
+        assertReason(OpmlFormatException.Reason.NOT_OPML) { parse(xml) }
+    }
+
+    @Test fun malformedXmlEndingWithOpml_isRejected() {
+        assertReason(OpmlFormatException.Reason.NOT_OPML) {
+            parse(opml("""<outline xmlUrl="https://example.com/a">"""))
+        }
+        assertReason(OpmlFormatException.Reason.NOT_OPML) {
+            parse(opml("""<outline xmlUrl="https://example.com/a"></folder>"""))
+        }
+        assertReason(OpmlFormatException.Reason.NOT_OPML) {
+            parse(opml("""<outline title="a < b" xmlUrl="https://example.com/a"/>"""))
+        }
+    }
+
+    @Test fun utf16Bom_isRead() {
+        val xml = """<?xml version="1.0" encoding="UTF-16"?><opml version="2.0"><head/><body>
+            <outline title="日本語" xmlUrl="https://example.com/a"/></body></opml>"""
+        listOf(Charsets.UTF_16LE to byteArrayOf(0xFF.toByte(), 0xFE.toByte()),
+            Charsets.UTF_16BE to byteArrayOf(0xFE.toByte(), 0xFF.toByte())).forEach { (charset, bom) ->
+            val feed = parse(bom + xml.toByteArray(charset)).single()
+            assertEquals("https://example.com/a", feed.url)
+            assertEquals("日本語", feed.title)
+        }
     }
 
     @Test fun tooLarge_throws() {

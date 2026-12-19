@@ -44,6 +44,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import me.bubblespark.tidilo.R
+import me.bubblespark.tidilo.data.RelatedBookmark
+import me.bubblespark.tidilo.data.RelatedReason
 import me.bubblespark.tidilo.data.db.CollectionWithCount
 import me.bubblespark.tidilo.data.db.RssFeedGroup
 import me.bubblespark.tidilo.data.db.TagCount
@@ -72,7 +74,7 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * Library plate ↔ Detail hero (§7.2) under a `NavHost` wrapped like the app's: the morph on open and Back,
+ * Library plate ↔ Detail hero (§7.2) and related card ↔ next Detail hero under a `NavHost` wrapped like the app's: the morph on open and Back,
  * predictive back cancel/commit, an interrupted open, and the crossfade-only cases. Time is stepped by frame.
  */
 class PlateTransitionTest {
@@ -108,7 +110,8 @@ class PlateTransitionTest {
         private val done = LoadStates(LoadState.NotLoading(true), LoadState.NotLoading(true), LoadState.NotLoading(true))
         override fun retryInitialization() = Unit
         override fun pagedBookmarks(domain: String?, showPrivate: Boolean, source: BookmarkSource, rssFeedId: String?): Flow<PagingData<BookmarkItem>> =
-            items.map { PagingData.from(it, done) }
+            // b and c are reached only from the related rows.
+            items.map { list -> PagingData.from(list.filter { it.id in setOf("a", "p") }, done) }
         override fun pagedCollectionBookmarks(collectionId: String, showPrivate: Boolean): Flow<PagingData<BookmarkItem>> = flowOf(PagingData.empty())
         override fun pagedSearchResults(query: String, showPrivate: Boolean): Flow<PagingData<BookmarkSearchResult>> = flowOf(PagingData.empty())
         override fun observeCount(query: String, domain: String?, showPrivate: Boolean, source: BookmarkSource, rssFeedId: String?) = items.map { it.size }
@@ -119,6 +122,11 @@ class PlateTransitionTest {
         override fun observeCollections(showPrivate: Boolean) = flowOf(emptyList<CollectionWithCount>())
         override fun observeMembershipIds(bookmarkId: String) = flowOf(emptyList<String>())
         override fun observeBookmark(id: String) = items.map { list -> list.firstOrNull { it.id == id } }
+        /** a - b - c: each lists its neighbors (and a also p, so b's card is not row-wide), so b's and c's rows also hold the card of the Detail they opened from. */
+        override fun observeRelated(id: String, showPrivate: Boolean) = items.map { list ->
+            val neighbors = when (id) { "a" -> listOf("b", "p"); "c" -> listOf("b"); "b" -> listOf("a", "c"); else -> emptyList() }
+            list.filter { it.id in neighbors }.map { RelatedBookmark(it, RelatedReason.SameSite) }
+        }
         override fun observeTagCounts(selected: Set<String>, showPrivate: Boolean, kind: TagKind) = flowOf(emptyList<TagCount>())
         override fun observeEntityLibrary() = flowOf(emptyMap<String, String>())
         override suspend fun toggleLike(id: String, surface: EngagementSurface) = Unit
@@ -142,7 +150,7 @@ class PlateTransitionTest {
     }
 
     private fun show(reducedMotion: Boolean = false) {
-        val store = FakeStore(listOf(item("a", image = true), item("p", image = false)))
+        val store = FakeStore(listOf(item("a", image = true), item("p", image = false), item("b", image = true), item("c", image = true)))
         lateinit var model: LibraryViewModel
         composeRule.runOnUiThread { model = LibraryViewModel(store, SavedStateHandle(), MutableStateFlow(true), modelScope) }
         composeRule.setContent {
@@ -172,14 +180,21 @@ class PlateTransitionTest {
                             Screen.BookmarkDetail.route,
                             arguments = listOf(
                                 navArgument("bookmarkId") { type = NavType.StringType },
-                                navArgument("surface") { type = NavType.IntType; defaultValue = EngagementSurface.DETAIL.code }
+                                navArgument("surface") { type = NavType.IntType; defaultValue = EngagementSurface.DETAIL.code },
+                                navArgument("from") { type = NavType.StringType; nullable = true }
                             )
                         ) { entry ->
                             CompositionLocalProvider(LocalNavAnimatedScope provides this) {
+                                val id = entry.arguments?.getString("bookmarkId").orEmpty()
                                 BookmarkDetailScreen(
-                                    bookmarkId = entry.arguments?.getString("bookmarkId").orEmpty(),
+                                    bookmarkId = id,
                                     viewModel = model,
-                                    onNavigateBack = { nav.popBackStack() }
+                                    openSurface = EngagementSurface.fromCode(entry.arguments!!.getInt("surface"))!!,
+                                    openedFrom = entry.arguments?.getString("from"),
+                                    onNavigateBack = { nav.popBackStack() },
+                                    onNavigateToRelated = {
+                                        nav.navigate(Screen.BookmarkDetail.createRoute(it, EngagementSurface.DETAIL_RELATED, from = id))
+                                    }
                                 )
                             }
                         }
@@ -211,8 +226,10 @@ class PlateTransitionTest {
     private fun heroWidth(): Float? = nodes(hero).firstOrNull()?.boundsInRoot?.width
     private fun active() = scope?.isTransitionActive == true
 
-    private fun tap(id: String) {
-        val node = await(card(id))
+    private fun relatedCard(id: String) = hasTestTag("related_card_$id")
+
+    private fun tap(id: String, target: SemanticsMatcher = card(id)) {
+        val node = await(target)
         composeRule.runOnUiThread { check(node.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke() == true) }
     }
     private fun back() = composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
@@ -233,8 +250,8 @@ class PlateTransitionTest {
         composeRule.waitUntil(8_000) { !active() }
     }
 
-    private fun openSettled(id: String) {
-        tap(id)
+    private fun openSettled(id: String, target: SemanticsMatcher = card(id)) {
+        tap(id, target)
         await(hero)
         composeRule.waitUntil(8_000) { !active() && heroWidth()?.let { it > rootWidth() * 0.95f } == true }
     }
@@ -390,6 +407,52 @@ class PlateTransitionTest {
         settle()
         awaitAbsent(hero)
         await(card("a"))
+    }
+
+    /** Widths of every hero on screen for each frame of a running morph; two Details are on screen at once. */
+    private fun sampleHeroes(): List<List<Float>> = buildList {
+        repeat(60) {
+            composeRule.mainClock.advanceTimeByFrame()
+            if (active()) add(nodes(hero).map { it.boundsInRoot.width })
+        }
+    }
+
+    /** Far smaller than the 0.9 scale a popped page shrinks to on its own. */
+    private fun assertRelatedMorph(frames: List<List<Float>>, card: Float) =
+        assertTrue("hero widths per frame $frames, card $card",
+            frames.any { heroes -> heroes.any { it > card + 1f && it < rootWidth() * 0.8f } })
+
+    @Test fun relatedPlateMorphsIntoTheNextHeroAndBack() {
+        show()
+        openSettled("a")
+        val cardWidth = await(relatedCard("b")).boundsInRoot.width
+        composeRule.mainClock.autoAdvance = false
+        tap("b", relatedCard("b"))
+        assertRelatedMorph(sampleHeroes(), cardWidth)
+        settle()
+        // Only b lists c.
+        await(relatedCard("c"))
+
+        composeRule.mainClock.autoAdvance = false
+        back()
+        assertRelatedMorph(sampleHeroes(), cardWidth)
+        settle()
+        awaitAbsent(relatedCard("c"))
+        await(relatedCard("b"))
+    }
+
+    @Test fun theLeavingHeroNeverMorphsIntoItsOwnRelatedCard() {
+        show()
+        openSettled("a")
+        openSettled("b", relatedCard("b"))
+        await(relatedCard("c"))
+        composeRule.mainClock.autoAdvance = false
+        // c lists b too, so b's hero and a card for b are on screen together.
+        tap("c", relatedCard("c"))
+        val frames = sampleHeroes().filter { it.size == 2 }
+        assertTrue("no frame with both heroes", frames.isNotEmpty())
+        assertTrue("b's hero must stay full width: $frames", frames.all { it.max() > rootWidth() * 0.99f })
+        settle()
     }
 
     @Test fun gridListToggleOnlyCrossfades() {

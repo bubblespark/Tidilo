@@ -5,6 +5,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleOut
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlateNavTransitionsTest {
@@ -19,5 +21,16 @@ class PlateNavTransitionsTest {
 
     @Test fun reducedMotionPopIsCrossfadeOnly() {
         assertEquals(fadeOut(effects), PlateNavTransitions(effects, reducedMotion = true).popExit)
+    }
+
+    @Test fun detailMorphsOnlyWithTheScreenThatOpenedIt() {
+        val detail = Screen.BookmarkDetail.route
+        assertTrue(isPlatePair(Screen.Discover.route, null, from = null))
+        assertTrue(isPlatePair(Screen.Library.route, null, from = null))
+        assertTrue(isPlatePair(detail, "a", from = "a"))
+        assertFalse("a return over several Details", isPlatePair(detail, "a", from = "b"))
+        assertFalse("closing a stack", isPlatePair(Screen.Library.route, null, from = "a"))
+        assertFalse(isPlatePair(Screen.Search.route, null, from = null))
+        assertFalse(isPlatePair(Screen.Notifications.route, null, from = null))
     }
 }

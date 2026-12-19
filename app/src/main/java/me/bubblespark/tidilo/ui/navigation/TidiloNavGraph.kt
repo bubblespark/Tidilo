@@ -242,7 +242,8 @@ fun TidiloNavGraph(
                 route = Screen.BookmarkDetail.route,
                 arguments = listOf(
                     navArgument("bookmarkId") { type = NavType.StringType },
-                    navArgument("surface") { type = NavType.IntType; defaultValue = EngagementSurface.DETAIL.code }
+                    navArgument("surface") { type = NavType.IntType; defaultValue = EngagementSurface.DETAIL.code },
+                    navArgument("from") { type = NavType.StringType; nullable = true }
                 )
             ) { backStackEntry ->
                 val bookmarkId = backStackEntry.arguments?.getString("bookmarkId").orEmpty()
@@ -252,6 +253,7 @@ fun TidiloNavGraph(
                     BookmarkDetailScreen(
                         bookmarkId = bookmarkId,
                         openSurface = openSurface,
+                        openedFrom = backStackEntry.arguments?.getString("from"),
                         viewModel = libraryViewModel,
                         onNavigateBack = { navController.popBackStackIfCurrent(backStackEntry) },
                         onNavigateToAiReview = { id ->
@@ -268,7 +270,14 @@ fun TidiloNavGraph(
                                 // The bare route matches it whatever surface it was opened with.
                                 val returned = navController.popBackStack(Screen.BookmarkDetail.createRoute(id), inclusive = false)
                                 // Not launchSingleTop: it would replace this Detail, and Back could not return to it.
-                                if (!returned) navController.navigate(Screen.BookmarkDetail.createRoute(id, EngagementSurface.DETAIL_RELATED))
+                                if (!returned) {
+                                    navController.navigate(Screen.BookmarkDetail.createRoute(id, EngagementSurface.DETAIL_RELATED, from = bookmarkId))
+                                }
+                            }
+                        },
+                        onCloseAll = {
+                            if (navController.currentBackStackEntry == backStackEntry) {
+                                while (navController.currentDestination?.route == Screen.BookmarkDetail.route) navController.popBackStack()
                             }
                         }
                     )

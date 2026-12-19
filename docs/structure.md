@@ -56,6 +56,7 @@ app/src/main/java/me/bubblespark/tidilo/
     │   ├── TidiloChip.kt / TidiloIconButton.kt / TidiloAlertDialog.kt / TidiloDropdownMenu.kt / TidiloModalBottomSheet.kt
     │   ├── TagProposal.kt                  # Keyword chips and classification rows of Tagging Sessions and Detail AI review
     │   ├── ChromeBlurBackground.kt / OverlayBlurBackground.kt / OverlayBlurHost.kt / OverlayLayerRegistry.kt / NativeOverlayModifier.kt / ScreenInsets.kt
+    │   ├── PlateCarousel.kt                # Plate card row with width fit, end-edge depth, and page dots
     │   └── CacheVisualSource.kt / DomainWatermark.kt / DomainIconState.kt / FeedIconState.kt / OgImageState.kt
     │
     ├── navigation/                      # Root navigation graph & Library rail shell
@@ -64,7 +65,7 @@ app/src/main/java/me/bubblespark/tidilo/
     ├── screens/                         # Feature screens and ViewModels
     │   ├── debug/                       # DebugPromptTester.kt, WebParserTestSection.kt
     │   ├── importscreen/                # ImportUrlDialog.kt, ImportViewModel.kt
-    │   ├── library/                     # LibraryScreen, LibraryViewModel, SearchScreen, BookmarkDetailScreen, BookmarkAiReviewScreen, BookmarkCard, BookmarkItem, BookmarkTagEditDialog, EntityTagPickerBottomSheet, CollectionCard, CollectionEditorBottomSheet, CollectionMembershipBottomSheet, DomainCard, RssFeedCard, TagSelectionScreen, PagingFeedback
+    │   ├── library/                     # LibraryScreen, LibraryViewModel, SearchScreen, BookmarkDetailScreen, RelatedBookmarksSection, BookmarkAiReviewScreen, BookmarkCard, BookmarkItem, BookmarkTagEditDialog, EntityTagPickerBottomSheet, CollectionCard, CollectionEditorBottomSheet, CollectionMembershipBottomSheet, DomainCard, RssFeedCard, TagSelectionScreen, PagingFeedback
     │   ├── notifications/               # NotificationListItem.kt, NotificationScreen.kt
     │   ├── settings/                    # SettingsScreen, AiAnalysisScreen, PrivateSettingsScreen, RssSettingsScreen, StorageScreen, BackupRestoreScreen, RestoreDialogs, KeywordsScreen, GenerateContentRequestScreen, SettingsDebugScreen, SettingsComponents, ThemeBlurSetting
     │   ├── tagging/                     # TaggingSessionScreen.kt, TaggingSessionViewModel.kt (foreground Tagging Session)

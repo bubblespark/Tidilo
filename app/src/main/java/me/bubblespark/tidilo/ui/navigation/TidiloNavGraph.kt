@@ -261,6 +261,12 @@ fun TidiloNavGraph(
                         },
                         onNavigateToAiSettings = dropUnlessResumed {
                             navController.navigate(Screen.AiAnalysis.route) { launchSingleTop = true }
+                        },
+                        onNavigateToRelated = { id ->
+                            // Not launchSingleTop: it would replace this Detail, and Back could not return to it.
+                            if (navController.currentBackStackEntry == backStackEntry) {
+                                navController.navigate(Screen.BookmarkDetail.createRoute(id, EngagementSurface.DETAIL_RELATED))
+                            }
                         }
                     )
                 }

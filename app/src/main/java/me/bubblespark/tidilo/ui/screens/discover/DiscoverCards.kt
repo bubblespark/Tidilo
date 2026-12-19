@@ -177,30 +177,51 @@ internal fun ReasonChip(text: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** A carousel card: optional overline, the plate, then the caption below it (never on the art). */
+/** [PlateCard] on a Discover shelf. [reason] is announced, not drawn: the shelf title already gives it. */
 @Composable
-internal fun PlateCard(
+internal fun DiscoverPlateCard(
     item: BookmarkItem,
     reason: DiscoverReason?,
     shelf: DiscoverShelf,
     width: Dp,
     actions: DiscoverActions,
     modifier: Modifier = Modifier,
-    overline: String? = null,
-    showReasonOverline: Boolean = false
+    overline: String? = null
 ) {
-    val reasonLabel = reasonText(reason)
-    Column(
-        modifier.width(width).discoverCard(item, shelf, reasonLabel, actions),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
+    PlateCard(
+        item = item,
+        width = width,
+        modifier = modifier.discoverCard(item, shelf, reasonText(reason), actions),
+        plateModifier = Modifier.discoverPlate(item, shelf, actions),
+        overline = overline
+    )
+}
+
+/**
+ * A carousel card: optional overline, the plate, then the caption below it (never on the art), with an optional
+ * one-line [reason] under the title. [modifier] carries the card's actions and semantics, [plateModifier] the plate's
+ * shared transition.
+ */
+@Composable
+internal fun PlateCard(
+    item: BookmarkItem,
+    width: Dp,
+    modifier: Modifier = Modifier,
+    plateModifier: Modifier = Modifier,
+    overline: String? = null,
+    reason: String? = null
+) {
+    Column(Modifier.width(width).then(modifier), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         overline?.let {
             Text(it, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
         }
-        if (showReasonOverline && reasonLabel != null) ReasonOverline(reasonLabel)
-        DiscoverPlate(item, plateShape(width), Modifier.fillMaxWidth().discoverPlate(item, shelf, actions))
+        DiscoverPlate(item, plateShape(width), Modifier.fillMaxWidth().then(plateModifier))
         Text(item.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface,
             maxLines = 2, overflow = TextOverflow.Ellipsis)
+        reason?.let {
+            Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
         Byline(item)
     }
 }

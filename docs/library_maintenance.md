@@ -7,7 +7,7 @@ Tidilo schedules one unique, network-independent WorkManager request for local m
 Only active bookmarks with a non-null `rssFeedId` are eligible for automatic article deletion:
 
 - Without `lastInteractedAt`, delete after **10 days from ingestion** (`createdAt`), regardless of publication date.
-- With `lastInteractedAt`, delete after **30 days from that timestamp**. Opening Detail, opening the browser, or previewing the summary renews this interval. Adding a Like also records interest; removing it does not renew the timestamp.
+- With `lastInteractedAt`, delete after **30 days from that timestamp**. Opening Detail, opening the browser, or previewing the summary renews this interval, also from Detail's related bookmarks. Adding a Like also records interest; removing it does not renew the timestamp.
 - **Liked bookmarks and bookmarks assigned to any Collection are exempt.** Protection lasts while either condition holds. Removing the last protection resumes the normal age rule without restarting its clock.
 - Card display alone does not record interest. Manual bookmarks and RSS bookmarks promoted to manual ownership are not automatically deleted.
 

@@ -74,11 +74,8 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
-/**
- * Library plate ↔ Detail hero (§7.2) and related card ↔ next Detail hero under a `NavHost` wrapped like the app's: the morph on open and Back,
- * predictive back cancel/commit, an interrupted open, and the crossfade-only cases. Time is stepped by frame.
- */
-class PlateTransitionTest {
+/** A `NavHost` wrapped like the app's, with fixture images and time stepped by frame. */
+abstract class PlateTransitionHost {
     @get:Rule val composeRule = createAndroidComposeRule<ComponentActivity>(
         // Device animation scale must not decide the outcome; the test steps time itself.
         config = ComposeUiTestConfig(effectContext = object : MotionDurationScale { override val scaleFactor = 1f })
@@ -125,7 +122,10 @@ class PlateTransitionTest {
         override fun observeCollections(showPrivate: Boolean) = flowOf(emptyList<CollectionWithCount>())
         override fun observeMembershipIds(bookmarkId: String) = flowOf(emptyList<String>())
         override fun observeBookmark(id: String) = items.map { list -> list.firstOrNull { it.id == id } }
-        /** a - b - c: each lists its neighbors (and a also p, so b's card is not row-wide; c also d), so b's and c's rows also hold the card of the Detail they opened from. */
+        /**
+         * a - b - c - d: each lists its neighbors, so b's and c's rows also hold the card of the Detail they opened from.
+         * a lists p too, so b's card is not row-wide.
+         */
         override fun observeRelated(id: String, showPrivate: Boolean) = items.map { list ->
             val neighbors = when (id) { "a" -> listOf("b", "p"); "c" -> listOf("b", "d"); "b" -> listOf("a", "c"); else -> emptyList() }
             list.filter { it.id in neighbors }.map { RelatedBookmark(it, RelatedReason.SameSite) }
@@ -152,7 +152,7 @@ class PlateTransitionTest {
         override suspend fun clearSearchHistory() = Unit
     }
 
-    private fun show(reducedMotion: Boolean = false) {
+    protected fun show(reducedMotion: Boolean = false) {
         val store = FakeStore(listOf(item("a", image = true), item("p", image = false), item("b", image = true), item("c", image = true), item("d", image = true)))
         lateinit var model: LibraryViewModel
         composeRule.runOnUiThread { model = LibraryViewModel(store, SavedStateHandle(), MutableStateFlow(true), modelScope) }
@@ -209,36 +209,36 @@ class PlateTransitionTest {
     }
 
     /** Counts finished hero palette lookups, so a test can wait for the palette instead of sleeping. */
-    private val paletteLookups = AtomicInteger()
+    protected val paletteLookups = AtomicInteger()
 
     private inner class CountingPalettes(private val base: CacheVisualSource) : CacheVisualSource by base {
         override suspend fun getDetailHeroPalette(domain: String, imageKey: String?, bitmap: ImageBitmap) =
             base.getDetailHeroPalette(domain, imageKey, bitmap).also { paletteLookups.incrementAndGet() }
     }
 
-    private fun nodes(matcher: SemanticsMatcher): List<SemanticsNode> =
+    protected fun nodes(matcher: SemanticsMatcher): List<SemanticsNode> =
         composeRule.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes()
-    private fun await(matcher: SemanticsMatcher): SemanticsNode {
+    protected fun await(matcher: SemanticsMatcher): SemanticsNode {
         composeRule.waitUntil(8_000) { nodes(matcher).isNotEmpty() }
         return nodes(matcher).first()
     }
-    private fun awaitAbsent(matcher: SemanticsMatcher) = composeRule.waitUntil(8_000) { nodes(matcher).isEmpty() }
-    private val hero = hasTestTag("detail_hero")
-    private fun card(id: String) = hasTestTag("library_card_$id")
-    private fun rootWidth() = composeRule.activity.window.decorView.width.toFloat()
-    private fun heroWidth(): Float? = nodes(hero).firstOrNull()?.boundsInRoot?.width
-    private fun active() = scope?.isTransitionActive == true
+    protected fun awaitAbsent(matcher: SemanticsMatcher) = composeRule.waitUntil(8_000) { nodes(matcher).isEmpty() }
+    protected val hero = hasTestTag("detail_hero")
+    protected fun card(id: String) = hasTestTag("library_card_$id")
+    protected fun rootWidth() = composeRule.activity.window.decorView.width.toFloat()
+    protected fun heroWidth(): Float? = nodes(hero).firstOrNull()?.boundsInRoot?.width
+    protected fun active() = scope?.isTransitionActive == true
 
-    private fun relatedCard(id: String) = hasTestTag("related_card_$id")
+    protected fun relatedCard(id: String) = hasTestTag("related_card_$id")
 
-    private fun tap(id: String, target: SemanticsMatcher = card(id)) {
+    protected fun tap(id: String, target: SemanticsMatcher = card(id)) {
         val node = await(target)
         composeRule.runOnUiThread { check(node.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke() == true) }
     }
-    private fun back() = composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+    protected fun back() = composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
 
     /** Steps up to [frames] frames, returning every hero width seen while a shared transition ran. */
-    private fun stepAndSample(frames: Int = 60): List<Float> {
+    protected fun stepAndSample(frames: Int = 60): List<Float> {
         val widths = mutableListOf<Float>()
         repeat(frames) {
             composeRule.mainClock.advanceTimeByFrame()
@@ -247,22 +247,28 @@ class PlateTransitionTest {
         return widths
     }
 
-    private fun settle() {
+    protected fun settle() {
         composeRule.mainClock.autoAdvance = true
         composeRule.waitForIdle()
         composeRule.waitUntil(8_000) { !active() }
     }
 
-    private fun openSettled(id: String, target: SemanticsMatcher = card(id)) {
+    protected fun openSettled(id: String, target: SemanticsMatcher = card(id)) {
         tap(id, target)
         await(hero)
         composeRule.waitUntil(8_000) { !active() && heroWidth()?.let { it > rootWidth() * 0.95f } == true }
     }
 
-    private fun assertMorphed(widths: List<Float>, small: Float, large: Float) =
+    protected fun assertMorphed(widths: List<Float>, small: Float, large: Float) =
         assertTrue("hero widths during the transition $widths, card $small, full $large",
             widths.any { it > small + 1f && it < large - 1f })
+}
 
+/**
+ * Library plate ↔ Detail hero (§7.2) under a `NavHost` wrapped like the app's: the morph on open and Back,
+ * predictive back cancel/commit, an interrupted open, and the crossfade-only cases. Time is stepped by frame.
+ */
+class PlateTransitionTest : PlateTransitionHost() {
     @Test fun openMorphsPlateIntoHeroAndBackReturnsIt() {
         show()
         val cardWidth = await(card("a")).boundsInRoot.width
@@ -417,6 +423,63 @@ class PlateTransitionTest {
         await(card("a"))
     }
 
+    @Test fun gridListToggleOnlyCrossfades() {
+        show()
+        await(card("a"))
+        composeRule.mainClock.autoAdvance = false
+        val toggle = await(hasTestTag("library_view_toggle"))
+        composeRule.runOnUiThread { check(toggle.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke() == true) }
+        var sawActive = false
+        repeat(30) {
+            composeRule.mainClock.advanceTimeByFrame()
+            sawActive = sawActive || active()
+        }
+        assertFalse("outgoing and incoming plates must not share keys during the crossfade", sawActive)
+        settle()
+        await(hasTestTag("library_row_a"))
+    }
+
+    @Test fun backDuringOpenSettlesOnLibrary() {
+        show()
+        await(card("a"))
+        composeRule.mainClock.autoAdvance = false
+        tap("a")
+        repeat(3) { composeRule.mainClock.advanceTimeByFrame() }
+        back()
+        settle()
+        awaitAbsent(hero)
+        await(card("a"))
+    }
+
+    @Test fun reducedMotionOnlyCrossfades() {
+        show(reducedMotion = true)
+        await(card("a"))
+        composeRule.mainClock.autoAdvance = false
+        tap("a")
+        assertTrue(stepAndSample().isEmpty())
+        assertFalse(active())
+        settle()
+        await(hero)
+    }
+
+    @Test fun posterCardOpensWithoutSharedHero() {
+        show()
+        await(card("p"))
+        composeRule.mainClock.autoAdvance = false
+        tap("p")
+        var sawActive = false
+        repeat(60) {
+            composeRule.mainClock.advanceTimeByFrame()
+            sawActive = sawActive || active()
+        }
+        assertFalse(sawActive)
+        settle()
+        awaitAbsent(card("p"))
+    }
+}
+
+/** Related card ↔ next Detail hero, under the same host. */
+class RelatedPlateTransitionTest : PlateTransitionHost() {
     /** Widths of every hero on screen for each frame of a running morph; two Details are on screen at once. */
     private fun sampleHeroes(): List<List<Float>> = buildList {
         repeat(60) {
@@ -481,59 +544,5 @@ class PlateTransitionTest {
         assertTrue("Back", sampleHeroes().isEmpty())
         settle()
         await(relatedCard("d"))
-    }
-
-    @Test fun gridListToggleOnlyCrossfades() {
-        show()
-        await(card("a"))
-        composeRule.mainClock.autoAdvance = false
-        val toggle = await(hasTestTag("library_view_toggle"))
-        composeRule.runOnUiThread { check(toggle.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke() == true) }
-        var sawActive = false
-        repeat(30) {
-            composeRule.mainClock.advanceTimeByFrame()
-            sawActive = sawActive || active()
-        }
-        assertFalse("outgoing and incoming plates must not share keys during the crossfade", sawActive)
-        settle()
-        await(hasTestTag("library_row_a"))
-    }
-
-    @Test fun backDuringOpenSettlesOnLibrary() {
-        show()
-        await(card("a"))
-        composeRule.mainClock.autoAdvance = false
-        tap("a")
-        repeat(3) { composeRule.mainClock.advanceTimeByFrame() }
-        back()
-        settle()
-        awaitAbsent(hero)
-        await(card("a"))
-    }
-
-    @Test fun reducedMotionOnlyCrossfades() {
-        show(reducedMotion = true)
-        await(card("a"))
-        composeRule.mainClock.autoAdvance = false
-        tap("a")
-        assertTrue(stepAndSample().isEmpty())
-        assertFalse(active())
-        settle()
-        await(hero)
-    }
-
-    @Test fun posterCardOpensWithoutSharedHero() {
-        show()
-        await(card("p"))
-        composeRule.mainClock.autoAdvance = false
-        tap("p")
-        var sawActive = false
-        repeat(60) {
-            composeRule.mainClock.advanceTimeByFrame()
-            sawActive = sawActive || active()
-        }
-        assertFalse(sawActive)
-        settle()
-        awaitAbsent(card("p"))
     }
 }

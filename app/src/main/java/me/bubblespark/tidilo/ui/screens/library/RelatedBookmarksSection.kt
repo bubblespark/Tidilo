@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -79,11 +80,10 @@ internal fun RelatedBookmarksSection(
                     modifier = inRow.testTag("related_card_${item.id}").bookmarkCardActions(
                         description, openLabel, peekLabel,
                         onOpen = {
-                            openOrPage {
-                                detailSeed?.put(item)
-                                onOpen(item)
-                            }
+                            detailSeed?.put(item)
+                            onOpen(item)
                         },
+                        openOrPage = openOrPage,
                         onPeek = {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             onPeek(item)
@@ -97,19 +97,23 @@ internal fun RelatedBookmarksSection(
     }
 }
 
-/** Tap opens, long-press peeks, and the card is announced once as [description]. */
+/**
+ * Tap opens or pages the row ([openOrPage]), long-press peeks, and the card is announced once as [description]. A screen
+ * reader picks one card by focus, so its action always opens.
+ */
 private fun Modifier.bookmarkCardActions(
     description: String,
     openLabel: String,
     peekLabel: String,
     onOpen: () -> Unit,
+    openOrPage: (open: () -> Unit) -> Unit,
     onPeek: () -> Unit
-): Modifier = combinedClickable(
+): Modifier = semantics { onClick(openLabel) { onOpen(); true } }.combinedClickable(
     role = Role.Button,
     onClickLabel = openLabel,
     onLongClickLabel = peekLabel,
     onLongClick = onPeek,
-    onClick = onOpen
+    onClick = { openOrPage(onOpen) }
 ).semantics(mergeDescendants = true) { contentDescription = description }
 
 @Composable

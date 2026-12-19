@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalDensity
@@ -120,6 +121,11 @@ internal fun Modifier.discoverCard(
     val lift = animateFloatAsState(if (pressed) 1.03f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "cardLift")
     val peekFocus = LocalPeekFocus.current
     val detailSeed = LocalDetailSeed.current
+    val openLabel = stringResource(R.string.discover_open)
+    val open = {
+        detailSeed?.put(item)
+        actions.onOpen(item.id, shelf)
+    }
     return this
         .testTag("discover_card_${item.id}")
         .then(if (peekFocus?.id == item.id) Modifier.focusRequester(peekFocus.requester) else Modifier)
@@ -130,6 +136,8 @@ internal fun Modifier.discoverCard(
             scaleX = lift.value
             scaleY = lift.value
         }
+        // A screen reader picks one card by focus, so its action opens a cut-off card too. Outer semantics win.
+        .semantics { onClick(openLabel) { open(); true } }
         .combinedClickable(
             interactionSource = interaction,
             indication = LocalIndication.current,
@@ -139,13 +147,8 @@ internal fun Modifier.discoverCard(
                 actions.onPeek(item, reason)
             },
             onDoubleClick = onDoubleClick,
-            onClickLabel = stringResource(R.string.discover_open),
-            onClick = {
-                openOrPage {
-                    detailSeed?.put(item)
-                    actions.onOpen(item.id, shelf)
-                }
-            }
+            onClickLabel = openLabel,
+            onClick = { openOrPage(open) }
         )
         .semantics(mergeDescendants = true) { contentDescription = description }
 }

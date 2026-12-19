@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.text.TextLayoutResult
@@ -136,6 +137,14 @@ class RelatedBookmarksSectionTest {
 
         composeRule.onNodeWithTag("related_card_c1").performClick()
         composeRule.runOnIdle { assertEquals(listOf("c1"), opened) }
+    }
+
+    /** Screen readers pick a card by focus and announce "Open", so their action never pages. */
+    @Test fun theAccessibilityActionOpensACutOffCard() {
+        related = List(6) { card("c$it") }
+        show()
+        composeRule.onNodeWithTag("related_card_c2").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.runOnIdle { assertEquals(listOf("c2"), opened) }
     }
 
     @Test fun aCardAnnouncesOnceWithItsPositionAndOpensOrPeeks() {

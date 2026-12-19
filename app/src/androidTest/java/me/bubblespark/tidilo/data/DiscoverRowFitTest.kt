@@ -2,6 +2,7 @@ package me.bubblespark.tidilo.data
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.click
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
@@ -86,6 +88,8 @@ class DiscoverRowFitTest {
         composeRule.waitForIdle()
         assertEquals(start, bounds("discover_card_c2").left, 2f)
         assertEquals(emptyList<String>(), opened)
+        composeRule.onNodeWithTag("discover_card_c4").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.runOnIdle { assertEquals("a screen reader opens the cut-off card it focuses", listOf("c4"), opened) }
 
         composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(29)
         composeRule.waitForIdle()

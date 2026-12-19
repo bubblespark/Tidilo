@@ -24,12 +24,6 @@ class RelatedScoringTest {
         assertEquals(setOf("pair", "limit"), relatedWeights(df, total = 10_000).keys)
     }
 
-    @Test fun keywordCardsKeepOrderAndCapPerDomain() {
-        val scored = listOf(item("a1", "a.example"), item("a2", "a.example"), item("a3", "a.example"),
-            item("n1", null), item("n2", null), item("n3", null), item("b"), item("c"))
-        assertEquals(listOf("a1", "a2", "n1", "n2", "n3", "b"), pickRelated(source, kotlin, scored, emptyList()).map { it.item.id })
-    }
-
     @Test fun reasonListsTwoRarestFirstThenCount() {
         val rich = item("source", entities = listOf("Android", "Room", "Kotlin", "Jetpack Compose", "News"))
         val weights = mapOf("android" to 1.0, "room" to 3.0, "kotlin" to 2.0, "jetpackcompose" to 3.0)

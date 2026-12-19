@@ -48,11 +48,11 @@ class RelatedBookmarksRoomTest {
             row("newer", "Kc", createdAt = 9),
             row("older2", "Kc"),
             row("older1", "Kc"),
-            row("x1", "Ka"), row("x2", "Ka", "Kb"), row("x3", "Kb")
+            row("x1", "Ka"), row("seventh", "Kc")
         ))
         val query = BookmarkQueries.related("s", mapOf("rare" to 4.0, "ka" to 2.0, "kb" to 2.0, "kc" to 1.9), showPrivate = true)
         val ranked = db.relatedBookmarkDao().ranked(query).map { it.id }
-        assertEquals(listOf("two", "x2", "rare", "x1", "x3", "newer", "older1", "older2"), ranked)
+        assertEquals(listOf("two", "rare", "x1", "newer", "older1", "older2"), ranked)
     }
 
     @Test fun excludesSelfTrashAndHiddenPrivateButKeepsRss() = runBlocking {
@@ -86,6 +86,19 @@ class RelatedBookmarksRoomTest {
         val picked = related("s")
         assertEquals(listOf("match", "new", "old"), picked.ids())
         assertEquals(listOf(false, true, true), picked.map { it.reason == RelatedReason.SameSite })
+    }
+
+    @Test fun bookmarksWithoutADomainAreNotCappedPerDomain() = runBlocking {
+        dao.insertAll(fillers(30) + row("s", "Kotlin") + List(4) { row("n$it", "Kotlin").copy(url = "") })
+        val picked = related("s")
+        assertTrue(picked.all { it.item.domain == null })
+        assertEquals(listOf("n0", "n1", "n2", "n3"), picked.ids())
+    }
+
+    @Test fun oneSiteNeverCrowdsOutAnotherSite() = runBlocking {
+        val sameSite = List(45) { row("feed$it", "Rare", "Kotlin", createdAt = 9).copy(url = "https://feed.example/$it") }
+        dao.insertAll(fillers(300) + sameSite + listOf(row("s", "Rare", "Kotlin"), row("other", "Kotlin")))
+        assertEquals(listOf("feed0", "feed1", "other"), related("s").ids())
     }
 
     @Test fun reloadsWhenTheSourceLosesItsKeywords() = runBlocking {

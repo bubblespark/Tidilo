@@ -3,8 +3,9 @@ package me.bubblespark.tidilo.data.db
 import androidx.sqlite.db.SimpleSQLiteQuery
 import me.bubblespark.tidilo.data.BookmarkSource
 import me.bubblespark.tidilo.data.Category
+import me.bubblespark.tidilo.data.RELATED_KEYWORD_CARDS
 import me.bubblespark.tidilo.data.RELATED_MIN_SCORE
-import me.bubblespark.tidilo.data.RELATED_SCORED_LIMIT
+import me.bubblespark.tidilo.data.RELATED_PER_DOMAIN
 import me.bubblespark.tidilo.data.Subcategory
 import me.bubblespark.tidilo.data.entitySkeletonKey
 
@@ -35,8 +36,9 @@ internal object BookmarkQueries {
     }
 
     /**
-     * Bookmarks sharing keys with [id], best first. The weights are bound because SQLite's `ln()` is not guaranteed on
-     * Android; the tolerance and rounding keep the order floats are summed in from moving a threshold or breaking a tie.
+     * The keyword cards for [id]: bookmarks sharing its keys, best first, capped per domain before the limit so one site
+     * never crowds out the others. The weights are bound because SQLite's `ln()` is not guaranteed on Android; the
+     * tolerance and rounding keep the order floats are summed in from moving a threshold or breaking a tie.
      */
     fun related(id: String, weights: Map<String, Double>, showPrivate: Boolean): SimpleSQLiteQuery {
         val args = mutableListOf<Any>()
@@ -44,11 +46,13 @@ internal object BookmarkQueries {
         val keys = weights.keys.joinToString(",") { args.add(it); "?" }
         args.add(id)
         args.add(RELATED_MIN_SCORE - 1e-9)
+        val order = "score DESC, sharedKeys DESC, createdAt DESC, id"
+        val scored = "SELECT b.*, ROUND(SUM(CASE e.skeletonKey $cases END),9) AS score, COUNT(*) AS sharedKeys " +
+            "FROM bookmark_entities e JOIN bookmarks b ON b.id=e.bookmarkId " +
+            "WHERE e.skeletonKey IN ($keys) AND b.id<>?${if (showPrivate) "" else " AND b.isPrivate=0"} GROUP BY b.id HAVING score>=?"
         return SimpleSQLiteQuery(
-            "SELECT b.*, SUM(CASE e.skeletonKey $cases END) AS score FROM bookmark_entities e JOIN bookmarks b ON b.id=e.bookmarkId " +
-                "WHERE e.skeletonKey IN ($keys) AND b.id<>?${if (showPrivate) "" else " AND b.isPrivate=0"} " +
-                "GROUP BY b.id HAVING score>=? " +
-                "ORDER BY ROUND(score,9) DESC, COUNT(*) DESC, b.createdAt DESC, b.id LIMIT $RELATED_SCORED_LIMIT",
+            "SELECT * FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY domain ORDER BY $order) AS domainRank FROM ($scored)) " +
+                "WHERE domain IS NULL OR domainRank<=$RELATED_PER_DOMAIN ORDER BY $order LIMIT $RELATED_KEYWORD_CARDS",
             args.toTypedArray()
         )
     }

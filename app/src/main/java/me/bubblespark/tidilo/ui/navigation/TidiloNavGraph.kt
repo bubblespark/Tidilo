@@ -263,9 +263,12 @@ fun TidiloNavGraph(
                             navController.navigate(Screen.AiAnalysis.route) { launchSingleTop = true }
                         },
                         onNavigateToRelated = { id ->
-                            // Not launchSingleTop: it would replace this Detail, and Back could not return to it.
                             if (navController.currentBackStackEntry == backStackEntry) {
-                                navController.navigate(Screen.BookmarkDetail.createRoute(id, EngagementSurface.DETAIL_RELATED))
+                                // A bookmark already in the stack returns to its Detail: two would hold two note drafts.
+                                // The bare route matches it whatever surface it was opened with.
+                                val returned = navController.popBackStack(Screen.BookmarkDetail.createRoute(id), inclusive = false)
+                                // Not launchSingleTop: it would replace this Detail, and Back could not return to it.
+                                if (!returned) navController.navigate(Screen.BookmarkDetail.createRoute(id, EngagementSurface.DETAIL_RELATED))
                             }
                         }
                     )

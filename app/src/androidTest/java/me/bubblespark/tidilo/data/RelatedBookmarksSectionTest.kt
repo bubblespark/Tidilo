@@ -19,6 +19,8 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.test.platform.app.InstrumentationRegistry
+import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
 import me.bubblespark.tidilo.ui.screens.library.RelatedBookmarksSection
 import me.bubblespark.tidilo.ui.screens.library.Tag
@@ -31,6 +33,7 @@ import org.junit.Test
 /** The related row on its own: fit, reason line, page dots, announcements, and card actions. */
 class RelatedBookmarksSectionTest {
     @get:Rule val composeRule = createComposeRule()
+    private val resources get() = InstrumentationRegistry.getInstrumentation().targetContext.resources
     private var related by mutableStateOf<List<RelatedBookmark>>(emptyList())
     private var widthDp by mutableIntStateOf(412)
     private var fontScale by mutableFloatStateOf(1f)
@@ -67,7 +70,7 @@ class RelatedBookmarksSectionTest {
     }
 
     @Test fun theReasonIsOneLineBetweenTitleAndByline() {
-        val reason = "Jetpack Compose Multiplatform · Kotlin Symbol Processing and 3 more"
+        val reason = resources.getQuantityString(R.plurals.related_reason_more, 3, "Jetpack Compose Multiplatform · Kotlin Symbol Processing", 3)
         related = List(3) { card("c$it", RelatedReason.Keywords("Jetpack Compose Multiplatform", "Kotlin Symbol Processing", 3)) }
         show()
         for (scale in listOf(1f, 2f)) {
@@ -119,7 +122,7 @@ class RelatedBookmarksSectionTest {
         related = listOf(card("a", RelatedReason.Keywords("Kotlin", null, 0)), card("b"))
         show()
         val config = composeRule.onNodeWithTag("related_card_b").fetchSemanticsNode().config
-        assertEquals("Title b, Same site, b.example", config[SemanticsProperties.ContentDescription].single())
+        assertEquals("Title b, ${resources.getString(R.string.related_reason_same_site)}, b.example", config[SemanticsProperties.ContentDescription].single())
         assertEquals(1, config[SemanticsProperties.CollectionItemInfo].columnIndex)
         val row = composeRule.onNode(hasScrollToIndexAction()).fetchSemanticsNode().config[SemanticsProperties.CollectionInfo]
         assertEquals(1 to 2, row.rowCount to row.columnCount)

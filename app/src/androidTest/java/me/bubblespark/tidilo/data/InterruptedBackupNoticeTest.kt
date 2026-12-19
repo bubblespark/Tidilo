@@ -174,6 +174,10 @@ class InterruptedBackupNoticeTest {
             composeRule.runOnIdle { assertNull(notification) }
             composeRule.onNode(text(R.string.restore_interrupted_body, "rss-case.json")).assertExists()
             composeRule.waitUntil(5_000) { backup.marker == null }
+
+            click(text(R.string.common_close))
+            await(text(R.string.library_header_title))
+            assertEquals(0, composeRule.onAllNodes(isDialog()).fetchSemanticsNodes().size)
         }
 
     @Test fun seenNoticeDoesNotReappearAfterNotificationNavigation() =

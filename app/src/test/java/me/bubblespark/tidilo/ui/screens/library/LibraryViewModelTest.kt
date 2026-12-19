@@ -14,6 +14,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -24,6 +25,8 @@ import kotlinx.coroutines.test.runTest
 import me.bubblespark.tidilo.data.BookmarkSearchResult
 import me.bubblespark.tidilo.data.engagement.EngagementSurface
 import me.bubblespark.tidilo.data.BookmarkSource
+import me.bubblespark.tidilo.data.RelatedBookmark
+import me.bubblespark.tidilo.data.RelatedReason
 import me.bubblespark.tidilo.data.db.CollectionWithCount
 import me.bubblespark.tidilo.data.db.RssFeedEntity
 import me.bubblespark.tidilo.data.db.RssFeedGroup
@@ -91,6 +94,8 @@ class LibraryViewModelTest {
         override fun observeBookmark(id: String) = flowOf<BookmarkItem?>(null)
         override fun observeTagCounts(selected: Set<String>, showPrivate: Boolean, kind: TagKind) = flowOf(emptyList<TagCount>())
         override fun observeEntityLibrary() = flowOf(emptyMap<String, String>())
+        var related: (Boolean) -> Flow<List<RelatedBookmark>> = { flowOf(emptyList()) }
+        override fun observeRelated(id: String, showPrivate: Boolean) = related(showPrivate)
         override suspend fun toggleLike(id: String, surface: EngagementSurface) { likeFailure?.let { throw it } }
         override suspend fun recordBrowserOpen(id: String, surface: EngagementSurface) { engagementFailure?.let { throw it } }
         override suspend fun recordDetailView(id: String, surface: EngagementSurface) { engagementFailure?.let { throw it } }
@@ -537,6 +542,24 @@ class LibraryViewModelTest {
             f.model.commitBookmarkTags("b1", Tag("Tool", "Tech", listOf("Kotlin")), isPrivate = true, replacements = emptyMap())
             runCurrent()
             assertEquals(TagSaveStatus.Saving, f.model.tagSaves.value["b1"])
+        }
+    }
+
+    @Test fun relatedFollowsPrivateVisibilityAndAFailureGivesNoneUntilItReloads() = runTest {
+        fun related(id: String) = RelatedBookmark(BookmarkItem(id, id, "https://$id.example", "", Tag.createEmpty(), createdAt = 1), RelatedReason.SameSite)
+        val store = FakeLibraryStore()
+        fixture(store) { f ->
+            store.related = { visible -> if (visible) flowOf(listOf(related("open"), related("private"))) else flow { throw IOException() } }
+            val seen = mutableListOf<List<String>>()
+            backgroundScope.launch(StandardTestDispatcher(testScheduler)) {
+                f.model.relatedBookmarks("a").collect { rows -> seen += rows.map { it.item.id } }
+            }
+            runCurrent()
+            f.visible.value = false
+            runCurrent()
+            f.visible.value = true
+            runCurrent()
+            assertEquals(listOf(listOf("open", "private"), emptyList(), listOf("open", "private")), seen)
         }
     }
 

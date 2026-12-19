@@ -31,6 +31,7 @@ import me.bubblespark.tidilo.data.db.EngagementEventEntity
 import me.bubblespark.tidilo.data.db.DomainPolicyEntity
 import me.bubblespark.tidilo.data.db.ImportNotificationDao
 import me.bubblespark.tidilo.data.db.ImportTaskDao
+import me.bubblespark.tidilo.data.db.RelatedBookmarkDao
 import me.bubblespark.tidilo.data.db.RssDao
 import me.bubblespark.tidilo.data.db.RssNotificationDao
 import me.bubblespark.tidilo.data.db.TagCount
@@ -151,7 +152,8 @@ internal fun fakeAppDatabase(
     trashDao: TrashDao = StubTrashDao(),
     domainPolicyDao: DomainPolicyDao = StubDomainPolicyDao(),
     engagementDao: EngagementDao = InMemoryEngagementDao(),
-    entityCandidateDao: EntityCandidateDao = InMemoryEntityCandidateDao()
+    entityCandidateDao: EntityCandidateDao = InMemoryEntityCandidateDao(),
+    relatedBookmarkDao: RelatedBookmarkDao = unusedDaoProxy()
 ): AppDatabase = object : AppDatabase() {
     override fun entityCandidateDao(): EntityCandidateDao = entityCandidateDao
     override fun engagementDao(): EngagementDao = engagementDao
@@ -162,6 +164,7 @@ internal fun fakeAppDatabase(
     override fun entityMergeDao(): me.bubblespark.tidilo.data.db.EntityMergeDao = unusedDaoProxy()
     override fun backupDao(): me.bubblespark.tidilo.data.db.BackupDao = unusedDaoProxy()
     override fun bookmarkEnrichmentDao(): me.bubblespark.tidilo.data.db.BookmarkEnrichmentDao = unusedDaoProxy()
+    override fun relatedBookmarkDao(): RelatedBookmarkDao = relatedBookmarkDao
     override fun bookmarkDao(): BookmarkDao = bookmarkDao
     override fun trashDao(): TrashDao = trashDao
     override fun importTaskDao(): ImportTaskDao = unusedDaoProxy()

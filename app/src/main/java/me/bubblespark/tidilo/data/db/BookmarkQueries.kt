@@ -3,6 +3,8 @@ package me.bubblespark.tidilo.data.db
 import androidx.sqlite.db.SimpleSQLiteQuery
 import me.bubblespark.tidilo.data.BookmarkSource
 import me.bubblespark.tidilo.data.Category
+import me.bubblespark.tidilo.data.RELATED_MIN_SCORE
+import me.bubblespark.tidilo.data.RELATED_SCORED_LIMIT
 import me.bubblespark.tidilo.data.Subcategory
 import me.bubblespark.tidilo.data.entitySkeletonKey
 
@@ -30,6 +32,25 @@ internal object BookmarkQueries {
             TagKind.ENTITY -> "SELECT e.value AS value, COUNT(*) AS count FROM bookmarks b JOIN bookmark_entities e ON e.bookmarkId=b.id WHERE $where GROUP BY e.value"
         }
         return SimpleSQLiteQuery(sql, args.toTypedArray())
+    }
+
+    /**
+     * Bookmarks sharing keys with [id], best first. The weights are bound because SQLite's `ln()` is not guaranteed on
+     * Android; the tolerance and rounding keep the order floats are summed in from moving a threshold or breaking a tie.
+     */
+    fun related(id: String, weights: Map<String, Double>, showPrivate: Boolean): SimpleSQLiteQuery {
+        val args = mutableListOf<Any>()
+        val cases = weights.entries.joinToString(" ") { (key, weight) -> args.add(key); args.add(weight); "WHEN ? THEN ?" }
+        val keys = weights.keys.joinToString(",") { args.add(it); "?" }
+        args.add(id)
+        args.add(RELATED_MIN_SCORE - 1e-9)
+        return SimpleSQLiteQuery(
+            "SELECT b.*, SUM(CASE e.skeletonKey $cases END) AS score FROM bookmark_entities e JOIN bookmarks b ON b.id=e.bookmarkId " +
+                "WHERE e.skeletonKey IN ($keys) AND b.id<>?${if (showPrivate) "" else " AND b.isPrivate=0"} " +
+                "GROUP BY b.id HAVING score>=? " +
+                "ORDER BY ROUND(score,9) DESC, COUNT(*) DESC, b.createdAt DESC, b.id LIMIT $RELATED_SCORED_LIMIT",
+            args.toTypedArray()
+        )
     }
 
     private fun predicate(query: BookmarkSearchTerms, showPrivate: Boolean, domain: String?, selected: Set<String>, source: BookmarkSource = BookmarkSource.ALL, rssFeedId: String? = null): Pair<String, MutableList<Any>> {

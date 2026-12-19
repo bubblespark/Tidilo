@@ -59,6 +59,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun entityMergeDao(): EntityMergeDao
     abstract fun backupDao(): BackupDao
     abstract fun bookmarkEnrichmentDao(): BookmarkEnrichmentDao
+    abstract fun relatedBookmarkDao(): RelatedBookmarkDao
 
     companion object {
         /** Adds the queue of bookmarks whose page details are still to be fetched. Additive only. */

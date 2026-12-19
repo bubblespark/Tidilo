@@ -16,6 +16,8 @@ import androidx.paging.map
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
@@ -27,6 +29,7 @@ import me.bubblespark.tidilo.data.db.TagKind
 import me.bubblespark.tidilo.data.db.normalizeTagCounts
 import me.bubblespark.tidilo.data.db.TagCount
 import me.bubblespark.tidilo.data.db.DomainCount
+import me.bubblespark.tidilo.data.db.EntityKeyFrequency
 import me.bubblespark.tidilo.TidiloApplication
 import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.db.BookmarkDao
@@ -45,7 +48,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.withIndex
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -79,6 +84,7 @@ class BookmarkRepository internal constructor(
     private val trashDao = database.trashDao()
     private val engagementDao = database.engagementDao()
     private val entityCandidateDao = database.entityCandidateDao()
+    private val relatedBookmarkDao = database.relatedBookmarkDao()
 
     private val _isInitialized = MutableStateFlow(false)
     val isInitialized: StateFlow<Boolean> = _isInitialized.asStateFlow()
@@ -468,6 +474,26 @@ class BookmarkRepository internal constructor(
             .map { rows -> rows.associate { it.fromKey to it.toValue } }
     }
 
+    /**
+     * Bookmarks related to [id] by shared keywords, then by site; empty when [id] is gone. The first result comes at
+     * once and later changes are debounced. Failures propagate: this optional section must not fail the library.
+     */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class, kotlinx.coroutines.FlowPreview::class)
+    internal fun observeRelated(id: String, showPrivate: Boolean): Flow<List<RelatedBookmark>> = isInitialized.flatMapLatest { ready ->
+        if (!ready) emptyFlow() else relatedBookmarkDao.observeKeyFrequencies(id).withIndex()
+            .debounce { if (it.index == 0) 0L else RELATED_DEBOUNCE_MS }
+            .mapLatest { loadRelated(id, it.value, showPrivate) }
+            .distinctUntilChanged()
+    }
+
+    private suspend fun loadRelated(id: String, frequencies: List<EntityKeyFrequency>, showPrivate: Boolean): List<RelatedBookmark> {
+        val source = bookmarkDao.getBookmarkById(id)?.toBookmarkItem() ?: return emptyList()
+        val weights = relatedWeights(frequencies.associate { it.key to it.df }, frequencies.firstOrNull()?.total ?: 0)
+        val scored = if (weights.isEmpty()) emptyList() else relatedBookmarkDao.ranked(BookmarkQueries.related(id, weights, showPrivate))
+        val sameDomain = source.domain?.let { relatedBookmarkDao.sameDomain(it, id, showPrivate, RELATED_SAME_SITE_LIMIT) }.orEmpty()
+        return pickRelated(source, weights, scored.map { it.toBookmarkItem() }, sameDomain.map { it.toBookmarkItem() })
+    }
+
     /** Keeps failed observers retryable and prevents reads racing database initialization. */
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private fun <T> observeSafely(query: () -> Flow<T>): Flow<T> =
@@ -480,6 +506,7 @@ class BookmarkRepository internal constructor(
             }
 
     companion object {
+        private const val RELATED_DEBOUNCE_MS = 300L
         const val TRASH_RETENTION_DAYS = 30L
         const val TRASH_RETENTION_MS = 30L * 24 * 60 * 60 * 1000L
         const val MAX_TRASH_CAPACITY = 100

@@ -18,6 +18,7 @@ import me.bubblespark.tidilo.data.BookmarkSearchResult
 import me.bubblespark.tidilo.data.BookmarkSource
 import me.bubblespark.tidilo.data.CollectionRepository
 import me.bubblespark.tidilo.data.DomainPolicyStore
+import me.bubblespark.tidilo.data.RelatedBookmark
 import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.engagement.EngagementSurface
 import me.bubblespark.tidilo.data.db.CollectionWithCount
@@ -68,6 +69,8 @@ internal interface LibraryStore {
     ): Boolean
     /** Page tag candidates of [id] that the tag editor offers for adoption. */
     fun entityCandidates(id: String): Flow<List<String>> = flowOf(emptyList())
+    /** Bookmarks related to [id], in display order. */
+    fun observeRelated(id: String, showPrivate: Boolean): Flow<List<RelatedBookmark>> = flowOf(emptyList())
     suspend fun moveToTrash(id: String): Boolean
 
     fun loadFilterMode(): LibraryFilterMode
@@ -142,6 +145,7 @@ internal class RepositoryLibraryStore(
     ): Boolean = bookmarks.applyAiProposal(id, description, category, subcategory, entities, pageTags, added, declined)
 
     override fun entityCandidates(id: String): Flow<List<String>> = bookmarks.entityCandidates(id)
+    override fun observeRelated(id: String, showPrivate: Boolean) = bookmarks.observeRelated(id, showPrivate)
 
     override suspend fun moveToTrash(id: String): Boolean = bookmarks.moveToTrash(id)
 

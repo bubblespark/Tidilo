@@ -277,7 +277,7 @@ fun TidiloNavGraph(
                         },
                         onCloseAll = {
                             if (navController.currentBackStackEntry == backStackEntry) {
-                                while (navController.currentDestination?.route == Screen.BookmarkDetail.route && navController.popBackStack()) Unit
+                                while (navController.currentDestination?.route == Screen.BookmarkDetail.route && navController.popBackStack()) {}
                             }
                         }
                     )

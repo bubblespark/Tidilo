@@ -427,6 +427,13 @@ fun TidiloApp(
                 navigationRailOpen = navigationRailOpen
             )
         }
+        var seenInterruptedBackup by remember { mutableStateOf<BackupState.Interrupted?>(null) }
+        LaunchedEffect(interruptedBackup, backupState) {
+            if (interruptedBackup == null && seenInterruptedBackup != null) {
+                if (backupState == seenInterruptedBackup) backupRepository.close()
+                seenInterruptedBackup = null
+            }
+        }
         if (interruptedBackup != null) {
             val dismissInterrupted = {
                 backupRepository.onResultShown()
@@ -434,7 +441,10 @@ fun TidiloApp(
             }
             InterruptedBackupDialog(
                 state = interruptedBackup,
-                onShown = backupRepository::onResultShown,
+                onShown = {
+                    seenInterruptedBackup = interruptedBackup
+                    backupRepository.onResultShown()
+                },
                 onClose = dismissInterrupted,
                 onOpenBackupRestore = if (currentRoute == Screen.BackupRestore.route) {
                     null

@@ -176,6 +176,27 @@ class InterruptedBackupNoticeTest {
             composeRule.waitUntil(5_000) { backup.marker == null }
         }
 
+    @Test fun seenNoticeDoesNotReappearAfterNotificationNavigation() =
+        HeldBackup(BackupMarker(BackupMarker.BACKUP, "seen-once.json")).use { backup ->
+            launchApp(backup)
+            await(text(R.string.backup_interrupted_title))
+            composeRule.waitUntil(5_000) { backup.marker == null }
+
+            notification = "notifications"
+            await(text(R.string.notification_clear_history))
+            composeRule.runOnIdle { assertEquals(BackupState.Idle, backup.repository.state.value) }
+
+            click(back)
+            await(hasTestTag("discover_header"))
+            assertEquals(0, composeRule.onAllNodes(isDialog()).fetchSemanticsNodes().size)
+
+            click(hasContentDescription(string(R.string.navigation_open)))
+            click(text(R.string.title_settings))
+            click(text(R.string.backup_title))
+            await(text(R.string.backup_action))
+            assertEquals(0, composeRule.onAllNodes(isDialog()).fetchSemanticsNodes().size)
+        }
+
     @Test fun alreadyOnBackupRestoreShowsCloseOnly() {
         val release = CountDownLatch(1)
         try {

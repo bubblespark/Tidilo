@@ -195,6 +195,12 @@
     <string name="detail_url_copied">URL copied to clipboard</string>
     <string name="detail_section_summary">Summary</string>
     <string name="detail_section_note">Note</string>
+    <string name="detail_section_related">Related bookmarks</string>
+    <string name="related_reason_same_site">Same site</string>
+    <plurals name="related_reason_more">
+        <item quantity="one">%1$s and %2$d more</item>
+        <item quantity="other">%1$s and %2$d more</item>
+    </plurals>
     <string name="detail_note_placeholder">Add note…</string>
     <string name="detail_created_at">Created: %1$s</string>
     <string name="detail_updated_at">Updated: %1$s</string>

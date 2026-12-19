@@ -146,6 +146,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -378,6 +379,7 @@ internal fun BookmarkDetailScreen(
     onNavigateToAiReview: (String) -> Unit = {},
     openSurface: EngagementSurface = EngagementSurface.DETAIL,
     onNavigateToAiSettings: () -> Unit = {},
+    onNavigateToRelated: (String) -> Unit = {},
     checkAiCoreReadiness: suspend () -> AiCoreReadiness = { AiCoreAvailability.inspect() },
     aiCoreStatus: StateFlow<Int?> = AiCoreStatusStore.shared.status
 ) {
@@ -390,17 +392,22 @@ internal fun BookmarkDetailScreen(
     val detailFlow = remember(viewModel, bookmarkId, detailRetry) { viewModel.bookmarkDetails(bookmarkId) }
     val detailState = detailFlow.collectAsStateWithLifecycle(initialValue = BookmarkDetailState()).value
     // Retain the last loaded bookmark across transient loading re-emissions on STARTED lifecycle restarts.
-    // Until Room's first emission it holds the opening card's bookmark, so the page never fades in empty.
-    var retainedBookmark by remember(viewModel, bookmarkId) { mutableStateOf(viewModel.detailSeed.take(bookmarkId)) }
+    // Until Room's first emission it holds the opening card's bookmark, or what this Detail last showed when the user
+    // comes back to it, so the page never fades in empty.
+    val retained = composeViewModel<DetailRetainedViewModel>(key = "detail-retained-$bookmarkId")
+    var retainedBookmark by remember(viewModel, bookmarkId) {
+        mutableStateOf(viewModel.detailSeed.take(bookmarkId) ?: retained.bookmark)
+    }
     var storedOnce by remember(viewModel, bookmarkId) { mutableStateOf(false) }
     if (!detailState.loading) {
         SideEffect {
             retainedBookmark = detailState.bookmark
+            retained.bookmark = detailState.bookmark
             storedOnce = true
         }
     }
     val bookmark = detailState.bookmark ?: if (detailState.loading) retainedBookmark else null
-    // False while the page shows the card's seed: nothing may be edited or recorded from it.
+    // False while the page shows a seed or retained content: nothing may be edited or recorded from it.
     val isStored = storedOnce || !detailState.loading
     var detailRecorded by rememberSaveable(bookmarkId) { mutableStateOf(false) }
     LaunchedEffect(bookmarkId, bookmark?.id, isStored) {
@@ -449,8 +456,9 @@ internal fun BookmarkDetailScreen(
     }
     val noteSaveStatus by noteAutosaver.status.collectAsStateWithLifecycle()
     // Room only drives the note while the user has no unsaved edit (EditedFields model).
-    LaunchedEffect(bookmark.id, bookmark.note) {
-        edit.onNoteStored(bookmark.note)
+    // Retained content may hold a note older than the one just saved, so only Room's row counts as stored.
+    LaunchedEffect(bookmark.id, bookmark.note, isStored) {
+        if (isStored) edit.onNoteStored(bookmark.note)
     }
     // A draft restored after recreation may not be stored yet.
     LaunchedEffect(noteAutosaver) { edit.pendingNoteWrite()?.let(noteAutosaver::submit) }
@@ -496,6 +504,15 @@ internal fun BookmarkDetailScreen(
     val libraryState = rememberEntityLibraryState(edit.showAddEntityDialog || edit.showEntityBottomSheet, libraryFlow)
 
     val isPrivateContentVisible by AppConfig.isPrivateContentVisible.collectAsStateWithLifecycle()
+
+    // Retained as it arrives: only the page body reads it, so an effect here would miss its updates.
+    val relatedFlow = remember(viewModel, bookmark.id) {
+        viewModel.relatedBookmarks(bookmark.id).onEach { retained.related = it }
+    }
+    val related by relatedFlow.collectAsStateWithLifecycle(
+        initialValue = remember(retained) { retained.related.filter { isPrivateContentVisible || !it.item.isPrivate } }
+    )
+    val relatedPeek = rememberLibraryPeekState()
 
     DetailCollectionSheetHost(
         bookmarkId = bookmark.id,
@@ -694,6 +711,8 @@ internal fun BookmarkDetailScreen(
                     }
                 }
             }
+
+            LibraryPeekSheets(relatedPeek, viewModel, EngagementSurface.DETAIL_RELATED)
 
             DetailAiStatusDialog(
                 state = detailAiState,
@@ -1031,12 +1050,12 @@ internal fun BookmarkDetailScreen(
             }
 
             // Below-Title Body Sections (padded by HorizontalPadding)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(screenSystemInsets().only(WindowInsetsSides.Horizontal).asPaddingValues())
-                    .padding(horizontal = HeaderDefaults.HorizontalPadding)
-            ) {
+            val horizontalInsets = screenSystemInsets().only(WindowInsetsSides.Horizontal).asPaddingValues()
+            val bodyModifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontalInsets)
+                .padding(horizontal = HeaderDefaults.HorizontalPadding)
+            Column(modifier = bodyModifier) {
                 // 4. Below-Title Entity-Only Tag Row + Edit Button
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1261,9 +1280,25 @@ internal fun BookmarkDetailScreen(
                     )
                 }
 
+            }
+
+            // 7. Section: Related bookmarks, full width so its cards scroll under the body margins
+            RelatedBookmarksSection(
+                related = related,
+                onOpen = { onNavigateToRelated(it.id) },
+                onPeek = {
+                    focusManager.clearFocus()
+                    relatedPeek.peekId = it.id
+                    viewModel.recordSummaryPeek(it.id, EngagementSurface.DETAIL_RELATED)
+                },
+                // The note's status line already reserves most of the 24dp section gap.
+                modifier = Modifier.padding(horizontalInsets).padding(top = 4.dp)
+            )
+
+            Column(modifier = bodyModifier) {
                 Spacer(modifier = Modifier.height(28.dp))
 
-                // 7. Footer Metadata: Full URL + Date watermark (Created / Updated)
+                // 8. Footer Metadata: Full URL + Date watermark (Created / Updated)
                 val copyUrlToClipboard = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     coroutineScope.launch {

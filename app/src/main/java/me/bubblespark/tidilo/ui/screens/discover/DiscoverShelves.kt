@@ -32,17 +32,14 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -54,9 +51,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -111,12 +105,12 @@ import me.bubblespark.tidilo.data.discover.DiscoverShelf
 import me.bubblespark.tidilo.data.discover.MapBubble
 import me.bubblespark.tidilo.data.discover.RisingGroup
 import me.bubblespark.tidilo.ui.components.LocalCacheVisualSource
+import me.bubblespark.tidilo.ui.components.PlateCarousel
 import me.bubblespark.tidilo.ui.screens.library.rememberDetailHeroPalette
 
 internal val ShelfMargin = 16.dp
 private val HeroBottomShape = RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)
 private val FeatureShape = RoundedCornerShape(20.dp)
-private const val PLATE_CARD = "plate_card"
 
 /** Shelf title (`titleLarge`, accessibility heading) with the optional first-appearance caption (§4.6). */
 @Composable
@@ -202,43 +196,22 @@ private fun Modifier.plateFeather(topMat: Color, bottomMat: Color): Modifier = d
     }
 }
 
-/** Uncontained, fixed-width carousel that never masks the 1.91:1 plates (§4.2a). */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-internal fun <T> PlateCarousel(
-    items: List<T>,
-    key: (T) -> String,
-    contentType: (T) -> Any? = { PLATE_CARD },
-    content: @Composable (T) -> Unit
-) {
-    val state = rememberLazyListState()
-    LazyRow(
-        state = state,
-        flingBehavior = rememberSnapFlingBehavior(state),
-        contentPadding = PaddingValues(horizontal = ShelfMargin),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        items(items, key = key, contentType = contentType) { content(it) }
-    }
-}
-
 @Composable
 internal fun OnThisDayShelf(picks: List<DiscoverPick>, actions: DiscoverActions) {
-    PlateCarousel(picks, key = { it.item.id }) { pick ->
+    PlateCarousel(picks, key = { it.item.id }, margin = ShelfMargin) { pick, modifier ->
         val period = (pick.reason as? DiscoverReason.OnThisDay)?.period
-        PlateCard(pick.item, pick.reason, DiscoverShelf.ON_THIS_DAY, PlateSize.M.width, actions,
+        DiscoverPlateCard(pick.item, pick.reason, DiscoverShelf.ON_THIS_DAY, PlateSize.M.width, actions, modifier,
             overline = period?.let { stringResource(periodLabelRes(it)) })
     }
 }
 
 @Composable
 internal fun JustSavedShelf(entries: List<JustSavedEntry>, actions: DiscoverActions) {
-    PlateCarousel(entries, key = { it.key }, contentType = { it::class }) { entry ->
+    PlateCarousel(entries, key = { it.key }, margin = ShelfMargin, contentType = { it::class }) { entry, modifier ->
         when (entry) {
-            is JustSavedEntry.InProgress -> SavingCard(entry.task, PlateSize.S.width)
-            is JustSavedEntry.Failed -> FailedSaveCard(entry.task, PlateSize.S.width, actions)
-            is JustSavedEntry.Saved -> PlateCard(entry.item, null, DiscoverShelf.JUST_SAVED, PlateSize.S.width, actions)
+            is JustSavedEntry.InProgress -> SavingCard(entry.task, PlateSize.S.width, modifier)
+            is JustSavedEntry.Failed -> FailedSaveCard(entry.task, PlateSize.S.width, actions, modifier)
+            is JustSavedEntry.Saved -> DiscoverPlateCard(entry.item, null, DiscoverShelf.JUST_SAVED, PlateSize.S.width, actions, modifier)
         }
     }
 }
@@ -899,8 +872,8 @@ internal fun RisingShelf(groups: List<RisingGroup>, actions: DiscoverActions) {
                         color = MaterialTheme.colorScheme.onSecondaryContainer) }
                 }
             }
-            PlateCarousel(group.picks, key = { "${group.skeletonKey}_${it.item.id}" }) { pick ->
-                PlateCard(pick.item, pick.reason, DiscoverShelf.RISING, PlateSize.S.width, actions)
+            PlateCarousel(group.picks, key = { "${group.skeletonKey}_${it.item.id}" }, margin = ShelfMargin) { pick, modifier ->
+                DiscoverPlateCard(pick.item, pick.reason, DiscoverShelf.RISING, PlateSize.S.width, actions, modifier)
             }
         }
     }
@@ -942,8 +915,8 @@ internal fun ConnectionsShelf(pair: ConnectionPair, actions: DiscoverActions) {
                 }
             })
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                PlateCard(pair.first.item, pair.first.reason, DiscoverShelf.CONNECTIONS, cardWidth, actions)
-                PlateCard(pair.second.item, pair.second.reason, DiscoverShelf.CONNECTIONS, cardWidth, actions)
+                DiscoverPlateCard(pair.first.item, pair.first.reason, DiscoverShelf.CONNECTIONS, cardWidth, actions)
+                DiscoverPlateCard(pair.second.item, pair.second.reason, DiscoverShelf.CONNECTIONS, cardWidth, actions)
             }
         }
     }

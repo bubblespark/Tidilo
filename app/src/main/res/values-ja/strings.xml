@@ -191,6 +191,11 @@
     <string name="detail_url_copied">URLをクリップボードにコピーしました</string>
     <string name="detail_section_summary">要約</string>
     <string name="detail_section_note">メモ</string>
+    <string name="detail_section_related">関連ブックマーク</string>
+    <string name="related_reason_same_site">同じサイト</string>
+    <plurals name="related_reason_more">
+        <item quantity="other">%1$s ほか%2$d件</item>
+    </plurals>
     <string name="detail_note_placeholder">メモを入力…</string>
     <string name="detail_created_at">作成日時: %1$s</string>
     <string name="detail_updated_at">更新日時: %1$s</string>

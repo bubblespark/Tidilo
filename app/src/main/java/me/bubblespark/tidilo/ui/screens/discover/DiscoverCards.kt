@@ -228,7 +228,7 @@ internal fun PlateCard(
             // One line of fixed height, shrunk to fit at large font scales, so the plates of a row stay aligned.
             val style = MaterialTheme.typography.titleLarge
             val lineHeight = with(LocalDensity.current) { style.lineHeight.toDp() }
-            Text(it, style = style, color = MaterialTheme.colorScheme.primary, maxLines = 1,
+            Text(it, style = style, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize),
                 modifier = Modifier.height(lineHeight).wrapContentHeight(Alignment.Bottom))
         }

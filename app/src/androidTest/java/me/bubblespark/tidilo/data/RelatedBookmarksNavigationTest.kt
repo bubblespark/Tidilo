@@ -87,6 +87,12 @@ private fun ActivityRule.scrollToLastCard(): Rect {
     return awaitCard("r5").fetchSemanticsNode().boundsInRoot.also { waitForIdle() }
 }
 
+/** Every recorded (bookmark, surface), oldest first; read from the test thread, never the main thread. */
+private fun InMemoryLibrary.events(): List<Pair<String, Int>> =
+    db.openHelper.readableDatabase.query("SELECT bookmarkId, surface FROM engagement_events ORDER BY id").use { cursor ->
+        buildList { while (cursor.moveToNext()) add(cursor.getString(0) to cursor.getInt(1)) }
+    }
+
 /** Opening a related bookmark from Detail and coming back. */
 class RelatedBookmarksNavigationTest {
     @get:Rule val composeRule = createAndroidComposeRule<ComponentActivity>()
@@ -106,16 +112,13 @@ class RelatedBookmarksNavigationTest {
 
             composeRule.open("r5")
             composeRule.awaitCard("a")
+            // The event is written apart from the related row, and a trashed bookmark records none.
+            composeRule.waitUntil(8_000) { library.events().count { it.first == "r5" } == 2 }
             withContext(Dispatchers.IO) { library.repository.moveToTrash("r5") }
             composeRule.onNodeWithTag("detail_back").performClick()
             composeRule.awaitCard("r4")
             composeRule.waitUntil(8_000) { composeRule.onAllNodesWithTag("related_card_r5").fetchSemanticsNodes().isEmpty() }
-            val events = withContext(Dispatchers.IO) {
-                library.db.openHelper.readableDatabase.query("SELECT bookmarkId, surface FROM engagement_events ORDER BY id").use { cursor ->
-                    buildList { while (cursor.moveToNext()) add(cursor.getString(0) to cursor.getInt(1)) }
-                }
-            }
-            assertEquals(listOf("a" to 3, "r5" to 14, "r5" to 14), events)
+            assertEquals(listOf("a" to 3, "r5" to 14, "r5" to 14), library.events())
         } finally {
             library.close()
         }

@@ -67,7 +67,6 @@ import me.bubblespark.tidilo.ui.navigation.TidiloNavGraph
 import me.bubblespark.tidilo.ui.screens.library.LibraryViewModel
 import me.bubblespark.tidilo.ui.screens.importscreen.ImportViewModel
 import me.bubblespark.tidilo.ui.screens.settings.InterruptedBackupDialog
-import me.bubblespark.tidilo.ui.screens.settings.shouldShowInterruptedBackupNotice
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
 
 import android.content.res.Configuration
@@ -159,6 +158,27 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
+private val INTERRUPTED_NOTICE_ROUTES = setOf(Screen.Discover.route, Screen.Library.route, Screen.BackupRestore.route)
+
+/** Shows the startup notice only on a settled home or Backup & restore route without competing startup UI. */
+internal fun shouldShowInterruptedBackupNotice(
+    state: BackupState,
+    currentRoute: String?,
+    settledRoute: String?,
+    notificationRoute: String?,
+    pendingSharedUrl: Boolean,
+    manualImportOpen: Boolean,
+    navigationRailOpen: Boolean
+): Boolean =
+    state is BackupState.Interrupted &&
+        currentRoute != null &&
+        currentRoute == settledRoute &&
+        currentRoute in INTERRUPTED_NOTICE_ROUTES &&
+        notificationRoute == null &&
+        !pendingSharedUrl &&
+        !manualImportOpen &&
+        !navigationRailOpen
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable

@@ -72,29 +72,8 @@ import me.bubblespark.tidilo.ui.components.TidiloPageHeader
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
 import me.bubblespark.tidilo.ui.components.screenActionInsets
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
-import me.bubblespark.tidilo.ui.navigation.Screen
 
 private val fileNameTime = DateTimeFormatter.ofPattern("yyyyMMdd-HHmm", Locale.ROOT)
-private val INTERRUPTED_NOTICE_ROUTES = setOf(Screen.Discover.route, Screen.Library.route, Screen.BackupRestore.route)
-
-/** Shows the startup notice only on a settled home or Backup & restore route without competing startup UI. */
-internal fun shouldShowInterruptedBackupNotice(
-    state: BackupState,
-    currentRoute: String?,
-    settledRoute: String?,
-    notificationRoute: String?,
-    pendingSharedUrl: Boolean,
-    manualImportOpen: Boolean,
-    navigationRailOpen: Boolean
-): Boolean =
-    state is BackupState.Interrupted &&
-        currentRoute != null &&
-        currentRoute == settledRoute &&
-        currentRoute in INTERRUPTED_NOTICE_ROUTES &&
-        notificationRoute == null &&
-        !pendingSharedUrl &&
-        !manualImportOpen &&
-        !navigationRailOpen
 
 @Composable
 fun BackupRestoreScreen(

@@ -8,6 +8,7 @@ import me.bubblespark.tidilo.data.backup.RestoreFailure
 import me.bubblespark.tidilo.data.backup.RestorePreview
 import me.bubblespark.tidilo.data.backup.RestoreResult
 import me.bubblespark.tidilo.data.backup.RunKind
+import me.bubblespark.tidilo.shouldShowInterruptedBackupNotice
 import me.bubblespark.tidilo.ui.navigation.Screen
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

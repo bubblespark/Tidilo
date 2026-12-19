@@ -61,6 +61,7 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.filled.Tag
@@ -73,6 +74,7 @@ import me.bubblespark.tidilo.ui.navigation.PlateKey
 import me.bubblespark.tidilo.ui.navigation.aboveSharedPlate
 import me.bubblespark.tidilo.ui.navigation.rememberPlateTransition
 import me.bubblespark.tidilo.ui.navigation.sharedPlate
+import me.bubblespark.tidilo.ui.navigation.sharedPlateWhileVisible
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -82,6 +84,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import me.bubblespark.tidilo.ui.components.DomainWatermark
 import me.bubblespark.tidilo.ui.components.LocalCacheVisualSource
 import me.bubblespark.tidilo.ui.components.calculateOgAspectRatio
@@ -378,11 +381,15 @@ internal fun BookmarkDetailScreen(
     modifier: Modifier = Modifier,
     onNavigateToAiReview: (String) -> Unit = {},
     openSurface: EngagementSurface = EngagementSurface.DETAIL,
+    openedFrom: String? = null,
     onNavigateToAiSettings: () -> Unit = {},
     onNavigateToRelated: (String) -> Unit = {},
+    onCloseAll: () -> Unit = {},
     checkAiCoreReadiness: suspend () -> AiCoreReadiness = { AiCoreAvailability.inspect() },
     aiCoreStatus: StateFlow<Int?> = AiCoreStatusStore.shared.status
 ) {
+    // Only a Detail opened from another Detail has more than one to close.
+    val closeAll = onCloseAll.takeIf { openedFrom != null }
     val context = LocalContext.current
     val resources = LocalResources.current
     val clipboard = LocalClipboard.current
@@ -420,7 +427,7 @@ internal fun BookmarkDetailScreen(
         TidiloScreenScaffold(contentWindowInsets = screenSystemInsets(),
             modifier = modifier,
             header = {
-                DetailFloatingHeaderOverlay(onBackClick = onNavigateBack)
+                DetailFloatingHeaderOverlay(onBackClick = onNavigateBack, onCloseAllClick = closeAll)
             }
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
@@ -619,6 +626,7 @@ internal fun BookmarkDetailScreen(
         header = {
             DetailFloatingHeaderOverlay(
                 onBackClick = onNavigateBack,
+                onCloseAllClick = closeAll,
                 topScrimColorProvider = {
                     val topEdge = heroPaletteState.value.topEdgeColor
                     if (ogBitmap != null && topEdge != Color.Transparent) {
@@ -634,6 +642,8 @@ internal fun BookmarkDetailScreen(
                 Row(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
+                        // The related row sits right above the toolbar, so its plate would morph over it.
+                        .aboveSharedPlate(plateTransition)
                         .screenActionInsets()
                         .padding(horizontal = 12.dp)
                         .padding(bottom = HeaderDefaults.FloatingNavigationPillOffset)
@@ -851,6 +861,12 @@ internal fun BookmarkDetailScreen(
                     })
                 }
                 .verticalScroll(scrollState)
+                // Even a short page scrolls by the header band, so nothing stays under the floating buttons.
+                .layout { measurable, constraints ->
+                    val band = (statusBarTopPadding + DetailHeaderBand).roundToPx()
+                    val placeable = measurable.measure(constraints.copy(minHeight = constraints.minHeight + band))
+                    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                }
         ) {
             // Hero + Above-Title Metadata Container (full-bleed og:image or DomainWatermark fallback)
             Box(
@@ -902,7 +918,7 @@ internal fun BookmarkDetailScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 // Receives the plate that opened Detail (§7.2); the status-bar band stays outside.
-                                .sharedPlate(plateTransition, PlateKey(bookmark.id, openSurface.code))
+                                .sharedPlate(plateTransition, PlateKey(bookmark.id, openSurface.code, openedFrom))
                                 .testTag("detail_hero")
                         ) {
                             val bannerHeight = minOf(
@@ -974,7 +990,7 @@ internal fun BookmarkDetailScreen(
                             )
                         }
                     } else {
-                        // Fallback top clearance so floating Back & Save buttons never overlap text
+                        // Fallback top clearance so the floating buttons never overlap text
                         Spacer(modifier = Modifier.height(statusBarTopPadding + 72.dp))
                     }
 
@@ -1292,7 +1308,10 @@ internal fun BookmarkDetailScreen(
                     viewModel.recordSummaryPeek(it.id, EngagementSurface.DETAIL_RELATED)
                 },
                 // The note's status line already reserves most of the 24dp section gap.
-                modifier = Modifier.padding(horizontalInsets).padding(top = 4.dp)
+                modifier = Modifier.padding(horizontalInsets).padding(top = 4.dp),
+                plateModifier = {
+                    Modifier.sharedPlateWhileVisible(plateTransition, PlateKey(it.id, EngagementSurface.DETAIL_RELATED.code, from = bookmark.id))
+                }
             )
 
             Column(modifier = bodyModifier) {
@@ -1354,14 +1373,18 @@ internal fun BookmarkDetailScreen(
     } // End of shared screen scaffold
 } // End of BookmarkDetailScreen
 
+/** Height of the floating header below the status bar: 10dp above and 8dp below its 48dp buttons. */
+private val DetailHeaderBand = 66.dp
+
 /**
  * Persistent top overlay for [BookmarkDetailScreen] providing a status-bar protection gradient scrim
- * and a fixed circular floating **Back** action (top-left). Edits persist through autosave or their
- * own dialogs, so there is no screen-wide Save action.
+ * and fixed circular floating actions: **Back** (top-left) and, with [onCloseAllClick], **Close all details**
+ * (top-right). Edits persist through autosave or their own dialogs, so there is no screen-wide Save action.
  */
 @Composable
 private fun DetailFloatingHeaderOverlay(
     onBackClick: () -> Unit,
+    onCloseAllClick: (() -> Unit)? = null,
     topScrimColorProvider: () -> Color = { Color.Unspecified }
 ) {
     val surfaces = currentThemeSurfaces()
@@ -1411,27 +1434,36 @@ private fun DetailFloatingHeaderOverlay(
                     top = 10.dp,
                     bottom = 8.dp
                 ),
-            horizontalArrangement = Arrangement.Start,
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TidiloSurface(
-                onClick = onBackClick,
-                role = SurfaceRole.FLOATING_BAR,
-                blurBackground = true,
-                modifier = Modifier.size(48.dp).testTag("detail_back")
-            ) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.common_back),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
+            DetailHeaderButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back), "detail_back", onBackClick)
+            onCloseAllClick?.let {
+                DetailHeaderButton(Icons.Filled.Close, stringResource(R.string.detail_close_all), "detail_close_all", it)
             }
         }
     }
 }
+
+@Composable
+private fun DetailHeaderButton(icon: ImageVector, label: String, tag: String, onClick: () -> Unit) {
+    TidiloSurface(
+        onClick = onClick,
+        role = SurfaceRole.FLOATING_BAR,
+        blurBackground = true,
+        modifier = Modifier.size(48.dp).testTag(tag)
+    ) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+    }
+}
+
 /** Disposes the lookup with its editors and resets the snapshot on reopen or retry. */
 @Composable
 internal fun rememberEntityLibraryState(

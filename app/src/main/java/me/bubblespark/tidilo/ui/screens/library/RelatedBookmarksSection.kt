@@ -46,6 +46,7 @@ internal fun RelatedBookmarksSection(
     onOpen: (BookmarkItem) -> Unit,
     onPeek: (BookmarkItem) -> Unit,
     modifier: Modifier = Modifier,
+    plateModifier: @Composable (BookmarkItem) -> Modifier = { Modifier },
     reducedMotion: Boolean = rememberReducedMotion()
 ) {
     if (related.isEmpty()) return
@@ -86,6 +87,7 @@ internal fun RelatedBookmarksSection(
                             onPeek(item)
                         }
                     ),
+                    plateModifier = plateModifier(item),
                     reason = reasonLabel
                 )
             }

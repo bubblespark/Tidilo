@@ -195,6 +195,7 @@
     <string name="detail_url_copied">URL copied to clipboard</string>
     <string name="detail_section_summary">Summary</string>
     <string name="detail_section_note">Note</string>
+    <string name="detail_close_all">Close all details</string>
     <string name="detail_section_related">Related bookmarks</string>
     <string name="related_reason_same_site">Same site</string>
     <plurals name="related_reason_more">

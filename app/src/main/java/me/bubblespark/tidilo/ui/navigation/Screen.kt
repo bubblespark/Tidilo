@@ -128,15 +128,20 @@ sealed class Screen(
     )
 
     data object BookmarkDetail : Screen(
-        route = "bookmark_detail/{bookmarkId}?surface={surface}",
+        route = "bookmark_detail/{bookmarkId}?surface={surface}&from={from}",
         title = "Details",
         titleRes = R.string.title_bookmark_detail,
         selectedIcon = Icons.Filled.CollectionsBookmark,
         unselectedIcon = Icons.Outlined.CollectionsBookmark
     ) {
-        /** [surface] names where Detail was opened from; Detail records its one `DETAIL` event with it. */
-        fun createRoute(bookmarkId: String, surface: EngagementSurface? = null): String =
-            if (surface == null) "bookmark_detail/$bookmarkId" else "bookmark_detail/$bookmarkId?surface=${surface.code}"
+        /**
+         * [surface] names where Detail was opened from; Detail records its one `DETAIL` event with it. [from] is the
+         * bookmark whose Detail opened this one, so it is null on the first Detail of a stack.
+         */
+        fun createRoute(bookmarkId: String, surface: EngagementSurface? = null, from: String? = null): String {
+            val query = listOfNotNull(surface?.let { "surface=${it.code}" }, from?.let { "from=$it" })
+            return "bookmark_detail/$bookmarkId" + if (query.isEmpty()) "" else query.joinToString("&", prefix = "?")
+        }
     }
 
     data object TaggingSession : Screen(

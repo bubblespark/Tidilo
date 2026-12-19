@@ -191,6 +191,7 @@
     <string name="detail_url_copied">URLをクリップボードにコピーしました</string>
     <string name="detail_section_summary">要約</string>
     <string name="detail_section_note">メモ</string>
+    <string name="detail_close_all">詳細をすべて閉じる</string>
     <string name="detail_section_related">関連ブックマーク</string>
     <string name="related_reason_same_site">同じサイト</string>
     <plurals name="related_reason_more">

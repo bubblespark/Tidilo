@@ -56,12 +56,10 @@ internal fun plateRowFit(width: Dp, count: Int, margin: Dp): PlateRowFit {
     fun peekingWidth(whole: Int): Dp = (width - margin - CardGap * whole) / (whole + PEEK_FRACTION)
     val planned = (MAX_PLANNED_CARDS downTo 2).firstOrNull { peekingWidth(it) >= MinCardWidth } ?: 1
     val filling = (width - margin * 2 - CardGap * (count - 1)) / count
-    if (count <= planned || filling >= MaxScrollingCardWidth) {
-        return PlateRowFit(filling.coerceIn(0.dp, MaxFittingCardWidth), dots = 1)
-    }
     val cardWidth = peekingWidth(planned).coerceIn(0.dp, MaxScrollingCardWidth)
     // Capped cards leave room for more of them than planned in a wide window.
     val whole = maxOf(planned, ((width - margin + CardGap) / (cardWidth + CardGap)).toInt())
+    if (count <= whole) return PlateRowFit(filling.coerceIn(0.dp, MaxFittingCardWidth), dots = 1)
     return PlateRowFit(cardWidth, dots = count - whole + 1)
 }
 

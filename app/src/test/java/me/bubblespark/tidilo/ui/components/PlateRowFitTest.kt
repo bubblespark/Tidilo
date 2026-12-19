@@ -31,6 +31,16 @@ class PlateRowFitTest {
         check(1024, 4, 240f, 1)
     }
 
+    /** Without dots everything fits between the margins; with dots the row really scrolls. */
+    @Test fun dotsAppearExactlyWhenTheRowScrolls() {
+        for (margin in listOf(16, 20)) for (width in 320..1600) for (count in 1..8) {
+            val fit = plateRowFit(width.dp, count, margin.dp)
+            val content = margin * 2 + fit.cardWidth.value * count + 8 * (count - 1)
+            val scrolls = content > width + 0.01f
+            assertEquals("$count cards at ${width}dp, margin $margin: $fit, content $content", scrolls, fit.scrolls)
+        }
+    }
+
     @Test fun currentDotIsTheNearestSnapAndTheEndIsTheLast() {
         assertEquals(0, currentPlateDot(0, 0, 100, 3, atEnd = false))
         assertEquals(0, currentPlateDot(0, 49, 100, 3, atEnd = false))

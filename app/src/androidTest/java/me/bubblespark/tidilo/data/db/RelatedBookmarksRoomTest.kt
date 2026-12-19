@@ -62,7 +62,7 @@ class RelatedBookmarksRoomTest {
         assertEquals(setOf("open", "feed"), related("s").ids().toSet())
         assertEquals(setOf("open", "feed", "private"), related("s", showPrivate = true).ids().toSet())
         // Hidden Private rows still count toward the frequency.
-        assertEquals(listOf(EntityKeyFrequency("kotlin", 4, 34)), db.relatedBookmarkDao().observeKeyFrequencies("s").first())
+        assertEquals(listOf(EntityKeyFrequency("kotlin", 4)), db.relatedBookmarkDao().keyFrequencies(listOf("kotlin", "missing")))
     }
 
     @Test fun keepsAScoreAtTheThresholdAndDropsOneBelowIt() = runBlocking {

@@ -29,7 +29,6 @@ import me.bubblespark.tidilo.data.db.TagKind
 import me.bubblespark.tidilo.data.db.normalizeTagCounts
 import me.bubblespark.tidilo.data.db.TagCount
 import me.bubblespark.tidilo.data.db.DomainCount
-import me.bubblespark.tidilo.data.db.EntityKeyFrequency
 import me.bubblespark.tidilo.TidiloApplication
 import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.db.BookmarkDao
@@ -476,19 +475,29 @@ class BookmarkRepository internal constructor(
 
     /**
      * Bookmarks related to [id] by shared keywords, then by site; empty when [id] is gone. The first result comes at
-     * once and later changes are debounced. Failures propagate: this optional section must not fail the library.
+     * once and later changes are debounced. A failed load gives none, and the next change loads again.
      */
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class, kotlinx.coroutines.FlowPreview::class)
     internal fun observeRelated(id: String, showPrivate: Boolean): Flow<List<RelatedBookmark>> = isInitialized.flatMapLatest { ready ->
-        if (!ready) emptyFlow() else relatedBookmarkDao.observeKeyFrequencies(id).withIndex()
+        if (!ready) emptyFlow() else relatedBookmarkDao.observeChanges().withIndex()
             .debounce { if (it.index == 0) 0L else RELATED_DEBOUNCE_MS }
-            .mapLatest { loadRelated(id, it.value, showPrivate) }
+            .mapLatest {
+                try {
+                    loadRelated(id, showPrivate)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    emptyList()
+                }
+            }
             .distinctUntilChanged()
     }
 
-    private suspend fun loadRelated(id: String, frequencies: List<EntityKeyFrequency>, showPrivate: Boolean): List<RelatedBookmark> {
+    private suspend fun loadRelated(id: String, showPrivate: Boolean): List<RelatedBookmark> {
         val source = bookmarkDao.getBookmarkById(id)?.toBookmarkItem() ?: return emptyList()
-        val weights = relatedWeights(frequencies.associate { it.key to it.df }, frequencies.firstOrNull()?.total ?: 0)
+        val keys = source.tag.entities.map(::entitySkeletonKey)
+        val frequencies = if (keys.isEmpty()) emptyList() else relatedBookmarkDao.keyFrequencies(keys)
+        val weights = relatedWeights(frequencies.associate { it.key to it.df }, bookmarkDao.getCount())
         val scored = if (weights.isEmpty()) emptyList() else relatedBookmarkDao.ranked(BookmarkQueries.related(id, weights, showPrivate))
         val sameDomain = source.domain?.let { relatedBookmarkDao.sameDomain(it, id, showPrivate, RELATED_SAME_SITE_LIMIT) }.orEmpty()
         return pickRelated(source, weights, scored.map { it.toBookmarkItem() }, sameDomain.map { it.toBookmarkItem() })

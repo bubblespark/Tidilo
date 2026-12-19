@@ -98,7 +98,7 @@ data class TrashedBookmarkItem(
 - **Order and caps**: score, then number of shared keys, then newest, then id; 40 rows are read, and at most 6 cards and 2 per domain are kept (a bookmark without a domain is not capped). Then 2 of the newest other bookmarks from the open bookmark's domain follow, or 3 when there are fewer than 3 keyword cards.
 - **Reason**: the two rarest shared keywords in the open bookmark's spelling plus how many more scoring keys are shared, or the same site.
 - **Candidates**: active bookmarks including RSS, without the open one, and without Private ones while Private content is hidden. Discover's suppressions and topic mutes do not apply.
-- **Updates**: `BookmarkRepository.observeRelated` loads at once, then reloads 300 ms after the last change to bookmarks or their entities. `LibraryViewModel.relatedBookmarks` follows the Private visibility and turns a failed read into an empty list.
+- **Updates**: `BookmarkRepository.observeRelated` loads at once, then reloads 300 ms after the last change to bookmarks or their entities; a failed load gives an empty list until the next change. `LibraryViewModel.relatedBookmarks` follows the Private visibility and runs the work on the compute dispatcher.
 
 ---
 

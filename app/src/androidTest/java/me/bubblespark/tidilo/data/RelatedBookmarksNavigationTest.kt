@@ -115,6 +115,8 @@ class RelatedBookmarksNavigationTest {
             // The event is written apart from the related row, and a trashed bookmark records none.
             composeRule.waitUntil(8_000) { library.events().count { it.first == "r5" } == 2 }
             withContext(Dispatchers.IO) { library.repository.moveToTrash("r5") }
+            // r5's page turns into "not found" with a new Back button; a click during the switch would be lost.
+            composeRule.waitUntil(8_000) { composeRule.onAllNodesWithTag("detail_related").fetchSemanticsNodes().isEmpty() }
             composeRule.onNodeWithTag("detail_back").performClick()
             composeRule.awaitCard("r4")
             composeRule.waitUntil(8_000) { composeRule.onAllNodesWithTag("related_card_r5").fetchSemanticsNodes().isEmpty() }

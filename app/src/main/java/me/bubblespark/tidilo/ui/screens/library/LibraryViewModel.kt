@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.stateIn
 
 import me.bubblespark.tidilo.data.BookmarkSource
 import me.bubblespark.tidilo.data.BookmarkSearchResult
+import me.bubblespark.tidilo.data.RelatedBookmark
 import java.text.Collator
 import java.util.Locale
 
@@ -445,6 +446,11 @@ class LibraryViewModel internal constructor(
     /** Page tag candidates of [bookmarkId]; a failed read offers none. */
     fun entityCandidates(bookmarkId: String): Flow<List<String>> =
         store.entityCandidates(bookmarkId).catch { emit(emptyList()) }
+
+    /** Related bookmarks of [bookmarkId] under the current Private visibility; a failed read offers none. */
+    internal fun relatedBookmarks(bookmarkId: String): Flow<List<RelatedBookmark>> = privateVisible.flatMapLatest { visible ->
+        store.observeRelated(bookmarkId, visible).catch { emit(emptyList()) }
+    }.flowOn(computeDispatcher)
 
     fun entityLibrary(): Flow<EntityLibraryState> = combine(store.observeEntityLibrary(), store.observeEntityAliases()) { spellings, aliases ->
         EntityLibraryState(spellings, aliases, loading = false)

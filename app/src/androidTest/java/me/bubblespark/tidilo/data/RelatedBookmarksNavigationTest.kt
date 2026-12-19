@@ -25,8 +25,10 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import me.bubblespark.tidilo.data.db.BookmarkEntity
 import me.bubblespark.tidilo.data.engagement.EngagementSurface
 import me.bubblespark.tidilo.ui.navigation.Screen
@@ -113,8 +115,10 @@ class RelatedBookmarksNavigationTest {
             composeRule.open("r5")
             composeRule.awaitCard("a")
             // The event is written apart from the related row, and a trashed bookmark records none.
-            composeRule.waitUntil(8_000) { library.events().count { it.first == "r5" } == 2 }
-            withContext(Dispatchers.IO) { library.repository.moveToTrash("r5") }
+            withContext(Dispatchers.IO) {
+                withTimeout(8_000) { while (library.events().count { it.first == "r5" } < 2) delay(100) }
+                library.repository.moveToTrash("r5")
+            }
             // r5's page turns into "not found" with a new Back button; a click during the switch would be lost.
             composeRule.waitUntil(8_000) { composeRule.onAllNodesWithTag("detail_related").fetchSemanticsNodes().isEmpty() }
             composeRule.onNodeWithTag("detail_back").performClick()

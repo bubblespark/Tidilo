@@ -96,10 +96,8 @@ class BackupRestoreScreenTest {
         composeRule.runOnIdle { assertEquals(listOf("shown", "close"), calls) }
 
         state = BackupState.Interrupted("tidilo-backup.json")
-        composeRule.onNode(hasText(string(R.string.backup_interrupted_body, "tidilo-backup.json"))).assertExists()
-        composeRule.runOnIdle { assertEquals("shown", calls.last()) }
-        state = BackupState.Interrupted("tidilo-backup.json", RunKind.RESTORE)
-        composeRule.onNode(hasText(string(R.string.restore_interrupted_body, "tidilo-backup.json"))).assertExists()
+        composeRule.waitForIdle()
+        assertEquals(0, composeRule.onAllNodes(isDialog()).fetchSemanticsNodes().size)
     }
 
     @Test fun cancelShowsMessageOnlyWhenCancelSucceeded() {
@@ -128,10 +126,7 @@ class BackupRestoreScreenTest {
     }
 
     @Test fun browserRunTextsHaveTheirOwnWording() {
-        state = BackupState.Interrupted("bookmarks.html", RunKind.BROWSER_BOOKMARKS)
         showContent()
-        composeRule.onNode(hasText(string(R.string.browser_bookmarks_interrupted_body, "bookmarks.html"))).assertExists()
-
         for ((reason, text) in listOf(
             RestoreFailure.NOT_BOOKMARKS to R.string.browser_bookmarks_failed_not_bookmarks,
             RestoreFailure.TOO_LARGE to R.string.browser_bookmarks_failed_too_large,

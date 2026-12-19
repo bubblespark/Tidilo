@@ -763,6 +763,7 @@
     <string name="backup_failed_no_space">バックアップを準備するための空き容量が端末に足りません。</string>
     <string name="backup_interrupted_title">前回のバックアップは完了していない可能性があります</string>
     <string name="backup_interrupted_body">「%1$s」は不完全な可能性があります。このファイルには頼らず、もう一度バックアップしてください。</string>
+    <string name="backup_open_backup_restore">バックアップと復元を開く</string>
     <string name="restore_action">復元</string>
     <string name="restore_note">バックアップファイルから、この端末にないものを追加します。保存済みのデータは削除されません。</string>
     <string name="restore_no_picker">ファイルを選ぶアプリがありません。</string>

@@ -62,9 +62,12 @@ import androidx.compose.material3.rememberWideNavigationRailState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import me.bubblespark.tidilo.data.backup.BackupRepository
+import me.bubblespark.tidilo.data.backup.BackupState
 import me.bubblespark.tidilo.ui.navigation.TidiloNavGraph
 import me.bubblespark.tidilo.ui.screens.library.LibraryViewModel
 import me.bubblespark.tidilo.ui.screens.importscreen.ImportViewModel
+import me.bubblespark.tidilo.ui.screens.settings.InterruptedBackupDialog
+import me.bubblespark.tidilo.ui.screens.settings.shouldShowInterruptedBackupNotice
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
 
 import android.content.res.Configuration
@@ -370,7 +373,8 @@ fun TidiloApp(
             }
         }
 
-        if (isTopLevelChromeRoute && (showManualImport || manualImportState != null)) ImportUrlDialog(
+        val manualImportOpen = isTopLevelChromeRoute && (showManualImport || manualImportState != null)
+        if (manualImportOpen) ImportUrlDialog(
             state = manualImportState,
             onDismiss = { if (importViewModel.dismissManualImport()) showManualImport = false },
             onConfirm = importViewModel::submitManualImport,
@@ -388,6 +392,40 @@ fun TidiloApp(
                 }
             }
         )
+
+        val pendingSharedUrl = !sharedUrl.isNullOrBlank() && sharedUrl != consumedSharedUrl
+        val navigationRailOpen = isRailRoute &&
+            (railState.currentValue == WideNavigationRailValue.Expanded || railState.targetValue == WideNavigationRailValue.Expanded)
+        val interruptedBackup = (backupState as? BackupState.Interrupted)?.takeIf {
+            shouldShowInterruptedBackupNotice(
+                state = it,
+                currentRoute = currentRoute,
+                settledRoute = navController.currentDestination?.route,
+                notificationRoute = notificationRoute,
+                pendingSharedUrl = pendingSharedUrl,
+                manualImportOpen = manualImportOpen,
+                navigationRailOpen = navigationRailOpen
+            )
+        }
+        if (interruptedBackup != null) {
+            val dismissInterrupted = {
+                backupRepository.onResultShown()
+                backupRepository.close()
+            }
+            InterruptedBackupDialog(
+                state = interruptedBackup,
+                onShown = backupRepository::onResultShown,
+                onClose = dismissInterrupted,
+                onOpenBackupRestore = if (currentRoute == Screen.BackupRestore.route) {
+                    null
+                } else {
+                    {
+                        dismissInterrupted()
+                        navController.navigate(Screen.BackupRestore.route) { launchSingleTop = true }
+                    }
+                }
+            )
+        }
 
     }
 }

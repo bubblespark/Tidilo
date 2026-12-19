@@ -13,9 +13,14 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.navigation.NavBackStackEntry
 import me.bubblespark.tidilo.ui.screens.discover.rememberReducedMotion
@@ -87,6 +92,17 @@ internal fun Modifier.aboveSharedPlate(transition: PlateTransition?): Modifier =
 @Composable
 internal fun Modifier.sharedPlate(transition: PlateTransition?, key: PlateKey): Modifier =
     if (transition == null) this else with(transition) { this@sharedPlate.sharedPlate(key) }
+
+/**
+ * [sharedPlate] for a plate that stays composed outside the viewport, unlike one in a lazy list: it is shared only
+ * while some of it shows, so a hero never morphs to or from a place off the screen.
+ */
+@Composable
+internal fun Modifier.sharedPlateWhileVisible(transition: PlateTransition?, key: PlateKey): Modifier {
+    var visible by remember { mutableStateOf(false) }
+    return onGloballyPositioned { visible = !it.boundsInWindow().isEmpty }
+        .then(if (visible) Modifier.sharedPlate(transition, key) else Modifier)
+}
 
 /**
  * Page transitions between a plate screen and Detail: the shared plate carries the motion, so pages only fade

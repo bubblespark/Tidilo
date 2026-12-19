@@ -99,7 +99,9 @@ class PlateTransitionTest {
     }
 
     private fun item(id: String, image: Boolean) = BookmarkItem(
-        id, "Title of $id", "https://$domain/$id", "Summary of $id", Tag.createEmpty(),
+        id, "Title of $id", "https://$domain/$id",
+        // c is long enough to push its related row below the screen.
+        if (id == "c") "Long summary. ".repeat(250) else "Summary of $id", Tag.createEmpty(),
         createdAt = System.currentTimeMillis() - 86_400_000,
         ogImageUrl = if (image) "https://$domain/wide-$id.png" else null
     )
@@ -111,7 +113,7 @@ class PlateTransitionTest {
         private val done = LoadStates(LoadState.NotLoading(true), LoadState.NotLoading(true), LoadState.NotLoading(true))
         override fun retryInitialization() = Unit
         override fun pagedBookmarks(domain: String?, showPrivate: Boolean, source: BookmarkSource, rssFeedId: String?): Flow<PagingData<BookmarkItem>> =
-            // b and c are reached only from the related rows.
+            // b, c and d are reached only from the related rows.
             items.map { list -> PagingData.from(list.filter { it.id in setOf("a", "p") }, done) }
         override fun pagedCollectionBookmarks(collectionId: String, showPrivate: Boolean): Flow<PagingData<BookmarkItem>> = flowOf(PagingData.empty())
         override fun pagedSearchResults(query: String, showPrivate: Boolean): Flow<PagingData<BookmarkSearchResult>> = flowOf(PagingData.empty())
@@ -123,9 +125,9 @@ class PlateTransitionTest {
         override fun observeCollections(showPrivate: Boolean) = flowOf(emptyList<CollectionWithCount>())
         override fun observeMembershipIds(bookmarkId: String) = flowOf(emptyList<String>())
         override fun observeBookmark(id: String) = items.map { list -> list.firstOrNull { it.id == id } }
-        /** a - b - c: each lists its neighbors (and a also p, so b's card is not row-wide), so b's and c's rows also hold the card of the Detail they opened from. */
+        /** a - b - c: each lists its neighbors (and a also p, so b's card is not row-wide; c also d), so b's and c's rows also hold the card of the Detail they opened from. */
         override fun observeRelated(id: String, showPrivate: Boolean) = items.map { list ->
-            val neighbors = when (id) { "a" -> listOf("b", "p"); "c" -> listOf("b"); "b" -> listOf("a", "c"); else -> emptyList() }
+            val neighbors = when (id) { "a" -> listOf("b", "p"); "c" -> listOf("b", "d"); "b" -> listOf("a", "c"); else -> emptyList() }
             list.filter { it.id in neighbors }.map { RelatedBookmark(it, RelatedReason.SameSite) }
         }
         override fun observeTagCounts(selected: Set<String>, showPrivate: Boolean, kind: TagKind) = flowOf(emptyList<TagCount>())
@@ -151,7 +153,7 @@ class PlateTransitionTest {
     }
 
     private fun show(reducedMotion: Boolean = false) {
-        val store = FakeStore(listOf(item("a", image = true), item("p", image = false), item("b", image = true), item("c", image = true)))
+        val store = FakeStore(listOf(item("a", image = true), item("p", image = false), item("b", image = true), item("c", image = true), item("d", image = true)))
         lateinit var model: LibraryViewModel
         composeRule.runOnUiThread { model = LibraryViewModel(store, SavedStateHandle(), MutableStateFlow(true), modelScope) }
         composeRule.setContent {
@@ -459,6 +461,26 @@ class PlateTransitionTest {
         assertTrue("no frame with both heroes", frames.isNotEmpty())
         assertTrue("b's hero must stay full width: $frames", frames.all { it.max() > rootWidth() * 0.99f })
         settle()
+    }
+
+    @Test fun aRelatedCardOutsideTheViewportNeverMorphs() {
+        show()
+        openSettled("a")
+        openSettled("b", relatedCard("b"))
+        openSettled("c", relatedCard("c"))
+        // Composed below the screen, as after a rotation that moved it there.
+        assertTrue(await(relatedCard("d")).boundsInRoot.isEmpty)
+        composeRule.mainClock.autoAdvance = false
+        tap("d", relatedCard("d"))
+        assertTrue("open", sampleHeroes().isEmpty())
+        settle()
+        awaitAbsent(relatedCard("d"))
+
+        composeRule.mainClock.autoAdvance = false
+        back()
+        assertTrue("Back", sampleHeroes().isEmpty())
+        settle()
+        await(relatedCard("d"))
     }
 
     @Test fun gridListToggleOnlyCrossfades() {

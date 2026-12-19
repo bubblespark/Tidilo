@@ -74,6 +74,7 @@ import me.bubblespark.tidilo.ui.navigation.PlateKey
 import me.bubblespark.tidilo.ui.navigation.aboveSharedPlate
 import me.bubblespark.tidilo.ui.navigation.rememberPlateTransition
 import me.bubblespark.tidilo.ui.navigation.sharedPlate
+import me.bubblespark.tidilo.ui.navigation.sharedPlateWhileVisible
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -1309,7 +1310,7 @@ internal fun BookmarkDetailScreen(
                 // The note's status line already reserves most of the 24dp section gap.
                 modifier = Modifier.padding(horizontalInsets).padding(top = 4.dp),
                 plateModifier = {
-                    Modifier.sharedPlate(plateTransition, PlateKey(it.id, EngagementSurface.DETAIL_RELATED.code, from = bookmark.id))
+                    Modifier.sharedPlateWhileVisible(plateTransition, PlateKey(it.id, EngagementSurface.DETAIL_RELATED.code, from = bookmark.id))
                 }
             )
 

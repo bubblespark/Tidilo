@@ -125,6 +125,6 @@ class DetailStackTest {
         composeRule.waitUntil(8_000) { composeRule.onAllNodesWithTag("detail_toolbar").fetchSemanticsNodes().isNotEmpty() }
         val page = composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and hasAnyDescendant(hasText("Title filler0")))
         val scrollable = page.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].maxValue()
-        assertTrue("scrolls by $scrollable px", scrollable >= with(composeRule.density) { 66.dp.toPx() })
+        assertTrue("scrolls by $scrollable px", scrollable >= with(composeRule.density) { 66.dp.roundToPx() })
     }
 }

@@ -17,8 +17,6 @@ enum class PlateSize(val width: Dp) {
     XL(412.dp),
     L(380.dp),
     L_POSTCARD(324.dp),
-    M(280.dp),
-    S(200.dp),
     S_PAIR(182.dp),
     XS(112.dp);
 

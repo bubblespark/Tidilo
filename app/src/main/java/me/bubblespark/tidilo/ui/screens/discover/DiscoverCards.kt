@@ -21,8 +21,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
@@ -47,7 +49,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.unit.dp
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.ui.navigation.PlateKey
@@ -96,7 +101,7 @@ internal fun Modifier.discoverImpression(id: String, shelf: DiscoverShelf, actio
 
 /**
  * Tap target, long-press Peek (§6), impression tracking, and one merged announcement (title, reason,
- * domain) for a card. The card lifts (scale 1.03) while pressed.
+ * domain) for a card. The card lifts (scale 1.03) while pressed. [openOrPage] comes from the card's row, if any.
  */
 @Composable
 internal fun Modifier.discoverCard(
@@ -104,7 +109,8 @@ internal fun Modifier.discoverCard(
     shelf: DiscoverShelf,
     reason: String?,
     actions: DiscoverActions,
-    onDoubleClick: (() -> Unit)? = null
+    onDoubleClick: (() -> Unit)? = null,
+    openOrPage: (open: () -> Unit) -> Unit = { it() }
 ): Modifier {
     val domain = rememberDomainLabel(item)
     val description = listOf(item.title, reason, domain).filterNot { it.isNullOrBlank() }.joinToString(", ")
@@ -135,8 +141,10 @@ internal fun Modifier.discoverCard(
             onDoubleClick = onDoubleClick,
             onClickLabel = stringResource(R.string.discover_open),
             onClick = {
-                detailSeed?.put(item)
-                actions.onOpen(item.id, shelf)
+                openOrPage {
+                    detailSeed?.put(item)
+                    actions.onOpen(item.id, shelf)
+                }
             }
         )
         .semantics(mergeDescendants = true) { contentDescription = description }
@@ -186,12 +194,13 @@ internal fun DiscoverPlateCard(
     width: Dp,
     actions: DiscoverActions,
     modifier: Modifier = Modifier,
-    overline: String? = null
+    overline: String? = null,
+    openOrPage: (open: () -> Unit) -> Unit = { it() }
 ) {
     PlateCard(
         item = item,
         width = width,
-        modifier = modifier.discoverCard(item, shelf, reasonText(reason), actions),
+        modifier = modifier.discoverCard(item, shelf, reasonText(reason), actions, openOrPage = openOrPage),
         plateModifier = Modifier.discoverPlate(item, shelf, actions),
         overline = overline
     )
@@ -213,7 +222,12 @@ internal fun PlateCard(
 ) {
     Column(Modifier.width(width).then(modifier), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         overline?.let {
-            Text(it, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+            // One line of fixed height, shrunk to fit at large font scales, so the plates of a row stay aligned.
+            val style = MaterialTheme.typography.titleLarge
+            val lineHeight = with(LocalDensity.current) { style.lineHeight.toDp() }
+            Text(it, style = style, color = MaterialTheme.colorScheme.primary, maxLines = 1,
+                autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize),
+                modifier = Modifier.height(lineHeight).wrapContentHeight(Alignment.Bottom))
         }
         DiscoverPlate(item, plateShape(width), Modifier.fillMaxWidth().then(plateModifier))
         Text(item.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface,

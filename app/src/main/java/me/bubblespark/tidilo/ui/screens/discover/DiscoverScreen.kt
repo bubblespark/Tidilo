@@ -32,6 +32,7 @@ import me.bubblespark.tidilo.ui.screens.library.CollectionMembershipBottomSheet
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.asPaddingValues
@@ -68,6 +69,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -332,6 +334,9 @@ fun DiscoverScreen(
                     )
                 }
             ) {
+            // Measured once around the list: the rows are lazy items.
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+            val rowWidth = maxWidth - startInset - endInset
             LazyColumn(
                 state = listState,
                 modifier = Modifier
@@ -381,7 +386,7 @@ fun DiscoverScreen(
                                     .testTag(key)
                             ) {
                                 ShelfHeader(shelf, showNewCaption = state.newShelfCaption == shelf)
-                                ShelfContent(shelf, state, actions, reducedMotion)
+                                ShelfContent(shelf, state, actions, rowWidth, reducedMotion)
                             }
                         }
                     }
@@ -406,6 +411,7 @@ fun DiscoverScreen(
                         TaggingSessionCard(state.taggingCount, actions, Modifier.padding(start = startInset, end = endInset))
                     }
                 }
+            }
             }
             }
 
@@ -482,14 +488,14 @@ internal fun DiscoverUiState.leadIds(): Map<Any, String> = buildMap {
 }
 
 @Composable
-private fun ShelfContent(shelf: DiscoverShelf, state: DiscoverUiState, actions: DiscoverActions, reducedMotion: Boolean) {
+private fun ShelfContent(shelf: DiscoverShelf, state: DiscoverUiState, actions: DiscoverActions, width: Dp, reducedMotion: Boolean) {
     when (shelf) {
         DiscoverShelf.HERO -> Unit
-        DiscoverShelf.ON_THIS_DAY -> OnThisDayShelf(state.onThisDay, actions)
-        DiscoverShelf.JUST_SAVED -> JustSavedShelf(state.justSaved, actions)
+        DiscoverShelf.ON_THIS_DAY -> OnThisDayShelf(state.onThisDay, actions, width, reducedMotion)
+        DiscoverShelf.JUST_SAVED -> JustSavedShelf(state.justSaved, actions, width, reducedMotion)
         DiscoverShelf.DECK -> DeckShelf(state.deck, actions, reducedMotion)
         DiscoverShelf.SLEEPING_GEMS -> SleepingGemsShelf(state.sleepingGems, actions)
-        DiscoverShelf.RISING -> RisingShelf(state.rising, actions)
+        DiscoverShelf.RISING -> RisingShelf(state.rising, actions, width, reducedMotion)
         DiscoverShelf.FRESH_RSS -> FreshRssShelf(state.freshRss, actions, reducedMotion)
         DiscoverShelf.CONNECTIONS -> state.connection?.let { ConnectionsShelf(it, actions) }
         DiscoverShelf.MAP -> MapShelf(state.map, actions)

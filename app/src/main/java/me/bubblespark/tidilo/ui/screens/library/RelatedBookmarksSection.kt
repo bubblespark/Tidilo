@@ -70,7 +70,7 @@ internal fun RelatedBookmarksSection(
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val fit = plateRowFit(maxWidth, related.size, HeaderDefaults.HorizontalPadding)
             PlateCarousel(related, key = { it.item.id }, margin = HeaderDefaults.HorizontalPadding, fit = fit,
-                reducedMotion = reducedMotion) { (item, reason), inRow ->
+                reducedMotion = reducedMotion) { (item, reason), inRow, openOrPage ->
                 val reasonLabel = relatedReasonText(reason)
                 val description = listOf(item.title, reasonLabel, rememberDomainLabel(item)).filter { it.isNotBlank() }.joinToString(", ")
                 PlateCard(
@@ -79,8 +79,10 @@ internal fun RelatedBookmarksSection(
                     modifier = inRow.testTag("related_card_${item.id}").bookmarkCardActions(
                         description, openLabel, peekLabel,
                         onOpen = {
-                            detailSeed?.put(item)
-                            onOpen(item)
+                            openOrPage {
+                                detailSeed?.put(item)
+                                onOpen(item)
+                            }
                         },
                         onPeek = {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)

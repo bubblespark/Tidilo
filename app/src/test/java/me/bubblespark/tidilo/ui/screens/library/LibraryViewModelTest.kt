@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
@@ -40,6 +41,7 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
+import kotlin.coroutines.ContinuationInterceptor
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LibraryViewModelTest {
@@ -560,6 +562,24 @@ class LibraryViewModelTest {
             f.visible.value = true
             runCurrent()
             assertEquals(listOf(listOf("open", "private"), emptyList(), listOf("open", "private")), seen)
+        }
+    }
+
+    @Test fun relatedWorkRunsOnTheComputeDispatcher() = runTest {
+        val main = StandardTestDispatcher(testScheduler)
+        val compute = StandardTestDispatcher(testScheduler)
+        var ranOn: Any? = null
+        val store = FakeLibraryStore().apply {
+            related = { flow { ranOn = currentCoroutineContext()[ContinuationInterceptor]; emit(emptyList()) } }
+        }
+        val modelScope = CoroutineScope(SupervisorJob() + main)
+        try {
+            val model = LibraryViewModel(store, SavedStateHandle(), MutableStateFlow(true), modelScope, compute)
+            backgroundScope.launch(main) { model.relatedBookmarks("a").collect {} }
+            runCurrent()
+            assertSame(compute, ranOn)
+        } finally {
+            modelScope.cancel()
         }
     }
 

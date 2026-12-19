@@ -450,7 +450,7 @@ class LibraryViewModel internal constructor(
     /** Related bookmarks of [bookmarkId] under the current Private visibility; a failed read offers none. */
     internal fun relatedBookmarks(bookmarkId: String): Flow<List<RelatedBookmark>> = privateVisible.flatMapLatest { visible ->
         store.observeRelated(bookmarkId, visible).catch { emit(emptyList()) }
-    }
+    }.flowOn(computeDispatcher)
 
     fun entityLibrary(): Flow<EntityLibraryState> = combine(store.observeEntityLibrary(), store.observeEntityAliases()) { spellings, aliases ->
         EntityLibraryState(spellings, aliases, loading = false)

@@ -62,9 +62,11 @@ import androidx.compose.material3.rememberWideNavigationRailState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import me.bubblespark.tidilo.data.backup.BackupRepository
+import me.bubblespark.tidilo.data.backup.BackupState
 import me.bubblespark.tidilo.ui.navigation.TidiloNavGraph
 import me.bubblespark.tidilo.ui.screens.library.LibraryViewModel
 import me.bubblespark.tidilo.ui.screens.importscreen.ImportViewModel
+import me.bubblespark.tidilo.ui.screens.settings.InterruptedBackupDialog
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
 
 import android.content.res.Configuration
@@ -156,6 +158,27 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
+private val INTERRUPTED_NOTICE_ROUTES = setOf(Screen.Discover.route, Screen.Library.route, Screen.BackupRestore.route)
+
+/** Shows the startup notice only on a settled home or Backup & restore route without competing startup UI. */
+internal fun shouldShowInterruptedBackupNotice(
+    state: BackupState,
+    currentRoute: String?,
+    settledRoute: String?,
+    notificationRoute: String?,
+    pendingSharedUrl: Boolean,
+    manualImportOpen: Boolean,
+    navigationRailOpen: Boolean
+): Boolean =
+    state is BackupState.Interrupted &&
+        currentRoute != null &&
+        currentRoute == settledRoute &&
+        currentRoute in INTERRUPTED_NOTICE_ROUTES &&
+        notificationRoute == null &&
+        !pendingSharedUrl &&
+        !manualImportOpen &&
+        !navigationRailOpen
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -370,7 +393,8 @@ fun TidiloApp(
             }
         }
 
-        if (isTopLevelChromeRoute && (showManualImport || manualImportState != null)) ImportUrlDialog(
+        val manualImportOpen = isTopLevelChromeRoute && (showManualImport || manualImportState != null)
+        if (manualImportOpen) ImportUrlDialog(
             state = manualImportState,
             onDismiss = { if (importViewModel.dismissManualImport()) showManualImport = false },
             onConfirm = importViewModel::submitManualImport,
@@ -388,6 +412,50 @@ fun TidiloApp(
                 }
             }
         )
+
+        val pendingSharedUrl = !sharedUrl.isNullOrBlank() && sharedUrl != consumedSharedUrl
+        val navigationRailOpen = isRailRoute &&
+            (railState.currentValue == WideNavigationRailValue.Expanded || railState.targetValue == WideNavigationRailValue.Expanded)
+        val interruptedBackup = (backupState as? BackupState.Interrupted)?.takeIf {
+            shouldShowInterruptedBackupNotice(
+                state = it,
+                currentRoute = currentRoute,
+                settledRoute = navController.currentDestination?.route,
+                notificationRoute = notificationRoute,
+                pendingSharedUrl = pendingSharedUrl,
+                manualImportOpen = manualImportOpen,
+                navigationRailOpen = navigationRailOpen
+            )
+        }
+        var seenInterruptedBackup by remember { mutableStateOf<BackupState.Interrupted?>(null) }
+        LaunchedEffect(interruptedBackup, backupState) {
+            if (interruptedBackup == null && seenInterruptedBackup != null) {
+                if (backupState == seenInterruptedBackup) backupRepository.close()
+                seenInterruptedBackup = null
+            }
+        }
+        if (interruptedBackup != null) {
+            val dismissInterrupted = {
+                backupRepository.onResultShown()
+                backupRepository.close()
+            }
+            InterruptedBackupDialog(
+                state = interruptedBackup,
+                onShown = {
+                    seenInterruptedBackup = interruptedBackup
+                    backupRepository.onResultShown()
+                },
+                onClose = dismissInterrupted,
+                onOpenBackupRestore = if (currentRoute == Screen.BackupRestore.route) {
+                    null
+                } else {
+                    {
+                        dismissInterrupted()
+                        navController.navigate(Screen.BackupRestore.route) { launchSingleTop = true }
+                    }
+                }
+            )
+        }
 
     }
 }

@@ -13,11 +13,15 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 
 /** A repository that touches neither the library nor a storage app. A run works until [counts] completes. */
-internal class HeldBackup : AutoCloseable {
+internal class HeldBackup(
+    initialMarker: BackupMarker? = null,
+    private val onReadMarker: () -> Unit = {}
+) : AutoCloseable {
     val counts = CompletableDeferred<BackupCounts>()
     /** Completes a confirmed restore. */
     val restored = CompletableDeferred<RestoreResult>()
     @Volatile var includedPrivate: Boolean? = null
+    @Volatile var marker: BackupMarker? = initialMarker
     val deleted = CopyOnWriteArrayList<String>()
     private val tempDir = Files.createTempDirectory("held-backup").toFile()
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -44,9 +48,12 @@ internal class HeldBackup : AutoCloseable {
             override fun delete(target: String) { deleted += target }
         },
         markers = object : BackupMarkerStore {
-            override fun read(): BackupMarker? = null
-            override fun write(marker: BackupMarker) = Unit
-            override fun clear() = Unit
+            override fun read(): BackupMarker? {
+                onReadMarker()
+                return marker
+            }
+            override fun write(marker: BackupMarker) { this@HeldBackup.marker = marker }
+            override fun clear() { marker = null }
         },
         tempDir = tempDir,
         isNoSpace = { false },

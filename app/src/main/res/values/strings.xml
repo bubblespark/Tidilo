@@ -801,6 +801,7 @@
     <string name="backup_failed_no_space">There is not enough free space on this device to prepare the backup.</string>
     <string name="backup_interrupted_title">The last backup may not have finished</string>
     <string name="backup_interrupted_body">“%1$s” may be incomplete. Do not rely on it, and back up again.</string>
+    <string name="backup_open_backup_restore">Open Backup &amp; restore</string>
     <string name="restore_action">Restore</string>
     <string name="restore_note">Adds what is missing here from a backup file. Nothing you saved in this library is deleted.</string>
     <string name="restore_no_picker">No app is available to choose a file.</string>

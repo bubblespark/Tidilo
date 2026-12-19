@@ -282,23 +282,8 @@ internal fun BackupRestoreContent(
             ResultDialog(state, stringResource(if (browser) R.string.browser_bookmarks_failed_title else R.string.restore_failed_title),
                 stringResource(failureText(state.reason, browser)), onResultShown, onClose)
         }
-        is BackupState.Interrupted -> ResultDialog(state,
-            stringResource(
-                when (state.kind) {
-                    RunKind.BACKUP -> R.string.backup_interrupted_title
-                    RunKind.RESTORE -> R.string.restore_interrupted_title
-                    RunKind.BROWSER_BOOKMARKS -> R.string.browser_bookmarks_interrupted_title
-                }
-            ),
-            stringResource(
-                when (state.kind) {
-                    RunKind.BACKUP -> R.string.backup_interrupted_body
-                    RunKind.RESTORE -> R.string.restore_interrupted_body
-                    RunKind.BROWSER_BOOKMARKS -> R.string.browser_bookmarks_interrupted_body
-                },
-                state.fileName
-            ),
-            onResultShown, onClose)
+        // Hosted once at the app shell so Backup & restore does not show a duplicate dialog.
+        is BackupState.Interrupted -> Unit
     }
 }
 
@@ -348,13 +333,52 @@ private fun TransferProgress(label: String, done: Int, total: Int?, determinate:
 }
 
 @Composable
+internal fun InterruptedBackupDialog(
+    state: BackupState.Interrupted,
+    onShown: () -> Unit,
+    onClose: () -> Unit,
+    onOpenBackupRestore: (() -> Unit)?
+) {
+    val title = stringResource(
+        when (state.kind) {
+            RunKind.BACKUP -> R.string.backup_interrupted_title
+            RunKind.RESTORE -> R.string.restore_interrupted_title
+            RunKind.BROWSER_BOOKMARKS -> R.string.browser_bookmarks_interrupted_title
+        }
+    )
+    val body = stringResource(
+        when (state.kind) {
+            RunKind.BACKUP -> R.string.backup_interrupted_body
+            RunKind.RESTORE -> R.string.restore_interrupted_body
+            RunKind.BROWSER_BOOKMARKS -> R.string.browser_bookmarks_interrupted_body
+        },
+        state.fileName
+    )
+    ResultDialog(
+        state = state,
+        title = title,
+        text = body,
+        onShown = onShown,
+        onClose = onClose,
+        confirmLabel = stringResource(if (onOpenBackupRestore != null) R.string.backup_open_backup_restore else R.string.common_close),
+        onConfirm = onOpenBackupRestore ?: onClose,
+        dismissButton = onOpenBackupRestore?.let {
+            { TextButton(onClick = onClose) { Text(stringResource(R.string.common_close)) } }
+        }
+    )
+}
+
+@Composable
 private fun ResultDialog(
     state: BackupState,
     title: String,
     text: String,
     onShown: () -> Unit,
     onClose: () -> Unit,
-    header: String? = null
+    header: String? = null,
+    confirmLabel: String = stringResource(R.string.common_close),
+    onConfirm: () -> Unit = onClose,
+    dismissButton: (@Composable () -> Unit)? = null
 ) {
     // A result that arrives in the background has not been seen yet, so wait for RESUMED.
     LifecycleResumeEffect(state) {
@@ -363,7 +387,8 @@ private fun ResultDialog(
     }
     TidiloAlertDialog(
         onDismissRequest = onClose,
-        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.common_close)) } },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(confirmLabel) } },
+        dismissButton = dismissButton,
         title = { Text(title) },
         text = {
             if (header != null) {

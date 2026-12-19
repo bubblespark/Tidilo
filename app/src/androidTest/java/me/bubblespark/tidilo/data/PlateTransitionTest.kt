@@ -17,6 +17,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.lifecycle.SavedStateHandle
@@ -329,7 +330,7 @@ class PlateTransitionTest {
         return pixels[pixels.width - 20, 2].luminance()
     }
 
-    @Test fun posterOpenFadesTheHeaderOnceWithThePage() {
+    @Test fun posterOpenFadesTheHeaderAndToolbarOnceWithThePage() {
         show()
         await(card("p"))
         val start = composeRule.onRoot().captureToImage().toPixelMap()
@@ -337,6 +338,8 @@ class PlateTransitionTest {
         val backNode = await(hasTestTag("detail_back"))
         val deleteNode = await(hasContentDescription(composeRule.activity.getString(R.string.detail_action_delete)))
         settle()
+        // Read once Library is gone: its card has the same title. The body fades only with the page.
+        val titleNode = await(hasText("Title of p"))
         val final = composeRule.onRoot().captureToImage().toPixelMap()
         // The pixel in each node that changes most between Library and Detail tracks that node's fade.
         fun probe(node: SemanticsNode): Pair<Int, Int> {
@@ -348,13 +351,14 @@ class PlateTransitionTest {
         }
         val back = probe(backNode)
         val delete = probe(deleteNode)
+        val title = probe(titleNode)
         back()
         settle()
         await(card("p"))
 
         composeRule.mainClock.autoAdvance = false
         tap("p")
-        // The header's own fade starts one frame after the page's (child enter animation), so it is compared
+        // The header's and toolbar's own fade starts one frame after the page's (child enter animation), so it is compared
         // with the page one frame earlier. A compounded fade would track page(k) × page(k - 1) instead.
         var compared = 0
         var previousPage = 0f
@@ -372,11 +376,13 @@ class PlateTransitionTest {
                 val v = floatArrayOf(now.red - from.red, now.green - from.green, now.blue - from.blue)
                 return (d[0] * v[0] + d[1] * v[1] + d[2] * v[2]) / (d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
             }
-            val page = progress(delete)
+            val page = progress(title)
             if (previousPage in 0.3f..0.8f) {
                 compared++
-                val header = progress(back)
-                assertTrue("header fade $header lags the page fade $previousPage", header >= previousPage - 0.05f)
+                listOf("header" to back, "toolbar" to delete).forEach { (name, point) ->
+                    val chrome = progress(point)
+                    assertTrue("$name fade $chrome lags the page fade $previousPage", chrome >= previousPage - 0.05f)
+                }
             }
             previousPage = page
         }

@@ -7,9 +7,11 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import me.bubblespark.tidilo.data.BookmarkRepository
 import me.bubblespark.tidilo.data.engagement.EngagementSurface
 import me.bubblespark.tidilo.data.engagement.EngagementType
+import me.bubblespark.tidilo.data.CollectionDraft
 import me.bubblespark.tidilo.data.CollectionRepository
 import org.junit.Assert.*
 import org.junit.Test
@@ -103,5 +105,76 @@ class CollectionMembershipTest {
         try { CollectionRepository(db).setMemberships("one", setOf("b")) } catch (_: android.database.sqlite.SQLiteException) { rejected = true }
         assertTrue(rejected)
         assertEquals(listOf("a", "b"), db.collectionDao().observeMembershipIds("one").first())
+    } }
+
+    private suspend fun addTwoAndThree(db: AppDatabase) = db.bookmarkDao().insertAll(listOf("two", "three").map {
+        BookmarkEntity(it, it, "https://example.com/$it", "", createdAt = 1, updatedAt = 1)
+    })
+
+    private suspend fun addEvents(db: AppDatabase, id: String) =
+        db.engagementDao().eventsFor(id).count { it.type == EngagementType.COLLECTION_ADD.code }
+
+    @Test fun bulkAddRecordsOnlyNewMembersAndCountsFollow() = runBlocking { fixture { db ->
+        addTwoAndThree(db)
+        val repo = CollectionRepository(db, clock = { 50 })
+        val ids = listOf("one", "two", "three", "missing")
+        assertEquals(mapOf("a" to 1, "b" to 1), repo.observeMembershipCounts(ids).first())
+        assertNotNull(repo.setMembership(ids, "a", true, EngagementSurface.LIBRARY_SELECTION))
+        assertEquals(mapOf("a" to 3, "b" to 1), withTimeout(5_000) { repo.observeMembershipCounts(ids).first { it["a"] == 3 } })
+        assertEquals(listOf(0, 1, 1), listOf("one", "two", "three").map { addEvents(db, it) })
+        assertEquals(EngagementSurface.LIBRARY_SELECTION.code, db.engagementDao().eventsFor("two").single().surface)
+        assertNull(repo.setMembership(ids, "gone", true, EngagementSurface.LIBRARY_SELECTION))
+        assertNull(repo.setMembership(listOf("missing"), "a", true, EngagementSurface.LIBRARY_SELECTION))
+    } }
+
+    @Test fun bulkRemoveKeepsOtherCollections() = runBlocking { fixture { db ->
+        val repo = CollectionRepository(db)
+        assertNotNull(repo.setMembership(listOf("one"), "a", false, EngagementSurface.LIBRARY_SELECTION))
+        assertEquals(listOf("b"), db.collectionDao().observeMembershipIds("one").first())
+    } }
+
+    private suspend fun members(db: AppDatabase, vararg ids: String) =
+        ids.associateWith { db.collectionDao().membershipIds(it).toSet() }
+
+    @Test fun undoTakesBackExactlyWhatEachWriteDid() = runBlocking { fixture { db ->
+        addTwoAndThree(db)
+        val repo = CollectionRepository(db, clock = { 50 }) // One clock value: Undo must not depend on time.
+        val ids = listOf("one", "two", "three")
+        repo.setMembership(listOf("two"), "b", true, EngagementSurface.LIBRARY_SELECTION)
+        val before = members(db, "one", "two", "three")
+        val added = requireNotNull(repo.setMembership(ids, "a", true, EngagementSurface.DETAIL))
+        val removed = requireNotNull(repo.setMembership(ids, "b", false, EngagementSurface.LIBRARY_SELECTION))
+        assertEquals(setOf("two", "three"), added.added.map { it.bookmarkId }.toSet())
+        assertEquals(setOf("one", "two"), removed.removed.map { it.bookmarkId }.toSet())
+        repo.setMembership(listOf("three"), "b", true, EngagementSurface.DETAIL) // Another action after both.
+
+        repo.undoMemberships(added)
+        repo.undoMemberships(removed)
+        assertEquals(before + ("three" to setOf("b")), members(db, "one", "two", "three"))
+        assertEquals("Only the undone add loses its events", listOf(0, 1, 1), ids.map { addEvents(db, it) })
+    } }
+
+    @Test fun undoSkipsDeletedCollectionAndBookmark() = runBlocking { fixture { db ->
+        addTwoAndThree(db)
+        val repo = CollectionRepository(db)
+        db.collectionDao().insertMembership(BookmarkCollectionCrossRef("two", "a"))
+        val changes = listOf("a", "b").map { requireNotNull(repo.setMembership(listOf("one", "two"), it, false, EngagementSurface.LIBRARY_SELECTION)) }
+        db.bookmarkDao().deleteById("two")
+        db.collectionDao().delete("b")
+        changes.forEach { repo.undoMemberships(it) }
+        assertEquals(mapOf("one" to setOf("a"), "two" to emptySet()), members(db, "one", "two"))
+    } }
+
+    @Test fun createAndAssignSeveralRollsBackOnFailure() = runBlocking { fixture { db ->
+        addTwoAndThree(db)
+        val repo = CollectionRepository(db)
+        val id = java.util.UUID.randomUUID().toString()
+        val ids = listOf("one", "two", "missing")
+        db.openHelper.writableDatabase.execSQL("CREATE TRIGGER fail_two BEFORE INSERT ON bookmark_collection_cross_ref WHEN NEW.bookmarkId = 'two' BEGIN SELECT RAISE(ABORT, 'injected'); END")
+        assertTrue(runCatching { repo.createAndAssign(id, CollectionDraft("New"), ids, 9) }.isFailure)
+        assertNull(db.collectionDao().getById(id))
+        db.openHelper.writableDatabase.execSQL("DROP TRIGGER fail_two")
+        assertNotNull(repo.createAndAssign(id, CollectionDraft("New"), ids, 9, EngagementSurface.LIBRARY_SELECTION))
+        assertEquals(2, db.collectionDao().observeCount(id, true).first())
     } }
 }

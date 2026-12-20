@@ -39,7 +39,7 @@ interface TrashDao {
     @Query("DELETE FROM trashed_bookmarks WHERE trashedAt < :cutoff")
     suspend fun purgeExpired(cutoff: Long): Int
 
-    @Query("DELETE FROM trashed_bookmarks WHERE id NOT IN (SELECT id FROM trashed_bookmarks ORDER BY trashedAt DESC LIMIT :maxCapacity)")
+    @Query("DELETE FROM trashed_bookmarks WHERE id NOT IN (SELECT id FROM trashed_bookmarks ORDER BY trashedAt DESC, id DESC LIMIT :maxCapacity)")
     suspend fun enforceCapacity(maxCapacity: Int)
 
     @Query("SELECT COUNT(*) FROM trashed_bookmarks")

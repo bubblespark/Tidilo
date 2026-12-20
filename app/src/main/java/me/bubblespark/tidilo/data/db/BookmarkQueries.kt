@@ -1,6 +1,7 @@
 package me.bubblespark.tidilo.data.db
 
 import androidx.sqlite.db.SimpleSQLiteQuery
+import me.bubblespark.tidilo.data.BookmarkListFilter
 import me.bubblespark.tidilo.data.BookmarkSource
 import me.bubblespark.tidilo.data.Category
 import me.bubblespark.tidilo.data.RELATED_KEYWORD_CARDS
@@ -22,6 +23,21 @@ internal object BookmarkQueries {
     fun results(query: BookmarkSearchTerms, showPrivate: Boolean, domain: String? = null, source: BookmarkSource = BookmarkSource.ALL, rssFeedId: String? = null): SimpleSQLiteQuery {
         val (where, args) = predicate(query, showPrivate, domain, emptySet(), source, rssFeedId)
         return SimpleSQLiteQuery("SELECT b.* FROM bookmarks b WHERE $where ORDER BY b.createdAt DESC, b.id DESC", args.toTypedArray())
+    }
+
+    /** Ids of every bookmark in [filter]'s list, in the order its pages show them. */
+    fun listIds(filter: BookmarkListFilter): SimpleSQLiteQuery {
+        val (where, args) = predicate(filter)
+        return SimpleSQLiteQuery("SELECT b.id FROM bookmarks b WHERE $where ORDER BY b.createdAt DESC, b.id DESC", args.toTypedArray())
+    }
+
+    /** The [SelectedRow]s of those [ids] that are in [filter]'s list. */
+    fun selected(filter: BookmarkListFilter, ids: List<String>): SimpleSQLiteQuery {
+        val (where, args) = predicate(filter)
+        return SimpleSQLiteQuery(
+            "SELECT b.id, b.isLiked, b.isPrivate FROM bookmarks b WHERE b.id IN (${ids.joinToString(",") { "?" }}) AND $where",
+            (ids + args).toTypedArray()
+        )
     }
 
     /** Counts occurrences over the AND-selected active set, without loading bookmark objects. */
@@ -57,7 +73,10 @@ internal object BookmarkQueries {
         )
     }
 
-    private fun predicate(query: BookmarkSearchTerms, showPrivate: Boolean, domain: String?, selected: Set<String>, source: BookmarkSource = BookmarkSource.ALL, rssFeedId: String? = null): Pair<String, MutableList<Any>> {
+    private fun predicate(filter: BookmarkListFilter) = predicate(BookmarkSearchTerms.parse(filter.query), filter.showPrivate, filter.domain,
+        emptySet(), filter.source, filter.rssFeedId, filter.collectionId)
+
+    private fun predicate(query: BookmarkSearchTerms, showPrivate: Boolean, domain: String?, selected: Set<String>, source: BookmarkSource = BookmarkSource.ALL, rssFeedId: String? = null, collectionId: String? = null): Pair<String, MutableList<Any>> {
         val clauses = mutableListOf<String>()
         val args = mutableListOf<Any>()
         when (source) {
@@ -68,6 +87,10 @@ internal object BookmarkQueries {
         if (!showPrivate) clauses.add("b.isPrivate=0")
         if (domain != null) { clauses.add("b.domain=?"); args.add(domain) }
         if (rssFeedId != null) { clauses.add("b.rssFeedId=?"); args.add(rssFeedId) }
+        if (collectionId != null) {
+            clauses.add("b.id IN (SELECT r.bookmarkId FROM bookmark_collection_cross_ref r WHERE r.collectionId=?)")
+            args.add(collectionId)
+        }
         for (tag in selected) {
             clauses.add("(b.searchCategory=? OR b.searchSubcategory=? OR EXISTS (SELECT 1 FROM bookmark_entities t WHERE t.bookmarkId=b.id AND t.searchValue=?))")
             repeat(3) { args.add(bookmarkSearchKey(tag)) }

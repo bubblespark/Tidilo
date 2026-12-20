@@ -29,7 +29,7 @@ enum class EngagementType(val code: Int) {
  *
  * [code] is persisted and append-only. [MIGRATED] marks events converted from the former counters.
  * Discover surfaces name the shelf the card sat on; [DISCOVER_PEEK] covers Peek-sheet actions. [DETAIL_RELATED] is
- * the related bookmarks row in Detail.
+ * the related bookmarks row in Detail. [LIBRARY_SELECTION] is an action on several selected bookmarks, in Library or Search.
  */
 enum class EngagementSurface(val code: Int) {
     UNKNOWN(0),
@@ -46,7 +46,8 @@ enum class EngagementSurface(val code: Int) {
     DISCOVER_FRESH_RSS(11),
     DISCOVER_CONNECTIONS(12),
     DISCOVER_PEEK(13),
-    DETAIL_RELATED(14);
+    DETAIL_RELATED(14),
+    LIBRARY_SELECTION(15);
 
     companion object {
         private val byCode = entries.associateBy { it.code }

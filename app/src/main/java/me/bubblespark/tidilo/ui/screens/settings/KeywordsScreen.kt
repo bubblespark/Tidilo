@@ -45,8 +45,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
-import me.bubblespark.tidilo.ui.components.TidiloSurface
-import me.bubblespark.tidilo.ui.theme.SurfaceRole
+import me.bubblespark.tidilo.ui.components.SelectionPanel
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.defaultMinSize
@@ -697,52 +696,46 @@ private fun SelectionBar(
     actions: KeywordsActions,
     modifier: Modifier = Modifier
 ) {
-    TidiloSurface(
-        role = SurfaceRole.TOOLBAR, // Fixed corners: the pill of FLOATING_BAR clips the count when the bar grows.
-        modifier = modifier.widthIn(max = SettingsContentMaxWidth).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-            .testTag("keywords_selection_bar")
-    ) {
+    SelectionPanel(modifier.testTag("keywords_selection_bar")) {
         // The count and Merge share the first row so the chips get the full width below them.
-        Column(Modifier.padding(horizontal = 24.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.keywords_selected_count, rows.size, MAX_MANUAL_SELECTION), Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.width(8.dp))
-                Button(onClick = actions.requestManualMerge, enabled = canMerge) {
-                    Text(stringResource(R.string.keywords_merge_selected))
-                }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.keywords_selected_count, rows.size, MAX_MANUAL_SELECTION), Modifier.weight(1f),
+                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.width(8.dp))
+            Button(onClick = actions.requestManualMerge, enabled = canMerge) {
+                Text(stringResource(R.string.keywords_merge_selected))
             }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (row in rows) {
+                val remove = stringResource(R.string.keywords_unselect, row.value)
+                InputChip(
+                    selected = false,
+                    onClick = { actions.toggleSelection(row.key) },
+                    label = { Text(row.value, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    trailingIcon = { Icon(Icons.Default.Close, contentDescription = null, Modifier.size(18.dp)) },
+                    modifier = Modifier.semantics { contentDescription = remove }
+                )
+            }
+        }
+        if (partners.isNotEmpty()) {
+            val colors = MaterialTheme.colorScheme
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (row in rows) {
-                    val remove = stringResource(R.string.keywords_unselect, row.value)
-                    InputChip(
-                        selected = false,
-                        onClick = { actions.toggleSelection(row.key) },
-                        label = { Text(row.value, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        trailingIcon = { Icon(Icons.Default.Close, contentDescription = null, Modifier.size(18.dp)) },
-                        modifier = Modifier.semantics { contentDescription = remove }
+                for (partner in partners) {
+                    AssistChip(
+                        onClick = { actions.toggleSelection(partner.key) },
+                        label = {
+                            Text(stringResource(R.string.keywords_add_partner, partner.value),
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        },
+                        leadingIcon = { Icon(Icons.Default.Add, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
+                        colors = AssistChipDefaults.assistChipColors(
+                            containerColor = colors.secondaryContainer,
+                            labelColor = colors.onSecondaryContainer,
+                            leadingIconContentColor = colors.onSecondaryContainer
+                        ),
+                        border = null
                     )
-                }
-            }
-            if (partners.isNotEmpty()) {
-                val colors = MaterialTheme.colorScheme
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (partner in partners) {
-                        AssistChip(
-                            onClick = { actions.toggleSelection(partner.key) },
-                            label = {
-                                Text(stringResource(R.string.keywords_add_partner, partner.value),
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            },
-                            leadingIcon = { Icon(Icons.Default.Add, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
-                            colors = AssistChipDefaults.assistChipColors(
-                                containerColor = colors.secondaryContainer,
-                                labelColor = colors.onSecondaryContainer,
-                                leadingIconContentColor = colors.onSecondaryContainer
-                            ),
-                            border = null
-                        )
-                    }
                 }
             }
         }

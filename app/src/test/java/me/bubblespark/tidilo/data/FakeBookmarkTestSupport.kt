@@ -159,6 +159,7 @@ internal fun fakeAppDatabase(
     override fun backupDao(): me.bubblespark.tidilo.data.db.BackupDao = unusedDaoProxy()
     override fun bookmarkEnrichmentDao(): me.bubblespark.tidilo.data.db.BookmarkEnrichmentDao = unusedDaoProxy()
     override fun relatedBookmarkDao(): RelatedBookmarkDao = relatedBookmarkDao
+    override fun bookmarkSelectionDao(): me.bubblespark.tidilo.data.db.BookmarkSelectionDao = unusedDaoProxy()
     override fun bookmarkDao(): BookmarkDao = bookmarkDao
     override fun trashDao(): TrashDao = trashDao
     override fun importTaskDao(): ImportTaskDao = unusedDaoProxy()

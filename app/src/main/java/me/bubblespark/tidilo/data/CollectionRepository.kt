@@ -7,7 +7,11 @@ import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.withContext
 import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.db.BookmarkCollectionCrossRef
@@ -17,11 +21,19 @@ import me.bubblespark.tidilo.data.engagement.EngagementSurface
 import me.bubblespark.tidilo.data.engagement.EngagementType
 import java.util.UUID
 
+/** The memberships one write added or removed, and the events it recorded, so exactly that can be taken back. */
+data class MembershipChange(
+    val added: List<BookmarkCollectionCrossRef> = emptyList(),
+    val removed: List<BookmarkCollectionCrossRef> = emptyList(),
+    val eventIds: List<Long> = emptyList()
+)
+
 class CollectionRepository(
     private val database: AppDatabase,
     private val clock: () -> Long = System::currentTimeMillis
 ) {
     private val dao = database.collectionDao()
+    private val selectionDao = database.bookmarkSelectionDao()
 
     /** Records that the user put [bookmarkId] into a collection; called inside the membership transaction. */
     private suspend fun recordCollectionAdd(bookmarkId: String) = database.engagementDao().insert(
@@ -53,27 +65,89 @@ class CollectionRepository(
     }
 
     /**
-     * Atomically creates a new collection and assigns it to [bookmarkId] in one database transaction.
+     * Atomically creates a new collection and assigns it to [bookmarkIds] in one database transaction.
      * If [id] already exists from a prior committed creation whose membership was subsequently removed,
      * reconciles the collection row and restores the membership.
-     * Returns false without creating an orphan collection when the target bookmark no longer exists.
+     * Returns what it added, or null without creating an orphan collection when none of the target bookmarks exists any more.
      */
-    suspend fun createAndAssign(id: String, draft: CollectionDraft, bookmarkId: String, now: Long): Boolean =
-        withContext(NonCancellable + Dispatchers.IO) {
-            val entity = entityFor(id, draft, now)
-            database.withTransaction {
-                if (database.bookmarkDao().getBookmarkById(bookmarkId) == null) return@withTransaction false
-                val existing = dao.getById(id)
-                if (existing == null) {
-                    dao.insert(entity)
-                } else {
-                    dao.update(entity.copy(createdAt = existing.createdAt))
-                }
-                if (id !in dao.membershipIds(bookmarkId)) recordCollectionAdd(bookmarkId)
-                dao.insertMembership(BookmarkCollectionCrossRef(bookmarkId, id))
-                true
+    suspend fun createAndAssign(
+        id: String, draft: CollectionDraft, bookmarkIds: Collection<String>, now: Long,
+        surface: EngagementSurface = EngagementSurface.DETAIL
+    ): MembershipChange? = withContext(NonCancellable + Dispatchers.IO) {
+        val entity = entityFor(id, draft, now)
+        database.withTransaction {
+            if (!anyExists(bookmarkIds)) return@withTransaction null
+            val existing = dao.getById(id)
+            if (existing == null) {
+                dao.insert(entity)
+            } else {
+                dao.update(entity.copy(createdAt = existing.createdAt))
             }
+            addMembers(bookmarkIds, id, surface)
         }
+    }
+
+    private suspend fun anyExists(bookmarkIds: Collection<String>) =
+        bookmarkIds.chunked(BookmarkRepository.BULK_CHUNK).any { selectionDao.countExisting(it) > 0 }
+
+    /** Adds the bookmarks that are not members yet, recording each; called inside the caller's transaction. */
+    private suspend fun addMembers(bookmarkIds: Collection<String>, collectionId: String, surface: EngagementSurface): MembershipChange {
+        val at = clock()
+        val changes = bookmarkIds.distinct().chunked(BookmarkRepository.BULK_CHUNK).map { chunk ->
+            val added = selectionDao.nonMembers(chunk, collectionId)
+            selectionDao.addMembers(added, collectionId)
+            added to selectionDao.insertEvents(added.map {
+                EngagementEventEntity(bookmarkId = it, type = EngagementType.COLLECTION_ADD.code, surface = surface.code, at = at)
+            })
+        }
+        return MembershipChange(
+            added = changes.flatMap { (ids, _) -> ids.map { BookmarkCollectionCrossRef(it, collectionId) } },
+            eventIds = changes.flatMap { (_, events) -> events }
+        )
+    }
+
+    private suspend fun removeMembers(bookmarkIds: Collection<String>, collectionId: String) = MembershipChange(
+        removed = bookmarkIds.distinct().chunked(BookmarkRepository.BULK_CHUNK).flatMap { chunk ->
+            selectionDao.members(chunk, collectionId).also { selectionDao.removeMembers(it, collectionId) }
+        }.map { BookmarkCollectionCrossRef(it, collectionId) }
+    )
+
+    /** Collection id to how many of [bookmarkIds] it holds; collections that hold none are absent. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun observeMembershipCounts(bookmarkIds: Collection<String>): Flow<Map<String, Int>> {
+        if (bookmarkIds.isEmpty()) return flowOf(emptyMap())
+        val chunks = bookmarkIds.distinct().chunked(BookmarkRepository.BULK_CHUNK)
+        return selectionDao.observeChanges().mapLatest {
+            chunks.flatMap { selectionDao.membershipCounts(it) }
+                .groupingBy { it.collectionId }.fold(0) { sum, row -> sum + row.count }
+        }.distinctUntilChanged()
+    }
+
+    /** Adds or removes several bookmarks at once and returns what changed; null when the collection, or every bookmark, is gone. */
+    suspend fun setMembership(
+        bookmarkIds: Collection<String>, collectionId: String, member: Boolean, surface: EngagementSurface
+    ): MembershipChange? = withContext(NonCancellable + Dispatchers.IO) {
+        database.withTransaction {
+            if (dao.getById(collectionId) == null || !anyExists(bookmarkIds)) null
+            else if (member) addMembers(bookmarkIds, collectionId, surface)
+            else removeMembers(bookmarkIds, collectionId)
+        }
+    }
+
+    /** Takes back [change], skipping bookmarks and collections deleted since, and deletes the events it recorded. */
+    suspend fun undoMemberships(change: MembershipChange): Unit = withContext(NonCancellable + Dispatchers.IO) {
+        database.withTransaction {
+            change.added.forEachChunk { ids, collectionId -> selectionDao.removeMembers(ids, collectionId) }
+            change.removed.forEachChunk { ids, collectionId -> selectionDao.addMembers(ids, collectionId) }
+            change.eventIds.chunked(BookmarkRepository.BULK_CHUNK).forEach { selectionDao.deleteEvents(it) }
+        }
+    }
+
+    private suspend fun List<BookmarkCollectionCrossRef>.forEachChunk(action: suspend (ids: List<String>, collectionId: String) -> Unit) {
+        groupBy({ it.collectionId }, { it.bookmarkId }).forEach { (collectionId, ids) ->
+            ids.chunked(BookmarkRepository.BULK_CHUNK).forEach { action(it, collectionId) }
+        }
+    }
 
     /** Completes even if the editor closes mid-write, so an autosaved draft is never half-applied. */
     suspend fun update(id: String, draft: CollectionDraft, now: Long): Boolean = withContext(NonCancellable + Dispatchers.IO) {

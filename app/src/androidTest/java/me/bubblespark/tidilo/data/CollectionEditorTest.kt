@@ -397,7 +397,7 @@ class CollectionEditorTest {
 
             // 1. Committed create-and-assign while submitting=true: recreation marks done=true without duplicating.
             val committedId = java.util.UUID.randomUUID().toString()
-            assertTrue(repo.createAndAssign(committedId, CollectionDraft("Committed"), "bm-rec", 10))
+            assertNotNull(repo.createAndAssign(committedId, CollectionDraft("Committed"), listOf("bm-rec"), 10))
             val committedHandle = mutableMapOf<String, Any?>("createId" to committedId, "submitting" to true, "title" to "Committed")
             open(committedHandle)
             vm.state.await { !it.loading }
@@ -423,7 +423,7 @@ class CollectionEditorTest {
 
             // 3. Collection exists, bookmark exists, but membership was removed before recovery: retry reconciles cleanly without PK conflict.
             val detachedId = java.util.UUID.randomUUID().toString()
-            assertTrue(repo.createAndAssign(detachedId, CollectionDraft("Detached"), "bm-rec", 20))
+            assertNotNull(repo.createAndAssign(detachedId, CollectionDraft("Detached"), listOf("bm-rec"), 20))
             db.collectionDao().removeMembership("bm-rec", detachedId)
             val detachedHandle = mutableMapOf<String, Any?>("createId" to detachedId, "submitting" to true, "title" to "Detached")
             open(detachedHandle)

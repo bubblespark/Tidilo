@@ -203,7 +203,7 @@ class CollectionEditorViewModel(
             CollectionRepository.editorWriteLock.withLock {
                 val now = System.currentTimeMillis()
                 if (targetBookmarkId != null) {
-                    repository.createAndAssign(createId, draft, targetBookmarkId, now)
+                    repository.createAndAssign(createId, draft, listOf(targetBookmarkId), now) != null
                 } else {
                     repository.create(createId, draft, now)
                     true

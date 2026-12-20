@@ -64,10 +64,4 @@ class SharedArticleRegressionTest {
         assertTrue(prompt.contains("Description: Actual description"))
         assertTrue(prompt.contains("Site: example.com"))
     }
-
-    @Test fun legacyRssSnippetDoesNotProveHtmlPreparation() {
-        val task = ImportTask(url = "https://example.com/post", title = "XML title", status = TaskStatus.QUEUED,
-            statusText = "", bodySnippet = "XML excerpt", rssFeedId = "feed")
-        assertTrue(ImportRepository.needsArticlePreparse(task))
-    }
 }

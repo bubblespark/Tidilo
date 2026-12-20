@@ -23,10 +23,6 @@ enum class PlateSize(val width: Dp) {
     val height: Dp get() = width / PLATE_RATIO
 }
 
-/** Width of a plate in a window of [availableWidth]: XL fills it, the rest keep their size within 16dp margins. */
-internal fun plateWidth(size: PlateSize, availableWidth: Dp): Dp =
-    if (size == PlateSize.XL) availableWidth else min(size.width.value, (availableWidth - 32.dp).value.coerceAtLeast(0f)).dp
-
 /** Under this width a poster shows only the domain mark. */
 internal val PosterInitialOnlyWidth = 150.dp
 

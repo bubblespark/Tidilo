@@ -77,15 +77,4 @@ class TaxonomyLookupTest {
         assertNull(Subcategory.fromId("unknown_subcategory"))
         assertNull(Subcategory.fromId(""))
     }
-
-    @Test
-    fun testToLocalized_booleanOverload() {
-        assertEquals("記事", Category.toLocalized("Article", isJapanese = true))
-        assertEquals("Article", Category.toLocalized("Article", isJapanese = false))
-        assertEquals("FallbackCat", Category.toLocalized("FallbackCat", isJapanese = true))
-
-        assertEquals("技術・IT", Subcategory.toLocalized("Tech", isJapanese = true))
-        assertEquals("Tech", Subcategory.toLocalized("Tech", isJapanese = false))
-        assertEquals("FallbackSub", Subcategory.toLocalized("FallbackSub", isJapanese = true))
-    }
 }

@@ -162,8 +162,6 @@ class ImportRepositoryEntityMatchingTest {
 
         override fun getAllTasksFlow(): Flow<List<ImportTaskEntity>> = tasksFlow
         override suspend fun getAllTasks(): List<ImportTaskEntity> = tasks.values.toList()
-        override fun getTasksByStatusesFlow(statuses: List<String>): Flow<List<ImportTaskEntity>> =
-            tasksFlow.map { it.filter { task -> task.status in statuses } }
         override suspend fun getTasksByStatuses(statuses: List<String>): List<ImportTaskEntity> =
             tasks.values.filter { it.status in statuses }
         override suspend fun rejectUnavailablePreparedRss(id: String): Int = 0
@@ -182,11 +180,6 @@ class ImportRepositoryEntityMatchingTest {
 
         override suspend fun deleteByIds(ids: List<String>) {
             tasks.keys.removeAll(ids.toSet())
-            emit()
-        }
-
-        override suspend fun deleteByStatus(status: String) {
-            tasks.values.removeIf { it.status == status }
             emit()
         }
 

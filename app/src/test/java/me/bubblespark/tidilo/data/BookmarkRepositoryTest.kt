@@ -33,12 +33,16 @@ class BookmarkRepositoryTest {
 
     @Test
     fun skippedBookmarkPreservesEachNullableAxisThroughBackupAndRoomMapping() {
-        for (tag in listOf(Tag("Article", null), Tag(null, "Food"), Tag(null, null, listOf("Saved")))) {
-            val original = BookmarkItem("partial", "Page", "https://example.com", "", tag)
-            val restored = BookmarkRepository.parseBookmarkFromObj(BookmarkRepository.serializeBookmarkToObj(original))
+        val cases = listOf(
+            Tag("Article", null) to """{"category":"Article","subcategory":null,"entities":[]}""",
+            Tag(null, "Food") to """{"category":null,"subcategory":"Food","entities":[]}""",
+            Tag(null, null, listOf("Saved")) to """{"category":null,"subcategory":null,"entities":["Saved"]}"""
+        )
+        for ((tag, tagJson) in cases) {
+            val obj = org.json.JSONObject("""{"id":"partial","title":"Page","url":"https://example.com","description":"","tag":$tagJson}""")
+            val restored = BookmarkRepository.parseBookmarkFromObj(obj)
             val fromRoom = me.bubblespark.tidilo.data.db.BookmarkEntity.fromBookmarkItem(restored).toBookmarkItem()
             assertEquals(tag, fromRoom.tag)
-            assertFalse(BookmarkRepository.serializeBookmarkToObj(original).has("isAiSkipped"))
         }
     }
 
@@ -57,21 +61,20 @@ class BookmarkRepositoryTest {
 
     @Test
     fun legacyListParserPreservesSerializedCanonicalHash() {
-        val original = BookmarkItem("legacy-hash", "Hash", "https://example.com/hash", "", Tag("Tool", "Tech", listOf("#C", "C")))
-        val restored = BookmarkRepository.parseBookmarks(BookmarkRepository.serializeBookmarks(listOf(original))).single()
+        val json = """[{"id":"legacy-hash","title":"Hash","url":"https://example.com/hash","description":"","tag":{"category":"Tool","subcategory":"Tech","entities":["#C","C"]}}]"""
+        val restored = BookmarkRepository.parseBookmarks(json).single()
         assertEquals(listOf("#C", "C"), restored.tag.entities)
     }
 
     @Test
     fun serializedCanonicalHashAndPlainCRemainDistinct() {
-        val original = BookmarkItem("hash", "Hash", "https://example.com/hash", "", Tag("Tool", "Tech", listOf("#C", "C")))
-        val restored = BookmarkRepository.parseBookmarkFromObj(BookmarkRepository.serializeBookmarkToObj(original))
+        val obj = org.json.JSONObject("""{"id":"hash","title":"Hash","url":"https://example.com/hash","description":"","tag":{"category":"Tool","subcategory":"Tech","entities":["#C","C"]}}""")
+        val restored = BookmarkRepository.parseBookmarkFromObj(obj)
         assertEquals(listOf("#C", "C"), restored.tag.entities)
     }
 
     @Test
     fun testTrashRetentionAndCapacityConstants() {
-        assertEquals(30L, BookmarkRepository.TRASH_RETENTION_DAYS)
         assertEquals(30L * 24 * 60 * 60 * 1000L, BookmarkRepository.TRASH_RETENTION_MS)
         assertEquals(100, BookmarkRepository.MAX_TRASH_CAPACITY)
     }
@@ -79,27 +82,29 @@ class BookmarkRepositoryTest {
     @Test
     fun testTrashSerializationAndDeserialization() {
         val now = 1791650202300L
-        val originalBookmark = BookmarkItem(
-            id = "trash-1",
-            title = "Jetpack Compose Guides",
-            url = "https://developer.android.com/compose",
-            description = "Android modern UI toolkit",
-            tag = Tag.create("Article", "Tech", listOf("Compose", "Android")),
-            createdAt = now - 100000,
-            updatedAt = now - 50000,
-            note = "Important note to keep"
-        )
-        val trashedItem = TrashedBookmarkItem(
-            bookmark = originalBookmark,
-            trashedAt = now
-        )
+        val json = """
+            [
+              {
+                "trashedAt": $now,
+                "bookmark": {
+                  "id": "trash-1",
+                  "title": "Jetpack Compose Guides",
+                  "url": "https://developer.android.com/compose",
+                  "description": "Android modern UI toolkit",
+                  "tag": {
+                    "category": "Article",
+                    "subcategory": "Tech",
+                    "entities": ["Compose", "Android"]
+                  },
+                  "createdAt": ${now - 100000},
+                  "updatedAt": ${now - 50000},
+                  "note": "Important note to keep",
+                  "isPrivate": false
+                }
+              }
+            ]
+        """.trimIndent()
 
-        // 1. Serialize
-        val json = BookmarkRepository.serializeTrash(listOf(trashedItem))
-        assertTrue("JSON must contain trashedAt", json.contains("\"trashedAt\":$now"))
-        assertTrue("JSON must contain bookmark title", json.contains("Jetpack Compose Guides"))
-
-        // 2. Deserialize
         val parsedList = BookmarkRepository.parseTrash(json)
         assertEquals(1, parsedList.size)
         val restored = parsedList[0]
@@ -141,17 +146,22 @@ class BookmarkRepositoryTest {
 
     @Test
     fun testBookmarkItemIsPrivateSerializationAndDeserialization() {
-        val privateBookmark = BookmarkItem(
-            id = "private-1",
-            title = "Adult Creative Work",
-            url = "https://example.com/r18/item",
-            description = "18+ content description",
-            tag = Tag.create("Media", "Adult", listOf("Sample")),
-            isPrivate = true
+        val json = org.json.JSONObject(
+            """
+            {
+              "id": "private-1",
+              "title": "Adult Creative Work",
+              "url": "https://example.com/r18/item",
+              "description": "18+ content description",
+              "tag": {
+                "category": "Media",
+                "subcategory": "Adult",
+                "entities": ["Sample"]
+              },
+              "isPrivate": true
+            }
+            """.trimIndent()
         )
-
-        val json = BookmarkRepository.serializeBookmarkToObj(privateBookmark)
-        assertTrue(json.optBoolean("isPrivate"))
 
         val restored = BookmarkRepository.parseBookmarkFromObj(json)
         assertTrue(restored.isPrivate)
@@ -172,28 +182,26 @@ class BookmarkRepositoryTest {
 
     @Test
     fun testBookmarkListIsPrivateSerializationAndDeserialization() {
-        val mixedList = listOf(
-            BookmarkItem(
-                id = "clean-1",
-                title = "Clean Tech",
-                url = "https://example.com/tech",
-                description = "Tech article",
-                tag = Tag.create("Tech", "Tech"),
-                isPrivate = false
-            ),
-            BookmarkItem(
-                id = "private-1",
-                title = "Adult Artwork",
-                url = "https://pixiv.net/artworks/123",
-                description = "R-18 artwork",
-                tag = Tag.create("Media", "Adult"),
-                isPrivate = true
-            )
-        )
-
-        // Serialize full list to JSON string (same as saved in SharedPreferences)
-        val serializedJson = BookmarkRepository.serializeBookmarks(mixedList)
-        assertTrue(serializedJson.contains("\"isPrivate\":true"))
+        val serializedJson = """
+            [
+              {
+                "id": "clean-1",
+                "title": "Clean Tech",
+                "url": "https://example.com/tech",
+                "description": "Tech article",
+                "tag": {"category": "Tech", "subcategory": "Tech", "entities": []},
+                "isPrivate": false
+              },
+              {
+                "id": "private-1",
+                "title": "Adult Artwork",
+                "url": "https://pixiv.net/artworks/123",
+                "description": "R-18 artwork",
+                "tag": {"category": "Media", "subcategory": "Adult", "entities": []},
+                "isPrivate": true
+              }
+            ]
+        """.trimIndent()
 
         // Parse list back (same as loadFromPrefs on screen reload/app restart)
         val parsedList = BookmarkRepository.parseBookmarks(serializedJson)

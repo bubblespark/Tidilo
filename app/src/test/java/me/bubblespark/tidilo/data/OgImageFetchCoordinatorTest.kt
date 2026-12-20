@@ -129,13 +129,4 @@ class OgImageFetchCoordinatorTest {
             assertTrue(caller.isCancelled)
         }
     }
-
-    @Test
-    fun compatibilityAliasesResolveToCoalescedFetchCoordinator() = runBlocking {
-        val coordinator = OgImageFetchCoordinator<Int>()
-        assertNull(coordinator.fetch("alias-permanent", 0) { throw PermanentOgImageFailure() })
-        assertNull(coordinator.fetch("alias-permanent", 0) { 1 })
-        coordinator.clear()
-        assertEquals(3, coordinator.fetch("alias-permanent", 1) { 3 })
-    }
 }

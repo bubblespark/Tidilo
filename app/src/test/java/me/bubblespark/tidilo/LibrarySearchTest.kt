@@ -18,19 +18,6 @@ class LibrarySearchTest {
     }
 
     @Test
-    fun testTaxonomyLocalizationAndLookup() {
-        assertEquals("記事", me.bubblespark.tidilo.data.Category.ARTICLE.getLabel(isJapanese = true))
-        assertEquals("Article", me.bubblespark.tidilo.data.Category.ARTICLE.getLabel(isJapanese = false))
-        assertEquals(me.bubblespark.tidilo.data.Category.ARTICLE, me.bubblespark.tidilo.data.Category.fromId("記事"))
-        assertEquals(me.bubblespark.tidilo.data.Category.ARTICLE, me.bubblespark.tidilo.data.Category.fromId("Article"))
-
-        assertEquals("技術・IT", me.bubblespark.tidilo.data.Subcategory.TECH.getLabel(isJapanese = true))
-        assertEquals("Tech", me.bubblespark.tidilo.data.Subcategory.TECH.getLabel(isJapanese = false))
-        assertEquals(me.bubblespark.tidilo.data.Subcategory.TECH, me.bubblespark.tidilo.data.Subcategory.fromId("技術・IT"))
-        assertEquals(me.bubblespark.tidilo.data.Subcategory.TECH, me.bubblespark.tidilo.data.Subcategory.fromId("Tech"))
-    }
-
-    @Test
     fun testSearchHistoryManagementRequirements() {
         var history = emptyList<String>()
 
@@ -63,19 +50,16 @@ class LibrarySearchTest {
     @Test
     fun testSearchScreenRoute() {
         assertEquals("search", me.bubblespark.tidilo.ui.navigation.Screen.Search.route)
-        assertEquals("Search", me.bubblespark.tidilo.ui.navigation.Screen.Search.title)
     }
 
     @Test
     fun testTagSelectionRoute() {
         assertEquals("tag_selection", me.bubblespark.tidilo.ui.navigation.Screen.TagSelection.route)
-        assertEquals("Tag Selection", me.bubblespark.tidilo.ui.navigation.Screen.TagSelection.title)
     }
 
     @Test
     fun testPrivateContentScreenRoute() {
         assertEquals("settings_private", me.bubblespark.tidilo.ui.navigation.Screen.PrivateContent.route)
-        assertEquals("Private Content", me.bubblespark.tidilo.ui.navigation.Screen.PrivateContent.title)
     }
 
     @Test

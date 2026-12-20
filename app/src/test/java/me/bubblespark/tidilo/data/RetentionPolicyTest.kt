@@ -10,9 +10,6 @@ import me.bubblespark.tidilo.data.db.BookmarkEntity
 import me.bubblespark.tidilo.data.db.RssDao
 import me.bubblespark.tidilo.data.db.RssImageCleanupEntity
 import me.bubblespark.tidilo.data.maintenance.LibraryMaintenanceRepository
-import me.bubblespark.tidilo.data.maintenance.RETENTION_DAY_MS
-import me.bubblespark.tidilo.data.maintenance.RSS_READ_DAYS
-import me.bubblespark.tidilo.data.maintenance.RSS_UNREAD_DAYS
 import me.bubblespark.tidilo.data.maintenance.ogImageExpired
 import org.junit.Assert.*
 import org.junit.Test
@@ -63,7 +60,7 @@ class RetentionPolicyTest {
 
             repository.expireRssBookmarks(now)
 
-            val expectedCutoffs = (now - RSS_UNREAD_DAYS * RETENTION_DAY_MS) to (now - RSS_READ_DAYS * RETENTION_DAY_MS)
+            val expectedCutoffs = (50 * day) to (30 * day)
             assertEquals(listOf(expectedCutoffs, expectedCutoffs), recordedCutoffs)
             assertEquals(listOf("rss-1"), deletedIds)
             assertEquals(listOf(RssImageCleanupEntity("https://example.com/og.png", "https://example.com/post")), enqueuedCleanups)

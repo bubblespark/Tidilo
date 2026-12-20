@@ -5,6 +5,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.SemanticsMatcher
@@ -18,14 +19,19 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import kotlinx.coroutines.Dispatchers
@@ -34,7 +40,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import me.bubblespark.tidilo.R
-import me.bubblespark.tidilo.data.db.BookmarkCollectionCrossRef
 import me.bubblespark.tidilo.data.db.BookmarkEntity
 import me.bubblespark.tidilo.data.db.CollectionEntity
 import me.bubblespark.tidilo.ui.screens.library.LibraryFilterMode
@@ -46,26 +51,26 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-private typealias ActivityRule = AndroidComposeTestRule<ActivityScenarioRule<ComponentActivity>, ComponentActivity>
+private typealias SelectionRule = AndroidComposeTestRule<ActivityScenarioRule<ComponentActivity>, ComponentActivity>
 
 @Composable
 private fun Library(model: LibraryViewModel, onOpen: (String) -> Unit = {}) = TidiloTheme(dynamicColor = false, blurEnabled = false) {
     LibraryScreen(viewModel = model, onNavigateToDetail = onOpen)
 }
 
-private fun ActivityRule.await(tag: String) = onNodeWithTag(tag).also {
+private fun SelectionRule.await(tag: String) = onNodeWithTag(tag).also {
     waitUntil(8_000) { onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
 }
 
-private fun ActivityRule.awaitGone(tag: String) = waitUntil(8_000) { onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty() }
+private fun SelectionRule.awaitGone(tag: String) = waitUntil(8_000) { onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty() }
 
-private fun ActivityRule.awaitCount(count: Int) {
+private fun SelectionRule.awaitCount(count: Int) {
     val text = activity.resources.getQuantityString(R.plurals.selection_count, count, count)
     waitUntil(8_000) { onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
 }
 
 /** [ids] newest first on one site, all in collection "c"; the list opens on that site's drill-down. */
-private fun ActivityRule.withLibrary(vararg ids: String, block: suspend (InMemoryLibrary, LibraryViewModel) -> Unit): Unit = runBlocking {
+private fun SelectionRule.withLibrary(vararg ids: String, block: suspend (InMemoryLibrary, LibraryViewModel) -> Unit): Unit = runBlocking {
     val library = withContext(Dispatchers.IO) {
         InMemoryLibrary(activity.applicationContext).also { library ->
             library.awaitReady()
@@ -73,7 +78,7 @@ private fun ActivityRule.withLibrary(vararg ids: String, block: suspend (InMemor
                 BookmarkEntity(id, "Title $id", "https://site.invalid/$id", "Summary", createdAt = 1_000L - index, updatedAt = 1)
             })
             library.db.collectionDao().insert(CollectionEntity("c", "Shelf", "", "folder", null, 0, 1, 1))
-            ids.forEach { library.db.collectionDao().insertMembership(BookmarkCollectionCrossRef(it, "c")) }
+            library.db.bookmarkSelectionDao().addMembers(ids.toList(), "c")
         }
     }
     try {
@@ -181,6 +186,45 @@ class LibrarySelectionTest {
         composeRule.onNode(undo).performClick()
         composeRule.await("library_row_a").assertIsOff()
         withContext(Dispatchers.IO) { assertEquals(listOf("c"), library.db.collectionDao().observeMembershipIds("a").first()) }
+    }
+
+    @Test fun collectionSheetsFollowTheSelection() = composeRule.withLibrary("a", "b") { library, model ->
+        composeRule.setContent { Library(model) }
+        suspend fun members(id: String, size: Int) = withContext(Dispatchers.IO) {
+            withTimeout(5_000) { library.db.collectionDao().observeMembershipIds(id).first { it.size == size } }
+        }
+        fun openSheet() {
+            composeRule.await("selection_collections").performClick()
+            composeRule.waitUntil(8_000) { composeRule.onAllNodes(hasText("Shelf")).fetchSemanticsNodes().isNotEmpty() }
+        }
+        fun closed() = composeRule.waitUntil(8_000) {
+            composeRule.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() && model.selection.state.value?.overlay == null &&
+                !model.selection.busy.value
+        }
+        composeRule.await("library_select").performClick()
+        composeRule.await("library_row_a").performClick()
+        openSheet()
+        composeRule.onNode(hasText("Shelf")).assertIsOn().performClick()
+        assertEquals(emptyList<String>(), members("a", 0))
+        composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss)).onFirst().performSemanticsAction(SemanticsActions.Dismiss)
+        closed()
+
+        composeRule.onNodeWithTag("library_row_a").performClick()
+        composeRule.onNodeWithTag("library_row_b").performClick()
+        repeat(2) { round ->
+            openSheet()
+            composeRule.onNode(hasText("Shelf")).assertIsOn()
+            composeRule.onNode(hasText(string(R.string.collection_new_action))).performClick()
+            val name = hasSetTextAction() and hasText(string(R.string.collection_name_label))
+            composeRule.waitUntil(8_000) { composeRule.onAllNodes(name).fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNode(name).performTextInput("New $round")
+            composeRule.onNode(hasText(string(R.string.collection_create_action))).performClick()
+            assertEquals(2 + round, members("b", 2 + round).size)
+            closed()
+        }
+        assertEquals(emptyList<String>(), members("a", 0))
+        val titles = withContext(Dispatchers.IO) { library.db.collectionDao().observeCollections(true).first().map { it.collection.title } }
+        assertEquals(setOf("Shelf", "New 0", "New 1"), titles.toSet())
     }
 
     @Test fun lastCardClearsThePanel() = composeRule.withLibrary(*Array(30) { "n${it + 10}" }) { _, model ->

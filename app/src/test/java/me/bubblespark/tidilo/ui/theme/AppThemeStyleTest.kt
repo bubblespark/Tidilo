@@ -8,7 +8,6 @@ import androidx.compose.ui.unit.dp
 import me.bubblespark.tidilo.config.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -33,21 +32,6 @@ class AppThemeStyleTest {
         assertEquals(1.0f, style.floatingBarAlpha, 0.001f)
         assertEquals(0.dp, style.cardBlurRadius)
         assertEquals(1.0f, style.cardAlpha, 0.001f)
-    }
-
-    @Test
-    fun defaultStyle_subConfigs_haveZeroDepthAndNullShapes() {
-        val style = AppThemeStyle.Default
-        assertEquals(0.dp, style.cardStyle.depth)
-        assertNull(style.cardStyle.shape)
-        assertEquals(0.dp, style.chipStyle.depth)
-        assertNull(style.chipStyle.shape)
-        assertEquals(0.dp, style.floatingBarStyle.depth)
-        assertEquals(0.dp, style.iconButtonStyle.depth)
-        assertNull(style.surfacePalette.darkCanvasColor)
-        assertNull(style.surfacePalette.lightCanvasColor)
-        assertNull(style.surfacePalette.darkContainerColor)
-        assertNull(style.surfacePalette.lightContainerColor)
     }
 
     @Test
@@ -115,18 +99,6 @@ class AppThemeStyleTest {
         assertEquals(IconButtonPlateStyle.PLAIN_ICON, btnStyle.toolbarActionPlate)
         assertEquals(0.dp, btnStyle.depth)
         assertFalse(btnStyle.useGradientFill)
-    }
-
-    @Test
-    fun enums_containExpectedValues() {
-        assertEquals(3, IconButtonPlateStyle.entries.size)
-        assertNotNull(IconButtonPlateStyle.valueOf("PLAIN_ICON"))
-        assertNotNull(IconButtonPlateStyle.valueOf("M3_FILLED_TONAL"))
-        assertNotNull(IconButtonPlateStyle.valueOf("TACTILE_CIRCULAR_3D"))
-
-        assertEquals(2, ChipColorMode.entries.size)
-        assertNotNull(ChipColorMode.valueOf("PER_CATEGORY"))
-        assertNotNull(ChipColorMode.valueOf("UNIFIED"))
     }
 
     @Test

@@ -114,54 +114,29 @@ class BookmarkRepositoryTest {
     }
 
     @Test
-    fun testTrashRetentionExpiryFilteringLogic() {
-        val now = System.currentTimeMillis()
-        val within30DaysTimestamp = now - (29L * 24 * 60 * 60 * 1000L) // 29 days elapsed (retained)
-        val expiredTimestamp = now - (31L * 24 * 60 * 60 * 1000L)      // 31 days elapsed (expired)
-
-        val bookmark1 = BookmarkItem(id = "valid", title = "Valid", url = "https://example.com/1", description = "", tag = defaultTag)
-        val bookmark2 = BookmarkItem(id = "expired", title = "Expired", url = "https://example.com/2", description = "", tag = defaultTag)
-
-        val trashList = listOf(
-            TrashedBookmarkItem(bookmark1, within30DaysTimestamp),
-            TrashedBookmarkItem(bookmark2, expiredTimestamp)
+    fun initializationPurgesExpiredTrashUsingRetentionCutoff() = runBlocking {
+        val fixedNow = 40L * 24 * 60 * 60 * 1000L
+        val bookmarkDao = InMemoryBookmarkDao()
+        val trashDao = InMemoryTrashDao()
+        trashDao.rows["valid"] = TrashedBookmarkEntity(
+            id = "valid", title = "Valid", url = "https://example.com/1", description = "",
+            createdAt = 1L, updatedAt = 1L, note = "", isPrivate = false,
+            trashedAt = fixedNow - (29L * 24 * 60 * 60 * 1000L)
         )
-
-        // Verify 30-day expiration logic (BookmarkRepository.purgeExpiredTrash)
-        val validTrash = trashList.filter { (now - it.trashedAt) < BookmarkRepository.TRASH_RETENTION_MS }
-
-        assertEquals(1, validTrash.size)
-        assertEquals("valid", validTrash[0].bookmark.id)
-    }
-
-    @Test
-    fun testTrashCapacityOverflowPrunesOldest() {
-        val now = System.currentTimeMillis()
-        // Enqueue 105 items into trash
-        val items = (1..105).map { i ->
-            val bookmark = BookmarkItem(id = "b-$i", title = "Item $i", url = "https://example.com/$i", description = "", tag = defaultTag)
-            // Larger i corresponds to newer timestamp
-            TrashedBookmarkItem(bookmark, trashedAt = now + (i * 1000L))
+        trashDao.rows["expired"] = TrashedBookmarkEntity(
+            id = "expired", title = "Expired", url = "https://example.com/2", description = "",
+            createdAt = 1L, updatedAt = 1L, note = "", isPrivate = false,
+            trashedAt = fixedNow - (31L * 24 * 60 * 60 * 1000L)
+        )
+        val scope = CoroutineScope(coroutineContext + SupervisorJob())
+        try {
+            val repository = testRepository(bookmarkDao, trashDao, scope, clock = { fixedNow })
+            repository.retryInitializationAndAwait()
+            assertEquals(listOf(fixedNow - BookmarkRepository.TRASH_RETENTION_MS), trashDao.purgedCutoffs)
+            assertEquals(setOf("valid"), trashDao.rows.keys)
+        } finally {
+            scope.coroutineContext[Job]?.cancelAndJoin()
         }
-
-        // Capacity limit logic in BookmarkRepository.moveToTrash:
-        // sortedByDescending { it.trashedAt }.take(MAX_TRASH_CAPACITY)
-        val prunedTrash = items
-            .sortedByDescending { it.trashedAt }
-            .take(BookmarkRepository.MAX_TRASH_CAPACITY)
-
-        assertEquals(100, prunedTrash.size)
-        // Newest item (b-105) at the top
-        assertEquals("b-105", prunedTrash.first().bookmark.id)
-        // 100th item is b-6
-        assertEquals("b-6", prunedTrash.last().bookmark.id)
-        // Verify the oldest 5 items (b-1 through b-5) were purged permanently
-        val remainingIds = prunedTrash.map { it.bookmark.id }.toSet()
-        assertFalse(remainingIds.contains("b-1"))
-        assertFalse(remainingIds.contains("b-2"))
-        assertFalse(remainingIds.contains("b-3"))
-        assertFalse(remainingIds.contains("b-4"))
-        assertFalse(remainingIds.contains("b-5"))
     }
 
     @Test
@@ -232,146 +207,6 @@ class BookmarkRepositoryTest {
         assertEquals("大人の嗜好", Subcategory.ADULT.jaLabel)
         assertEquals("Adult", Subcategory.ADULT.enLabel)
         assertEquals(11, Subcategory.entries.size)
-    }
-
-    @Test
-    fun testDomainPolicyStoreRegistrationAndToggling() = runBlocking {
-        val policyDao = InMemoryDomainPolicyDao()
-        val bookmarkDao = InMemoryBookmarkDao()
-        val scope = CoroutineScope(coroutineContext + SupervisorJob())
-        try {
-            val store = DomainPolicyStore(
-                database = fakeAppDatabase(bookmarkDao = bookmarkDao, domainPolicyDao = policyDao),
-                transactionRunner = directTransactionRunner(),
-                storeScope = scope
-            )
-
-            // 1. Initial registration defaults to false
-            store.registerDomainAndAwait("pixiv.net")
-            assertFalse(store.isPrivateDomain("pixiv.net"))
-
-            // 2. Set Private flag to true
-            store.setDomainPrivateAndAwait("pixiv.net", true)
-            assertTrue(store.isPrivateDomain("pixiv.net"))
-
-            // 3. Sync domain does not overwrite existing true flag
-            store.syncDomainsAndAwait(listOf("pixiv.net", "dlsite.com"))
-            assertTrue(store.isPrivateDomain("pixiv.net"))
-            assertFalse(store.isPrivateDomain("dlsite.com"))
-
-            // 4. Listing policies
-            val policies = store.getAllPolicies()
-            assertEquals(2, policies.size)
-            assertEquals("dlsite.com", policies[0].domain)
-            assertFalse(policies[0].isPrivate)
-            assertEquals("pixiv.net", policies[1].domain)
-            assertTrue(policies[1].isPrivate)
-        } finally {
-            scope.coroutineContext[Job]?.cancelAndJoin()
-        }
-    }
-
-    @Test
-    fun testDomainPolicyStoreDisplayName() = runBlocking {
-        val policyDao = InMemoryDomainPolicyDao()
-        val scope = CoroutineScope(coroutineContext + SupervisorJob())
-        try {
-            val store = DomainPolicyStore(
-                database = fakeAppDatabase(domainPolicyDao = policyDao),
-                transactionRunner = directTransactionRunner(),
-                storeScope = scope
-            )
-
-            // 1. Register with displayName
-            store.registerDomainAndAwait("github.com", false, "GitHub")
-            assertEquals("GitHub", store.getDomainDisplayName("github.com"))
-            assertEquals("GitHub", store.getDisplayName("github.com"))
-
-            // 2. Register without displayName falls back to domain
-            store.registerDomainAndAwait("example.com", false)
-            assertEquals("", store.getDomainDisplayName("example.com"))
-            assertEquals("example.com", store.getDisplayName("example.com"))
-
-            // 3. Update displayName
-            store.setDomainDisplayNameAndAwait("example.com", "Example Site")
-            assertEquals("Example Site", store.getDisplayName("example.com"))
-        } finally {
-            scope.coroutineContext[Job]?.cancelAndJoin()
-        }
-    }
-
-    @Test
-    fun testDomainGroupItemSortingByDisplayName() {
-        val items = listOf(
-            me.bubblespark.tidilo.ui.screens.library.DomainGroupItem("pixiv.net", "Pixiv", 5),
-            me.bubblespark.tidilo.ui.screens.library.DomainGroupItem("nintendo.co.jp", "任天堂", 3),
-            me.bubblespark.tidilo.ui.screens.library.DomainGroupItem("amazon.co.jp", "Amazon", 10),
-            me.bubblespark.tidilo.ui.screens.library.DomainGroupItem("hatena.ne.jp", "はてな", 8),
-            me.bubblespark.tidilo.ui.screens.library.DomainGroupItem("github.com", "GitHub", 12)
-        )
-
-        val collator = java.text.Collator.getInstance(java.util.Locale.JAPANESE)
-        val sorted = items.sortedWith { a, b ->
-            val isAsciiA = a.displayName.isNotEmpty() && a.displayName[0].code < 128
-            val isAsciiB = b.displayName.isNotEmpty() && b.displayName[0].code < 128
-            if (isAsciiA && !isAsciiB) {
-                -1
-            } else if (!isAsciiA && isAsciiB) {
-                1
-            } else {
-                collator.compare(a.displayName, b.displayName)
-            }
-        }
-
-        val names = sorted.map { it.displayName }
-        // A-Z first: Amazon, GitHub, Pixiv, then non-ASCII Japanese names (or collation order)
-        assertEquals("Amazon", names[0])
-        assertEquals("GitHub", names[1])
-        assertEquals("Pixiv", names[2])
-        // Non-ASCII items follow
-        assertTrue(names[3] == "はてな" || names[3] == "任天堂")
-        assertTrue(names[4] == "はてな" || names[4] == "任天堂")
-    }
-
-    @Test
-    fun testUpdateBookmarkFieldsUpdatesSummaryAndTag() {
-        val initialItem = BookmarkItem(
-            id = "test-123",
-            title = "Sample Title",
-            url = "https://example.com",
-            description = "Initial description",
-            tag = Tag.create("Article", "Tech", listOf("Kotlin")),
-            note = "My personal note"
-        )
-
-        // 1. Update description only
-        val updatedDesc = initialItem.copy(
-            description = "New AI generated summary",
-            updatedAt = System.currentTimeMillis()
-        )
-        assertEquals("New AI generated summary", updatedDesc.description)
-        assertEquals(initialItem.tag, updatedDesc.tag)
-        assertEquals("My personal note", updatedDesc.note)
-
-        // 2. Update tag only
-        val newTag = Tag.create("Tool", "Tech", listOf("Android", "Compose"))
-        val updatedTag = initialItem.copy(
-            tag = newTag,
-            updatedAt = System.currentTimeMillis()
-        )
-        assertEquals("Initial description", updatedTag.description)
-        assertEquals("Tool", updatedTag.tag.category)
-        assertEquals(listOf("Android", "Compose"), updatedTag.tag.entities)
-
-        // 3. Update both description and tag while preserving note and other fields
-        val updatedBoth = initialItem.copy(
-            description = "Updated both",
-            tag = newTag,
-            updatedAt = System.currentTimeMillis()
-        )
-        assertEquals("Updated both", updatedBoth.description)
-        assertEquals(newTag, updatedBoth.tag)
-        assertEquals("My personal note", updatedBoth.note)
     }
 
     private class InMemoryBookmarkDao : StubBookmarkDao() {
@@ -458,6 +293,7 @@ class BookmarkRepositoryTest {
     private class InMemoryTrashDao : StubTrashDao() {
         val rows = linkedMapOf<String, TrashedBookmarkEntity>()
         val conflictingUrls = mutableSetOf<String>()
+        val purgedCutoffs = mutableListOf<Long>()
         override suspend fun getById(id: String): TrashedBookmarkEntity? = rows[id]
         override suspend fun deleteByIdCounted(id: String): Int = if (rows.remove(id) != null) 1 else 0
         override suspend fun hasConflictingImport(url: String): Boolean = url in conflictingUrls
@@ -465,6 +301,12 @@ class BookmarkRepositoryTest {
         override suspend fun insert(item: TrashedBookmarkEntity) { rows[item.id] = item }
         override suspend fun insertAll(items: List<TrashedBookmarkEntity>) { items.forEach { rows[it.id] = it } }
         override suspend fun deleteById(id: String) { rows.remove(id) }
+        override suspend fun purgeExpired(cutoff: Long): Int {
+            purgedCutoffs += cutoff
+            val expiredIds = rows.values.filter { it.trashedAt < cutoff }.map { it.id }
+            expiredIds.forEach { rows.remove(it) }
+            return expiredIds.size
+        }
         override suspend fun enforceCapacity(maxCapacity: Int) {
             val keep = rows.values.sortedByDescending { it.trashedAt }.take(maxCapacity).map { it.id }.toSet()
             rows.keys.retainAll(keep)

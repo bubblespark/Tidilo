@@ -1,8 +1,6 @@
 package me.bubblespark.tidilo.ui.screens.library
 
 import androidx.paging.LoadState
-import androidx.paging.PagingData
-import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -192,13 +190,5 @@ class PagingFeedbackTest {
             "Blank query must never be marked as changing since search history is shown",
             isSearchQueryChanging(blankQuery, activeKey, loadedKey)
         )
-    }
-
-    @Test
-    fun pagingGenerationHoldsKeyAndFlow() {
-        val flow = flowOf(PagingData.empty<BookmarkItem>())
-        val gen = PagingGeneration("test-key", flow)
-        assertEquals("test-key", gen.key)
-        assertSame(flow, gen.flow)
     }
 }

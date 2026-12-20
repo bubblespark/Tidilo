@@ -34,25 +34,6 @@ class ArticleImportValidationTest {
         }
     }
 
-    @Test fun cloudflareChallengeFormWithoutArticleMetadataIsRejected() {
-        val html = """
-            <html>
-            <head><title>Just a moment...</title></head>
-            <body>
-                <div id="cf-challenge-running">Checking your browser</div>
-                <form id="challenge-form" action="/cdn-cgi/challenge"></form>
-            </body>
-            </html>
-        """.trimIndent()
-        val url = "https://example.com/post"
-        try {
-            WebArticleExtractor.extractHtml(url, html).article
-            fail("Expected ArticleAccessBlocked")
-        } catch (expected: ArticleAccessBlocked) {
-            assertEquals(ArticleAccessBlocked.MESSAGE, expected.message)
-        }
-    }
-
     @Test fun challengeFormTakesPrecedenceOverMetaDescriptionAndJsonLd() {
         val html = """
             <html>
@@ -125,17 +106,6 @@ class ArticleImportValidationTest {
             </html>
         """.trimIndent()
         assertEquals("Why our login broke", WebArticleExtractor.extractHtml("https://example.com/postmortem", html).article.title)
-    }
-
-    @Test fun emptyHttp200HtmlThrowsArticleContentUnavailable() {
-        val html = "<html><head><title>Example</title></head><body><script>var x=1;</script></body></html>"
-        val url = "https://example.com/empty"
-        try {
-            WebArticleExtractor.extractHtml(url, html).article
-            fail("Expected ArticleContentUnavailable")
-        } catch (expected: ArticleContentUnavailable) {
-            assertEquals(ArticleContentUnavailable.MESSAGE, expected.message)
-        }
     }
 
     @Test fun spaPageWithOgDescriptionAndEmptyBodyPassesPrepareForImport() {

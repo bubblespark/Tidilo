@@ -522,48 +522,6 @@ class ImportRepositoryTest {
     }
 
     @Test
-    fun testRemoveAndRestoreErrorTaskLogic() {
-        val error1 = ImportTask(id = "e1", url = "https://example.com/err1", title = "Err 1", status = TaskStatus.ERROR, statusText = "Failed", errorMessage = "404")
-        val error2 = ImportTask(id = "e2", url = "https://example.com/err2", title = "Err 2", status = TaskStatus.ERROR, statusText = "Failed", errorMessage = "500")
-
-        val list = mutableListOf(error1, error2)
-
-        // Delete error1
-        val index = list.indexOfFirst { it.id == "e1" }
-        assertEquals(0, index)
-        val removed = list.removeAt(index)
-        assertEquals("Err 1", removed.title)
-        assertEquals(listOf(error2), list)
-
-        // Restore error1
-        list.add(index.coerceIn(0, list.size), removed)
-        assertEquals(listOf(error1, error2), list)
-    }
-
-    @Test
-    fun testPrecomputedImportTaskMetadataFields() {
-        val item = ImportTask(
-            id = "preparsed-1",
-            url = "https://example.com/article",
-            title = "Example Article Title",
-            status = TaskStatus.QUEUED,
-            statusText = "Ready for AI Analysis",
-            isPrivate = false,
-            siteName = "Example Blog",
-            description = "A concise article description",
-            bodySnippet = "This is the extracted body text snippet used for instant AI tagging."
-        )
-
-        assertEquals("preparsed-1", item.id)
-        assertEquals("https://example.com/article", item.url)
-        assertEquals("Example Article Title", item.title)
-        assertEquals("Example Blog", item.siteName)
-        assertEquals("A concise article description", item.description)
-        assertEquals("This is the extracted body text snippet used for instant AI tagging.", item.bodySnippet)
-        assertEquals(false, item.isPrivate)
-    }
-
-    @Test
     fun testMapInferenceExceptionTransformsToAiCoreExecutionException() {
         val genAiBusy = com.google.mlkit.genai.common.GenAiException(
             "System busy",
@@ -591,38 +549,6 @@ class ImportRepositoryTest {
         val mappedBlocked = me.bubblespark.tidilo.service.GeminiTaggingService.mapInferenceException(genAiBlocked)
         assertEquals(com.google.mlkit.genai.common.GenAiException.ErrorCode.BACKGROUND_USE_BLOCKED, mappedBlocked.errorCode)
         assertTrue(mappedBlocked.message?.contains("background use blocked") == true)
-    }
-
-    @Test
-    fun testFallbackBookmarkCreationContract() {
-        val target = ImportTask(
-            id = "import-test-1",
-            url = "https://example.com/fallback-target",
-            title = "Target Web Page",
-            status = TaskStatus.PROCESSING,
-            statusText = "Processing",
-            isPrivate = true,
-            siteName = "ExampleSite",
-            description = "Parsed HTML description text",
-            bodySnippet = "Extracted body snippet"
-        )
-
-        val fallbackBookmark = BookmarkItem(
-            id = java.util.UUID.randomUUID().toString(),
-            title = target.title,
-            url = target.url,
-            description = target.description,
-            tag = Tag.createEmpty(),
-            isPrivate = target.isPrivate,
-        )
-
-        assertEquals("Target Web Page", fallbackBookmark.title)
-        assertEquals("https://example.com/fallback-target", fallbackBookmark.url)
-        assertEquals("Parsed HTML description text", fallbackBookmark.description)
-        assertNull(fallbackBookmark.tag.category)
-        assertNull(fallbackBookmark.tag.subcategory)
-        assertTrue(fallbackBookmark.tag.entities.isEmpty())
-        assertTrue(fallbackBookmark.isPrivate)
     }
 
     @Test

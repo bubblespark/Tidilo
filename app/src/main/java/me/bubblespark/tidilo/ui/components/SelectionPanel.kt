@@ -14,8 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.unit.dp
-import me.bubblespark.tidilo.ui.screens.discover.contrastRatio
 import me.bubblespark.tidilo.ui.theme.SurfaceRole
+import me.bubblespark.tidilo.ui.theme.contrastRatio
 import me.bubblespark.tidilo.ui.theme.currentThemeSurfaces
 
 private val SelectionPanelMaxWidth = 840.dp

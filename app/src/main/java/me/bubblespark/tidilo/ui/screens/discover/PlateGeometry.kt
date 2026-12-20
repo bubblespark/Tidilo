@@ -2,12 +2,11 @@ package me.bubblespark.tidilo.ui.screens.discover
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
-import kotlin.math.max
 import kotlin.math.min
+import me.bubblespark.tidilo.ui.theme.contrastRatio
 
 /** og:image design ratio (1200 × 630). Every Discover image surface keeps it (§2.6). */
 const val PLATE_RATIO = 1.91f
@@ -32,12 +31,6 @@ internal fun posterIconSharp(iconWidthPx: Int, iconHeightPx: Int, tilePx: Float)
 
 /** Text treatment on a poster: [text] color and how much black to lay over the text region. */
 internal data class PosterInk(val text: Color, val textRegionDarkening: Float)
-
-internal fun contrastRatio(a: Color, b: Color): Float {
-    val la = a.luminance() + 0.05f
-    val lb = b.luminance() + 0.05f
-    return max(la, lb) / min(la, lb)
-}
 
 /**
  * White or near-black text for a poster painted with [stops] (a gradient): whichever keeps the higher

@@ -33,6 +33,7 @@ import me.bubblespark.tidilo.TidiloApplication
 import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.db.BookmarkDao
 import me.bubblespark.tidilo.data.db.BookmarkEntity
+import me.bubblespark.tidilo.data.db.SelectedRow
 import me.bubblespark.tidilo.data.db.TrashedBookmarkEntity
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
 import me.bubblespark.tidilo.ui.screens.library.Tag
@@ -84,6 +85,7 @@ class BookmarkRepository internal constructor(
     private val engagementDao = database.engagementDao()
     private val entityCandidateDao = database.entityCandidateDao()
     private val relatedBookmarkDao = database.relatedBookmarkDao()
+    private val selectionDao = database.bookmarkSelectionDao()
 
     private val _isInitialized = MutableStateFlow(false)
     val isInitialized: StateFlow<Boolean> = _isInitialized.asStateFlow()
@@ -345,14 +347,75 @@ class BookmarkRepository internal constructor(
     ): Boolean = withContext(Dispatchers.IO) {
         transactionRunner.run {
             val bookmark = bookmarkDao.getBookmarkById(bookmarkId) ?: return@run false
-            trashDao.insert(
-                TrashedBookmarkEntity.fromTrashedBookmarkItem(
-                    TrashedBookmarkItem(bookmark.copy(isLiked = false).toBookmarkItem(), now)
-                )
-            )
+            trashDao.insert(bookmark.toTrashed(now))
             bookmarkDao.deleteById(bookmarkId)
             trashDao.enforceCapacity(capacity)
             true
+        }
+    }
+
+    private fun BookmarkEntity.toTrashed(at: Long) =
+        TrashedBookmarkEntity.fromTrashedBookmarkItem(TrashedBookmarkItem(copy(isLiked = false).toBookmarkItem(), at))
+
+    /** Ids of every bookmark in [filter]'s list, loaded or not, in list order. */
+    suspend fun listIds(filter: BookmarkListFilter): List<String> = withContext(Dispatchers.IO) {
+        selectionDao.listIds(BookmarkQueries.listIds(filter))
+    }
+
+    /** Those of [ids] that are in [filter]'s list, read again whenever the list may have changed. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun observeSelected(filter: BookmarkListFilter, ids: Collection<String>): Flow<List<SelectedRow>> =
+        selectionDao.observeChanges().mapLatest {
+            ids.chunked(BULK_CHUNK).flatMap { selectionDao.selected(BookmarkQueries.selected(filter, it)) }
+        }.distinctUntilChanged()
+
+    /** Runs [write] on [ids] in chunks, in one transaction that completes even if the caller goes away. */
+    private suspend fun <R> bulkWrite(ids: Collection<String>, write: suspend (List<String>) -> List<R>): List<R> =
+        withContext(NonCancellable + Dispatchers.IO) {
+            transactionRunner.run { ids.distinct().chunked(BULK_CHUNK).flatMap { write(it) } }
+        }
+
+    /** Likes or unlikes the [ids] that differ, recording LIKE or UNLIKE for each, and returns them. */
+    suspend fun setLiked(ids: Collection<String>, liked: Boolean, surface: EngagementSurface): List<String> {
+        val now = clock()
+        val type = if (liked) EngagementType.LIKE else EngagementType.UNLIKE
+        return bulkWrite(ids) { chunk ->
+            selectionDao.idsToSetLiked(chunk, liked).also { changed ->
+                selectionDao.setLiked(changed, liked, now)
+                engagementDao.insertAll(changed.map { EngagementEventEntity(bookmarkId = it, type = type.code, surface = surface.code, at = now) })
+            }
+        }
+    }
+
+    /** Sets Private on the [ids] that differ and returns them. */
+    suspend fun setPrivate(ids: Collection<String>, isPrivate: Boolean): List<String> {
+        val now = clock()
+        return bulkWrite(ids) { chunk ->
+            selectionDao.idsToSetPrivate(chunk, isPrivate).also { selectionDao.setPrivate(it, isPrivate, now) }
+        }
+    }
+
+    /**
+     * [moveToTrash] for several bookmarks. Their times are 1 ms apart in list order, so Trash shows them in that order
+     * and [capacity] evicts a defined set.
+     */
+    suspend fun moveAllToTrash(ids: Collection<String>, now: Long = clock(), capacity: Int = MAX_TRASH_CAPACITY): Unit =
+        withContext(NonCancellable + Dispatchers.IO) {
+            transactionRunner.run {
+                val chunks = ids.distinct().chunked(BULK_CHUNK)
+                val rows = chunks.flatMap { selectionDao.bookmarks(it) }
+                    .sortedWith(compareByDescending<BookmarkEntity> { it.createdAt }.thenByDescending { it.id })
+                trashDao.insertAll(rows.mapIndexed { index, row -> row.toTrashed(now - index) })
+                chunks.forEach { selectionDao.deleteBookmarks(it) }
+                trashDao.enforceCapacity(capacity)
+            }
+        }
+
+    /** Deletes [ids] without moving them to Trash; rows that belong to them go with them. */
+    suspend fun deletePermanently(ids: Collection<String>) {
+        bulkWrite<Nothing>(ids) { chunk ->
+            selectionDao.deleteBookmarks(chunk)
+            emptyList()
         }
     }
 
@@ -516,6 +579,8 @@ class BookmarkRepository internal constructor(
 
     companion object {
         private const val RELATED_DEBOUNCE_MS = 300L
+        /** Keeps `IN (...)` under SQLite's bind limit. */
+        internal const val BULK_CHUNK = 500
         const val TRASH_RETENTION_DAYS = 30L
         const val TRASH_RETENTION_MS = 30L * 24 * 60 * 60 * 1000L
         const val MAX_TRASH_CAPACITY = 100

@@ -153,7 +153,7 @@ class CollectionAssignmentTest {
                     "WHEN NEW.collectionId = '$failedCrossRefId' BEGIN SELECT RAISE(ABORT,'injected cross-ref failure'); END"
             )
             val failedAttempt = runCatching {
-                repo.createAndAssign(failedCrossRefId, CollectionDraft("Orphan candidate"), "one", 10)
+                repo.createAndAssign(failedCrossRefId, CollectionDraft("Orphan candidate"), listOf("one"), 10)
             }
             assertTrue(failedAttempt.isFailure)
             assertNull("Failed assignment must roll back collection creation", db.collectionDao().getById(failedCrossRefId))
@@ -161,25 +161,25 @@ class CollectionAssignmentTest {
             db.openHelper.writableDatabase.execSQL("DROP TRIGGER fail_assign_cross_ref")
 
             // 2. Retry with the same ID succeeds without duplicate creation.
-            assertTrue(repo.createAndAssign(failedCrossRefId, CollectionDraft("Orphan candidate"), "one", 11))
+            assertTrue(repo.createAndAssign(failedCrossRefId, CollectionDraft("Orphan candidate"), listOf("one"), 11))
             assertNotNull(db.collectionDao().getById(failedCrossRefId))
             assertEquals(setOf(existingMemberId, failedCrossRefId), db.collectionDao().observeMembershipIds("one").first().toSet())
 
             // 3. Duplicate collection title binds strictly by UUID without checking the pre-existing duplicate title.
-            assertTrue(repo.createAndAssign(createdId, CollectionDraft("Read Later"), "one", 12))
+            assertTrue(repo.createAndAssign(createdId, CollectionDraft("Read Later"), listOf("one"), 12))
             val memberships = db.collectionDao().observeMembershipIds("one").first().toSet()
             assertEquals(setOf(existingMemberId, failedCrossRefId, createdId), memberships)
             assertFalse("Existing collection with identical title must remain unchecked", existingDupId in memberships)
 
             // 4. Missing target bookmark returns false without creating an orphan collection.
-            assertFalse(repo.createAndAssign(missingBookmarkCollectionId, CollectionDraft("No bookmark"), "deleted-bookmark", 13))
+            assertFalse(repo.createAndAssign(missingBookmarkCollectionId, CollectionDraft("No bookmark"), listOf("deleted-bookmark"), 13))
             assertNull("Missing target bookmark must not create an orphan collection", db.collectionDao().getById(missingBookmarkCollectionId))
 
             // 5. Re-running createAndAssign with an already committed collection ID whose membership was removed
             // reconciles the collection row (keeping original createdAt) and restores membership idempotently.
             db.collectionDao().removeMembership("one", createdId)
             assertFalse(createdId in db.collectionDao().observeMembershipIds("one").first())
-            assertTrue(repo.createAndAssign(createdId, CollectionDraft("Read Later Updated"), "one", 20))
+            assertTrue(repo.createAndAssign(createdId, CollectionDraft("Read Later Updated"), listOf("one"), 20))
             val reconciled = requireNotNull(db.collectionDao().getById(createdId))
             assertEquals("Read Later Updated", reconciled.title)
             assertEquals(12L, reconciled.createdAt)

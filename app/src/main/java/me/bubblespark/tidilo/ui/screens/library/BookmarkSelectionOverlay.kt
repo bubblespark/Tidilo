@@ -151,7 +151,6 @@ internal fun BoxScope.BookmarkSelectionOverlay(
     val selection by model.state.collectAsStateWithLifecycle()
     val busy by model.busy.collectAsStateWithLifecycle()
     val density = LocalDensity.current
-    var panelHeight by remember { mutableStateOf(0.dp) }
     val actions = remember(model) {
         SelectionActions(model::selectAll, model::deselectAll, model::end, model::requestDelete, model::openCollections,
             model::setLiked, model::setPrivate, model::removeFromCollection)
@@ -159,20 +158,23 @@ internal fun BoxScope.BookmarkSelectionOverlay(
     val last = remember { LastSelection() }
     selection?.let { last.value = it }
 
-    Box(
+    Column(
         Modifier.align(Alignment.BottomCenter).fillMaxWidth()
             .windowInsetsPadding(screenSystemInsets().only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
-        contentAlignment = Alignment.BottomCenter
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        AnimatedVisibility(selection != null, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
-            last.value?.let { shown ->
-                BookmarkSelectionPanel(shown, busy, listCount, actions, Modifier.onSizeChanged {
-                    panelHeight = with(density) { it.height.toDp() }
-                    onHeight(panelHeight)
-                }, countFocus)
+        SelectionSnackbar(model)
+        Box(Modifier.heightIn(min = restingClearance), contentAlignment = Alignment.BottomCenter) {
+            // Qualified, because the name alone finds the ColumnScope variant of the outer Column.
+            androidx.compose.animation.AnimatedVisibility(
+                selection != null, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()
+            ) {
+                last.value?.let { shown ->
+                    BookmarkSelectionPanel(shown, busy, listCount, actions,
+                        Modifier.onSizeChanged { onHeight(with(density) { it.height.toDp() }) }, countFocus)
+                }
             }
         }
-        SelectionSnackbar(model, Modifier.padding(bottom = if (selection != null) panelHeight else restingClearance))
     }
 
     when (val overlay = selection?.overlay) {
@@ -185,7 +187,7 @@ internal fun BoxScope.BookmarkSelectionOverlay(
 
 /** Shows the model's notice. The notice lives in the model, so it comes back after rotation; a new action replaces it. */
 @Composable
-private fun SelectionSnackbar(model: BookmarkSelectionModel, modifier: Modifier) {
+private fun SelectionSnackbar(model: BookmarkSelectionModel) {
     val notice by model.notice.collectAsStateWithLifecycle()
     val host = remember { SnackbarHostState() }
     val text = notice?.let { noticeText(it) }
@@ -198,7 +200,7 @@ private fun SelectionSnackbar(model: BookmarkSelectionModel, modifier: Modifier)
         )
         if (result == SnackbarResult.ActionPerformed) model.undo() else model.noticeShown(shown)
     }
-    SnackbarHost(host, modifier)
+    SnackbarHost(host)
 }
 
 @Composable

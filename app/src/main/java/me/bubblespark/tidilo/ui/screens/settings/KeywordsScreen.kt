@@ -697,11 +697,12 @@ private fun SelectionBar(
     modifier: Modifier = Modifier
 ) {
     SelectionPanel(modifier.testTag("keywords_selection_bar")) {
-        // The count and Merge share the first row so the chips get the full width below them.
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.keywords_selected_count, rows.size, MAX_MANUAL_SELECTION), Modifier.weight(1f),
+        // The count and Merge share the first row so the chips get the full width below them; at large fonts Merge wraps.
+        FlowRow(
+            Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(stringResource(R.string.keywords_selected_count, rows.size, MAX_MANUAL_SELECTION), Modifier.padding(end = 8.dp),
                 style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.width(8.dp))
             Button(onClick = actions.requestManualMerge, enabled = canMerge) {
                 Text(stringResource(R.string.keywords_merge_selected))
             }

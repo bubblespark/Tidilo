@@ -1,5 +1,6 @@
 package me.bubblespark.tidilo.ui.screens.settings
 
+import android.content.res.Configuration
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContentTransitionScope
@@ -9,10 +10,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -23,6 +26,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -44,6 +48,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.then
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -54,6 +59,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import java.util.Locale
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.MergeReason
 import me.bubblespark.tidilo.data.MergeSide
@@ -220,6 +226,33 @@ class KeywordsScreenTest {
         show(KeywordsUiState(loading = false, keywords = twoKeywords))
         composeRule.onNodeWithTag("keywords_selection_bar").assertDoesNotExist()
         composeRule.onNodeWithText(string(R.string.keywords_list_hint)).assertExists()
+    }
+
+    @Test fun selectionCountStaysOnOneLineAtDoubleFont() {
+        val base = composeRule.activity
+        val japanese = base.createConfigurationContext(Configuration(base.resources.configuration).apply { setLocale(Locale.JAPAN) }).resources
+        var fontScale by mutableFloatStateOf(1f)
+        composeRule.setContent {
+            CompositionLocalProvider(LocalResources provides japanese) {
+                DeviceConfigurationOverride(
+                    DeviceConfigurationOverride.ForcedSize(DpSize(400.dp, 800.dp)) then DeviceConfigurationOverride.FontScale(fontScale)
+                ) {
+                    TidiloTheme(blurEnabled = false, dynamicColor = false) {
+                        KeywordsContent(KeywordsUiState(loading = false, keywords = twoKeywords, selected = listOf("コトリン")), {}, KeywordsActions())
+                    }
+                }
+            }
+        }
+        val count = composeRule.onNodeWithText(japanese.getString(R.string.keywords_selected_count, 1, MAX_MANUAL_SELECTION))
+        val merge = composeRule.onNodeWithText(japanese.getString(R.string.keywords_merge_selected))
+        for (scale in listOf(1f, 2f)) {
+            composeRule.runOnIdle { fontScale = scale }
+            val text = count.fetchSemanticsNode().boundsInRoot
+            val button = merge.fetchSemanticsNode().boundsInRoot
+            assertTrue("The count $text is wrapped at $scale", text.width > text.height * 2)
+            if (scale == 1f) assertTrue("$button is not beside $text", button.left >= text.right && button.top < text.bottom)
+            else assertTrue("$button is not below $text", button.top >= text.bottom)
+        }
     }
 
     @Test fun selectionBarShowsCountAndChipUnchecks() {

@@ -106,6 +106,7 @@ import me.bubblespark.tidilo.data.discover.MapBubble
 import me.bubblespark.tidilo.data.discover.RisingGroup
 import me.bubblespark.tidilo.ui.components.LocalCacheVisualSource
 import me.bubblespark.tidilo.ui.components.PlateCarousel
+import me.bubblespark.tidilo.ui.components.plateRowFit
 import me.bubblespark.tidilo.ui.screens.library.rememberDetailHeroPalette
 
 internal val ShelfMargin = 16.dp
@@ -197,21 +198,25 @@ private fun Modifier.plateFeather(topMat: Color, bottomMat: Color): Modifier = d
 }
 
 @Composable
-internal fun OnThisDayShelf(picks: List<DiscoverPick>, actions: DiscoverActions) {
-    PlateCarousel(picks, key = { it.item.id }, margin = ShelfMargin) { pick, modifier ->
+internal fun OnThisDayShelf(picks: List<DiscoverPick>, actions: DiscoverActions, width: Dp, reducedMotion: Boolean) {
+    val fit = plateRowFit(width, picks.size, ShelfMargin)
+    PlateCarousel(picks, key = { it.item.id }, margin = ShelfMargin, fit = fit, reducedMotion = reducedMotion) { pick, modifier, openOrPage ->
         val period = (pick.reason as? DiscoverReason.OnThisDay)?.period
-        DiscoverPlateCard(pick.item, pick.reason, DiscoverShelf.ON_THIS_DAY, PlateSize.M.width, actions, modifier,
-            overline = period?.let { stringResource(periodLabelRes(it)) })
+        DiscoverPlateCard(pick.item, pick.reason, DiscoverShelf.ON_THIS_DAY, fit.cardWidth, actions, modifier,
+            overline = period?.let { stringResource(periodLabelRes(it)) }, openOrPage = openOrPage)
     }
 }
 
 @Composable
-internal fun JustSavedShelf(entries: List<JustSavedEntry>, actions: DiscoverActions) {
-    PlateCarousel(entries, key = { it.key }, margin = ShelfMargin, contentType = { it::class }) { entry, modifier ->
+internal fun JustSavedShelf(entries: List<JustSavedEntry>, actions: DiscoverActions, width: Dp, reducedMotion: Boolean) {
+    val fit = plateRowFit(width, entries.size, ShelfMargin)
+    PlateCarousel(entries, key = { it.key }, margin = ShelfMargin, fit = fit, reducedMotion = reducedMotion,
+        contentType = { it::class }) { entry, modifier, openOrPage ->
         when (entry) {
-            is JustSavedEntry.InProgress -> SavingCard(entry.task, PlateSize.S.width, modifier)
-            is JustSavedEntry.Failed -> FailedSaveCard(entry.task, PlateSize.S.width, actions, modifier)
-            is JustSavedEntry.Saved -> DiscoverPlateCard(entry.item, null, DiscoverShelf.JUST_SAVED, PlateSize.S.width, actions, modifier)
+            is JustSavedEntry.InProgress -> SavingCard(entry.task, fit.cardWidth, modifier)
+            is JustSavedEntry.Failed -> FailedSaveCard(entry.task, fit.cardWidth, actions, modifier)
+            is JustSavedEntry.Saved -> DiscoverPlateCard(entry.item, null, DiscoverShelf.JUST_SAVED, fit.cardWidth, actions, modifier,
+                openOrPage = openOrPage)
         }
     }
 }
@@ -854,7 +859,7 @@ internal fun SleepingGemsShelf(picks: List<DiscoverPick>, actions: DiscoverActio
 
 /** A tonal topic card per rising entity, then its carousel (§4.2a). */
 @Composable
-internal fun RisingShelf(groups: List<RisingGroup>, actions: DiscoverActions) {
+internal fun RisingShelf(groups: List<RisingGroup>, actions: DiscoverActions, width: Dp, reducedMotion: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         groups.forEach { group ->
             val count = (group.picks.firstOrNull()?.reason as? DiscoverReason.Rising)?.count
@@ -872,8 +877,10 @@ internal fun RisingShelf(groups: List<RisingGroup>, actions: DiscoverActions) {
                         color = MaterialTheme.colorScheme.onSecondaryContainer) }
                 }
             }
-            PlateCarousel(group.picks, key = { "${group.skeletonKey}_${it.item.id}" }, margin = ShelfMargin) { pick, modifier ->
-                DiscoverPlateCard(pick.item, pick.reason, DiscoverShelf.RISING, PlateSize.S.width, actions, modifier)
+            val fit = plateRowFit(width, group.picks.size, ShelfMargin)
+            PlateCarousel(group.picks, key = { "${group.skeletonKey}_${it.item.id}" }, margin = ShelfMargin, fit = fit,
+                reducedMotion = reducedMotion) { pick, modifier, openOrPage ->
+                DiscoverPlateCard(pick.item, pick.reason, DiscoverShelf.RISING, fit.cardWidth, actions, modifier, openOrPage = openOrPage)
             }
         }
     }

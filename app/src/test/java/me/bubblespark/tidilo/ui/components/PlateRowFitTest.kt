@@ -49,6 +49,27 @@ class PlateRowFitTest {
         assertEquals(1, currentPlateDot(0, 40, 100, 2, atEnd = true))
     }
 
+    @Test fun longRowsSpreadTheirPositionsOverTwelveDots() {
+        assertEquals(List(12) { it }, List(12) { drawnPlateDot(it, 12) })
+        for (dots in 13..200) {
+            val drawn = List(dots) { drawnPlateDot(it, dots) }
+            assertEquals(0, drawn.first())
+            assertEquals(11, drawn.last())
+            assertEquals("order at $dots", drawn.sorted(), drawn)
+        }
+    }
+
+    @Test fun onlyACutOffCardPagesTheRow() {
+        fun target(index: Int, offset: Int, whole: Int) = platePageTarget(index, offset, itemSize = 100, viewportStart = -20, viewportEnd = 250, whole)
+        assertEquals(null, target(0, 0, 2))
+        assertEquals("whole although past the margin", null, target(1, -20, 2))
+        assertEquals("touching the end edge", null, target(1, 150, 2))
+        assertEquals("next page", 2, target(2, 216, 2))
+        assertEquals("previous page of two", 2, target(3, -108, 2))
+        assertEquals("previous page of one", 3, target(3, -108, 1))
+        assertEquals("first page", 0, target(0, -50, 3))
+    }
+
     @Test fun peekVisibilityFollowsTheEndEdge() {
         assertEquals(1f, peekVisibility(-50, 100, 200), 0f)
         assertEquals(0.3f, peekVisibility(170, 100, 200), 1e-6f)

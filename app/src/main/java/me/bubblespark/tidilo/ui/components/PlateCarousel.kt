@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
@@ -34,6 +35,7 @@ import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 
 private const val PLATE_CARD = "plate_card"
 private val CardGap = 8.dp
@@ -42,6 +44,7 @@ private val MaxScrollingCardWidth = 240.dp
 private val MaxFittingCardWidth = 380.dp
 private const val MAX_PLANNED_CARDS = 3
 private const val PEEK_FRACTION = 0.3f
+private const val MAX_DRAWN_DOTS = 12
 
 /** Card width of a row and its page dots, one per snap position; a row with one dot does not scroll. */
 internal data class PlateRowFit(val cardWidth: Dp, val dots: Int) {
@@ -67,14 +70,26 @@ internal fun plateRowFit(width: Dp, count: Int, margin: Dp): PlateRowFit {
 internal fun currentPlateDot(firstIndex: Int, firstOffsetPx: Int, pitchPx: Int, dots: Int, atEnd: Boolean): Int =
     if (atEnd) dots - 1 else (firstIndex + if (firstOffsetPx * 2 >= pitchPx) 1 else 0).coerceAtMost(dots - 1)
 
+/** The dot drawn for snap position [position]. Rows with more than [MAX_DRAWN_DOTS] positions spread them over that many dots. */
+internal fun drawnPlateDot(position: Int, dots: Int): Int =
+    if (dots <= MAX_DRAWN_DOTS) position else position * (MAX_DRAWN_DOTS - 1) / (dots - 1)
+
+/** The card to scroll to the start so that cut-off card [index] comes into view, one page on; null when it shows whole. */
+internal fun platePageTarget(index: Int, itemOffset: Int, itemSize: Int, viewportStart: Int, viewportEnd: Int, whole: Int): Int? = when {
+    itemOffset + itemSize > viewportEnd -> index
+    itemOffset < viewportStart -> (index - whole + 1).coerceAtLeast(0)
+    else -> null
+}
+
 /** How much of an item shows before the viewport's end edge, 0 to 1. */
 internal fun peekVisibility(itemOffset: Int, itemSize: Int, viewportEnd: Int): Float =
     if (itemSize <= 0) 1f else ((viewportEnd - itemOffset).toFloat() / itemSize).coerceIn(0f, 1f)
 
 /**
- * Uncontained, fixed-width carousel that never masks the 1.91:1 plates. With [fit], cards announce their position, the
- * card peeking at the end edge recedes (only fades under [reducedMotion]), and a scrolling row shows page dots.
- * [content] applies the given modifier to its card.
+ * Uncontained, fixed-width carousel that never masks the 1.91:1 plates. Cards announce their position, the card peeking
+ * at the end edge recedes (only fades under [reducedMotion]), and a scrolling row shows page dots.
+ * [content] applies the given modifier to its card and opens it through the given function, which scrolls the row by a
+ * page instead when the card is cut off at either end.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -83,26 +98,36 @@ internal fun <T> PlateCarousel(
     key: (T) -> String,
     margin: Dp,
     modifier: Modifier = Modifier,
+    fit: PlateRowFit,
+    reducedMotion: Boolean,
     contentType: (T) -> Any? = { PLATE_CARD },
-    fit: PlateRowFit? = null,
-    reducedMotion: Boolean = false,
-    content: @Composable (T, Modifier) -> Unit
+    content: @Composable (T, Modifier, (open: () -> Unit) -> Unit) -> Unit
 ) {
     val state = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val whole = items.size - fit.dots + 1
+    fun openOrPage(index: Int, open: () -> Unit) {
+        val layout = state.layoutInfo
+        val target = layout.visibleItemsInfo.firstOrNull { it.index == index }?.let {
+            platePageTarget(index, it.offset, it.size, layout.viewportStartOffset, layout.viewportEndOffset, whole)
+        }
+        if (target == null) open()
+        else scope.launch { if (reducedMotion) state.scrollToItem(target) else state.animateScrollToItem(target) }
+    }
     Column(modifier.fillMaxWidth()) {
         LazyRow(
             state = state,
-            // Dots count cards from the start edge; rows without dots keep centering the nearest card.
-            flingBehavior = rememberSnapFlingBehavior(state, if (fit == null) SnapPosition.Center else SnapPosition.Start),
+            // Dots count cards from the start edge.
+            flingBehavior = rememberSnapFlingBehavior(state, SnapPosition.Start),
             contentPadding = PaddingValues(horizontal = margin),
             horizontalArrangement = Arrangement.spacedBy(CardGap),
             modifier = Modifier.fillMaxWidth()
         ) {
             itemsIndexed(items, key = { _, item -> key(item) }, contentType = { _, item -> contentType(item) }) { index, item ->
-                content(item, if (fit == null) Modifier else Modifier.plateInRow(state, index, reducedMotion))
+                content(item, Modifier.plateInRow(state, index, reducedMotion)) { open -> openOrPage(index, open) }
             }
         }
-        if (fit != null && fit.scrolls) {
+        if (fit.scrolls) {
             val pitch = with(LocalDensity.current) { (fit.cardWidth + CardGap).roundToPx() }
             val current = remember(state, fit, pitch) {
                 computedStateOf {
@@ -134,12 +159,12 @@ private fun Modifier.plateInRow(state: LazyListState, index: Int, reducedMotion:
 /** Page dots under a scrolling row; the cards already announce their position, so accessibility skips the dots. */
 @Composable
 internal fun PlateRowIndicator(dots: Int, current: () -> Int, modifier: Modifier = Modifier) {
-    val selected = current()
+    val selected = drawnPlateDot(current(), dots)
     Row(
         modifier.fillMaxWidth().semantics { hideFromAccessibility() }.testTag("plate_row_indicator"),
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
     ) {
-        repeat(dots) { index ->
+        repeat(minOf(dots, MAX_DRAWN_DOTS)) { index ->
             val isCurrent = index == selected
             Box(
                 Modifier

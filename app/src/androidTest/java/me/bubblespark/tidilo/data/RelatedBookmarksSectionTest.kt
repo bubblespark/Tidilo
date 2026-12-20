@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.text.TextLayoutResult
@@ -116,6 +118,33 @@ class RelatedBookmarksSectionTest {
         composeRule.waitForIdle()
         val settled = (1..3).map { composeRule.onAllNodesWithTag("related_card_c$it").fetchSemanticsNodes().singleOrNull()?.boundsInRoot?.left }
         assertTrue("card edges $settled, start $start", settled.any { it != null && kotlin.math.abs(it - start) < 2f })
+    }
+
+    @Test fun aCutOffCardPagesInsteadOfOpening() {
+        related = List(6) { card("c$it") }
+        show()
+        val start = bounds("related_card_c0").left
+        composeRule.onNodeWithTag("related_card_c2").performTouchInput { longClick(centerLeft.copy(x = 10f)) }
+        composeRule.onNodeWithTag("related_card_c2").performTouchInput { click(centerLeft.copy(x = 10f)) }
+        composeRule.waitForIdle()
+        assertEquals("the next page starts with the tapped card", start, bounds("related_card_c2").left, 2f)
+        // Only the last few dp of c1 show, in the start margin.
+        composeRule.onNodeWithTag("related_card_c1").performTouchInput { click(centerRight.copy(x = right - 5f)) }
+        composeRule.waitForIdle()
+        assertEquals("the previous page ends with the tapped card", start, bounds("related_card_c0").left, 2f)
+        assertEquals(emptyList<String>(), opened)
+        assertEquals(listOf("c2"), peeked)
+
+        composeRule.onNodeWithTag("related_card_c1").performClick()
+        composeRule.runOnIdle { assertEquals(listOf("c1"), opened) }
+    }
+
+    /** Screen readers pick a card by focus and announce "Open", so their action never pages. */
+    @Test fun theAccessibilityActionOpensACutOffCard() {
+        related = List(6) { card("c$it") }
+        show()
+        composeRule.onNodeWithTag("related_card_c2").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.runOnIdle { assertEquals(listOf("c2"), opened) }
     }
 
     @Test fun aCardAnnouncesOnceWithItsPositionAndOpensOrPeeks() {

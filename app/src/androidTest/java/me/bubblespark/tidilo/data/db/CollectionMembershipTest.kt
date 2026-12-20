@@ -114,16 +114,19 @@ class CollectionMembershipTest {
     private suspend fun addEvents(db: AppDatabase, id: String) =
         db.engagementDao().eventsFor(id).count { it.type == EngagementType.COLLECTION_ADD.code }
 
-    @Test fun bulkAddRecordsOnlyNewMembersAndCountsFollow() = runBlocking { fixture { db ->
+    @Test fun bulkAddRecordsOnlyNewMembersAndMembershipsFollow() = runBlocking { fixture { db ->
         addTwoAndThree(db)
         val repo = CollectionRepository(db, clock = { 50 })
         val ids = listOf("one", "two", "three", "missing")
-        assertEquals(mapOf("a" to 1, "b" to 1), repo.observeMembershipCounts(ids).first())
+        assertEquals(mapOf("a" to false, "b" to false), repo.observeMemberships(ids).first())
         assertNotNull(repo.setMembership(ids, "a", true, EngagementSurface.LIBRARY_SELECTION))
-        assertEquals(mapOf("a" to 3, "b" to 1), withTimeout(5_000) { repo.observeMembershipCounts(ids).first { it["a"] == 3 } })
+        assertEquals(mapOf("a" to true, "b" to false), withTimeout(5_000) { repo.observeMemberships(ids).first { it["a"] == true } })
         assertEquals(listOf(0, 1, 1), listOf("one", "two", "three").map { addEvents(db, it) })
         assertEquals(EngagementSurface.LIBRARY_SELECTION.code, db.engagementDao().eventsFor("two").single().surface)
         assertNull(repo.setMembership(ids, "gone", true, EngagementSurface.LIBRARY_SELECTION))
+        db.bookmarkDao().deleteById("two")
+        db.bookmarkDao().deleteById("three")
+        assertEquals("b holds all that are left", true, withTimeout(5_000) { repo.observeMemberships(ids).first { it["b"] == true } }["b"])
         assertNull(repo.setMembership(listOf("missing"), "a", true, EngagementSurface.LIBRARY_SELECTION))
     } }
 

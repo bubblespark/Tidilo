@@ -253,9 +253,8 @@ internal class BookmarkSelectionModel(
     }
 
     fun membershipStore(ids: Set<String>): MembershipStore = object : MembershipStore {
-        override val size = ids.size
         override fun observeCollections() = store.observeCollections()
-        override fun observeMembershipCounts() = store.observeMembershipCounts(ids)
+        override fun observeMemberships() = store.observeMemberships(ids)
         override suspend fun setMembership(collectionId: String, member: Boolean) =
             sheetWrite { store.setMembership(ids, collectionId, member) }
     }

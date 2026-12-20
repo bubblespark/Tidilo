@@ -77,8 +77,8 @@ internal class FakeSelectionStore : SelectionStore {
     override suspend fun deletePermanently(ids: Set<String>) { step("delete ${ids.size}"); rows.update { all -> all.filter { it.id !in ids } } }
 
     override fun observeCollections() = flowOf(listOf("x", "y").map { CollectionWithCount(CollectionEntity(it, it, "", "folder", null, 0, 1, 1), 0) })
-    override fun observeMembershipCounts(ids: Set<String>) =
-        members.map { all -> all.filter { it.bookmarkId in ids }.groupingBy { it.collectionId }.eachCount() }
+    override fun observeMemberships(ids: Set<String>) =
+        members.map { all -> all.filter { it.bookmarkId in ids }.groupingBy { it.collectionId }.eachCount().mapValues { it.value == ids.size } }
     override suspend fun setMembership(ids: Set<String>, collectionId: String, member: Boolean): MembershipChange? {
         step("member $collectionId $member")
         val pairs = ids.map { BookmarkCollectionCrossRef(it, collectionId) }

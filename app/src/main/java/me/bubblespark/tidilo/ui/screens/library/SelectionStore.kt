@@ -21,7 +21,7 @@ internal interface SelectionStore {
     suspend fun moveAllToTrash(ids: Set<String>)
     suspend fun deletePermanently(ids: Set<String>)
     fun observeCollections(): Flow<List<CollectionWithCount>>
-    fun observeMembershipCounts(ids: Set<String>): Flow<Map<String, Int>>
+    fun observeMemberships(ids: Set<String>): Flow<Map<String, Boolean>>
     suspend fun setMembership(ids: Set<String>, collectionId: String, member: Boolean): MembershipChange?
     suspend fun createAndAssign(id: String, draft: CollectionDraft, ids: Set<String>): MembershipChange?
     suspend fun undoMemberships(change: MembershipChange)
@@ -41,7 +41,7 @@ internal class RepositorySelectionStore(
     override suspend fun moveAllToTrash(ids: Set<String>) = bookmarks.moveAllToTrash(ids)
     override suspend fun deletePermanently(ids: Set<String>) = bookmarks.deletePermanently(ids)
     override fun observeCollections() = collections.observeCollections(true)
-    override fun observeMembershipCounts(ids: Set<String>) = collections.observeMembershipCounts(ids)
+    override fun observeMemberships(ids: Set<String>) = collections.observeMemberships(ids)
     override suspend fun setMembership(ids: Set<String>, collectionId: String, member: Boolean) =
         collections.setMembership(ids, collectionId, member, surface)
     override suspend fun createAndAssign(id: String, draft: CollectionDraft, ids: Set<String>) =

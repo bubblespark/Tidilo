@@ -108,14 +108,16 @@ class CollectionRepository(
         }.map { BookmarkCollectionCrossRef(it, collectionId) }
     )
 
-    /** Collection id to how many of [bookmarkIds] it holds; collections that hold none are absent. */
+    /** Each collection that holds any of [bookmarkIds], and whether it holds all of those that still exist. */
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    fun observeMembershipCounts(bookmarkIds: Collection<String>): Flow<Map<String, Int>> {
+    fun observeMemberships(bookmarkIds: Collection<String>): Flow<Map<String, Boolean>> {
         if (bookmarkIds.isEmpty()) return flowOf(emptyMap())
         val chunks = bookmarkIds.distinct().chunked(BookmarkRepository.BULK_CHUNK)
         return selectionDao.observeChanges().mapLatest {
+            val existing = chunks.sumOf { selectionDao.countExisting(it) }
             chunks.flatMap { selectionDao.membershipCounts(it) }
                 .groupingBy { it.collectionId }.fold(0) { sum, row -> sum + row.count }
+                .mapValues { (_, held) -> held >= existing }
         }.distinctUntilChanged()
     }
 

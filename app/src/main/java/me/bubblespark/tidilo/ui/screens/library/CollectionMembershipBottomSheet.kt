@@ -82,7 +82,7 @@ fun CollectionMembershipBottomSheet(
 
 internal fun CollectionRepository.asMembershipStore(bookmarkId: String): MembershipStore = object : MembershipStore {
     override fun observeCollections() = this@asMembershipStore.observeCollections(true)
-    override fun observeMembershipCounts() = observeMembershipIds(bookmarkId).map { ids -> ids.associateWith { 1 } }
+    override fun observeMemberships() = observeMembershipIds(bookmarkId).map { ids -> ids.associateWith { true } }
     override suspend fun setMembership(collectionId: String, member: Boolean) =
         if (member) addMembership(bookmarkId, collectionId) else removeMembership(bookmarkId, collectionId)
 }

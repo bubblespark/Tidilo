@@ -123,7 +123,7 @@ class CollectionEditorViewModel(
                             val exists = repository.observeCollection(createId).first() != null
                             if (!exists) {
                                 null
-                            } else if (assignTo.isEmpty() || createId in repository.observeMembershipCounts(assignTo).first()) {
+                            } else if (assignTo.isEmpty() || createId in repository.observeMemberships(assignTo).first()) {
                                 "done"
                             } else if (!repository.hasAnyBookmark(assignTo)) {
                                 "missing_bookmark"

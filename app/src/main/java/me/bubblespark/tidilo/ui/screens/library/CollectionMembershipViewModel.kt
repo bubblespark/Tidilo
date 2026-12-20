@@ -19,12 +19,11 @@ data class CollectionMembershipState(
     val partialIds: Set<String> = emptySet()
 )
 
-/** The memberships of [size] fixed bookmarks; each write is one atomic add or remove of all of them. */
+/** The memberships of one or more fixed bookmarks; each write is one atomic add or remove of all of them. */
 internal interface MembershipStore {
-    val size: Int get() = 1
     fun observeCollections(): Flow<List<CollectionWithCount>>
-    /** Collection id to how many of the bookmarks it holds. */
-    fun observeMembershipCounts(): Flow<Map<String, Int>>
+    /** Each collection that holds any of the bookmarks, and whether it holds all that still exist. */
+    fun observeMemberships(): Flow<Map<String, Boolean>>
     suspend fun setMembership(collectionId: String, member: Boolean): Boolean
 }
 
@@ -65,9 +64,9 @@ class CollectionMembershipViewModel internal constructor(
         mutable.value = state.value.copy(loading = true, error = null)
         observation = viewModelScope.launch {
             try {
-                combine(store.observeCollections(), store.observeMembershipCounts(), ::Pair)
-                    .collect { (rows, counts) ->
-                        val (all, some) = counts.keys.partition { counts.getValue(it) >= store.size }
+                combine(store.observeCollections(), store.observeMemberships(), ::Pair)
+                    .collect { (rows, memberships) ->
+                        val (all, some) = memberships.keys.partition(memberships::getValue)
                         stored = all.toSet()
                         storedPartial = some.toSet()
                         overrides.entries.removeAll { (id, member) ->
@@ -75,7 +74,7 @@ class CollectionMembershipViewModel internal constructor(
                         }
                         val validIds = rows.map { it.collection.id }.toSet()
                         mutable.value = state.value.copy(rows = rows, selectedIds = selection().intersect(validIds),
-                            partialIds = partial(), loading = false, error = state.value.error.takeUnless { it == "load" })
+                            partialIds = partial().intersect(validIds), loading = false, error = state.value.error.takeUnless { it == "load" })
                     }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { mutable.value = state.value.copy(loading = false, error = "load") }

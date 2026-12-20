@@ -33,6 +33,7 @@ import me.bubblespark.tidilo.TidiloApplication
 import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.db.BookmarkDao
 import me.bubblespark.tidilo.data.db.BookmarkEntity
+import me.bubblespark.tidilo.data.db.LikeRow
 import me.bubblespark.tidilo.data.db.SelectedRow
 import me.bubblespark.tidilo.data.db.TrashedBookmarkEntity
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
@@ -57,6 +58,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 enum class TrashMutationResult { Restored, Deleted, DuplicateInLibrary, ImportPending, Missing, IdentityConflict }
+
+/** What one bulk Like or Unlike at [at] changed: bookmark id to its `lastInteractedAt` before. */
+data class LikeChange(val liked: Boolean, val surface: EngagementSurface, val at: Long, val previous: Map<String, Long?>)
 
 internal interface TransactionRunner {
     suspend fun <R> run(block: suspend () -> R): R
@@ -375,14 +379,32 @@ class BookmarkRepository internal constructor(
             transactionRunner.run { ids.distinct().chunked(BULK_CHUNK).flatMap { write(it) } }
         }
 
-    /** Likes or unlikes the [ids] that differ, recording LIKE or UNLIKE for each, and returns them. */
-    suspend fun setLiked(ids: Collection<String>, liked: Boolean, surface: EngagementSurface): List<String> {
+    /** Likes or unlikes the [ids] that differ, recording LIKE or UNLIKE for each, and returns what changed. */
+    suspend fun setLiked(ids: Collection<String>, liked: Boolean, surface: EngagementSurface): LikeChange {
         val now = clock()
+        val changed = writeLikes(ids, liked, surface, now) { if (liked) now else it.lastInteractedAt }
+        return LikeChange(liked, surface, now, changed.associate { it.id to it.lastInteractedAt })
+    }
+
+    /**
+     * Takes back [change] where it still stands, recording the opposite event. Each bookmark gets back the interaction
+     * time the Like replaced, so an unread RSS article is unread again; a later interaction keeps its own time.
+     */
+    suspend fun undoLiked(change: LikeChange) {
+        writeLikes(change.previous.keys, !change.liked, change.surface, clock()) {
+            if (change.liked && it.lastInteractedAt == change.at) change.previous[it.id] else it.lastInteractedAt
+        }
+    }
+
+    /** Returns the rows that differed, as they were. */
+    private suspend fun writeLikes(
+        ids: Collection<String>, liked: Boolean, surface: EngagementSurface, now: Long, interactedAt: (LikeRow) -> Long?
+    ): List<LikeRow> {
         val type = if (liked) EngagementType.LIKE else EngagementType.UNLIKE
         return bulkWrite(ids) { chunk ->
-            selectionDao.idsToSetLiked(chunk, liked).also { changed ->
-                selectionDao.setLiked(changed, liked, now)
-                engagementDao.insertAll(changed.map { EngagementEventEntity(bookmarkId = it, type = type.code, surface = surface.code, at = now) })
+            selectionDao.rowsToSetLiked(chunk, liked).also { rows ->
+                selectionDao.updateLikes(rows.map { LikeRow(it.id, liked, interactedAt(it)) })
+                engagementDao.insertAll(rows.map { EngagementEventEntity(bookmarkId = it.id, type = type.code, surface = surface.code, at = now) })
             }
         }
     }

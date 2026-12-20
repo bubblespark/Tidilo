@@ -3,11 +3,15 @@ package me.bubblespark.tidilo.data.db
 import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.RawQuery
+import androidx.room.Update
 import androidx.sqlite.db.SupportSQLiteQuery
 import kotlinx.coroutines.flow.Flow
 
 /** What a selection needs to know about one of its bookmarks. */
 data class SelectedRow(val id: String, val isLiked: Boolean, val isPrivate: Boolean)
+
+/** The columns a Like writes. */
+data class LikeRow(val id: String, val isLiked: Boolean, val lastInteractedAt: Long?)
 
 /** How many of the asked bookmarks [collectionId] holds. */
 data class MembershipCount(val collectionId: String, val count: Int)
@@ -31,11 +35,11 @@ interface BookmarkSelectionDao {
     @Query("SELECT * FROM bookmarks WHERE id IN (:ids)")
     suspend fun bookmarks(ids: List<String>): List<BookmarkEntity>
 
-    @Query("SELECT id FROM bookmarks WHERE id IN (:ids) AND isLiked <> :liked")
-    suspend fun idsToSetLiked(ids: List<String>, liked: Boolean): List<String>
+    @Query("SELECT id, isLiked, lastInteractedAt FROM bookmarks WHERE id IN (:ids) AND isLiked <> :liked")
+    suspend fun rowsToSetLiked(ids: List<String>, liked: Boolean): List<LikeRow>
 
-    @Query("UPDATE bookmarks SET isLiked = :liked, lastInteractedAt = CASE WHEN :liked THEN :now ELSE lastInteractedAt END WHERE id IN (:ids)")
-    suspend fun setLiked(ids: List<String>, liked: Boolean, now: Long)
+    @Update(entity = BookmarkEntity::class)
+    suspend fun updateLikes(rows: List<LikeRow>)
 
     @Query("SELECT id FROM bookmarks WHERE id IN (:ids) AND isPrivate <> :isPrivate")
     suspend fun idsToSetPrivate(ids: List<String>, isPrivate: Boolean): List<String>

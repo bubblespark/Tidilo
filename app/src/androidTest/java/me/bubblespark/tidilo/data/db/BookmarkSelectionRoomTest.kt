@@ -26,7 +26,8 @@ import org.junit.Test
 class BookmarkSelectionRoomTest {
     private val db = Room.inMemoryDatabaseBuilder(InstrumentationRegistry.getInstrumentation().targetContext, AppDatabase::class.java).build()
     private val dao = db.bookmarkDao()
-    private val repo = BookmarkRepository(db, autoInitialize = false, clock = { NOW })
+    private var now = NOW
+    private val repo = BookmarkRepository(db, autoInitialize = false, clock = { now })
 
     @After fun close() = db.close()
 
@@ -90,16 +91,37 @@ class BookmarkSelectionRoomTest {
         dao.insertAll(ids.map { row(it) } + row("outside"))
         dao.toggleLike("b0500", 5)
         val changed = repo.setLiked(ids + "missing", true, EngagementSurface.LIBRARY_SELECTION)
-        assertEquals(ids - "b0500", changed)
+        assertEquals((ids - "b0500").toSet(), changed.previous.keys)
         assertEquals(List(1_000) { EngagementType.LIKE.code to 15 }, events())
         assertEquals(5L, dao.getBookmarkById("b0500")?.lastInteractedAt)
         assertEquals(NOW, dao.getBookmarkById("b0000")?.lastInteractedAt)
         assertEquals(false, dao.isLiked("outside"))
-        assertEquals(emptyList<String>(), repo.setLiked(ids, true, EngagementSurface.LIBRARY_SELECTION))
+        assertTrue(repo.setLiked(ids, true, EngagementSurface.LIBRARY_SELECTION).previous.isEmpty())
 
-        assertEquals(1_000, repo.setLiked(changed, false, EngagementSurface.LIBRARY_SELECTION).size)
+        repo.undoLiked(changed)
         assertEquals(1_000, events().count { it == EngagementType.UNLIKE.code to 15 })
         assertEquals("Was liked before the action", true, dao.isLiked("b0500"))
+    }
+
+    @Test fun undoLikeRestoresInteractionTimes() = runBlocking {
+        dao.insertAll(listOf(
+            row("unread").copy(rssFeedId = "f"), row("read").copy(rssFeedId = "f", lastInteractedAt = 7),
+            row("openedSince").copy(lastInteractedAt = 7), row("liked").copy(isLiked = true, lastInteractedAt = 3)
+        ))
+        suspend fun state(id: String) = requireNotNull(dao.getBookmarkById(id)).let { it.isLiked to it.lastInteractedAt }
+
+        val like = repo.setLiked(listOf("unread", "read", "openedSince", "liked"), true, EngagementSurface.LIBRARY_SELECTION)
+        dao.touch("openedSince", NOW + 5)
+        now = NOW + 10
+        repo.undoLiked(like)
+        assertEquals("Unread RSS articles stay unread", false to null, state("unread"))
+        assertEquals(false to 7L, state("read"))
+        assertEquals("A later interaction is kept", false to NOW + 5, state("openedSince"))
+        assertEquals(true to 3L, state("liked"))
+        assertEquals(3, events().count { it == EngagementType.UNLIKE.code to 15 })
+
+        repo.undoLiked(repo.setLiked(listOf("liked"), false, EngagementSurface.LIBRARY_SELECTION))
+        assertEquals("Undoing an unlike is not a new interaction", true to 3L, state("liked"))
     }
 
     @Test fun failedBulkLikeRollsBack() = runBlocking {

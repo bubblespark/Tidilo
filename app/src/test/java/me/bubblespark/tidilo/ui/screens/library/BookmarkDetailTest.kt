@@ -21,7 +21,7 @@ import org.junit.Test
 class BookmarkDetailTest {
 
     @Test
-    fun testBookmarkTagSerializationAndDeserializationPreservesTags() {
+    fun testBookmarkTagDeserializationPreservesTags() {
         val json = """
             [
               {

@@ -80,7 +80,7 @@ class BookmarkRepositoryTest {
     }
 
     @Test
-    fun testTrashSerializationAndDeserialization() {
+    fun testTrashDeserialization() {
         val now = 1791650202300L
         val json = """
             [
@@ -145,7 +145,7 @@ class BookmarkRepositoryTest {
     }
 
     @Test
-    fun testBookmarkItemIsPrivateSerializationAndDeserialization() {
+    fun testBookmarkItemIsPrivateDeserialization() {
         val json = org.json.JSONObject(
             """
             {
@@ -181,7 +181,7 @@ class BookmarkRepositoryTest {
     }
 
     @Test
-    fun testBookmarkListIsPrivateSerializationAndDeserialization() {
+    fun testBookmarkListIsPrivateDeserialization() {
         val serializedJson = """
             [
               {

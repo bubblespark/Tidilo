@@ -628,15 +628,15 @@ class BookmarkRepository internal constructor(
                     // Self-healing: if tag is DEFAULT_TAG or empty, recover using URL-based fallback
                     if (tag.category == Tag.DEFAULT_TAG || tag.subcategory == Tag.DEFAULT_TAG || tag.entities.isEmpty()) {
                         val repairedTag = when {
-                                url.contains("share.google/PMNsmZyE1xb29GBQw") ->
-                                    Tag.create("Tool", "Tech", listOf("Antigravity", "Android", "Codelab"))
-                                url.contains("developer.android.com/design/ui/mobile/guides/foundations/motion") ->
-                                    Tag.create("Reference", "Tech", listOf("Android", "Motion", "Gestures"))
-                                url.contains("developer.android.com/compose") ->
-                                    Tag.create("Reference", "Tech", listOf("Jetpack Compose", "Android Studio"))
-                                else ->
-                                    Tag.create("Article", "Tech", listOf("Web"))
-                            }
+                            url.contains("share.google/PMNsmZyE1xb29GBQw") ->
+                                Tag.create("Tool", "Tech", listOf("Antigravity", "Android", "Codelab"))
+                            url.contains("developer.android.com/design/ui/mobile/guides/foundations/motion") ->
+                                Tag.create("Reference", "Tech", listOf("Android", "Motion", "Gestures"))
+                            url.contains("developer.android.com/compose") ->
+                                Tag.create("Reference", "Tech", listOf("Jetpack Compose", "Android Studio"))
+                            else ->
+                                Tag.create("Article", "Tech", listOf("Web"))
+                        }
                         tag = repairedTag
                     }
 

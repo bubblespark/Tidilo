@@ -514,53 +514,43 @@ class ImportRepositoryTest {
     }
 
     @Test
-    fun legacyRssBodyRequiresArticlePreparse() {
-        val rss = ImportTask(id = "rss", url = "https://example.com/rss", title = "Feed title",
-            status = TaskStatus.QUEUED, statusText = "", rssFeedId = "feed")
-        assertTrue(ImportRepository.needsArticlePreparse(rss))
-        assertTrue(ImportRepository.needsArticlePreparse(rss.copy(rssFeedId = null)))
-    }
-
-    @Test
-    fun testRemoveAndRestoreErrorTaskLogic() {
-        val error1 = ImportTask(id = "e1", url = "https://example.com/err1", title = "Err 1", status = TaskStatus.ERROR, statusText = "Failed", errorMessage = "404")
-        val error2 = ImportTask(id = "e2", url = "https://example.com/err2", title = "Err 2", status = TaskStatus.ERROR, statusText = "Failed", errorMessage = "500")
-
-        val list = mutableListOf(error1, error2)
-
-        // Delete error1
-        val index = list.indexOfFirst { it.id == "e1" }
-        assertEquals(0, index)
-        val removed = list.removeAt(index)
-        assertEquals("Err 1", removed.title)
-        assertEquals(listOf(error2), list)
-
-        // Restore error1
-        list.add(index.coerceIn(0, list.size), removed)
-        assertEquals(listOf(error1, error2), list)
-    }
-
-    @Test
-    fun testPrecomputedImportTaskMetadataFields() {
-        val item = ImportTask(
-            id = "preparsed-1",
-            url = "https://example.com/article",
-            title = "Example Article Title",
-            status = TaskStatus.QUEUED,
-            statusText = "Ready for AI Analysis",
-            isPrivate = false,
-            siteName = "Example Blog",
-            description = "A concise article description",
-            bodySnippet = "This is the extracted body text snippet used for instant AI tagging."
+    fun unpreparedRssTaskWithXmlSnippetStillRoutesRetryToAcquisition() = runBlocking {
+        val job = SupervisorJob()
+        val dao = FakeImportTaskDao()
+        val retried = mutableListOf<String>()
+        val rssAdapter = object : ImportRssAdapter {
+            override suspend fun resumeAcquisitions() = Unit
+            override suspend fun retryAcquisition(taskId: String) { retried += taskId }
+            override suspend fun restoreTask(entity: ImportTaskEntity) = Unit
+            override suspend fun validateRssWrite(url: String, bookmarkId: String, feedId: String, isPrivate: Boolean) = Unit
+            override suspend fun recordRecoveredDirectSave(taskId: String) = Unit
+        }
+        dao.insertOrUpdate(
+            ImportTaskEntity.fromImportTask(
+                ImportTask(
+                    id = "rss-snippet",
+                    url = "https://example.com/post",
+                    title = "XML title",
+                    status = TaskStatus.ERROR,
+                    statusText = "Failed",
+                    bodySnippet = "XML excerpt",
+                    rssFeedId = "feed",
+                    articlePrepared = false
+                )
+            )
         )
-
-        assertEquals("preparsed-1", item.id)
-        assertEquals("https://example.com/article", item.url)
-        assertEquals("Example Article Title", item.title)
-        assertEquals("Example Blog", item.siteName)
-        assertEquals("A concise article description", item.description)
-        assertEquals("This is the extracted body text snippet used for instant AI tagging.", item.bodySnippet)
-        assertEquals(false, item.isPrivate)
+        try {
+            val repository = ImportRepository(
+                taskDao = dao,
+                bookmarkDao = FakeBookmarkDao(),
+                rssAdapter = rssAdapter,
+                repositoryScope = CoroutineScope(coroutineContext + job)
+            )
+            repository.retryErrorTaskAndAwait("rss-snippet")
+            assertEquals(listOf("rss-snippet"), retried)
+        } finally {
+            job.cancelAndJoin()
+        }
     }
 
     @Test
@@ -591,38 +581,6 @@ class ImportRepositoryTest {
         val mappedBlocked = me.bubblespark.tidilo.service.GeminiTaggingService.mapInferenceException(genAiBlocked)
         assertEquals(com.google.mlkit.genai.common.GenAiException.ErrorCode.BACKGROUND_USE_BLOCKED, mappedBlocked.errorCode)
         assertTrue(mappedBlocked.message?.contains("background use blocked") == true)
-    }
-
-    @Test
-    fun testFallbackBookmarkCreationContract() {
-        val target = ImportTask(
-            id = "import-test-1",
-            url = "https://example.com/fallback-target",
-            title = "Target Web Page",
-            status = TaskStatus.PROCESSING,
-            statusText = "Processing",
-            isPrivate = true,
-            siteName = "ExampleSite",
-            description = "Parsed HTML description text",
-            bodySnippet = "Extracted body snippet"
-        )
-
-        val fallbackBookmark = BookmarkItem(
-            id = java.util.UUID.randomUUID().toString(),
-            title = target.title,
-            url = target.url,
-            description = target.description,
-            tag = Tag.createEmpty(),
-            isPrivate = target.isPrivate,
-        )
-
-        assertEquals("Target Web Page", fallbackBookmark.title)
-        assertEquals("https://example.com/fallback-target", fallbackBookmark.url)
-        assertEquals("Parsed HTML description text", fallbackBookmark.description)
-        assertNull(fallbackBookmark.tag.category)
-        assertNull(fallbackBookmark.tag.subcategory)
-        assertTrue(fallbackBookmark.tag.entities.isEmpty())
-        assertTrue(fallbackBookmark.isPrivate)
     }
 
     @Test
@@ -675,9 +633,6 @@ class ImportRepositoryTest {
         override fun getAllTasksFlow(): Flow<List<ImportTaskEntity>> = tasksFlow
 
         override suspend fun getAllTasks(): List<ImportTaskEntity> = tasksFlow.value
-
-        override fun getTasksByStatusesFlow(statuses: List<String>): Flow<List<ImportTaskEntity>> =
-            tasksFlow.map { list -> list.filter { it.status in statuses } }
 
         override suspend fun getTasksByStatuses(statuses: List<String>): List<ImportTaskEntity> =
             tasksFlow.value.filter { it.status in statuses }
@@ -735,10 +690,6 @@ class ImportRepositoryTest {
 
         override suspend fun deleteByIds(ids: List<String>) {
             tasksFlow.value = tasksFlow.value.filter { it.id !in ids }
-        }
-
-        override suspend fun deleteByStatus(status: String) {
-            tasksFlow.value = tasksFlow.value.filter { it.status != status }
         }
 
         override suspend fun getCount(): Int = tasksFlow.value.size

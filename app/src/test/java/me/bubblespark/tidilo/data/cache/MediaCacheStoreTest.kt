@@ -262,7 +262,7 @@ class MediaCacheStoreTest {
             val clearJob = launch { store.revisionBus.cacheClearedEvent.collect { clearedEvents.add(it) } }
             delay(20)
 
-            val initialGen = store.revisionBus.getCurrentGeneration()
+            val initialGen = store.revisionBus.cacheGenerationState.value
             val imageUrl = "https://stale.example/hero.jpg"
             val imageKey = MediaCacheLayout.computeImageKey(imageUrl)
 
@@ -276,7 +276,6 @@ class MediaCacheStoreTest {
 
             assertNull(inFlight.await())
             delay(20)
-            assertEquals(initialGen + 1, store.revisionBus.getCurrentGeneration())
             assertEquals(initialGen + 1, store.revisionBus.cacheGenerationState.value)
             assertEquals(listOf(initialGen + 1), clearedEvents)
             assertFalse(store.layout.ogImageFile(imageKey).exists())
@@ -623,7 +622,7 @@ class MediaCacheStoreTest {
 
             assertNotNull(storeB.ogImages.getCachedOgImageBitmap("b.example", ogKeyB))
             assertTrue(storeB.layout.ogImageFile(ogKeyB).isFile)
-            assertEquals(0L, storeB.revisionBus.getCurrentGeneration())
+            assertEquals(0L, storeB.revisionBus.cacheGenerationState.value)
         } finally {
             rootA.deleteRecursively()
             rootB.deleteRecursively()

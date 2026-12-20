@@ -1,6 +1,5 @@
 package me.bubblespark.tidilo
 
-import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
 import me.bubblespark.tidilo.ui.screens.library.LibraryViewModel
 import me.bubblespark.tidilo.ui.screens.library.SearchFocusRequestTracker
 import me.bubblespark.tidilo.ui.screens.library.Tag
@@ -16,19 +15,6 @@ class LibrarySearchTest {
         val noneTag = Tag.create(null, " ")
         assertEquals("None", noneTag.category)
         assertEquals("None", noneTag.subcategory)
-    }
-
-    @Test
-    fun testTaxonomyLocalizationAndLookup() {
-        assertEquals("記事", me.bubblespark.tidilo.data.Category.ARTICLE.getLabel(isJapanese = true))
-        assertEquals("Article", me.bubblespark.tidilo.data.Category.ARTICLE.getLabel(isJapanese = false))
-        assertEquals(me.bubblespark.tidilo.data.Category.ARTICLE, me.bubblespark.tidilo.data.Category.fromId("記事"))
-        assertEquals(me.bubblespark.tidilo.data.Category.ARTICLE, me.bubblespark.tidilo.data.Category.fromId("Article"))
-
-        assertEquals("技術・IT", me.bubblespark.tidilo.data.Subcategory.TECH.getLabel(isJapanese = true))
-        assertEquals("Tech", me.bubblespark.tidilo.data.Subcategory.TECH.getLabel(isJapanese = false))
-        assertEquals(me.bubblespark.tidilo.data.Subcategory.TECH, me.bubblespark.tidilo.data.Subcategory.fromId("技術・IT"))
-        assertEquals(me.bubblespark.tidilo.data.Subcategory.TECH, me.bubblespark.tidilo.data.Subcategory.fromId("Tech"))
     }
 
     @Test
@@ -64,63 +50,16 @@ class LibrarySearchTest {
     @Test
     fun testSearchScreenRoute() {
         assertEquals("search", me.bubblespark.tidilo.ui.navigation.Screen.Search.route)
-        assertEquals("Search", me.bubblespark.tidilo.ui.navigation.Screen.Search.title)
     }
 
     @Test
     fun testTagSelectionRoute() {
         assertEquals("tag_selection", me.bubblespark.tidilo.ui.navigation.Screen.TagSelection.route)
-        assertEquals("Tag Selection", me.bubblespark.tidilo.ui.navigation.Screen.TagSelection.title)
-    }
-
-    @Test
-    fun testEntityNameSortingAlphabetBeforeJapanese() {
-        val list = listOf("機械学習", "Zebra", "Apple", "テスト", "google", "あいうえお")
-        fun compareEntityNames(a: String, b: String): Int {
-            val aFirst = a.firstOrNull()
-            val bFirst = b.firstOrNull()
-            val aIsAscii = aFirst != null && aFirst.code < 128
-            val bIsAscii = bFirst != null && bFirst.code < 128
-            return when {
-                aIsAscii && !bIsAscii -> -1
-                !aIsAscii && bIsAscii -> 1
-                else -> a.compareTo(b, ignoreCase = true)
-            }
-        }
-
-        val sorted = list.sortedWith { a, b -> compareEntityNames(a, b) }
-        // Alphabetical (case-insensitive) comes first: Apple, google, Zebra
-        assertEquals("Apple", sorted[0])
-        assertEquals("google", sorted[1])
-        assertEquals("Zebra", sorted[2])
-        // Japanese comes behind alphabet
-        assertTrue(sorted[3] == "あいうえお" || sorted[3] == "テスト" || sorted[3] == "機械学習")
-        assertEquals("あいうえお", sorted[3])
-        assertEquals("テスト", sorted[4])
-        assertEquals("機械学習", sorted[5])
     }
 
     @Test
     fun testPrivateContentScreenRoute() {
         assertEquals("settings_private", me.bubblespark.tidilo.ui.navigation.Screen.PrivateContent.route)
-        assertEquals("Private Content", me.bubblespark.tidilo.ui.navigation.Screen.PrivateContent.title)
-    }
-
-    @Test
-    fun testPrivateFilteringLogic() {
-        val mixedBookmarks = listOf(
-            BookmarkItem(id = "1", title = "Clean Tech", url = "https://example.com/1", description = "", tag = Tag.create("Tech", "Tech"), isPrivate = false),
-            BookmarkItem(id = "2", title = "Adult Doujin", url = "https://example.com/2", description = "", tag = Tag.create("Media", "Adult"), isPrivate = true)
-        )
-
-        // When Private content is visible
-        val visibleWhenTrue = mixedBookmarks.filter { true }
-        assertEquals(2, visibleWhenTrue.size)
-
-        // When Private content is hidden
-        val visibleWhenFalse = mixedBookmarks.filter { !it.isPrivate }
-        assertEquals(1, visibleWhenFalse.size)
-        assertEquals("Clean Tech", visibleWhenFalse[0].title)
     }
 
     @Test

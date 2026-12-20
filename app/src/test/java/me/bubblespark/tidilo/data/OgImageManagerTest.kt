@@ -6,6 +6,8 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import me.bubblespark.tidilo.data.cache.MediaCacheLayout
+import me.bubblespark.tidilo.data.cache.MediaCacheStore
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
 import me.bubblespark.tidilo.ui.screens.library.Tag
 import kotlinx.coroutines.CompletableDeferred
@@ -169,13 +171,6 @@ class OgImageManagerTest {
     }
 
     @Test
-    fun testCacheKeyFormats() {
-        val key = OgImageManager.computeImageKey("https://zenn.dev/images/hero.jpg")
-        assertEquals("zenn.dev/$key", OgImageManager.cacheKey("zenn.dev", key))
-        assertEquals("zenn.dev/__latest__", OgImageManager.fallbackCacheKey("zenn.dev"))
-    }
-
-    @Test
     fun testBookmarkItemOgImageFilenameResolution() {
         val bookmark1 = BookmarkItem(
             id = "1",
@@ -245,8 +240,8 @@ class OgImageManagerTest {
         assertNotEquals("Identical basename with different paths must have distinct image identities",
             b1.ogImageFilename, b2.ogImageFilename)
 
-        val key1 = OgImageManager.cacheKey("zenn.dev", b1.ogImageFilename!!)
-        val key2 = OgImageManager.cacheKey("zenn.dev", b2.ogImageFilename!!)
+        val key1 = MediaCacheLayout.ogCacheKey("zenn.dev", b1.ogImageFilename!!)
+        val key2 = MediaCacheLayout.ogCacheKey("zenn.dev", b2.ogImageFilename!!)
 
         assertNotEquals("Cache keys for different bookmarks under same domain must differ", key1, key2)
         assertEquals("zenn.dev/${b1.ogImageFilename}", key1)
@@ -255,7 +250,7 @@ class OgImageManagerTest {
 
     @Test
     fun testGenerationTokenAndCacheCleared(): Unit = runBlocking {
-        val initialGen = OgImageManager.getCurrentGeneration()
+        val initialGen = MediaCacheStore.shared.revisionBus.getOgGeneration()
         assertTrue("Generation should be non-negative", initialGen >= 0L)
 
         val tempDir = java.nio.file.Files.createTempDirectory("og_image_test").toFile()
@@ -272,7 +267,7 @@ class OgImageManagerTest {
             yield()
             OgImageManager.clearImageCache(fakeContext)
             yield()
-            val afterGen = OgImageManager.getCurrentGeneration()
+            val afterGen = MediaCacheStore.shared.revisionBus.getOgGeneration()
             assertTrue("Clearing cache should increment generation", afterGen > initialGen)
             assertTrue("Clearing cache should emit cleared event", clearedReceived)
             job.cancel()

@@ -102,12 +102,10 @@ internal open class StubTrashDao : TrashDao {
 
 /** Minimal [DomainPolicyDao] test double returning empty results for unexercised queries. */
 internal open class StubDomainPolicyDao : DomainPolicyDao {
-    override fun observeAll(): Flow<List<DomainPolicyEntity>> = emptyFlow()
     override suspend fun getAll(): List<DomainPolicyEntity> = emptyList()
     override suspend fun getByDomain(domain: String): DomainPolicyEntity? = null
     override suspend fun upsert(policy: DomainPolicyEntity) = Unit
     override suspend fun upsertAll(policies: List<DomainPolicyEntity>) = Unit
-    override suspend fun insertIgnore(policy: DomainPolicyEntity): Long = 1L
     override suspend fun insertAllIgnore(policies: List<DomainPolicyEntity>) = Unit
     override suspend fun deleteAll() = Unit
 }
@@ -123,11 +121,6 @@ internal open class InMemoryDomainPolicyDao : StubDomainPolicyDao() {
     }
     override suspend fun upsertAll(policies: List<DomainPolicyEntity>) {
         policies.forEach { rows[it.domain] = it }
-    }
-    override suspend fun insertIgnore(policy: DomainPolicyEntity): Long {
-        if (rows.containsKey(policy.domain)) return -1L
-        rows[policy.domain] = policy
-        return 1L
     }
     override suspend fun insertAllIgnore(policies: List<DomainPolicyEntity>) {
         policies.forEach { rows.putIfAbsent(it.domain, it) }
@@ -153,12 +146,13 @@ internal fun fakeAppDatabase(
     domainPolicyDao: DomainPolicyDao = StubDomainPolicyDao(),
     engagementDao: EngagementDao = InMemoryEngagementDao(),
     entityCandidateDao: EntityCandidateDao = InMemoryEntityCandidateDao(),
-    relatedBookmarkDao: RelatedBookmarkDao = unusedDaoProxy()
+    relatedBookmarkDao: RelatedBookmarkDao = unusedDaoProxy(),
+    rssDao: RssDao = unusedDaoProxy()
 ): AppDatabase = object : AppDatabase() {
     override fun entityCandidateDao(): EntityCandidateDao = entityCandidateDao
     override fun engagementDao(): EngagementDao = engagementDao
     override fun collectionDao(): CollectionDao = unusedDaoProxy()
-    override fun rssDao(): RssDao = unusedDaoProxy()
+    override fun rssDao(): RssDao = rssDao
     override fun discoverDao(): DiscoverDao = unusedDaoProxy()
     override fun taggingSessionDao(): TaggingSessionDao = unusedDaoProxy()
     override fun entityMergeDao(): me.bubblespark.tidilo.data.db.EntityMergeDao = unusedDaoProxy()

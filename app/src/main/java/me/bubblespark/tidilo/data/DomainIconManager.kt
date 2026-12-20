@@ -63,9 +63,6 @@ object DomainIconManager {
             MediaCacheStore.getInstance(context).domainIcons.loadOrFetchIcon(domain, pageUrl)
         }
 
-    fun getCurrentGeneration(): Long =
-        MediaCacheStore.shared.revisionBus.getIconGeneration()
-
     fun getDomainRevision(domain: String): Long =
         MediaCacheStore.shared.revisionBus.getIconDomainRevision(domain)
 

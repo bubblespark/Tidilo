@@ -23,7 +23,6 @@ enum class Category(
     OFFICIAL("Official", "Official", "公式・紹介", R.string.category_official),
     REFERENCE("Reference", "Reference", "資料・情報", R.string.category_reference);
 
-    fun getLabel(isJapanese: Boolean): String = if (isJapanese) jaLabel else enLabel
     fun getLabel(context: Context): String = context.getString(labelRes)
 
     companion object {
@@ -36,9 +35,6 @@ enum class Category(
         }
 
         fun fromId(id: String): Category? = LOOKUP_MAP[id.trim().lowercase()]
-
-        fun toLocalized(id: String, isJapanese: Boolean): String =
-            fromId(id)?.getLabel(isJapanese) ?: id
 
         fun toLocalized(id: String, context: Context): String =
             fromId(id)?.getLabel(context) ?: id
@@ -68,7 +64,6 @@ enum class Subcategory(
     ADULT("Adult", "Adult", "大人の嗜好", R.string.subcategory_adult),
     EDUCATION("Education", "Education", "教育", R.string.subcategory_education);
 
-    fun getLabel(isJapanese: Boolean): String = if (isJapanese) jaLabel else enLabel
     fun getLabel(context: Context): String = context.getString(labelRes)
 
     companion object {
@@ -81,9 +76,6 @@ enum class Subcategory(
         }
 
         fun fromId(id: String): Subcategory? = LOOKUP_MAP[id.trim().lowercase()]
-
-        fun toLocalized(id: String, isJapanese: Boolean): String =
-            fromId(id)?.getLabel(isJapanese) ?: id
 
         fun toLocalized(id: String, context: Context): String =
             fromId(id)?.getLabel(context) ?: id

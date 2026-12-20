@@ -608,7 +608,6 @@ class BookmarkRepository internal constructor(
         private const val RELATED_DEBOUNCE_MS = 300L
         /** Keeps `IN (...)` under SQLite's bind limit. */
         internal const val BULK_CHUNK = 500
-        const val TRASH_RETENTION_DAYS = 30L
         const val TRASH_RETENTION_MS = 30L * 24 * 60 * 60 * 1000L
         const val MAX_TRASH_CAPACITY = 100
 
@@ -636,27 +635,6 @@ class BookmarkRepository internal constructor(
                 legacyAdapter = adapter,
                 domainPolicyStore = DomainPolicyStore.getInstance(appContext)
             )
-        }
-
-        fun serializeBookmarkToObj(item: BookmarkItem): JSONObject {
-            return JSONObject().apply {
-                put("id", item.id)
-                put("title", item.title)
-                put("url", item.url)
-                put("description", item.description)
-                val tagObj = JSONObject().apply {
-                    put("category", item.tag.category)
-                    put("subcategory", item.tag.subcategory)
-                    val entitiesArray = JSONArray()
-                    item.tag.entities.forEach { entitiesArray.put(it) }
-                    put("entities", entitiesArray)
-                }
-                put("tag", tagObj)
-                put("createdAt", item.createdAt)
-                put("updatedAt", item.updatedAt)
-                put("note", item.note)
-                put("isPrivate", item.isPrivate)
-            }
         }
 
         fun parseBookmarkFromObj(
@@ -696,26 +674,6 @@ class BookmarkRepository internal constructor(
             )
         }
 
-        fun serializeBookmarks(items: List<BookmarkItem>): String {
-            val array = JSONArray()
-            items.forEach { item ->
-                array.put(serializeBookmarkToObj(item))
-            }
-            return array.toString()
-        }
-
-        fun serializeTrash(items: List<TrashedBookmarkItem>): String {
-            val array = JSONArray()
-            items.forEach { item ->
-                val obj = JSONObject().apply {
-                    put("trashedAt", item.trashedAt)
-                    put("bookmark", serializeBookmarkToObj(item.bookmark))
-                }
-                array.put(obj)
-            }
-            return array.toString()
-        }
-
         fun parseTrash(
             json: String,
             isPrivateDomain: (String?) -> Boolean = { false }
@@ -736,14 +694,11 @@ class BookmarkRepository internal constructor(
 
         fun parseBookmarks(
             json: String,
-            sampleBookmarks: List<BookmarkItem> = emptyList(),
-            queueTagsMap: Map<String, Tag> = emptyMap(),
             isPrivateDomain: (String?) -> Boolean = { false }
         ): List<BookmarkItem> {
             return runCatching {
                 val array = JSONArray(json)
                 val list = mutableListOf<BookmarkItem>()
-                val sampleMap = sampleBookmarks.associateBy { it.id }
 
                 for (i in 0 until array.length()) {
                     val obj = array.getJSONObject(i)
@@ -762,21 +717,18 @@ class BookmarkRepository internal constructor(
                         entities = entitiesList
                     )
 
-                    // Self-healing: if tag is DEFAULT_TAG or empty, recover from sample bookmarks or queue history
+                    // Self-healing: if tag is DEFAULT_TAG or empty, recover using URL-based fallback
                     if (tag.category == Tag.DEFAULT_TAG || tag.subcategory == Tag.DEFAULT_TAG || tag.entities.isEmpty()) {
-                        val repairedTag = sampleMap[id]?.tag
-                            ?: sampleMap.values.find { it.url == url }?.tag
-                            ?: queueTagsMap[url]
-                            ?: when {
-                                url.contains("share.google/PMNsmZyE1xb29GBQw") ->
-                                    Tag.create("Tool", "Tech", listOf("Antigravity", "Android", "Codelab"))
-                                url.contains("developer.android.com/design/ui/mobile/guides/foundations/motion") ->
-                                    Tag.create("Reference", "Tech", listOf("Android", "Motion", "Gestures"))
-                                url.contains("developer.android.com/compose") ->
-                                    Tag.create("Reference", "Tech", listOf("Jetpack Compose", "Android Studio"))
-                                else ->
-                                    Tag.create("Article", "Tech", listOf("Web"))
-                            }
+                        val repairedTag = when {
+                            url.contains("share.google/PMNsmZyE1xb29GBQw") ->
+                                Tag.create("Tool", "Tech", listOf("Antigravity", "Android", "Codelab"))
+                            url.contains("developer.android.com/design/ui/mobile/guides/foundations/motion") ->
+                                Tag.create("Reference", "Tech", listOf("Android", "Motion", "Gestures"))
+                            url.contains("developer.android.com/compose") ->
+                                Tag.create("Reference", "Tech", listOf("Jetpack Compose", "Android Studio"))
+                            else ->
+                                Tag.create("Article", "Tech", listOf("Web"))
+                        }
                         tag = repairedTag
                     }
 

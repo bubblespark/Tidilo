@@ -304,8 +304,6 @@ internal class MediaCacheRevisionBus(
     private val _iconUpdatedDomain = MutableSharedFlow<Pair<String, Long>>(extraBufferCapacity = 64)
     val iconUpdatedDomain: SharedFlow<Pair<String, Long>> = _iconUpdatedDomain.asSharedFlow()
 
-    fun getCurrentGeneration(): Long = generation.get()
-
     fun getOgGeneration(): Long = ogGeneration.get()
 
     fun getIconGeneration(): Long = iconGeneration.get()

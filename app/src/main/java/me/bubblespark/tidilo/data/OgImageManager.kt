@@ -113,15 +113,6 @@ object OgImageManager {
     fun observeOgImageUpdates(domain: String?): Flow<Long> =
         MediaCacheStore.shared.revisionBus.observeOgImageUpdates(domain)
 
-    fun getCurrentGeneration(): Long =
-        MediaCacheStore.shared.revisionBus.getOgGeneration()
-
-    fun cacheKey(domain: String, imageKey: String): String =
-        MediaCacheLayout.ogCacheKey(domain, imageKey)
-
-    fun fallbackCacheKey(domain: String): String =
-        MediaCacheLayout.ogFallbackCacheKey(domain)
-
     fun getCachedOgImageBitmap(domain: String, imageKey: String? = null): ImageBitmap? =
         MediaCacheStore.shared.ogImages.getCachedOgImageBitmap(domain, imageKey)
 

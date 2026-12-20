@@ -16,10 +16,6 @@ import kotlinx.coroutines.sync.withPermit
 
 internal class PermanentFetchFailure : IOException()
 
-internal typealias PermanentOgImageFailure = PermanentFetchFailure
-
-internal typealias OgImageFetchCoordinator<T> = CoalescedFetchCoordinator<T>
-
 internal class CoalescedFetchCoordinator<T : Any>(
     private val nowMillis: () -> Long = { System.nanoTime() / 1_000_000 },
     val generation: AtomicLong = AtomicLong(0)

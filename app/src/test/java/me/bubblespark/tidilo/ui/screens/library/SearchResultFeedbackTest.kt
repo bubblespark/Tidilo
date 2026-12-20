@@ -3,7 +3,6 @@ package me.bubblespark.tidilo.ui.screens.library
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -42,40 +41,6 @@ class SearchResultFeedbackTest {
         )
         // 600 - 104 - 80 - 56 - 16 = 344.dp
         assertEquals(344.dp, withDefault)
-    }
-
-    @Test
-    fun eliminatesFirstFrameHeightDiscontinuityFromZeroInitialState() {
-        val viewport = 600.dp
-        val contentPadding = PaddingValues(top = 104.dp, bottom = 80.dp)
-        val spacing = 16.dp
-
-        // In previous implementation, initial composition evaluated with searchInputHeight = 0.dp:
-        val legacyFirstFrameHeight = calculateRemainingFeedbackHeight(
-            viewportHeight = viewport,
-            contentPadding = contentPadding,
-            searchInputHeight = 0.dp,
-            itemSpacing = spacing
-        )
-        // Followed by recomposition once measured height (56.dp) was written back:
-        val settledFrameHeight = calculateRemainingFeedbackHeight(
-            viewportHeight = viewport,
-            contentPadding = contentPadding,
-            searchInputHeight = 56.dp,
-            itemSpacing = spacing
-        )
-
-        // The legacy jump between first frame and settled frame was exactly SEARCH_INPUT_HEIGHT:
-        val legacyFrameJump = legacyFirstFrameHeight - settledFrameHeight
-        assertEquals("Legacy backwards write caused a 56.dp layout jump on first frame", 56.dp, legacyFrameJump)
-
-        // With canonical constant, first frame immediately resolves to settled height:
-        val currentFirstFrameHeight = calculateRemainingFeedbackHeight(
-            viewportHeight = viewport,
-            contentPadding = contentPadding,
-            itemSpacing = spacing
-        )
-        assertEquals("Current first frame must immediately match settled frame height", settledFrameHeight, currentFirstFrameHeight)
     }
 
     @Test

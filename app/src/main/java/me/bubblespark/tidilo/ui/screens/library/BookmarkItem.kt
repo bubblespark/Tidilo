@@ -45,18 +45,6 @@ data class Tag(
         }
 
         fun createEmpty(): Tag = Tag(category = null, subcategory = null, entities = emptyList())
-
-        /**
-         * Adds an entity tag to the current list if not already present and limit has not been reached.
-         */
-        fun addEntity(current: List<String>, newEntity: String): List<String> =
-            EntityTagPolicy.addEntity(current, newEntity)
-
-        /**
-         * Toggles an entity tag in the current list: removes if present, adds if absent and below MAX_ENTITIES.
-         */
-        fun toggleEntity(current: List<String>, entity: String): List<String> =
-            EntityTagPolicy.toggleEntity(current, entity)
     }
 }
 

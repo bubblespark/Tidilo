@@ -34,10 +34,14 @@ internal fun rememberLibraryPeekState(): LibraryPeekState = rememberSaveable(sav
 
 /**
  * The long-press sheet of the Library layer (P5-Q1) and Search: the Discover Peek sheet with Like and Add to
- * collection only. The bookmark is observed from Room, so Like shows the stored state and a deleted bookmark closes it.
+ * collection, and Select where [onSelect] is given. The bookmark is observed from Room, so Like shows the stored state and
+ * a deleted bookmark closes it.
  */
 @Composable
-internal fun LibraryPeekSheets(state: LibraryPeekState, viewModel: LibraryViewModel, surface: EngagementSurface = EngagementSurface.LIBRARY) {
+internal fun LibraryPeekSheets(
+    state: LibraryPeekState, viewModel: LibraryViewModel, surface: EngagementSurface = EngagementSurface.LIBRARY,
+    onSelect: ((String) -> Unit)? = null
+) {
     state.peekId?.let { id ->
         val details by remember(id) { viewModel.bookmarkDetails(id) }.collectAsStateWithLifecycle(BookmarkDetailState())
         val item = details.bookmark
@@ -50,6 +54,7 @@ internal fun LibraryPeekSheets(state: LibraryPeekState, viewModel: LibraryViewMo
                 onSnooze = null,
                 onNeverAgain = null,
                 onAddToCollection = { state.collectionFor = item.id },
+                onSelect = onSelect?.let { select -> { select(item.id) } },
                 onDismiss = { state.peekId = null }
             )
         }

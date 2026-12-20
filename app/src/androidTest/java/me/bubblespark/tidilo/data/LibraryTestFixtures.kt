@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.room.Room
 import java.io.ByteArrayOutputStream
+import java.lang.reflect.Proxy
 import java.nio.file.Files
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
@@ -44,6 +45,7 @@ import me.bubblespark.tidilo.data.db.RssFeedEntity
 import me.bubblespark.tidilo.ui.components.CacheVisualSource
 import me.bubblespark.tidilo.ui.screens.library.LibraryViewModel
 import me.bubblespark.tidilo.ui.screens.library.RepositoryLibraryStore
+import me.bubblespark.tidilo.ui.screens.library.SelectionStore
 
 /** PNG bytes of a tiny solid bitmap, so visual-cache stubs never allocate full-size artwork. */
 internal fun tinyPng(width: Int, height: Int, color: Int = Color.GREEN): ByteArray {
@@ -142,6 +144,11 @@ internal class InMemoryLibrary(private val context: Context) : AutoCloseable {
         context.deleteSharedPreferences(prefsName)
     }
 }
+
+/** For `LibraryStore` fakes of tests that never select bookmarks. */
+internal fun unusedSelectionStore(): SelectionStore = Proxy.newProxyInstance(
+    SelectionStore::class.java.classLoader, arrayOf(SelectionStore::class.java)
+) { _, method, _ -> error("Unexpected ${method.name}") } as SelectionStore
 
 /** Test tag of the [ViewportBox] container. */
 internal const val VIEWPORT_TAG = "test_viewport"

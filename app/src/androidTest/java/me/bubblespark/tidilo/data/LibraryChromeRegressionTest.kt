@@ -75,6 +75,7 @@ class LibraryChromeRegressionTest {
     private class FakeChromeLibraryStore : LibraryStore {
         override val isInitialized = MutableStateFlow(true)
         override val initializationFailure = MutableStateFlow<Throwable?>(null)
+        override val selection = unusedSelectionStore()
         override fun retryInitialization() = Unit
         override fun pagedBookmarks(domain: String?, showPrivate: Boolean, source: BookmarkSource, rssFeedId: String?): Flow<PagingData<BookmarkItem>> =
             flowOf(PagingData.from(emptyList(), DONE))

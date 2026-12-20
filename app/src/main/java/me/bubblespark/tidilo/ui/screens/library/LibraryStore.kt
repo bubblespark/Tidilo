@@ -31,6 +31,7 @@ import org.json.JSONArray
 internal interface LibraryStore {
     val isInitialized: StateFlow<Boolean>
     val initializationFailure: StateFlow<Throwable?>
+    val selection: SelectionStore
     fun retryInitialization()
 
     fun pagedBookmarks(domain: String?, showPrivate: Boolean, source: BookmarkSource, rssFeedId: String?): Flow<PagingData<BookmarkItem>>
@@ -93,6 +94,7 @@ internal class RepositoryLibraryStore(
 ) : LibraryStore {
     override val isInitialized: StateFlow<Boolean> = bookmarks.isInitialized
     override val initializationFailure: StateFlow<Throwable?> = bookmarks.initializationFailure
+    override val selection: SelectionStore = RepositorySelectionStore(bookmarks, collections)
     override fun retryInitialization() = bookmarks.retryInitialization()
 
     override fun pagedBookmarks(domain: String?, showPrivate: Boolean, source: BookmarkSource, rssFeedId: String?) =

@@ -903,4 +903,83 @@
     <string name="browser_bookmarks_interrupted_title">Adding bookmarks may not have finished</string>
     <string name="browser_bookmarks_interrupted_body">Adding the bookmarks of “%1$s” may not have finished. Adding the same file again completes it without duplicates.</string>
     <string name="browser_bookmarks_untitled_folder">Untitled folder</string>
+
+    <!-- Selecting several bookmarks -->
+    <string name="selection_select">Select</string>
+    <plurals name="selection_count">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <string name="selection_select_all">Select all</string>
+    <string name="selection_deselect_all">Deselect all</string>
+    <string name="selection_collection">Collection</string>
+    <string name="selection_private">Private</string>
+    <string name="selection_not_private">Not private</string>
+    <string name="selection_remove">Remove</string>
+    <plurals name="selection_delete_description">
+        <item quantity="one">Delete %1$d bookmark</item>
+        <item quantity="other">Delete %1$d bookmarks</item>
+    </plurals>
+    <plurals name="selection_collection_description">
+        <item quantity="one">Choose collections for %1$d bookmark</item>
+        <item quantity="other">Choose collections for %1$d bookmarks</item>
+    </plurals>
+    <plurals name="selection_like_description">
+        <item quantity="one">Like %1$d bookmark</item>
+        <item quantity="other">Like %1$d bookmarks</item>
+    </plurals>
+    <plurals name="selection_unlike_description">
+        <item quantity="one">Unlike %1$d bookmark</item>
+        <item quantity="other">Unlike %1$d bookmarks</item>
+    </plurals>
+    <plurals name="selection_private_description">
+        <item quantity="one">Make %1$d bookmark private</item>
+        <item quantity="other">Make %1$d bookmarks private</item>
+    </plurals>
+    <plurals name="selection_not_private_description">
+        <item quantity="one">Make %1$d bookmark not private</item>
+        <item quantity="other">Make %1$d bookmarks not private</item>
+    </plurals>
+    <plurals name="selection_remove_description">
+        <item quantity="one">Remove %1$d bookmark from this collection</item>
+        <item quantity="other">Remove %1$d bookmarks from this collection</item>
+    </plurals>
+    <plurals name="selection_delete_title">
+        <item quantity="one">Delete %1$d bookmark</item>
+        <item quantity="other">Delete %1$d bookmarks</item>
+    </plurals>
+    <plurals name="selection_delete_message">
+        <item quantity="one">Move this bookmark to trash?\n(Kept for 30 days before permanent deletion)</item>
+        <item quantity="other">Move these %1$d bookmarks to trash?\n(Kept for 30 days before permanent deletion)</item>
+    </plurals>
+    <plurals name="selection_delete_permanent_message">
+        <item quantity="one">This bookmark will not go to trash. It is deleted now and cannot be restored.</item>
+        <item quantity="other">These %1$d bookmarks will not go to trash. They are deleted now and cannot be restored.</item>
+    </plurals>
+    <plurals name="selection_liked">
+        <item quantity="one">Liked %1$d bookmark</item>
+        <item quantity="other">Liked %1$d bookmarks</item>
+    </plurals>
+    <plurals name="selection_unliked">
+        <item quantity="one">Unliked %1$d bookmark</item>
+        <item quantity="other">Unliked %1$d bookmarks</item>
+    </plurals>
+    <plurals name="selection_made_private">
+        <item quantity="one">Made %1$d bookmark private</item>
+        <item quantity="other">Made %1$d bookmarks private</item>
+    </plurals>
+    <plurals name="selection_made_private_hidden">
+        <item quantity="one">Made %1$d bookmark private. Private content is hidden.</item>
+        <item quantity="other">Made %1$d bookmarks private. Private content is hidden.</item>
+    </plurals>
+    <plurals name="selection_made_not_private">
+        <item quantity="one">Made %1$d bookmark not private</item>
+        <item quantity="other">Made %1$d bookmarks not private</item>
+    </plurals>
+    <plurals name="selection_collections_updated">
+        <item quantity="one">Updated collections of %1$d bookmark</item>
+        <item quantity="other">Updated collections of %1$d bookmarks</item>
+    </plurals>
+    <string name="selection_selected">Selected</string>
+    <string name="selection_not_selected">Not selected</string>
 </resources>

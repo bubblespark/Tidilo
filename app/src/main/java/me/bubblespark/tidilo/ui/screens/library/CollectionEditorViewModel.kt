@@ -41,7 +41,14 @@ class CollectionEditorViewModel(
     private val collectionId: String?,
     // Not cancelled with the ViewModel, so the final flush in onCleared can still start its write.
     saveScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
-    private val assignToBookmarkId: String? = null
+    /** A new collection is created holding these bookmarks. */
+    private val assignTo: List<String> = emptyList(),
+    /** Replaces the write for [assignTo]; false when none of them exists any more. Must hold the editor write lock. */
+    private val createAssigned: suspend (String, CollectionDraft) -> Boolean = { id, draft ->
+        CollectionRepository.editorWriteLock.withLock {
+            repository.createAndAssign(id, draft, assignTo, System.currentTimeMillis()) != null
+        }
+    }
 ) : ViewModel() {
     private val createId = (saved["createId"] as? String) ?: UUID.randomUUID().toString().also { saved["createId"] = it }
     val createdId: String get() = createId
@@ -116,9 +123,9 @@ class CollectionEditorViewModel(
                             val exists = repository.observeCollection(createId).first() != null
                             if (!exists) {
                                 null
-                            } else if (assignToBookmarkId == null || createId in repository.observeMembershipIds(assignToBookmarkId).first()) {
+                            } else if (assignTo.isEmpty() || createId in repository.observeMembershipCounts(assignTo).first()) {
                                 "done"
-                            } else if (!repository.hasBookmark(assignToBookmarkId)) {
+                            } else if (!repository.hasAnyBookmark(assignTo)) {
                                 "missing_bookmark"
                             } else {
                                 null
@@ -198,17 +205,11 @@ class CollectionEditorViewModel(
             state.value.hasTerminalLoadError() || state.value.draft.title.isBlank()
         ) return
         val draft = state.value.draft
-        val targetBookmarkId = assignToBookmarkId
-        write(missingError = if (targetBookmarkId != null) "missing_bookmark" else null) {
-            CollectionRepository.editorWriteLock.withLock {
-                val now = System.currentTimeMillis()
-                if (targetBookmarkId != null) {
-                    repository.createAndAssign(createId, draft, listOf(targetBookmarkId), now) != null
-                } else {
-                    repository.create(createId, draft, now)
-                    true
-                }
-            }
+        if (assignTo.isNotEmpty()) {
+            write(missingError = "missing_bookmark") { createAssigned(createId, draft) }
+        } else write {
+            CollectionRepository.editorWriteLock.withLock { repository.create(createId, draft, System.currentTimeMillis()) }
+            true
         }
     }
 

@@ -42,7 +42,7 @@ internal data class PeekTarget(val item: BookmarkItem, val reason: String?)
  * Peek sheet (§6): the card's plate, title, domain, summary, and reason, with Like / Not now / Don't show
  * again / Add to collection. The house sheet blurs the backdrop, or falls back to the opaque surface.
  * Every action except Like closes the sheet first. The Library passes no [onSnooze] / [onNeverAgain]: those
- * rows are Discover rediscovery controls and are hidden there.
+ * rows are Discover rediscovery controls and are hidden there. [onSelect] starts a selection with this card.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,7 +53,8 @@ internal fun DiscoverPeekSheet(
     onSnooze: (() -> Unit)?,
     onNeverAgain: (() -> Unit)?,
     onAddToCollection: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onSelect: (() -> Unit)? = null
 ) {
     val item = target.item
     val sheetState = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
@@ -103,6 +104,11 @@ internal fun DiscoverPeekSheet(
                 }
                 OutlinedButton(onClick = { closeThen(onAddToCollection) }, modifier = Modifier.testTag("discover_peek_collection")) {
                     Text(stringResource(R.string.discover_peek_add_to_collection))
+                }
+                onSelect?.let { select ->
+                    OutlinedButton(onClick = { closeThen(select) }, modifier = Modifier.testTag("discover_peek_select")) {
+                        Text(stringResource(R.string.selection_select))
+                    }
                 }
             }
         }

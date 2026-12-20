@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
@@ -13,14 +14,18 @@ import me.bubblespark.tidilo.data.db.CollectionWithCount
 data class CollectionMembershipState(
     val rows: List<CollectionWithCount> = emptyList(), val selectedIds: Set<String> = emptySet(),
     val loading: Boolean = true, val pendingIds: Set<String> = emptySet(),
-    val error: String? = null
+    val error: String? = null,
+    /** Collections that hold some of the bookmarks, but not all. */
+    val partialIds: Set<String> = emptySet()
 )
 
-/** Storage seam for single-membership writes; each call is one atomic add or remove. */
+/** The memberships of [size] fixed bookmarks; each write is one atomic add or remove of all of them. */
 internal interface MembershipStore {
-    fun observeCollections(): kotlinx.coroutines.flow.Flow<List<CollectionWithCount>>
-    fun observeMembershipIds(bookmarkId: String): kotlinx.coroutines.flow.Flow<List<String>>
-    suspend fun setMembership(bookmarkId: String, collectionId: String, member: Boolean): Boolean
+    val size: Int get() = 1
+    fun observeCollections(): Flow<List<CollectionWithCount>>
+    /** Collection id to how many of the bookmarks it holds. */
+    fun observeMembershipCounts(): Flow<Map<String, Int>>
+    suspend fun setMembership(collectionId: String, member: Boolean): Boolean
 }
 
 /**
@@ -28,13 +33,14 @@ internal interface MembershipStore {
  * only ends the interaction. A failed change reverts to the stored membership and offers Retry.
  */
 class CollectionMembershipViewModel internal constructor(
-    private val store: MembershipStore,
-    private val bookmarkId: String
+    private val store: MembershipStore
 ) : ViewModel() {
     private val mutable = MutableStateFlow(CollectionMembershipState())
     val state = mutable.asStateFlow()
     private var observation: Job? = null
+    /** Collections that hold every bookmark, and those that hold only some. */
     private var stored: Set<String> = emptySet()
+    private var storedPartial: Set<String> = emptySet()
     /** Optimistic values for toggles that are in flight or not yet reflected by Room. */
     private val overrides = mutableMapOf<String, Boolean>()
     /** Unresolved failed changes per collection, kept until retried or superseded by a new toggle of that row. */
@@ -59,15 +65,17 @@ class CollectionMembershipViewModel internal constructor(
         mutable.value = state.value.copy(loading = true, error = null)
         observation = viewModelScope.launch {
             try {
-                combine(store.observeCollections(), store.observeMembershipIds(bookmarkId)) { rows, membership -> rows to membership }
-                    .collect { (rows, membership) ->
-                        stored = membership.toSet()
+                combine(store.observeCollections(), store.observeMembershipCounts(), ::Pair)
+                    .collect { (rows, counts) ->
+                        val (all, some) = counts.keys.partition { counts.getValue(it) >= store.size }
+                        stored = all.toSet()
+                        storedPartial = some.toSet()
                         overrides.entries.removeAll { (id, member) ->
                             id !in state.value.pendingIds && (id in stored) == member
                         }
                         val validIds = rows.map { it.collection.id }.toSet()
                         mutable.value = state.value.copy(rows = rows, selectedIds = selection().intersect(validIds),
-                            loading = false, error = state.value.error.takeUnless { it == "load" })
+                            partialIds = partial(), loading = false, error = state.value.error.takeUnless { it == "load" })
                     }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { mutable.value = state.value.copy(loading = false, error = "load") }
@@ -84,11 +92,11 @@ class CollectionMembershipViewModel internal constructor(
 
     private fun apply(id: String, member: Boolean) {
         overrides[id] = member
-        mutable.value = state.value.copy(selectedIds = selection(), pendingIds = state.value.pendingIds + id,
+        mutable.value = state.value.copy(selectedIds = selection(), partialIds = partial(), pendingIds = state.value.pendingIds + id,
             error = if (failedChanges.isNotEmpty()) "save" else null)
         viewModelScope.launch {
             val error = try {
-                if (store.setMembership(bookmarkId, id, member)) null else "missing"
+                if (store.setMembership(id, member)) null else "missing"
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { "save" }
             if (error != null) {
@@ -98,7 +106,7 @@ class CollectionMembershipViewModel internal constructor(
                 // Room may already have emitted this change while the write was pending.
                 overrides.remove(id)
             }
-            mutable.value = state.value.copy(selectedIds = selection(), pendingIds = state.value.pendingIds - id,
+            mutable.value = state.value.copy(selectedIds = selection(), partialIds = partial(), pendingIds = state.value.pendingIds - id,
                 error = when {
                     error == "missing" -> "missing"
                     failedChanges.isNotEmpty() -> "save"
@@ -109,4 +117,6 @@ class CollectionMembershipViewModel internal constructor(
 
     private fun selection(): Set<String> =
         stored.filterNot { overrides[it] == false }.toSet() + overrides.filterValues { it }.keys
+
+    private fun partial(): Set<String> = storedPartial - overrides.keys
 }

@@ -96,6 +96,7 @@ class LibraryLayerTest {
     ) : LibraryStore {
         override val isInitialized = MutableStateFlow(true)
         override val initializationFailure = MutableStateFlow<Throwable?>(null)
+        override val selection = unusedSelectionStore()
         val items = MutableStateFlow<List<BookmarkItem>>(emptyList())
         val domains = MutableStateFlow<List<DomainGroupItem>>(emptyList())
         /** `null` until the subscription count query has emitted. */

@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
+import me.bubblespark.tidilo.data.BookmarkListFilter
 import me.bubblespark.tidilo.data.BookmarkSource
 import me.bubblespark.tidilo.data.BookmarkSearchResult
 import me.bubblespark.tidilo.data.RelatedBookmark
@@ -64,6 +65,20 @@ internal fun libraryBookmarkSource(mode: LibraryFilterMode, includeRss: Boolean)
     mode == LibraryFilterMode.RSS -> BookmarkSource.RSS
     mode == LibraryFilterMode.NEWEST_FIRST && includeRss -> BookmarkSource.ALL
     else -> BookmarkSource.MANUAL
+}
+
+/** The bookmark list Library shows, or null on a deck overview. */
+internal fun libraryListFilter(
+    mode: LibraryFilterMode, domain: String?, feedId: String?, collectionId: String?, includeRss: Boolean, showPrivate: Boolean
+): BookmarkListFilter? {
+    val filter = BookmarkListFilter(showPrivate, libraryBookmarkSource(mode, includeRss))
+    return when (mode) {
+        LibraryFilterMode.NEWEST_FIRST -> filter
+        LibraryFilterMode.DOMAIN -> domain?.let { filter.copy(domain = it) }
+        LibraryFilterMode.RSS -> feedId?.let { filter.copy(rssFeedId = it) }
+        // A collection also shows its RSS articles.
+        LibraryFilterMode.COLLECTION -> collectionId?.let { filter.copy(source = BookmarkSource.ALL, collectionId = it) }
+    }
 }
 
 /**
@@ -203,6 +218,14 @@ class LibraryViewModel internal constructor(
     fun clearDomainFilter() {
         _selectedDomainFilter.value = null
     }
+
+    /** The selection of the list Library shows. */
+    internal val selection = BookmarkSelectionModel(store.selection, scope, combine(
+        _filterMode, _selectedDomainFilter, _selectedRssFeedFilter, selectedCollectionId,
+        combine(_includeRssInNewestFirst, privateVisible, ::Pair)
+    ) { mode, domain, feed, collectionId, (includeRss, visible) ->
+        libraryListFilter(mode, domain, feed?.id, collectionId, includeRss, visible)
+    })
 
     /**
      * Domain card list (for 2-column grid).

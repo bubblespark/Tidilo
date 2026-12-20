@@ -7,13 +7,14 @@ import me.bubblespark.tidilo.ui.theme.currentThemeSurfaces
 import me.bubblespark.tidilo.ui.theme.modernRaisedTextStyle
 import androidx.activity.compose.BackHandler
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.selection.triStateToggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -32,6 +33,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CancellationException
@@ -59,7 +61,7 @@ fun CollectionMembershipBottomSheet(
     val resolvedModel = model ?: run {
         val session = rememberSaveable(bookmarkId) { UUID.randomUUID().toString() }
         collectionSheetModel("collection-membership-$session") { _ ->
-            CollectionMembershipViewModel(CollectionRepository(AppDatabase.getInstance(context)).asMembershipStore(), bookmarkId)
+            CollectionMembershipViewModel(CollectionRepository(AppDatabase.getInstance(context)).asMembershipStore(bookmarkId))
         }
     }
     val state by resolvedModel.state.collectAsStateWithLifecycle()
@@ -78,10 +80,10 @@ fun CollectionMembershipBottomSheet(
     )
 }
 
-internal fun CollectionRepository.asMembershipStore(): MembershipStore = object : MembershipStore {
+internal fun CollectionRepository.asMembershipStore(bookmarkId: String): MembershipStore = object : MembershipStore {
     override fun observeCollections() = this@asMembershipStore.observeCollections(true)
-    override fun observeMembershipIds(bookmarkId: String) = this@asMembershipStore.observeMembershipIds(bookmarkId)
-    override suspend fun setMembership(bookmarkId: String, collectionId: String, member: Boolean) =
+    override fun observeMembershipCounts() = observeMembershipIds(bookmarkId).map { ids -> ids.associateWith { 1 } }
+    override suspend fun setMembership(collectionId: String, member: Boolean) =
         if (member) addMembership(bookmarkId, collectionId) else removeMembership(bookmarkId, collectionId)
 }
 
@@ -229,18 +231,23 @@ internal fun CollectionMembershipContent(
                                     Modifier
                                 }
                             )
+                        val membership = when (row.collection.id) {
+                            in state.selectedIds -> ToggleableState.On
+                            in state.partialIds -> ToggleableState.Indeterminate
+                            else -> ToggleableState.Off
+                        }
                         Row(
                             rowModifier
-                                .toggleable(
-                                    value = row.collection.id in state.selectedIds,
+                                .triStateToggleable(
+                                    state = membership,
                                     enabled = row.collection.id !in state.pendingIds && !closing,
                                     role = Role.Checkbox,
-                                    onValueChange = { onToggle(row.collection.id) }
+                                    onClick = { onToggle(row.collection.id) }
                                 )
                                 .padding(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Checkbox(checked = row.collection.id in state.selectedIds, onCheckedChange = null)
+                            TriStateCheckbox(state = membership, onClick = null)
                             Text(row.collection.title, modifier = Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge)
                         }
                     }

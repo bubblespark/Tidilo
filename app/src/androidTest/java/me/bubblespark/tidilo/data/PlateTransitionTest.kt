@@ -106,6 +106,7 @@ abstract class PlateTransitionHost {
     private class FakeStore(items: List<BookmarkItem>) : LibraryStore {
         override val isInitialized = MutableStateFlow(true)
         override val initializationFailure = MutableStateFlow<Throwable?>(null)
+        override val selection = unusedSelectionStore()
         private val items = MutableStateFlow(items)
         private val done = LoadStates(LoadState.NotLoading(true), LoadState.NotLoading(true), LoadState.NotLoading(true))
         override fun retryInitialization() = Unit

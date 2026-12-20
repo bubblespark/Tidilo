@@ -860,4 +860,66 @@
     <string name="browser_bookmarks_interrupted_title">前回のブックマークの追加は完了していない可能性があります</string>
     <string name="browser_bookmarks_interrupted_body">「%1$s」のブックマークの追加が完了していない可能性があります。同じファイルをもう一度追加すると、重複なしで完了します。</string>
     <string name="browser_bookmarks_untitled_folder">名前のないフォルダ</string>
+
+    <!-- Selecting several bookmarks -->
+    <string name="selection_select">選択</string>
+    <plurals name="selection_count">
+        <item quantity="other">%1$d件を選択中</item>
+    </plurals>
+    <string name="selection_select_all">すべて選択</string>
+    <string name="selection_deselect_all">すべて解除</string>
+    <string name="selection_collection">コレクション</string>
+    <string name="selection_private">Private</string>
+    <string name="selection_not_private">Private解除</string>
+    <string name="selection_remove">外す</string>
+    <plurals name="selection_delete_description">
+        <item quantity="other">%1$d件のブックマークを削除</item>
+    </plurals>
+    <plurals name="selection_collection_description">
+        <item quantity="other">%1$d件のブックマークのコレクションを選択</item>
+    </plurals>
+    <plurals name="selection_like_description">
+        <item quantity="other">%1$d件のブックマークにいいね</item>
+    </plurals>
+    <plurals name="selection_unlike_description">
+        <item quantity="other">%1$d件のブックマークのいいねを外す</item>
+    </plurals>
+    <plurals name="selection_private_description">
+        <item quantity="other">%1$d件のブックマークをPrivateにする</item>
+    </plurals>
+    <plurals name="selection_not_private_description">
+        <item quantity="other">%1$d件のブックマークのPrivateを解除</item>
+    </plurals>
+    <plurals name="selection_remove_description">
+        <item quantity="other">%1$d件のブックマークをこのコレクションから外す</item>
+    </plurals>
+    <plurals name="selection_delete_title">
+        <item quantity="other">%1$d件のブックマークの削除</item>
+    </plurals>
+    <plurals name="selection_delete_message">
+        <item quantity="other">選択した%1$d件のブックマークをごみ箱に移動しますか？\n(ごみ箱で30日間保持された後に完全削除されます)</item>
+    </plurals>
+    <plurals name="selection_delete_permanent_message">
+        <item quantity="other">%1$d件のブックマークはごみ箱に入りません。すぐに完全削除され、元に戻せません。</item>
+    </plurals>
+    <plurals name="selection_liked">
+        <item quantity="other">%1$d件にいいねしました</item>
+    </plurals>
+    <plurals name="selection_unliked">
+        <item quantity="other">%1$d件のいいねを外しました</item>
+    </plurals>
+    <plurals name="selection_made_private">
+        <item quantity="other">%1$d件をPrivateにしました</item>
+    </plurals>
+    <plurals name="selection_made_private_hidden">
+        <item quantity="other">%1$d件をPrivateにしました。Privateコンテンツは非表示です。</item>
+    </plurals>
+    <plurals name="selection_made_not_private">
+        <item quantity="other">%1$d件のPrivateを解除しました</item>
+    </plurals>
+    <plurals name="selection_collections_updated">
+        <item quantity="other">%1$d件のコレクションを更新しました</item>
+    </plurals>
+    <string name="selection_selected">選択済み</string>
+    <string name="selection_not_selected">未選択</string>
 </resources>

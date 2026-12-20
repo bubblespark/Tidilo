@@ -200,6 +200,32 @@ class LibraryViewModelTest {
         }
     }
 
+    @Test fun searchSelectionFollowsTheTrimmedQuery() = runTest {
+        fixture { f ->
+            val selection = f.model.searchSelection
+            selection.start("x")
+            runCurrent()
+            assertNull("a blank query has no results to select", selection.state.value)
+            f.model.onSearchQueryChanged(" cat ")
+            selection.start()
+            f.model.selection.start()
+            runCurrent()
+            assertEquals(BookmarkListFilter(showPrivate = true, source = BookmarkSource.ALL, query = "cat"), selection.state.value?.filter)
+            f.model.onSearchQueryChanged("cat  ")
+            runCurrent()
+            assertTrue("the same results keep the selection", selection.state.value != null)
+            f.model.onSearchQueryChanged("cats")
+            runCurrent()
+            assertNull(selection.state.value)
+            assertTrue("Library's selection does not depend on the query", f.model.selection.state.value != null)
+            selection.start()
+            runCurrent()
+            f.visible.value = false
+            runCurrent()
+            assertNull(selection.state.value)
+        }
+    }
+
     @Test fun rssSubscriptionCountFollowsStore() = runTest {
         fixture { f ->
             val seen = mutableListOf<Int?>()

@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -131,6 +132,17 @@ internal fun rememberSelectionFocus(selecting: Boolean, origin: () -> String?): 
         val _ = if (selecting) focus.count.request() else focus.card.request() || focus.button.request()
     }
     return focus
+}
+
+/** The header button that starts an empty selection. */
+@Composable
+internal fun SelectButton(focus: SelectionFocus, tag: String, onClick: () -> Unit) {
+    IconButton(onClick, Modifier.size(48.dp).then(focus.target(focus.button)).testTag(tag)) {
+        Icon(
+            ImageVector.vectorResource(R.drawable.ic_select), stringResource(R.string.selection_select),
+            tint = MaterialTheme.colorScheme.onSurface
+        )
+    }
 }
 
 /** Keeps the panel's content while it slides out. */

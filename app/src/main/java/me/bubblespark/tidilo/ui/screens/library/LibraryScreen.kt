@@ -1,11 +1,8 @@
 package me.bubblespark.tidilo.ui.screens.library
 
-import androidx.compose.animation.core.snap
-import androidx.compose.runtime.computedStateOf
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import me.bubblespark.tidilo.data.engagement.EngagementSurface
-import me.bubblespark.tidilo.ui.screens.discover.rememberReducedMotion
 import me.bubblespark.tidilo.ui.theme.modernRaisedTextStyle
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.LazyPagingItems
@@ -278,15 +275,11 @@ fun LibraryScreen(
     }
     val libraryCount = observedCount ?: 0
 
-    // Read through computedStateOf: a toggle changes the ids, which only the cards and the panel read.
     val selection = viewModel.selection
-    val selectionState = selection.state.collectAsStateWithLifecycle()
-    val selecting by remember(selectionState) { computedStateOf { selectionState.value != null } }
-    val cardSelection = remember(selecting, selectionState, selection) {
-        if (selecting) CardSelection({ id -> selectionState.value?.let { id in it.ids } == true }, selection::toggle) else null
-    }
+    val cardSelection = rememberCardSelection(selection)
+    val selecting = cardSelection != null
     var panelHeight by remember { mutableStateOf(0.dp) }
-    val focus = rememberSelectionFocus(selecting) { selectionState.value?.origin }
+    val focus = rememberSelectionFocus(selecting) { selection.state.value?.origin }
 
     val libraryPeek = rememberLibraryPeekState()
     // Long-press opens the Peek sheet (P5-Q1).
@@ -452,15 +445,7 @@ fun LibraryScreen(
                 actions = if (displayState == LibraryDisplayState.NewestFirst || isDrillDown) {
                     {
                         if (!selecting && activeListShown.value && initializationFailure == null) {
-                            IconButton(
-                                onClick = { selection.start() },
-                                modifier = Modifier.size(48.dp).then(focus.target(focus.button)).testTag("library_select")
-                            ) {
-                                Icon(
-                                    ImageVector.vectorResource(R.drawable.ic_select), stringResource(R.string.selection_select),
-                                    tint = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
+                            SelectButton(focus, "library_select") { selection.start() }
                         }
                         val toList = viewMode == LibraryViewMode.GRID
                         IconButton(
@@ -745,7 +730,7 @@ private fun LibraryPlates(
 ) {
     // Resolved once above the lazy layouts, not per item.
     val plateTransition = rememberPlateTransition()
-    val highlightSpec = if (rememberReducedMotion()) snap() else MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val highlightSpec = rememberHighlightSpec()
     // A window resize (rotation) changes the column count; the restored pixel offset would skip the leading row.
     val window = LocalWindowInfo.current.containerSize.let { "${it.width}x${it.height}" }
     var lastWindow by rememberSaveable { mutableStateOf(window) }

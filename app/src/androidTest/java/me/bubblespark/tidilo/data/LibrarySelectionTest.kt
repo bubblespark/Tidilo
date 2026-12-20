@@ -14,9 +14,11 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -32,6 +34,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +48,7 @@ import me.bubblespark.tidilo.data.db.CollectionEntity
 import me.bubblespark.tidilo.ui.screens.library.LibraryFilterMode
 import me.bubblespark.tidilo.ui.screens.library.LibraryScreen
 import me.bubblespark.tidilo.ui.screens.library.LibraryViewModel
+import me.bubblespark.tidilo.ui.screens.library.SearchScreen
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -246,6 +250,91 @@ class LibrarySelectionTest {
         val panel = composeRule.onNodeWithTag("selection_panel").fetchSemanticsNode().boundsInRoot
         assertTrue("$card under $panel", card.bottom <= panel.top + 1f)
     }
+}
+
+/** Selecting search results. What ends with the query is in LibraryViewModelTest. */
+class SearchSelectionTest {
+    @get:Rule val composeRule = createAndroidComposeRule<ComponentActivity>(ComposeUiTestConfig(inputMode = InputMode.Keyboard))
+    private fun string(id: Int) = composeRule.activity.getString(id)
+    private fun card(id: String) = hasText("Title $id") and hasClickAction()
+
+    private fun show(model: LibraryViewModel, onOpen: (String) -> Unit = {}) = composeRule.setContent {
+        TidiloTheme(dynamicColor = false, blurEnabled = false) { SearchScreen(model, onNavigateToDetail = onOpen) }
+    }
+
+    @Test fun resultsToggleAndBackKeepsTheQuery() = composeRule.withLibrary("a", "b", "d") { _, model ->
+        val opened = mutableListOf<String>()
+        show(model) { opened += it }
+        val input = hasSetTextAction()
+        composeRule.waitUntil(8_000) { composeRule.onAllNodes(input).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onAllNodesWithTag("search_select").assertCountEquals(0)
+        composeRule.onNode(input).performTextInput("nothing")
+        val empty = hasText(string(R.string.search_empty_title))
+        composeRule.waitUntil(8_000) { composeRule.onAllNodes(empty).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onAllNodesWithTag("search_select").assertCountEquals(0)
+        composeRule.onNode(input).performTextReplacement("title")
+        composeRule.await("search_select")
+        val title = hasText("Title a") and !hasClickAction()
+        val before = composeRule.onNode(title, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+
+        composeRule.onNodeWithTag("search_select").performClick()
+        composeRule.awaitCount(0)
+        composeRule.onNodeWithTag("selection_count").assertIsFocused()
+        composeRule.onNode(input).assertIsNotFocused()
+        composeRule.onAllNodesWithTag("search_select").assertCountEquals(0)
+        composeRule.onAllNodes(hasContentDescription(string(R.string.bookmark_not_liked))).assertCountEquals(0)
+        assertEquals(before, composeRule.onNode(title, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot)
+        composeRule.onNode(hasContentDescription(string(R.string.common_back))).assertIsNotEnabled()
+
+        composeRule.onNode(card("a")).assertIsOff().assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)).performClick()
+        composeRule.onNode(card("b")).performTouchInput { longClick() }
+        composeRule.awaitCount(2)
+        composeRule.onNode(card("b")).assertIsOn()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, string(R.string.selection_selected)))
+        composeRule.onNode(card("d")).assertIsOff()
+        composeRule.onAllNodesWithTag("discover_peek_sheet").assertCountEquals(0)
+
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.awaitGone("selection_panel")
+        composeRule.await("search_select").assertIsFocused()
+        assertEquals("title", model.searchQuery.value)
+        assertEquals(emptyList<String>(), opened)
+    }
+
+    @Test fun selectFromPeekStartsWithThatCard() = composeRule.withLibrary("a", "b") { _, model ->
+        composeRule.runOnUiThread { model.onSearchQueryChanged("title") }
+        show(model)
+        composeRule.await("search_select")
+        composeRule.onNode(card("b")).performTouchInput { longClick() }
+        composeRule.await("discover_peek_select").performClick()
+        composeRule.awaitCount(1)
+        composeRule.onNode(card("b")).assertIsOn()
+        composeRule.onNode(card("a")).assertIsOff()
+        composeRule.onNodeWithTag("selection_cancel").performClick()
+        composeRule.awaitGone("selection_panel")
+        composeRule.onNode(card("b")).assertIsFocused()
+    }
+
+    @Test fun selectAllCoversUnloadedResultsAndTheLastCardClearsThePanel() =
+        composeRule.withLibrary(*Array(70) { "n${it + 10}" }) { _, model ->
+            composeRule.runOnUiThread { model.onSearchQueryChanged("title") }
+            show(model)
+            composeRule.await("search_select").performClick()
+            composeRule.await("selection_all").performClick()
+            composeRule.awaitCount(70)
+            composeRule.onNodeWithTag("selection_all").assertTextEquals(string(R.string.selection_deselect_all))
+            val list = composeRule.onNode(hasScrollToIndexAction())
+            val last = card("n79")
+            // Results load page by page, so the end moves until the last page is in.
+            composeRule.waitUntil(8_000) {
+                list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 20_000f) }
+                composeRule.onAllNodes(last).fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.waitForIdle()
+            val card = composeRule.onNode(last).assertIsOn().fetchSemanticsNode().boundsInRoot
+            val panel = composeRule.onNodeWithTag("selection_panel").fetchSemanticsNode().boundsInRoot
+            assertTrue("$card under $panel", card.bottom <= panel.top + 1f)
+        }
 }
 
 /** One Activity recreation while selecting; the Library ViewModel lives outside the Activity. */

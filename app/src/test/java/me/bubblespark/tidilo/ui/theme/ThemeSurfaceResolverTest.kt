@@ -109,6 +109,14 @@ class ThemeSurfaceResolverTest {
         assertNotEquals(base.gradient, changed.gradient)
     }
 
+    @Test fun overriddenSelectionPanelIsDecoratedAsABar() {
+        val roles = listOf(SurfaceRole.SELECTION_PANEL, SurfaceRole.TOOLBAR)
+        val preset = AppThemeStyle.Modern.copy(surfaceOverrides = roles.associateWith { SurfaceStyleOverride(containerColor = Color(0xFF553322)) })
+        val (panel, toolbar) = roles.map { resolveThemeSurfaces(AppTheme.MODERN, true, darkColorScheme(), preset).resolve(it) }
+        assertEquals(toolbar.bevel, panel.bevel)
+        assertEquals(toolbar.ambientShadow, panel.ambientShadow)
+    }
+
     @Test fun nativeChipRolesPreserveEditorSelectionAndDisplayDifferences() {
         val theme = resolveThemeSurfaces(AppTheme.DEFAULT, false, colors)
         assertEquals(colors.primary, theme.resolve(SurfaceRole.FILTER_CHIP,

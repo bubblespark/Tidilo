@@ -215,7 +215,7 @@ data class ResolvedThemeSurfaces(
                 val family = when (role) {
                     SurfaceRole.BOOKMARK_CARD, SurfaceRole.DECK_FRONT -> DecorationFamily.CARD
                     SurfaceRole.CLASSIFICATION_CHIP, SurfaceRole.ENTITY_CHIP -> DecorationFamily.CHIP
-                    SurfaceRole.FLOATING_BAR, SurfaceRole.TOOLBAR -> DecorationFamily.BAR
+                    SurfaceRole.FLOATING_BAR, SurfaceRole.TOOLBAR, SurfaceRole.SELECTION_PANEL -> DecorationFamily.BAR
                     else -> DecorationFamily.PLATE
                 }
                 result = result.decorate(isDark, result.gradient != null, family)

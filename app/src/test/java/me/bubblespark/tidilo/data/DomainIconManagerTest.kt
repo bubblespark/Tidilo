@@ -1,5 +1,6 @@
 package me.bubblespark.tidilo.data
 
+import me.bubblespark.tidilo.data.cache.MediaCacheStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
@@ -66,7 +67,7 @@ class DomainIconManagerTest {
                 override fun getCacheDir(): java.io.File = java.io.File(tempDir, "cache").apply { mkdirs() }
                 override fun getFilesDir(): java.io.File = java.io.File(tempDir, "files").apply { mkdirs() }
             }
-            val initialGen = DomainIconManager.getCurrentGeneration()
+            val initialGen = MediaCacheStore.shared.revisionBus.getIconGeneration()
             var eventReceived = false
             val job = launch {
                 DomainIconManager.cacheClearedEvent.collect {
@@ -76,7 +77,7 @@ class DomainIconManagerTest {
             yield()
             DomainIconManager.clearCache(fakeContext)
             yield()
-            assertTrue(DomainIconManager.getCurrentGeneration() > initialGen)
+            assertTrue(MediaCacheStore.shared.revisionBus.getIconGeneration() > initialGen)
             assertTrue(eventReceived)
             job.cancel()
         } finally {
@@ -364,7 +365,6 @@ class DomainIconManagerTest {
 
             val result = icons.fetchAndSaveDomainIcon(testUrl)
             assertFalse(result.success)
-            assertTrue(result.hadTransientFailure)
             // Transient network failure without server contact must NOT write a negative marker
             assertFalse(icons.shouldSkipFetch(testDomain))
         } finally {
@@ -388,7 +388,6 @@ class DomainIconManagerTest {
 
             val result = icons.fetchAndSaveDomainIcon(testUrl)
             assertFalse(result.success)
-            assertFalse(result.hadTransientFailure)
             // Completed discovery with server contact but no usable icon MUST write a negative marker
             assertTrue(icons.shouldSkipFetch(testDomain))
         } finally {
@@ -412,7 +411,6 @@ class DomainIconManagerTest {
 
             val result = icons.fetchAndSaveDomainIcon(testUrl)
             assertFalse(result.success)
-            assertTrue(result.hadTransientFailure)
             // Transient download failure must prevent writing negative marker
             assertFalse(icons.shouldSkipFetch(testDomain))
         } finally {
@@ -436,7 +434,6 @@ class DomainIconManagerTest {
 
             val result = icons.fetchAndSaveDomainIcon(testUrl)
             assertFalse(result.success)
-            assertTrue(result.hadTransientFailure)
             // Transient HTML discovery failure must prevent writing negative marker
             assertFalse(icons.shouldSkipFetch(testDomain))
         } finally {
@@ -480,7 +477,6 @@ class DomainIconManagerTest {
 
             val result = icons.fetchAndSaveDomainIcon(testUrl)
             assertFalse(result.success)
-            assertFalse(result.hadTransientFailure)
             // Permanent non-HTML failure with completed root fallback and 404 candidates MUST write negative marker
             assertTrue(icons.shouldSkipFetch(testDomain))
         } finally {
@@ -504,7 +500,6 @@ class DomainIconManagerTest {
 
             val result = icons.fetchAndSaveDomainIcon(testUrl)
             assertFalse(result.success)
-            assertTrue(result.hadTransientFailure)
             // HTTP 429 is temporary; must NOT write negative marker
             assertFalse(icons.shouldSkipFetch(testDomain))
         } finally {
@@ -528,7 +523,6 @@ class DomainIconManagerTest {
 
             val result = icons.fetchAndSaveDomainIcon(testUrl)
             assertFalse(result.success)
-            assertTrue(result.hadTransientFailure)
             // Candidate 5xx error is temporary; must NOT write negative marker
             assertFalse(icons.shouldSkipFetch(testDomain))
         } finally {

@@ -514,11 +514,43 @@ class ImportRepositoryTest {
     }
 
     @Test
-    fun legacyRssBodyRequiresArticlePreparse() {
-        val rss = ImportTask(id = "rss", url = "https://example.com/rss", title = "Feed title",
-            status = TaskStatus.QUEUED, statusText = "", rssFeedId = "feed")
-        assertTrue(ImportRepository.needsArticlePreparse(rss))
-        assertTrue(ImportRepository.needsArticlePreparse(rss.copy(rssFeedId = null)))
+    fun unpreparedRssTaskWithXmlSnippetStillRoutesRetryToAcquisition() = runBlocking {
+        val job = SupervisorJob()
+        val dao = FakeImportTaskDao()
+        val retried = mutableListOf<String>()
+        val rssAdapter = object : ImportRssAdapter {
+            override suspend fun resumeAcquisitions() = Unit
+            override suspend fun retryAcquisition(taskId: String) { retried += taskId }
+            override suspend fun restoreTask(entity: ImportTaskEntity) = Unit
+            override suspend fun validateRssWrite(url: String, bookmarkId: String, feedId: String, isPrivate: Boolean) = Unit
+            override suspend fun recordRecoveredDirectSave(taskId: String) = Unit
+        }
+        dao.insertOrUpdate(
+            ImportTaskEntity.fromImportTask(
+                ImportTask(
+                    id = "rss-snippet",
+                    url = "https://example.com/post",
+                    title = "XML title",
+                    status = TaskStatus.ERROR,
+                    statusText = "Failed",
+                    bodySnippet = "XML excerpt",
+                    rssFeedId = "feed",
+                    articlePrepared = false
+                )
+            )
+        )
+        try {
+            val repository = ImportRepository(
+                taskDao = dao,
+                bookmarkDao = FakeBookmarkDao(),
+                rssAdapter = rssAdapter,
+                repositoryScope = CoroutineScope(coroutineContext + job)
+            )
+            repository.retryErrorTaskAndAwait("rss-snippet")
+            assertEquals(listOf("rss-snippet"), retried)
+        } finally {
+            job.cancelAndJoin()
+        }
     }
 
     @Test
@@ -602,9 +634,6 @@ class ImportRepositoryTest {
 
         override suspend fun getAllTasks(): List<ImportTaskEntity> = tasksFlow.value
 
-        override fun getTasksByStatusesFlow(statuses: List<String>): Flow<List<ImportTaskEntity>> =
-            tasksFlow.map { list -> list.filter { it.status in statuses } }
-
         override suspend fun getTasksByStatuses(statuses: List<String>): List<ImportTaskEntity> =
             tasksFlow.value.filter { it.status in statuses }
 
@@ -661,10 +690,6 @@ class ImportRepositoryTest {
 
         override suspend fun deleteByIds(ids: List<String>) {
             tasksFlow.value = tasksFlow.value.filter { it.id !in ids }
-        }
-
-        override suspend fun deleteByStatus(status: String) {
-            tasksFlow.value = tasksFlow.value.filter { it.status != status }
         }
 
         override suspend fun getCount(): Int = tasksFlow.value.size

@@ -47,29 +47,7 @@ object EntityTagPolicy {
     fun normalize(entity: String): String =
         clean(entity).orEmpty()
 
-    /**
-     * Adds an entity tag to the current list if non-blank, not already present by skeleton identity,
-     * and the list size is strictly below [MAX_ENTITIES].
-     * Preserves insertion order and the original casing of the first added occurrence.
-     */
-    fun addEntity(current: List<String>, newEntity: String): List<String> {
-        val clean = clean(newEntity) ?: return current
-        if (current.size >= MAX_ENTITIES) return current
-        val key = entitySkeletonKey(clean)
-        if (current.any { entitySkeletonKey(it) == key }) return current
-        return current + clean
-    }
-
-    /**
-     * Toggles an entity tag in the current list: removes if present by skeleton identity,
-     * or adds if absent and list size is below [MAX_ENTITIES].
-     */
-    fun toggleEntity(current: List<String>, entity: String): List<String> {
-        val clean = clean(entity) ?: return current
-        return toggleDisplayEntity(current, clean)
-    }
-
-    /** Adds a stored/display value like [addEntity], without reinterpreting a leading hash as raw input. */
+    /** Adds a stored/display value if non-blank, not already present by skeleton identity, and below [MAX_ENTITIES], without reinterpreting a leading hash as raw input. */
     fun addDisplayEntity(current: List<String>, entity: String): List<String> {
         val key = entitySkeletonKey(entity)
         if (key.isEmpty() || current.size >= MAX_ENTITIES || current.any { entitySkeletonKey(it) == key }) return current

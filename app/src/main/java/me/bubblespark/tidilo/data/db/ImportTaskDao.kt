@@ -19,9 +19,6 @@ interface ImportTaskDao {
     suspend fun getAllTasks(): List<ImportTaskEntity>
 
     @Query("SELECT * FROM import_tasks WHERE status IN (:statuses) ORDER BY createdAt DESC")
-    fun getTasksByStatusesFlow(statuses: List<String>): Flow<List<ImportTaskEntity>>
-
-    @Query("SELECT * FROM import_tasks WHERE status IN (:statuses) ORDER BY createdAt DESC")
     suspend fun getTasksByStatuses(statuses: List<String>): List<ImportTaskEntity>
 
     @Query("SELECT * FROM import_tasks WHERE id = :id LIMIT 1")
@@ -64,9 +61,6 @@ interface ImportTaskDao {
 
     @Query("DELETE FROM import_tasks WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: List<String>)
-
-    @Query("DELETE FROM import_tasks WHERE status = :status")
-    suspend fun deleteByStatus(status: String)
 
     @Query("SELECT COUNT(*) FROM import_tasks")
     suspend fun getCount(): Int

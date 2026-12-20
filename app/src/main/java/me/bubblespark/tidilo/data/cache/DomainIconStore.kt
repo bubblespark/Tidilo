@@ -63,7 +63,6 @@ internal data class IconHtmlDiscoveryResult(
 
 data class IconFetchResult(
     val success: Boolean,
-    val hadTransientFailure: Boolean = false,
     val discoveredSiteName: String? = null
 )
 
@@ -459,7 +458,7 @@ internal class DomainIconStore(
             }
             val page = if (url.startsWith("http://") || url.startsWith("https://")) url else "https://$domain"
             fetchIconInternal(domain, page, appleTouchIconUrl, faviconUrl, generation, knownCandidates, network)
-        } ?: IconFetchResult(false, generation == revisionBus.getIconGeneration())
+        } ?: IconFetchResult(false)
     }
 
     private suspend fun fetchIconInternal(

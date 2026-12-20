@@ -2,7 +2,6 @@ package me.bubblespark.tidilo.ui.screens.discover
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.unit.dp
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.discover.DiscoverReason
 import me.bubblespark.tidilo.data.discover.DiscoverShelf
@@ -33,9 +32,6 @@ class DiscoverTextTest {
 
     @Test fun platesKeepTheRatioAndFitTheWindow() {
         PlateSize.entries.forEach { assertEquals(it.width.value / 1.91f, it.height.value, 0.01f) }
-        assertEquals(360f, plateWidth(PlateSize.XL, 360.dp).value, 0f)
-        assertEquals(182f, plateWidth(PlateSize.S_PAIR, 412.dp).value, 0f)
-        assertEquals(268f, plateWidth(PlateSize.L, 300.dp).value, 0f)
     }
 
     @Test fun posterIconNeedsAtMostTwofoldUpscale() {

@@ -1188,8 +1188,6 @@ class ImportRepository internal constructor(
     }
 
     companion object {
-        internal fun needsArticlePreparse(task: ImportTask): Boolean =
-            if (task.rssFeedId != null) !task.articlePrepared else !task.articlePrepared && (isRawUrlOrHost(task.title, task.url) || task.bodySnippet.isBlank())
         @Volatile
         private var INSTANCE: ImportRepository? = null
 

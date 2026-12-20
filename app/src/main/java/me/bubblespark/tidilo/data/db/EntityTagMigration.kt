@@ -5,22 +5,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import me.bubblespark.tidilo.data.EntityTagPolicy
 import me.bubblespark.tidilo.data.entitySkeletonKey
 
-internal data class LegacyEntitySpelling(val bookmarkId: String, val createdAt: Long, val value: String)
-
-/** Counts each cleaned spelling at most once per bookmark, before applying any entity limit. */
-internal fun selectLegacyEntitySpellings(rows: Iterable<LegacyEntitySpelling>): Map<String, String> {
-    val votes = mutableMapOf<String, MutableMap<String, Long>>()
-    for (row in rows) {
-        val value = EntityTagPolicy.clean(row.value) ?: continue
-        val bookmarks = votes.getOrPut(value) { mutableMapOf() }
-        bookmarks[row.bookmarkId] = minOf(bookmarks[row.bookmarkId] ?: Long.MAX_VALUE, row.createdAt)
-    }
-    return selectRankedSpellings(votes.map { (value, bookmarks) ->
-        LegacySpellingRank(value, bookmarks.size, bookmarks.values.min())
-    })
-}
-
-private fun compareBinarySpellings(left: String, right: String): Int {
+internal fun compareBinarySpellings(left: String, right: String): Int {
     val leftPoints = left.codePoints().iterator()
     val rightPoints = right.codePoints().iterator()
     while (leftPoints.hasNext() && rightPoints.hasNext()) {

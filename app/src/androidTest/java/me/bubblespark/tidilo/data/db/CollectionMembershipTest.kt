@@ -13,7 +13,6 @@ import me.bubblespark.tidilo.data.engagement.EngagementSurface
 import me.bubblespark.tidilo.data.engagement.EngagementType
 import me.bubblespark.tidilo.data.CollectionDraft
 import me.bubblespark.tidilo.data.CollectionRepository
-import me.bubblespark.tidilo.data.MembershipChange
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -120,46 +119,50 @@ class CollectionMembershipTest {
         val repo = CollectionRepository(db, clock = { 50 })
         val ids = listOf("one", "two", "three", "missing")
         assertEquals(mapOf("a" to 1, "b" to 1), repo.observeMembershipCounts(ids).first())
-        assertTrue(repo.setMembership(ids, "a", true, EngagementSurface.LIBRARY_SELECTION))
+        assertNotNull(repo.setMembership(ids, "a", true, EngagementSurface.LIBRARY_SELECTION))
         assertEquals(mapOf("a" to 3, "b" to 1), withTimeout(5_000) { repo.observeMembershipCounts(ids).first { it["a"] == 3 } })
         assertEquals(listOf(0, 1, 1), listOf("one", "two", "three").map { addEvents(db, it) })
         assertEquals(EngagementSurface.LIBRARY_SELECTION.code, db.engagementDao().eventsFor("two").single().surface)
-        assertFalse(repo.setMembership(ids, "gone", true, EngagementSurface.LIBRARY_SELECTION))
-        assertFalse(repo.setMembership(listOf("missing"), "a", true, EngagementSurface.LIBRARY_SELECTION))
+        assertNull(repo.setMembership(ids, "gone", true, EngagementSurface.LIBRARY_SELECTION))
+        assertNull(repo.setMembership(listOf("missing"), "a", true, EngagementSurface.LIBRARY_SELECTION))
     } }
 
     @Test fun bulkRemoveKeepsOtherCollections() = runBlocking { fixture { db ->
         val repo = CollectionRepository(db)
-        assertTrue(repo.setMembership(listOf("one"), "a", false, EngagementSurface.LIBRARY_SELECTION))
+        assertNotNull(repo.setMembership(listOf("one"), "a", false, EngagementSurface.LIBRARY_SELECTION))
         assertEquals(listOf("b"), db.collectionDao().observeMembershipIds("one").first())
     } }
 
-    @Test fun undoRestoresMembershipsAndDropsItsAddEvents() = runBlocking { fixture { db ->
+    private suspend fun members(db: AppDatabase, vararg ids: String) =
+        ids.associateWith { db.collectionDao().membershipIds(it).toSet() }
+
+    @Test fun undoTakesBackExactlyWhatEachWriteDid() = runBlocking { fixture { db ->
         addTwoAndThree(db)
-        var now = 50L
-        val repo = CollectionRepository(db, clock = { now })
+        val repo = CollectionRepository(db, clock = { 50 }) // One clock value: Undo must not depend on time.
         val ids = listOf("one", "two", "three")
-        repo.setMembership(listOf("two"), "b", true, EngagementSurface.LIBRARY_SELECTION) // An earlier action keeps its event.
-        val before = repo.memberships(ids)
-        now = 60
-        repo.setMembership(ids, "a", true, EngagementSurface.LIBRARY_SELECTION)
-        repo.setMembership(ids, "b", false, EngagementSurface.LIBRARY_SELECTION)
-        val after = repo.memberships(ids)
-        repo.undoMemberships(MembershipChange((after - before).toList(), (before - after).toList(), since = 60))
-        assertEquals(before, repo.memberships(ids))
-        assertEquals(listOf(0, 1, 0), ids.map { addEvents(db, it) })
+        repo.setMembership(listOf("two"), "b", true, EngagementSurface.LIBRARY_SELECTION)
+        val before = members(db, "one", "two", "three")
+        val added = requireNotNull(repo.setMembership(ids, "a", true, EngagementSurface.DETAIL))
+        val removed = requireNotNull(repo.setMembership(ids, "b", false, EngagementSurface.LIBRARY_SELECTION))
+        assertEquals(setOf("two", "three"), added.added.map { it.bookmarkId }.toSet())
+        assertEquals(setOf("one", "two"), removed.removed.map { it.bookmarkId }.toSet())
+        repo.setMembership(listOf("three"), "b", true, EngagementSurface.DETAIL) // Another action after both.
+
+        repo.undoMemberships(added)
+        repo.undoMemberships(removed)
+        assertEquals(before + ("three" to setOf("b")), members(db, "one", "two", "three"))
+        assertEquals("Only the undone add loses its events", listOf(0, 1, 1), ids.map { addEvents(db, it) })
     } }
 
     @Test fun undoSkipsDeletedCollectionAndBookmark() = runBlocking { fixture { db ->
         addTwoAndThree(db)
         val repo = CollectionRepository(db)
         db.collectionDao().insertMembership(BookmarkCollectionCrossRef("two", "a"))
-        val removed = repo.memberships(listOf("one", "two")).toList()
-        removed.forEach { repo.setMembership(listOf(it.bookmarkId), it.collectionId, false, EngagementSurface.LIBRARY_SELECTION) }
+        val changes = listOf("a", "b").map { requireNotNull(repo.setMembership(listOf("one", "two"), it, false, EngagementSurface.LIBRARY_SELECTION)) }
         db.bookmarkDao().deleteById("two")
         db.collectionDao().delete("b")
-        repo.undoMemberships(MembershipChange(emptyList(), removed, since = 0))
-        assertEquals(setOf(BookmarkCollectionCrossRef("one", "a")), repo.memberships(listOf("one", "two")))
+        changes.forEach { repo.undoMemberships(it) }
+        assertEquals(mapOf("one" to setOf("a"), "two" to emptySet()), members(db, "one", "two"))
     } }
 
     @Test fun createAndAssignSeveralRollsBackOnFailure() = runBlocking { fixture { db ->
@@ -171,7 +174,7 @@ class CollectionMembershipTest {
         assertTrue(runCatching { repo.createAndAssign(id, CollectionDraft("New"), ids, 9) }.isFailure)
         assertNull(db.collectionDao().getById(id))
         db.openHelper.writableDatabase.execSQL("DROP TRIGGER fail_two")
-        assertTrue(repo.createAndAssign(id, CollectionDraft("New"), ids, 9, EngagementSurface.LIBRARY_SELECTION))
+        assertNotNull(repo.createAndAssign(id, CollectionDraft("New"), ids, 9, EngagementSurface.LIBRARY_SELECTION))
         assertEquals(2, db.collectionDao().observeCount(id, true).first())
     } }
 }

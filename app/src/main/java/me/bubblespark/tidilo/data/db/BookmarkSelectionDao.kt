@@ -1,6 +1,7 @@
 package me.bubblespark.tidilo.data.db
 
 import androidx.room.Dao
+import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.RawQuery
 import androidx.room.Update
@@ -50,9 +51,6 @@ interface BookmarkSelectionDao {
     @Query("DELETE FROM bookmarks WHERE id IN (:ids)")
     suspend fun deleteBookmarks(ids: List<String>)
 
-    @Query("SELECT * FROM bookmark_collection_cross_ref WHERE bookmarkId IN (:ids)")
-    suspend fun memberships(ids: List<String>): List<BookmarkCollectionCrossRef>
-
     @Query("SELECT collectionId, COUNT(*) AS count FROM bookmark_collection_cross_ref WHERE bookmarkId IN (:ids) GROUP BY collectionId")
     suspend fun membershipCounts(ids: List<String>): List<MembershipCount>
 
@@ -68,9 +66,16 @@ interface BookmarkSelectionDao {
         WHERE id IN (:ids) AND EXISTS (SELECT 1 FROM collections WHERE id = :collectionId)""")
     suspend fun addMembers(ids: List<String>, collectionId: String)
 
+    @Query("SELECT bookmarkId FROM bookmark_collection_cross_ref WHERE collectionId = :collectionId AND bookmarkId IN (:ids)")
+    suspend fun members(ids: List<String>, collectionId: String): List<String>
+
     @Query("DELETE FROM bookmark_collection_cross_ref WHERE collectionId = :collectionId AND bookmarkId IN (:ids)")
     suspend fun removeMembers(ids: List<String>, collectionId: String)
 
-    @Query("DELETE FROM engagement_events WHERE bookmarkId IN (:ids) AND type = :type AND surface = :surface AND at >= :since")
-    suspend fun deleteEvents(ids: List<String>, type: Int, surface: Int, since: Long)
+    /** Returns the event ids, so Undo can delete exactly these. */
+    @Insert
+    suspend fun insertEvents(events: List<EngagementEventEntity>): List<Long>
+
+    @Query("DELETE FROM engagement_events WHERE id IN (:eventIds)")
+    suspend fun deleteEvents(eventIds: List<Long>)
 }

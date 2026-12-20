@@ -20,8 +20,12 @@ import me.bubblespark.tidilo.data.engagement.EngagementSurface
 import me.bubblespark.tidilo.data.engagement.EngagementType
 import java.util.UUID
 
-/** What one action changed in memberships since [since], so it can be taken back. */
-data class MembershipChange(val added: List<BookmarkCollectionCrossRef>, val removed: List<BookmarkCollectionCrossRef>, val since: Long)
+/** The memberships one write added or removed, and the events it recorded, so exactly that can be taken back. */
+data class MembershipChange(
+    val added: List<BookmarkCollectionCrossRef> = emptyList(),
+    val removed: List<BookmarkCollectionCrossRef> = emptyList(),
+    val eventIds: List<Long> = emptyList()
+)
 
 class CollectionRepository(
     private val database: AppDatabase,
@@ -63,15 +67,15 @@ class CollectionRepository(
      * Atomically creates a new collection and assigns it to [bookmarkIds] in one database transaction.
      * If [id] already exists from a prior committed creation whose membership was subsequently removed,
      * reconciles the collection row and restores the membership.
-     * Returns false without creating an orphan collection when none of the target bookmarks exists any more.
+     * Returns what it added, or null without creating an orphan collection when none of the target bookmarks exists any more.
      */
     suspend fun createAndAssign(
         id: String, draft: CollectionDraft, bookmarkIds: Collection<String>, now: Long,
         surface: EngagementSurface = EngagementSurface.DETAIL
-    ): Boolean = withContext(NonCancellable + Dispatchers.IO) {
+    ): MembershipChange? = withContext(NonCancellable + Dispatchers.IO) {
         val entity = entityFor(id, draft, now)
         database.withTransaction {
-            if (!anyExists(bookmarkIds)) return@withTransaction false
+            if (!anyExists(bookmarkIds)) return@withTransaction null
             val existing = dao.getById(id)
             if (existing == null) {
                 dao.insert(entity)
@@ -79,7 +83,6 @@ class CollectionRepository(
                 dao.update(entity.copy(createdAt = existing.createdAt))
             }
             addMembers(bookmarkIds, id, surface)
-            true
         }
     }
 
@@ -87,16 +90,26 @@ class CollectionRepository(
         bookmarkIds.chunked(BookmarkRepository.BULK_CHUNK).any { selectionDao.countExisting(it) > 0 }
 
     /** Adds the bookmarks that are not members yet, recording each; called inside the caller's transaction. */
-    private suspend fun addMembers(bookmarkIds: Collection<String>, collectionId: String, surface: EngagementSurface) {
+    private suspend fun addMembers(bookmarkIds: Collection<String>, collectionId: String, surface: EngagementSurface): MembershipChange {
         val at = clock()
-        bookmarkIds.distinct().chunked(BookmarkRepository.BULK_CHUNK).forEach { chunk ->
+        val changes = bookmarkIds.distinct().chunked(BookmarkRepository.BULK_CHUNK).map { chunk ->
             val added = selectionDao.nonMembers(chunk, collectionId)
             selectionDao.addMembers(added, collectionId)
-            database.engagementDao().insertAll(added.map {
+            added to selectionDao.insertEvents(added.map {
                 EngagementEventEntity(bookmarkId = it, type = EngagementType.COLLECTION_ADD.code, surface = surface.code, at = at)
             })
         }
+        return MembershipChange(
+            added = changes.flatMap { (ids, _) -> ids.map { BookmarkCollectionCrossRef(it, collectionId) } },
+            eventIds = changes.flatMap { (_, events) -> events }
+        )
     }
+
+    private suspend fun removeMembers(bookmarkIds: Collection<String>, collectionId: String) = MembershipChange(
+        removed = bookmarkIds.distinct().chunked(BookmarkRepository.BULK_CHUNK).flatMap { chunk ->
+            selectionDao.members(chunk, collectionId).also { selectionDao.removeMembers(it, collectionId) }
+        }.map { BookmarkCollectionCrossRef(it, collectionId) }
+    )
 
     /** Collection id to how many of [bookmarkIds] it holds; collections that hold none are absent. */
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -105,29 +118,23 @@ class CollectionRepository(
             .groupingBy { it.collectionId }.fold(0) { sum, row -> sum + row.count }
     }.distinctUntilChanged()
 
-    suspend fun memberships(bookmarkIds: Collection<String>): Set<BookmarkCollectionCrossRef> = withContext(Dispatchers.IO) {
-        bookmarkIds.chunked(BookmarkRepository.BULK_CHUNK).flatMapTo(HashSet()) { selectionDao.memberships(it) }
+    /** Adds or removes several bookmarks at once and returns what changed; null when the collection, or every bookmark, is gone. */
+    suspend fun setMembership(
+        bookmarkIds: Collection<String>, collectionId: String, member: Boolean, surface: EngagementSurface
+    ): MembershipChange? = withContext(NonCancellable + Dispatchers.IO) {
+        database.withTransaction {
+            if (dao.getById(collectionId) == null || !anyExists(bookmarkIds)) null
+            else if (member) addMembers(bookmarkIds, collectionId, surface)
+            else removeMembers(bookmarkIds, collectionId)
+        }
     }
 
-    /** Adds or removes several bookmarks at once. False when the collection, or every bookmark, is gone. */
-    suspend fun setMembership(bookmarkIds: Collection<String>, collectionId: String, member: Boolean, surface: EngagementSurface): Boolean =
-        withContext(NonCancellable + Dispatchers.IO) {
-            database.withTransaction {
-                if (dao.getById(collectionId) == null || !anyExists(bookmarkIds)) return@withTransaction false
-                if (member) addMembers(bookmarkIds, collectionId, surface)
-                else bookmarkIds.chunked(BookmarkRepository.BULK_CHUNK).forEach { selectionDao.removeMembers(it, collectionId) }
-                true
-            }
-        }
-
-    /** Takes back [change], skipping bookmarks and collections deleted since, and forgets the adds recorded for it. */
+    /** Takes back [change], skipping bookmarks and collections deleted since, and deletes the events it recorded. */
     suspend fun undoMemberships(change: MembershipChange): Unit = withContext(NonCancellable + Dispatchers.IO) {
         database.withTransaction {
-            change.added.forEachChunk { ids, collectionId ->
-                selectionDao.removeMembers(ids, collectionId)
-                selectionDao.deleteEvents(ids, EngagementType.COLLECTION_ADD.code, EngagementSurface.LIBRARY_SELECTION.code, change.since)
-            }
+            change.added.forEachChunk { ids, collectionId -> selectionDao.removeMembers(ids, collectionId) }
             change.removed.forEachChunk { ids, collectionId -> selectionDao.addMembers(ids, collectionId) }
+            change.eventIds.chunked(BookmarkRepository.BULK_CHUNK).forEach { selectionDao.deleteEvents(it) }
         }
     }
 

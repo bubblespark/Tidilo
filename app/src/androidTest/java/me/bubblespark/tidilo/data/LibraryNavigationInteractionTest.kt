@@ -168,6 +168,22 @@ class LibraryNavigationInteractionTest {
         composeRule.waitUntil(8_000) { model.selection.state.value == null }
     }
 
+    @Test fun selectingInSearchHidesTheToolbarAndTagSelectionEndsIt() = withLibrary { library ->
+        withContext(Dispatchers.IO) {
+            library.db.bookmarkDao().insertAll(listOf(BookmarkEntity("one", "One", "https://navigation.invalid/one", "", createdAt = 1, updatedAt = 1)))
+        }
+        val model = library.viewModel()
+        composeRule.runOnUiThread { model.onSearchQueryChanged("one") }
+        showApp(model)
+        click(await(hasTestTag("floating_nav_search")))
+        click(await(hasTestTag("search_select")))
+        await(hasTestTag("selection_panel"))
+        composeRule.waitUntil(8_000) { safeNodes(hasTestTag("floating_nav_search")).isEmpty() }
+        assertTrue(model.searchSelection.state.value != null)
+        click(await(description(R.string.search_tag_selection_content_desc)))
+        composeRule.waitUntil(8_000) { model.searchSelection.state.value == null }
+    }
+
     @Test fun drawerOpensNotificationsWithoutRootTabs() = withLibrary { library ->
         showApp(library.viewModel())
         click(await(description(R.string.navigation_open)))

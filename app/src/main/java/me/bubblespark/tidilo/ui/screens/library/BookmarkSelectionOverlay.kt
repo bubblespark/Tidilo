@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -116,14 +117,16 @@ internal class SelectionFocus(private val accessibility: AccessibilityManager) {
 }
 
 @Composable
-internal fun rememberSelectionFocus(selecting: Boolean, origin: () -> String?): SelectionFocus {
+internal fun rememberSelectionFocus(model: BookmarkSelectionModel, selecting: Boolean): SelectionFocus {
     val context = LocalContext.current
     val focus = remember(context) { SelectionFocus(context.getSystemService(AccessibilityManager::class.java)) }
     var wasSelecting by remember { mutableStateOf(false) }
     LaunchedEffect(selecting) {
         if (!selecting && !wasSelecting) return@LaunchedEffect
         wasSelecting = selecting
-        if (selecting) focus.origin = origin()
+        if (selecting) focus.origin = model.state.value?.origin
+        // The user is already elsewhere, such as typing in Search: taking focus would close the keyboard.
+        else if (model.endedByListChange) return@LaunchedEffect
         // The target is composed in the frame this effect belongs to; a card scrolled away is not composed at all.
         withFrameNanos { }
         if (focus.screenReader) delay(SCREEN_READER_SETTLE_MS)
@@ -131,6 +134,17 @@ internal fun rememberSelectionFocus(selecting: Boolean, origin: () -> String?): 
         val _ = if (selecting) focus.count.request() else focus.card.request() || focus.button.request()
     }
     return focus
+}
+
+/** The header button that starts an empty selection. */
+@Composable
+internal fun SelectButton(focus: SelectionFocus, tag: String, onClick: () -> Unit) {
+    IconButton(onClick, Modifier.size(48.dp).then(focus.target(focus.button)).testTag(tag)) {
+        Icon(
+            ImageVector.vectorResource(R.drawable.ic_select), stringResource(R.string.selection_select),
+            tint = MaterialTheme.colorScheme.onSurface
+        )
+    }
 }
 
 /** Keeps the panel's content while it slides out. */

@@ -258,10 +258,14 @@ fun TidiloApp(
     val selectedCollectionId by libraryViewModel.selectedCollectionId.collectAsStateWithLifecycle()
 
     val librarySelection = libraryViewModel.selection.state.collectAsStateWithLifecycle()
-    val selecting by remember(librarySelection) { computedStateOf { librarySelection.value != null } }
+    val searchSelection = libraryViewModel.searchSelection.state.collectAsStateWithLifecycle()
+    val selecting by remember(librarySelection, searchSelection) {
+        computedStateOf { librarySelection.value != null || searchSelection.value != null }
+    }
     // The route is null while the activity is recreated, which must not end a selection.
     SideEffect(currentRoute) {
         if (currentRoute != null && currentRoute != Screen.Library.route) libraryViewModel.selection.leave()
+        if (currentRoute != null && currentRoute != Screen.Search.route) libraryViewModel.searchSelection.leave()
     }
 
     // Scroll visibility drives the floating navigation only.

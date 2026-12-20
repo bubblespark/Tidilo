@@ -4,10 +4,18 @@ import android.content.Context
 
 import me.bubblespark.tidilo.ui.theme.ThemeCorner
 import me.bubblespark.tidilo.ui.theme.themeCorner
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +49,7 @@ import me.bubblespark.tidilo.ui.theme.SurfaceTone
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,19 +78,23 @@ import me.bubblespark.tidilo.data.Subcategory
 /**
  * Bookmark item card (supports keyword highlighting and tag icon matching).
  *
- * A non-null [onLongClick] adds a Peek long-press with haptic feedback, matching Library cards.
+ * A non-null [onLongClick] adds a Peek long-press with haptic feedback, matching Library cards. With a [selection], tap
+ * and long-press toggle instead, and the heart leaves its space empty so the title does not rewrap.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun BookmarkItemCard(
+internal fun BookmarkItemCard(
     bookmark: BookmarkItem,
+    modifier: Modifier = Modifier,
     wordKeywords: List<String> = emptyList(),
     tagKeywords: List<String> = emptyList(),
     currentLanguage: AppLanguage = AppLanguage.ENGLISH,
     context: Context = LocalContext.current,
     onClick: () -> Unit = {},
     onToggleLike: () -> Unit = {},
-    onLongClick: (() -> Unit)? = null
+    onLongClick: (() -> Unit)? = null,
+    selection: CardSelection? = null,
+    highlightSpec: AnimationSpec<Float> = snap()
 ) {
     // Localized category and subcategory labels
     val localizedCategory = remember(bookmark.tag.category, context) {
@@ -108,18 +121,29 @@ fun BookmarkItemCard(
     }
 
     val haptic = LocalHapticFeedback.current
+    val selected by rememberSelected(selection, bookmark.id)
+    val highlight = animateFloatAsState(if (selected) 1f else 0f, highlightSpec, label = "selection_highlight")
+    val selectedState = stringResource(if (selected) R.string.selection_selected else R.string.selection_not_selected)
     TidiloSurface(
-        onClick = onClick,
+        onClick = { if (selection == null) onClick() else selection.toggle(bookmark.id) },
         role = SurfaceRole.BOOKMARK_CARD,
         accent = LocalCardAccentColor.current,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth()
+            .selectionHighlight({ highlight.value }, MaterialTheme.colorScheme.primary,
+                currentThemeSurfaces().resolve(SurfaceRole.BOOKMARK_CARD).shape, over = true)
+            .then(if (selection == null) Modifier else Modifier.semantics {
+                // Outside the surface's own semantics, so this role replaces its Button.
+                role = Role.Checkbox
+                toggleableState = ToggleableState(selected)
+                stateDescription = selectedState
+            }),
         onLongClick = onLongClick?.let { peek ->
             {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                peek()
+                if (selection == null) peek() else selection.toggle(bookmark.id)
             }
         },
-        onLongClickLabel = if (onLongClick != null) stringResource(R.string.discover_peek) else null
+        onLongClickLabel = if (onLongClick != null && selection == null) stringResource(R.string.discover_peek) else null
     ) {
         val domain = bookmark.domain
 
@@ -172,7 +196,8 @@ fun BookmarkItemCard(
                     )
                 }
 
-                Box(modifier = Modifier.offset(x = 14.dp, y = (-12).dp).size(48.dp).clickable(
+                if (selection != null) Spacer(Modifier.size(48.dp))
+                else Box(modifier = Modifier.offset(x = 14.dp, y = (-12).dp).size(48.dp).clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null, role = Role.Button, onClick = onToggleLike
                 ), contentAlignment = Alignment.Center) {

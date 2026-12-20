@@ -227,6 +227,11 @@ class LibraryViewModel internal constructor(
         libraryListFilter(mode, domain, feed?.id, collectionId, includeRss, visible)
     })
 
+    /** The selection of the results Search shows; it follows the query as typed, ahead of the debounced results. */
+    internal val searchSelection = BookmarkSelectionModel(store.selection, scope, combine(_searchQuery, privateVisible) { query, visible ->
+        query.trim().takeIf { it.isNotEmpty() }?.let { BookmarkListFilter(visible, query = it) }
+    })
+
     /**
      * Domain card list (for 2-column grid).
      * Sorted by domain name (A-Z ASCII first, followed by Japanese collator).

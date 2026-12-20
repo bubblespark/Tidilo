@@ -14,6 +14,7 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -122,6 +123,13 @@ fun SearchScreen(
     val resultListState = rememberLazyListState()
     var lastScrollQuery by rememberSaveable { mutableStateOf(searchQuery) }
     val peek = rememberLibraryPeekState()
+    val selection = viewModel.searchSelection
+    val cardSelection = rememberCardSelection(selection)
+    val selecting = cardSelection != null
+    val highlightSpec = rememberHighlightSpec()
+    val focus = rememberSelectionFocus(selection, selecting)
+    var panelHeight by remember { mutableStateOf(0.dp) }
+    BackHandler(enabled = selecting) { selection.end() }
     LaunchedEffect(searchQuery) {
         if (lastScrollQuery != searchQuery) {
             feedbackState.requestScrollToItem(0)
@@ -300,7 +308,8 @@ fun SearchScreen(
     }
     val peekOpen = peek.isOpen
     val backgroundSemantics = if (peekOpen) Modifier.clearAndSetSemantics {} else Modifier
-    val screenModifier = if (peekOpen) modifier else modifier.clickable(
+    // On the body, not the screen: clickable merges the texts below it, and a screen reader must find the selection panel's.
+    val bodyModifier = if (peekOpen) backgroundSemantics else Modifier.clickable(
         interactionSource = remember { MutableInteractionSource() }, indication = null
     ) { focusManager.clearFocus() }
     val activeSearchState = when {
@@ -309,17 +318,27 @@ fun SearchScreen(
         else -> resultListState
     }
     TidiloScreenScaffold(contentWindowInsets = screenSystemInsets(), avoidIme = true,
-        modifier = screenModifier,
-        bodyModifier = backgroundSemantics,
+        modifier = modifier,
+        bodyModifier = bodyModifier,
         headerScrollState = activeSearchState,
         headerVisible = !peekOpen,
-        bottomContentPadding = bottomContentPadding,
+        bottomContentPadding = maxOf(if (selecting) panelHeight else 0.dp, bottomContentPadding),
         header = { TidiloHeaderRow(modifier = backgroundSemantics, navigationIcon = {
-            IconButton(onClick = onNavigateBack, modifier = Modifier.padding(end = HeaderDefaults.NavigationTrailingGap).size(48.dp)) {
+            IconButton(onClick = onNavigateBack, enabled = !selecting,
+                modifier = Modifier.padding(end = HeaderDefaults.NavigationTrailingGap).size(48.dp)) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back),
-                    tint = MaterialTheme.colorScheme.onBackground)
+                    tint = MaterialTheme.colorScheme.onBackground.copy(alpha = if (selecting) 0.38f else 1f))
             }
-        }, actions = null, title = {
+        }, actions = {
+            // Just after typing, the cards still belong to the last query, but a selection would belong to the new one.
+            if (!selecting && searchQuery.isNotBlank() && feedback == null && !isQueryChanging) {
+                SelectButton(focus, "search_select") {
+                    focusManager.clearFocus()
+                    keyboardController?.hide()
+                    selection.start()
+                }
+            }
+        }, title = {
             Text(
                 text = stringResource(R.string.search_header_title),
                 modifier = Modifier.basicMarquee(initialDelayMillis = 2000),
@@ -342,7 +361,10 @@ fun SearchScreen(
                 overflow = TextOverflow.Clip
             )
         }) },
-        overlay = { LibraryPeekSheets(peek, viewModel, EngagementSurface.SEARCH) }
+        overlay = {
+            LibraryPeekSheets(peek, viewModel, EngagementSurface.SEARCH, onSelect = selection::start)
+            BookmarkSelectionOverlay(selection, searchCount, bottomContentPadding, focus.count) { panelHeight = it }
+        }
     ) { contentPadding ->
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val showingHistory = searchQuery.isBlank()
@@ -480,6 +502,7 @@ fun SearchScreen(
                             SearchMatchCaption(result.matchedFields, matchFieldNames, matchFieldSeparator, captionStyle)
                             BookmarkItemCard(
                                 bookmark = item,
+                                modifier = if (item.id == focus.origin) focus.target(focus.card) else Modifier,
                                 wordKeywords = wordKeywords,
                                 tagKeywords = tagKeywords,
                                 currentLanguage = currentLanguage,
@@ -497,7 +520,9 @@ fun SearchScreen(
                                     keyboardController?.hide()
                                     peek.peekId = item.id
                                     viewModel.recordSummaryPeek(item.id, EngagementSurface.SEARCH)
-                                }
+                                },
+                                selection = cardSelection,
+                                highlightSpec = highlightSpec
                             )
                         }
                     }

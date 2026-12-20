@@ -3,7 +3,6 @@ package me.bubblespark.tidilo.ui.components
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -36,9 +35,8 @@ internal fun ChromeBlurBackground(
         if (unavailableColor != Color.Unspecified) Box(modifier.background(unavailableColor, shape))
         return
     }
-    val dark = currentThemeSurfaces().isDark
-    val tint = containerColor.copy(alpha = containerColor.alpha * if (dark) .78f else .82f)
-    val edge = MaterialTheme.colorScheme.onSurface.copy(alpha = if (dark) .32f else .24f)
+    val surfaces = currentThemeSurfaces()
+    val tint = containerColor.copy(alpha = containerColor.alpha * if (surfaces.isDark) .78f else .82f)
     val style = remember(containerColor) { HazeBlurStyle {
         blurRadius(20.dp)
         noiseFactor(0f)
@@ -59,5 +57,5 @@ internal fun ChromeBlurBackground(
         .background(containerColor.copy(alpha = 1f))
         .hazeBlur(input = input, style = style)
         .background(tint)
-        .then(if (outline) Modifier.border(1.dp, edge, shape) else Modifier))
+        .then(if (outline) Modifier.border(1.dp, surfaces.floatingOutline, shape) else Modifier))
 }

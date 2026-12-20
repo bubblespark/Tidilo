@@ -83,6 +83,10 @@ internal class BookmarkSelectionModel(
     private val mutableNotice = MutableStateFlow<SelectionNotice?>(null)
     val notice: StateFlow<SelectionNotice?> = mutableNotice.asStateFlow()
 
+    /** Whether the last selection ended because its list changed under it, not because the user was done with it. */
+    var endedByListChange = false
+        private set
+
     private var session: Job? = null
     private var loadAll: Job? = null
     /** Grows when the page is left, so a write that finishes later shows nothing. */
@@ -97,12 +101,14 @@ internal class BookmarkSelectionModel(
 
     fun start(id: String? = null) {
         end()
+        endedByListChange = false
         session = scope.launch {
             val filter = filters.first() ?: return@launch
             mutableState.value = BookmarkSelection(filter, id, setOfNotNull(id))
             val rows = launch { followRows(filter) }
             filters.first { it != filter }
             rows.cancel()
+            endedByListChange = true
             end()
         }
     }

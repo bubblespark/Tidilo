@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import me.bubblespark.tidilo.config.AppTheme
+import me.bubblespark.tidilo.ui.components.selectionPanelColors
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -108,6 +109,14 @@ class ThemeSurfaceResolverTest {
         assertNotEquals(base.gradient, changed.gradient)
     }
 
+    @Test fun overriddenSelectionPanelIsDecoratedAsABar() {
+        val roles = listOf(SurfaceRole.SELECTION_PANEL, SurfaceRole.TOOLBAR)
+        val preset = AppThemeStyle.Modern.copy(surfaceOverrides = roles.associateWith { SurfaceStyleOverride(containerColor = Color(0xFF553322)) })
+        val (panel, toolbar) = roles.map { resolveThemeSurfaces(AppTheme.MODERN, true, darkColorScheme(), preset).resolve(it) }
+        assertEquals(toolbar.bevel, panel.bevel)
+        assertEquals(toolbar.ambientShadow, panel.ambientShadow)
+    }
+
     @Test fun nativeChipRolesPreserveEditorSelectionAndDisplayDifferences() {
         val theme = resolveThemeSurfaces(AppTheme.DEFAULT, false, colors)
         assertEquals(colors.primary, theme.resolve(SurfaceRole.FILTER_CHIP,
@@ -133,6 +142,23 @@ class ThemeSurfaceResolverTest {
         val theme = resolveThemeSurfaces(AppTheme.MODERN, false, colors, preset)
         assertEquals(SurfaceTreatment.DECORATED, theme.resolve(SurfaceRole.LIKE_ACTION).treatment)
         assertEquals(colors.primaryContainer, theme.resolve(SurfaceRole.TOOLBAR_ACTION).containerColor)
+    }
+
+    @Test fun selectionPanelUsesTheThirdColorAndTheFloatingOutline() {
+        for (theme in AppTheme.entries) for (dark in listOf(false, true)) {
+            val preset = AppThemeStyle.forTheme(theme)
+            val scheme = resolveMaterialColors(if (dark) darkColorScheme() else lightColorScheme(), dark, preset)
+            val surfaces = resolveThemeSurfaces(theme, dark, scheme)
+            val panel = surfaces.resolve(SurfaceRole.SELECTION_PANEL)
+            assertEquals(scheme.tertiaryContainer, panel.containerColor)
+            assertEquals(1.dp, panel.borderWidth)
+            assertEquals(surfaces.floatingOutline, panel.borderColor)
+            assertNull("a bevel would replace the outline", panel.bevel)
+            assertEquals("Delete and Liked stay red", scheme.error,
+                selectionPanelColors(scheme, panel.containerColor, panel.contentColor).error)
+        }
+        // A gray system palette: red on this middle gray cannot be read.
+        assertEquals(Color.White, selectionPanelColors(colors, Color(0xFF737373), Color.White).error)
     }
 
     @Test fun shapeScaleChangesRoleAndNativeCorners() {

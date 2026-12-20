@@ -49,6 +49,7 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.engagement.EngagementSurface
 import me.bubblespark.tidilo.ui.navigation.PlateKey
@@ -58,6 +59,7 @@ import me.bubblespark.tidilo.ui.screens.discover.DiscoverPlate
 import me.bubblespark.tidilo.ui.screens.discover.PLATE_RATIO
 import me.bubblespark.tidilo.ui.screens.discover.PlateSize
 import me.bubblespark.tidilo.ui.screens.discover.rememberDomainLabel
+import me.bubblespark.tidilo.ui.screens.discover.rememberReducedMotion
 import me.bubblespark.tidilo.ui.util.TimeFormatter
 
 /** Minimum grid cell: two S plates side by side on a 412dp phone, more columns on wider windows. */
@@ -67,18 +69,39 @@ internal val LibraryPlateMinCellWidth = 160.dp
 @Stable
 internal class CardSelection(val isSelected: (String) -> Boolean, val toggle: (String) -> Unit)
 
-/** A 2dp outline and a tint behind the card, [outset] outside its bounds, so nothing moves and the plate stays clear. */
-internal fun Modifier.selectionHighlight(progress: () -> Float, color: Color, shape: Shape, outset: DpSize): Modifier = drawWithCache {
+/** Null while nothing is being selected. Read through computedStateOf: a toggle changes the ids, which only the cards and the panel read. */
+@Composable
+internal fun rememberCardSelection(model: BookmarkSelectionModel): CardSelection? {
+    val state = model.state.collectAsStateWithLifecycle()
+    val selecting by remember(state) { computedStateOf { state.value != null } }
+    return remember(selecting, state, model) {
+        if (selecting) CardSelection({ id -> state.value?.let { id in it.ids } == true }, model::toggle) else null
+    }
+}
+
+@Composable
+internal fun rememberHighlightSpec(): AnimationSpec<Float> =
+    if (rememberReducedMotion()) snap() else MaterialTheme.motionScheme.defaultEffectsSpec()
+
+/**
+ * A 2dp outline and a tint, [outset] outside the card's bounds, so nothing moves. They are behind the card, which keeps a
+ * plate clear, or [over] a card that is opaque.
+ */
+internal fun Modifier.selectionHighlight(
+    progress: () -> Float, color: Color, shape: Shape, outset: DpSize = DpSize.Zero, over: Boolean = false
+): Modifier = drawWithCache {
     val left = outset.width.toPx()
     val top = outset.height.toPx()
     val outline = shape.createOutline(Size(size.width + left * 2, size.height + top * 2), layoutDirection, this)
     val stroke = Stroke(2.dp.toPx())
-    onDrawBehind {
+    onDrawWithContent {
+        if (over) drawContent()
         val shown = progress()
         if (shown > 0f) translate(-left, -top) {
             drawOutline(outline, color, alpha = 0.12f * shown)
             drawOutline(outline, color, alpha = shown, style = stroke)
         }
+        if (!over) drawContent()
     }
 }
 
@@ -144,7 +167,7 @@ private fun rememberRelativeTime(item: BookmarkItem): String {
 }
 
 @Composable
-private fun rememberSelected(selection: CardSelection?, id: String): State<Boolean> =
+internal fun rememberSelected(selection: CardSelection?, id: String): State<Boolean> =
     remember(selection, id) { computedStateOf { selection?.isSelected(id) == true } }
 
 /** Grid card (§9 Newest): an S plate, then domain, a 3-line title, and the relative time below it. */

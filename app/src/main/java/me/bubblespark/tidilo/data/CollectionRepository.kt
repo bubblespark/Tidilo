@@ -9,6 +9,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.withContext
@@ -113,10 +114,14 @@ class CollectionRepository(
 
     /** Collection id to how many of [bookmarkIds] it holds; collections that hold none are absent. */
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    fun observeMembershipCounts(bookmarkIds: Collection<String>): Flow<Map<String, Int>> = selectionDao.observeChanges().mapLatest {
-        bookmarkIds.distinct().chunked(BookmarkRepository.BULK_CHUNK).flatMap { selectionDao.membershipCounts(it) }
-            .groupingBy { it.collectionId }.fold(0) { sum, row -> sum + row.count }
-    }.distinctUntilChanged()
+    fun observeMembershipCounts(bookmarkIds: Collection<String>): Flow<Map<String, Int>> {
+        if (bookmarkIds.isEmpty()) return flowOf(emptyMap())
+        val chunks = bookmarkIds.distinct().chunked(BookmarkRepository.BULK_CHUNK)
+        return selectionDao.observeChanges().mapLatest {
+            chunks.flatMap { selectionDao.membershipCounts(it) }
+                .groupingBy { it.collectionId }.fold(0) { sum, row -> sum + row.count }
+        }.distinctUntilChanged()
+    }
 
     /** Adds or removes several bookmarks at once and returns what changed; null when the collection, or every bookmark, is gone. */
     suspend fun setMembership(

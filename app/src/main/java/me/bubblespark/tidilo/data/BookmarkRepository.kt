@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import me.bubblespark.tidilo.data.db.BookmarkMatchField
 import me.bubblespark.tidilo.data.db.BookmarkQueries
 import me.bubblespark.tidilo.data.db.BookmarkSearchTerms
@@ -368,10 +369,13 @@ class BookmarkRepository internal constructor(
 
     /** Those of [ids] that are in [filter]'s list, read again whenever the list may have changed. */
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    fun observeSelected(filter: BookmarkListFilter, ids: Collection<String>): Flow<List<SelectedRow>> =
-        selectionDao.observeChanges().mapLatest {
-            ids.chunked(BULK_CHUNK).flatMap { selectionDao.selected(BookmarkQueries.selected(filter, it)) }
+    fun observeSelected(filter: BookmarkListFilter, ids: Collection<String>): Flow<List<SelectedRow>> {
+        if (ids.isEmpty()) return flowOf(emptyList())
+        val chunks = ids.distinct().chunked(BULK_CHUNK)
+        return selectionDao.observeChanges().mapLatest {
+            chunks.flatMap { selectionDao.selected(BookmarkQueries.selected(filter, it)) }
         }.distinctUntilChanged()
+    }
 
     /** Runs [write] on [ids] in chunks, in one transaction that completes even if the caller goes away. */
     private suspend fun <R> bulkWrite(ids: Collection<String>, write: suspend (List<String>) -> List<R>): List<R> =

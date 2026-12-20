@@ -7,12 +7,14 @@ import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import me.bubblespark.tidilo.data.BookmarkListFilter
 import me.bubblespark.tidilo.data.BookmarkRepository
 import me.bubblespark.tidilo.data.BookmarkSource
+import me.bubblespark.tidilo.data.CollectionRepository
 import me.bubblespark.tidilo.data.engagement.EngagementSurface
 import me.bubblespark.tidilo.data.engagement.EngagementType
 import org.junit.After
@@ -84,6 +86,16 @@ class BookmarkSelectionRoomTest {
         repo.setPrivate(listOf("three"), true)
         assertEquals(emptySet<String>(), ids())
         job.cancel()
+    }
+
+    /** A flow that observes the database never completes, so collecting to the end proves nothing is observed. */
+    @Test fun emptyAndRepeatedIdsAreHandled() = runBlocking {
+        dao.insertAll(listOf(row("x")))
+        assertEquals(1, repo.observeSelected(BookmarkListFilter(true), List(501) { "x" }).first().size)
+        withTimeout(5_000) {
+            assertEquals(listOf(emptyList<SelectedRow>()), repo.observeSelected(BookmarkListFilter(true), emptyList()).toList())
+            assertEquals(listOf(emptyMap<String, Int>()), CollectionRepository(db).observeMembershipCounts(emptyList()).toList())
+        }
     }
 
     @Test fun bulkLikeChangesOnlyDifferingRows() = runBlocking {

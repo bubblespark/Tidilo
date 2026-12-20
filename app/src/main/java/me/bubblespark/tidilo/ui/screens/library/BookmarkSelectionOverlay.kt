@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.paddingFromBaseline
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
@@ -289,13 +290,17 @@ private fun ActionGrid(actions: List<PanelAction>, enabled: Boolean) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val style = MaterialTheme.typography.labelMedium
-    val widest = with(density) { actions.maxOf { measurer.measure(it.label, style, maxLines = 1).size.width }.toDp() } + ActionPadding * 2
+    val labels = actions.map { it.label }
+    val measured = remember(labels, style, measurer) { labels.map { measurer.measure(it, style, maxLines = 1) } }
+    val widest = with(density) { measured.maxOf { it.size.width }.toDp() } + ActionPadding * 2
+    // A label in a fallback font (Japanese) has a taller line than a Latin one, so equal tops would not align the text.
+    val baseline = with(density) { measured.maxOf { it.firstBaseline }.toDp() }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val columns = selectionColumns(maxWidth, widest, actions.size)
         Column {
             actions.chunked(columns).forEach { row ->
                 Row {
-                    row.forEach { ActionButton(it, enabled, Modifier.weight(1f)) }
+                    row.forEach { ActionButton(it, enabled, baseline, Modifier.weight(1f)) }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
@@ -304,7 +309,7 @@ private fun ActionGrid(actions: List<PanelAction>, enabled: Boolean) {
 }
 
 @Composable
-private fun ActionButton(action: PanelAction, enabled: Boolean, modifier: Modifier) {
+private fun ActionButton(action: PanelAction, enabled: Boolean, labelBaseline: Dp, modifier: Modifier) {
     val disabled = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
     Column(
         modifier.clip(MaterialTheme.shapes.medium)
@@ -316,7 +321,7 @@ private fun ActionButton(action: PanelAction, enabled: Boolean, modifier: Modifi
     ) {
         Icon(action.icon, contentDescription = null, tint = if (enabled) action.tint else disabled, modifier = Modifier.size(22.dp))
         // The description names the action and the count, so the label is not read again.
-        Text(action.label, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelMedium,
+        Text(action.label, Modifier.paddingFromBaseline(top = labelBaseline).clearAndSetSemantics {}, style = MaterialTheme.typography.labelMedium,
             color = if (enabled) MaterialTheme.colorScheme.onSurface else disabled, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

@@ -1,8 +1,15 @@
 package me.bubblespark.tidilo.data
 
+import android.content.res.Configuration
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -11,11 +18,13 @@ import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
+import java.util.Locale
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.ui.screens.library.BookmarkSelection
 import me.bubblespark.tidilo.ui.screens.library.BookmarkSelectionPanel
@@ -71,22 +80,52 @@ class BookmarkSelectionPanelTest {
     }
 
     @Test fun fiveActionsFitAtDoubleFont() {
+        val labels = listOf(
+            R.string.common_delete, R.string.selection_collection, R.string.bookmark_like, R.string.selection_private, R.string.selection_remove
+        ).map(context::getString)
+        var labelWidths = emptyList<Int>()
+        var padding = 0f
         composeRule.setContent {
             ViewportBox(360, 640, fontScale = 2f) {
                 TidiloTheme(dynamicColor = false, blurEnabled = false) {
+                    val measurer = rememberTextMeasurer()
+                    labelWidths = labels.map { measurer.measure(it, MaterialTheme.typography.labelMedium, maxLines = 1).size.width }
+                    padding = with(LocalDensity.current) { 8.dp.toPx() }
                     BookmarkSelectionPanel(BookmarkSelection(inCollection, ids = setOf("a")), busy = false, listCount = 2, SelectionActions())
                 }
             }
         }
         val panel = composeRule.onNodeWithTag("selection_panel").fetchSemanticsNode().boundsInRoot
         val viewport = composeRule.onNodeWithTag(VIEWPORT_TAG).fetchSemanticsNode().boundsInRoot
-        val buttons = tags.map { composeRule.onNodeWithTag(it).fetchSemanticsNode() }
-        buttons.forEach { button ->
-            val bounds = button.boundsInRoot
-            assertTrue("${button.config} leaves $panel", bounds.left >= panel.left && bounds.right <= panel.right && bounds.bottom <= panel.bottom)
+        tags.forEachIndexed { index, tag ->
+            val bounds = composeRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+            assertTrue("$tag leaves $panel", bounds.left >= panel.left && bounds.right <= panel.right && bounds.bottom <= panel.bottom)
             assertTrue(bounds.height / viewport.height >= 48f / 640f - 0.001f)
+            // The labels are not in the semantics tree, so their own width says whether the button cuts them off.
+            assertTrue("${labels[index]} is cut off in $bounds", bounds.width - padding >= labelWidths[index] - 1)
         }
         assertTrue("The list keeps too little room: $panel of $viewport", panel.height <= viewport.height * 0.6f)
-        assertEquals(0, composeRule.onAllNodes(hasText("…", substring = true)).fetchSemanticsNodes().size)
+    }
+
+    /** Kana and kanji come from a fallback font with taller lines than the Latin "Private". */
+    @Test fun japaneseLabelsShareOneBaseline() {
+        val japanese = context.createConfigurationContext(Configuration(context.resources.configuration).apply { setLocale(Locale.JAPAN) })
+        var fontScale by mutableFloatStateOf(1f)
+        composeRule.setContent {
+            CompositionLocalProvider(LocalResources provides japanese.resources) {
+                ViewportBox(400, 640, fontScale) {
+                    TidiloTheme(dynamicColor = false, blurEnabled = false) {
+                        BookmarkSelectionPanel(BookmarkSelection(inCollection, ids = setOf("a")), busy = false, listCount = 2, SelectionActions())
+                    }
+                }
+            }
+        }
+        for (scale in listOf(1f, 2f)) {
+            composeRule.runOnIdle { fontScale = scale }
+            composeRule.onNodeWithTag("selection_delete")
+                .assertContentDescriptionEquals(japanese.resources.getQuantityString(R.plurals.selection_delete_description, 1, 1))
+            val baselines = tags.map { composeRule.onNodeWithTag(it).fetchSemanticsNode().getAlignmentLinePosition(FirstBaseline) }
+            assertTrue("$baselines at font scale $scale", baselines.max() - baselines.min() <= 1)
+        }
     }
 }

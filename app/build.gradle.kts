@@ -16,8 +16,8 @@ android {
         applicationId = "me.bubblespark.tidilo"
         minSdk = 34
         targetSdk = 37
-        versionCode = 68
-        versionName = "0.6.3"
+        versionCode = 69
+        versionName = "0.6.4"
 
         testInstrumentationRunner = "me.bubblespark.tidilo.TidiloTestRunner"
     }

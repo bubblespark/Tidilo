@@ -918,7 +918,7 @@
         <item quantity="other">%1$d件のPrivateを解除しました</item>
     </plurals>
     <plurals name="selection_collections_updated">
-        <item quantity="other">%1$d件のコレクションを更新しました</item>
+        <item quantity="other">%1$d件のブックマークのコレクションを更新しました</item>
     </plurals>
     <string name="selection_selected">選択済み</string>
     <string name="selection_not_selected">未選択</string>

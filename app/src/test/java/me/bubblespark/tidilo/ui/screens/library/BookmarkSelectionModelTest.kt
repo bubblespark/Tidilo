@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -35,7 +36,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Bookmarks as rows in memory; [gate] holds every write and the read of all ids, [failure] fails them. */
+/** Bookmarks as rows in memory; [gate] holds every write and the read of all ids, [failure] fails them, and [readFailure] the row query. */
 internal class FakeSelectionStore : SelectionStore {
     val rows = MutableStateFlow<List<SelectedRow>>(emptyList())
     val members = MutableStateFlow<Set<BookmarkCollectionCrossRef>>(emptySet())
@@ -43,6 +44,7 @@ internal class FakeSelectionStore : SelectionStore {
     val undoneMemberships = mutableListOf<MembershipChange>()
     var gate: CompletableDeferred<Unit>? = null
     var failure: Exception? = null
+    var readFailure: Exception? = null
     private var nextEvent = 1L
 
     fun seed(vararg ids: String) { rows.value = ids.map { SelectedRow(it, isLiked = false, isPrivate = false) } }
@@ -55,7 +57,7 @@ internal class FakeSelectionStore : SelectionStore {
 
     override suspend fun listIds(filter: BookmarkListFilter): List<String> { step("list"); return rows.value.map { it.id } }
     override fun observeSelected(filter: BookmarkListFilter, ids: Set<String>): Flow<List<SelectedRow>> =
-        rows.map { all -> all.filter { it.id in ids && (filter.showPrivate || !it.isPrivate) } }
+        rows.map { all -> readFailure?.let { throw it }; all.filter { it.id in ids && (filter.showPrivate || !it.isPrivate) } }
 
     override suspend fun setLiked(ids: Set<String>, liked: Boolean): LikeChange {
         step("like $liked")
@@ -176,6 +178,50 @@ class BookmarkSelectionModelTest {
         assertNull(f.model.notice.value)
         assertEquals(listOf("a"), f.store.rows.value.filter { it.isLiked }.map { it.id })
         assertEquals(setOf("a", "b"), f.ids)
+    }
+
+    /** The button still shows the state of the old selection when the tap comes before the new rows. */
+    @Test fun tapBeforeTheRowsArriveNeverTurnsAFlagOff() = selecting("a") { f ->
+        f.store.setLiked(setOf("a"), true)
+        f.store.setPrivate(setOf("a"), true)
+        runCurrent()
+        assertTrue(f.model.state.value!!.run { allLiked && allPrivate })
+        f.model.toggle("b")
+        f.model.setLiked(!f.model.state.value!!.allLiked)
+        runCurrent()
+        assertEquals(listOf("a", "b"), f.store.rows.value.filter { it.isLiked }.map { it.id })
+        f.model.deselectAll()
+        f.model.toggle("a")
+        runCurrent()
+        f.model.toggle("c")
+        f.model.setPrivate(!f.model.state.value!!.allPrivate)
+        runCurrent()
+        assertEquals(listOf("a", "c"), f.store.rows.value.filter { it.isPrivate }.map { it.id })
+        f.model.setPrivate(false)
+        runCurrent()
+        assertFalse(f.store.rows.value.any { it.isPrivate })
+    }
+
+    @Test fun failedReadsSaySoAndKeepTheUndo() = selecting("a") { f ->
+        f.model.setLiked(true)
+        runCurrent()
+        val liked = f.model.notice.value
+        f.store.readFailure = IOException()
+        f.model.toggle("b")
+        runCurrent()
+        assertEquals(liked, f.model.notice.value)
+        f.store.readFailure = null
+        advanceTimeBy(1_001)
+        assertFalse(f.model.state.value!!.allLiked)
+        f.store.seed("b")
+        runCurrent()
+        assertEquals(setOf("b"), f.ids)
+
+        f.store.failure = IOException()
+        f.model.selectAll()
+        runCurrent()
+        assertEquals(SelectionNotice.LoadFailed, f.model.notice.value)
+        assertEquals(setOf("b"), f.ids)
     }
 
     @Test fun makingPrivateWhileHiddenSaysHidden() = selecting("a", filter = shown.copy(showPrivate = false)) { f ->

@@ -6,16 +6,17 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.retry
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
@@ -26,6 +27,9 @@ import me.bubblespark.tidilo.data.CollectionDraft
 import me.bubblespark.tidilo.data.CollectionRepository
 import me.bubblespark.tidilo.data.LikeChange
 import me.bubblespark.tidilo.data.MembershipChange
+import me.bubblespark.tidilo.data.db.SelectedRow
+
+private const val FOLLOW_RETRY_MS = 1_000L
 
 /** What covers the panel. Its ids are fixed when it opens, so what it says and what it changes agree. */
 internal sealed interface SelectionOverlay {
@@ -52,17 +56,19 @@ internal data class BookmarkSelection(
         get() = filter.domain != null || filter.rssFeedId != null || filter.collectionId != null || filter.query.isNotBlank()
 }
 
-/** The result of the last action; all but [Failed] can be undone. */
+/** The result of the last action; all but [Failed] and [LoadFailed] can be undone. */
 internal sealed interface SelectionNotice {
     data class Liked(val change: LikeChange) : SelectionNotice
     data class Private(val ids: List<String>, val isPrivate: Boolean, val hidden: Boolean) : SelectionNotice
     data class Memberships(val change: MembershipChange) : SelectionNotice
     data object Failed : SelectionNotice
+    /** Select all could not read the list; nothing was written. */
+    data object LoadFailed : SelectionNotice
 }
 
 /**
  * The selection of the list that [filters] describes (null: no list to select in). A selection ends when that list
- * changes. [scope] outlives the screen and confines every call to one thread.
+ * changes. [scope] outlives the screen, confines every call to one thread, and survives a failed child.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class BookmarkSelectionModel(
@@ -105,7 +111,7 @@ internal class BookmarkSelectionModel(
     private suspend fun followRows(filter: BookmarkListFilter) {
         mutableState.mapNotNull { it?.ids }.distinctUntilChanged()
             .flatMapLatest { asked ->
-                store.observeSelected(filter, asked).map { asked to it }.catch { mutableNotice.value = SelectionNotice.Failed }
+                store.observeSelected(filter, asked).map { asked to it }.retry { delay(FOLLOW_RETRY_MS); true }
             }
             .collect { (asked, rows) ->
                 val gone = asked - rows.mapTo(HashSet()) { it.id }
@@ -133,7 +139,7 @@ internal class BookmarkSelectionModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                mutableNotice.value = SelectionNotice.Failed
+                mutableNotice.value = SelectionNotice.LoadFailed
                 null
             }
             mutableState.update { it?.copy(ids = ids ?: it.ids, loadingAll = false) }
@@ -177,14 +183,25 @@ internal class BookmarkSelectionModel(
 
     private fun selected(): BookmarkSelection? = state.value?.takeIf { it.ids.isNotEmpty() }
 
-    fun setLiked(liked: Boolean) {
-        val ids = selected()?.ids ?: return
-        write { store.setLiked(ids, liked).takeIf { it.previous.isNotEmpty() }?.let(SelectionNotice::Liked) }
-    }
+    /**
+     * The button may show the state of the selection before the last tap, so turning a flag off first checks that
+     * every selected bookmark [has] it; otherwise the rest get it, as when some lack it.
+     */
+    private suspend fun resolve(selection: BookmarkSelection, on: Boolean, has: (SelectedRow) -> Boolean): Boolean =
+        on || !store.observeSelected(selection.filter, selection.ids).first().all(has)
 
-    fun setPrivate(isPrivate: Boolean) {
+    fun setLiked(liked: Boolean) {
         val selection = selected() ?: return
         write {
+            store.setLiked(selection.ids, resolve(selection, liked) { it.isLiked })
+                .takeIf { it.previous.isNotEmpty() }?.let(SelectionNotice::Liked)
+        }
+    }
+
+    fun setPrivate(private: Boolean) {
+        val selection = selected() ?: return
+        write {
+            val isPrivate = resolve(selection, private) { it.isPrivate }
             store.setPrivate(selection.ids, isPrivate).takeIf { it.isNotEmpty() }
                 ?.let { SelectionNotice.Private(it, isPrivate, hidden = isPrivate && !selection.filter.showPrivate) }
         }
@@ -245,11 +262,9 @@ internal class BookmarkSelectionModel(
     private suspend fun sheetWrite(write: suspend () -> MembershipChange?): Boolean {
         val open = sheet
         mutableNotice.value = null
-        val result = scope.async {
-            runCatching { write()?.also { change -> open?.let { it.change += change } } }
-        }
+        val result = scope.async { write()?.also { change -> open?.let { it.change += change } } }
         open?.writes?.add(result)
-        return result.await().getOrThrow() != null
+        return result.await() != null
     }
 
     fun membershipStore(ids: Set<String>): MembershipStore = object : MembershipStore {
@@ -271,7 +286,7 @@ internal class BookmarkSelectionModel(
                 is SelectionNotice.Liked -> store.undoLiked(undone.change)
                 is SelectionNotice.Private -> store.setPrivate(undone.ids, !undone.isPrivate)
                 is SelectionNotice.Memberships -> store.undoMemberships(undone.change)
-                SelectionNotice.Failed -> Unit
+                SelectionNotice.Failed, SelectionNotice.LoadFailed -> Unit
             }
             null
         }

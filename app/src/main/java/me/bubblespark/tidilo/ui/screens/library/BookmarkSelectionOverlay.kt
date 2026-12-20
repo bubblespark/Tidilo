@@ -194,7 +194,7 @@ private fun SelectionSnackbar(model: BookmarkSelectionModel) {
     val undo = stringResource(R.string.keywords_undo)
     LaunchedEffect(notice) {
         val shown = notice ?: return@LaunchedEffect
-        val failed = shown == SelectionNotice.Failed
+        val failed = shown == SelectionNotice.Failed || shown == SelectionNotice.LoadFailed
         val result = host.showSnackbar(
             text.orEmpty(), undo.takeUnless { failed }, duration = if (failed) SnackbarDuration.Short else SnackbarDuration.Long
         )
@@ -217,6 +217,7 @@ private fun noticeText(notice: SelectionNotice): String = when (notice) {
     is SelectionNotice.Memberships ->
         counted(R.plurals.selection_collections_updated, (notice.change.added + notice.change.removed).distinctBy { it.bookmarkId }.size)
     SelectionNotice.Failed -> stringResource(R.string.common_save_failed)
+    SelectionNotice.LoadFailed -> stringResource(R.string.library_load_failed)
 }
 
 @Composable

@@ -12,7 +12,12 @@ class AppConfigThemeTest {
 
     @Test
     fun setTheme_updatesStateFlow() {
-        AppConfig.setTheme(AppTheme.DEFAULT)
-        assertEquals(AppTheme.DEFAULT, AppConfig.currentTheme.value)
+        val original = AppConfig.currentTheme.value
+        try {
+            AppConfig.setTheme(AppTheme.MODERN)
+            assertEquals(AppTheme.MODERN, AppConfig.currentTheme.value)
+        } finally {
+            AppConfig.setTheme(original)
+        }
     }
 }

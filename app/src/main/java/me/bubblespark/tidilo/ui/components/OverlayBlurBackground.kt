@@ -5,7 +5,6 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -29,11 +28,10 @@ internal fun Modifier.overlayBlurBackground(
     showOutline: Boolean = true,
 ): Modifier {
     if (layer == null) return this
-    val dark = currentThemeSurfaces().isDark
-    val tint = containerColor.copy(alpha = containerColor.alpha * if (dark) 0.78f else 0.82f)
+    val surfaces = currentThemeSurfaces()
+    val tint = containerColor.copy(alpha = containerColor.alpha * if (surfaces.isDark) 0.78f else 0.82f)
     val outlineModifier = if (showOutline) {
-        val outline = MaterialTheme.colorScheme.onSurface.copy(alpha = if (dark) 0.32f else 0.24f)
-        Modifier.border(1.dp, outline, shape)
+        Modifier.border(1.dp, surfaces.floatingOutline, shape)
     } else {
         Modifier
     }

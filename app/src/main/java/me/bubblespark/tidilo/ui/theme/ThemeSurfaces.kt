@@ -18,7 +18,7 @@ enum class SurfaceTreatment { MATERIAL, DECORATED }
 enum class SurfaceRole {
     BOOKMARK_CARD, DECK_FRONT, DECK_BACK, SETTINGS_GROUP, STATUS_CARD,
     CLASSIFICATION_CHIP, ENTITY_CHIP, FILTER_CHIP, STATUS_BADGE,
-    HEADER, FLOATING_BAR, TOOLBAR, PRIMARY_ACTION, TOOLBAR_ACTION,
+    HEADER, FLOATING_BAR, TOOLBAR, SELECTION_PANEL, PRIMARY_ACTION, TOOLBAR_ACTION,
     LIKE_ACTION, DESTRUCTIVE_ACTION, DIALOG, SHEET, MENU, INPUT, ICON_PLATE
 }
 enum class SurfaceVariant { STANDARD, COMPACT, SUBTLE, EMPHASIZED }
@@ -87,6 +87,8 @@ data class ResolvedThemeSurfaces(
     val preset: AppThemeStyle
 ) {
     val canvasColor: Color get() = preset.surfacePalette.canvas(isDark, colorScheme.background)
+    /** The 1dp line around floating surfaces: frosted dialogs, menus and bars, and the selection panel. */
+    val floatingOutline: Color get() = colorScheme.onSurface.copy(alpha = if (isDark) 0.32f else 0.24f)
     val entityChipIconTint: Color? get() =
         if (preset.chipStyle.treatment == SurfaceTreatment.DECORATED) resolve(SurfaceRole.ENTITY_CHIP).contentColor else null
 
@@ -160,6 +162,14 @@ data class ResolvedThemeSurfaces(
                 elevation = if (bar.treatment == SurfaceTreatment.DECORATED) bar.depth * 2 else 10.dp,
                 tonalElevation = if (bar.treatment == SurfaceTreatment.DECORATED) 0.dp else 6.dp
             ).decorate(isDark, bar.useGradientFill, DecorationFamily.BAR)
+            // Cards are neutral and selected ones primary, so the panel over them takes the third color. Its corners are
+            // fixed: the pill of FLOATING_BAR clips the count when the panel grows.
+            SurfaceRole.SELECTION_PANEL -> base.copy(
+                containerColor = c.tertiaryContainer, contentColor = c.onTertiaryContainer,
+                shape = shapes.shape(ThemeCorner.TOOLBAR), treatment = bar.treatment,
+                elevation = if (bar.treatment == SurfaceTreatment.DECORATED) bar.depth * 2 else 10.dp
+            ).decorate(isDark, gradientFill = false, DecorationFamily.BAR)
+                .copy(borderWidth = 1.dp, borderColor = floatingOutline, bevel = null)
             SurfaceRole.PRIMARY_ACTION, SurfaceRole.LIKE_ACTION, SurfaceRole.TOOLBAR_ACTION -> {
                 val plate = when (role) {
                     SurfaceRole.LIKE_ACTION -> icons.likeButtonPlate

@@ -117,14 +117,16 @@ internal class SelectionFocus(private val accessibility: AccessibilityManager) {
 }
 
 @Composable
-internal fun rememberSelectionFocus(selecting: Boolean, origin: () -> String?): SelectionFocus {
+internal fun rememberSelectionFocus(model: BookmarkSelectionModel, selecting: Boolean): SelectionFocus {
     val context = LocalContext.current
     val focus = remember(context) { SelectionFocus(context.getSystemService(AccessibilityManager::class.java)) }
     var wasSelecting by remember { mutableStateOf(false) }
     LaunchedEffect(selecting) {
         if (!selecting && !wasSelecting) return@LaunchedEffect
         wasSelecting = selecting
-        if (selecting) focus.origin = origin()
+        if (selecting) focus.origin = model.state.value?.origin
+        // The user is already elsewhere, such as typing in Search: taking focus would close the keyboard.
+        else if (model.endedByListChange) return@LaunchedEffect
         // The target is composed in the frame this effect belongs to; a card scrolled away is not composed at all.
         withFrameNanos { }
         if (focus.screenReader) delay(SCREEN_READER_SETTLE_MS)

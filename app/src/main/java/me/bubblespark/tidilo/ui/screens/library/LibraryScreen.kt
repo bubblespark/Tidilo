@@ -279,7 +279,7 @@ fun LibraryScreen(
     val cardSelection = rememberCardSelection(selection)
     val selecting = cardSelection != null
     var panelHeight by remember { mutableStateOf(0.dp) }
-    val focus = rememberSelectionFocus(selecting) { selection.state.value?.origin }
+    val focus = rememberSelectionFocus(selection, selecting)
 
     val libraryPeek = rememberLibraryPeekState()
     // Long-press opens the Peek sheet (P5-Q1).

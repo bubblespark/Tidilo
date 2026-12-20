@@ -127,7 +127,7 @@ fun SearchScreen(
     val cardSelection = rememberCardSelection(selection)
     val selecting = cardSelection != null
     val highlightSpec = rememberHighlightSpec()
-    val focus = rememberSelectionFocus(selecting) { selection.state.value?.origin }
+    val focus = rememberSelectionFocus(selection, selecting)
     var panelHeight by remember { mutableStateOf(0.dp) }
     BackHandler(enabled = selecting) { selection.end() }
     LaunchedEffect(searchQuery) {

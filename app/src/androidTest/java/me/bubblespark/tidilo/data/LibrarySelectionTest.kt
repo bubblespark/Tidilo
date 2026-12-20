@@ -51,6 +51,7 @@ import me.bubblespark.tidilo.ui.screens.library.LibraryViewModel
 import me.bubblespark.tidilo.ui.screens.library.SearchScreen
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -313,6 +314,28 @@ class SearchSelectionTest {
         composeRule.onNodeWithTag("selection_cancel").performClick()
         composeRule.awaitGone("selection_panel")
         composeRule.onNode(card("b")).assertIsFocused()
+    }
+
+    @Test fun typingEndsTheSelectionAndKeepsTheInput() = composeRule.withLibrary("a", "b") { _, model ->
+        composeRule.runOnUiThread { model.onSearchQueryChanged("title") }
+        show(model)
+        val input = composeRule.onNode(hasSetTextAction())
+        for ((fromPeek, typed) in listOf(false to "titl", true to "tit")) {
+            composeRule.await("search_select")
+            if (fromPeek) {
+                composeRule.onNode(card("b")).performTouchInput { longClick() }
+                composeRule.await("discover_peek_select").performClick()
+            } else composeRule.onNodeWithTag("search_select").performClick()
+            composeRule.await("selection_panel")
+            input.performClick()
+            input.assertIsFocused().performTextReplacement(typed)
+            composeRule.awaitGone("selection_panel")
+            composeRule.await("search_select")
+            composeRule.waitForIdle()
+            input.assertIsFocused()
+            // Losing focus would save what is typed so far.
+            assertFalse(typed in model.searchHistory.value)
+        }
     }
 
     @Test fun selectAllCoversUnloadedResultsAndTheLastCardClearsThePanel() =

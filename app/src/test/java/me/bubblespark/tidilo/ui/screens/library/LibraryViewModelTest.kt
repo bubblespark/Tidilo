@@ -217,7 +217,12 @@ class LibraryViewModelTest {
             f.model.onSearchQueryChanged("cats")
             runCurrent()
             assertNull(selection.state.value)
+            assertTrue("typing ended it, so the input keeps focus", selection.endedByListChange)
             assertTrue("Library's selection does not depend on the query", f.model.selection.state.value != null)
+            selection.start()
+            runCurrent()
+            selection.end()
+            assertFalse(selection.endedByListChange)
             selection.start()
             runCurrent()
             f.visible.value = false

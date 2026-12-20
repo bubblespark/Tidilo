@@ -338,6 +338,19 @@ class SearchSelectionTest {
         }
     }
 
+    @Test fun selectWaitsForTheResultsOfTheCurrentQuery() = composeRule.withLibrary("a", "b") { _, model ->
+        composeRule.runOnUiThread { model.onSearchQueryChanged("title") }
+        show(model)
+        composeRule.await("search_select")
+        composeRule.runOnUiThread { model.onSearchQueryChanged("title a") }
+        // Until the new results are in, the cards are still those of "title".
+        composeRule.waitUntil(8_000) {
+            val shown = composeRule.onAllNodesWithTag("search_select").fetchSemanticsNodes().isNotEmpty()
+            if (shown) assertTrue("Select for the last query's cards", model.searchGeneration.value.key.startsWith("title a/"))
+            shown
+        }
+    }
+
     @Test fun selectAllCoversUnloadedResultsAndTheLastCardClearsThePanel() =
         composeRule.withLibrary(*Array(70) { "n${it + 10}" }) { _, model ->
             composeRule.runOnUiThread { model.onSearchQueryChanged("title") }

@@ -1,6 +1,11 @@
 package me.bubblespark.tidilo.ui.screens.library
 
+import androidx.compose.animation.core.snap
+import androidx.compose.runtime.computedStateOf
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import me.bubblespark.tidilo.data.engagement.EngagementSurface
+import me.bubblespark.tidilo.ui.screens.discover.rememberReducedMotion
 import me.bubblespark.tidilo.ui.theme.modernRaisedTextStyle
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.LazyPagingItems
@@ -273,6 +278,16 @@ fun LibraryScreen(
     }
     val libraryCount = observedCount ?: 0
 
+    // Read through computedStateOf: a toggle changes the ids, which only the cards and the panel read.
+    val selection = viewModel.selection
+    val selectionState = selection.state.collectAsStateWithLifecycle()
+    val selecting by remember(selectionState) { computedStateOf { selectionState.value != null } }
+    val cardSelection = remember(selecting, selectionState, selection) {
+        if (selecting) CardSelection({ id -> selectionState.value?.let { id in it.ids } == true }, selection::toggle) else null
+    }
+    var panelHeight by remember { mutableStateOf(0.dp) }
+    val focus = rememberSelectionFocus(selecting) { selectionState.value?.origin }
+
     val libraryPeek = rememberLibraryPeekState()
     // Long-press opens the Peek sheet (P5-Q1).
     fun openPeek(item: BookmarkItem) {
@@ -310,20 +325,20 @@ fun LibraryScreen(
             else -> viewModel.clearDomainFilter()
         }
     }
-    if (isDrillDown) {
-        BackHandler {
-            clearCollectionFilter()
-        }
+    // One handler: two would run in registration order, which is not the order they are needed in.
+    BackHandler(enabled = selecting || isDrillDown) {
+        if (selecting) selection.end() else clearCollectionFilter()
     }
 
     TidiloScreenScaffold(contentWindowInsets = screenSystemInsets(),
         modifier = modifier,
         headerScrollState = activeScrollState,
         headerScrollActive = { initializationFailure == null && activeListShown.value },
-        bottomContentPadding = HeaderDefaults.FloatingNavigationClearance,
+        bottomContentPadding = maxOf(if (selecting) panelHeight else 0.dp, HeaderDefaults.FloatingNavigationClearance),
         headerExtraHeight = headerExtraHeight,
         overlay = {
-            LibraryPeekSheets(libraryPeek, viewModel)
+            LibraryPeekSheets(libraryPeek, viewModel, onSelect = selection::start)
+            BookmarkSelectionOverlay(selection, libraryCount, HeaderDefaults.FloatingNavigationClearance, focus.count) { panelHeight = it }
             if (showCollectionEditorSheet) {
                 CollectionEditorBottomSheet(
                     collectionId = editingCollectionId,
@@ -427,14 +442,26 @@ fun LibraryScreen(
                             else -> R.string.library_back_to_domains
                         }),
                         onOpenNavigation = onOpenNavigation,
-                        onNavigateUp = { clearCollectionFilter() }
+                        onNavigateUp = { clearCollectionFilter() },
+                        enabled = !selecting
                     )
                 },
                 bottomContent = if (showTabs) {
-                    { LibraryTabs(filterMode, viewModel::setFilterMode) }
+                    { LibraryTabs(filterMode, viewModel::setFilterMode, enabled = !selecting) }
                 } else null,
                 actions = if (displayState == LibraryDisplayState.NewestFirst || isDrillDown) {
                     {
+                        if (!selecting && activeListShown.value && initializationFailure == null) {
+                            IconButton(
+                                onClick = { selection.start() },
+                                modifier = Modifier.size(48.dp).then(focus.target(focus.button)).testTag("library_select")
+                            ) {
+                                Icon(
+                                    ImageVector.vectorResource(R.drawable.ic_select), stringResource(R.string.selection_select),
+                                    tint = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
                         val toList = viewMode == LibraryViewMode.GRID
                         IconButton(
                             onClick = { viewModel.setViewMode(if (toList) LibraryViewMode.LIST else LibraryViewMode.GRID) },
@@ -494,7 +521,7 @@ fun LibraryScreen(
                         )
                     }
                     val scopeRow: @Composable () -> Unit = {
-                        NewestFirstScopeRow(includeRss, viewModel::setIncludeRssInNewestFirst)
+                        NewestFirstScopeRow(includeRss, viewModel::setIncludeRssInNewestFirst, enabled = !selecting)
                     }
                     DisposableEffect(session) {
                         session?.let(viewModel::retainLibraryPages)
@@ -654,7 +681,7 @@ fun LibraryScreen(
                                         }
                                         LibraryPlates(viewMode, domainBookmarks, listState, gridState, statePadding,
                                             includeRss = feed != null, onOpen = onNavigateToDetail, onPeek = ::openPeek,
-                                            active = state == displayState)
+                                            active = state == displayState, selection = cardSelection, focus = focus)
                                     }
                                 }
                             }
@@ -666,14 +693,14 @@ fun LibraryScreen(
                             } else {
                                 LibraryPlates(viewMode, bookmarks, newestFirstListState, newestFirstGridState, statePadding,
                                     includeRss = includeRss, onOpen = onNavigateToDetail, onPeek = ::openPeek,
-                                    active = state == displayState, leadingContent = scopeRow)
+                                    active = state == displayState, selection = cardSelection, focus = focus, leadingContent = scopeRow)
                             }
                         }
                     }
                     if (!collectionGrid) {
                         boundaryFeedback(bookmarks.loadState.prepend, bookmarks.loadState.append)?.let { feedback ->
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-                                PagingFeedback(feedback, bookmarks::retry, Modifier.padding(bottom = 110.dp))
+                                PagingFeedback(feedback, bookmarks::retry, Modifier.padding(bottom = if (selecting) contentPadding.calculateBottomPadding() else 110.dp))
                             }
                         }
                     }
@@ -712,10 +739,13 @@ private fun LibraryPlates(
     onOpen: (String) -> Unit,
     onPeek: (BookmarkItem) -> Unit,
     active: Boolean,
+    selection: CardSelection?,
+    focus: SelectionFocus,
     leadingContent: (@Composable () -> Unit)? = null
 ) {
     // Resolved once above the lazy layouts, not per item.
     val plateTransition = rememberPlateTransition()
+    val highlightSpec = if (rememberReducedMotion()) snap() else MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     // A window resize (rotation) changes the column count; the restored pixel offset would skip the leading row.
     val window = LocalWindowInfo.current.containerSize.let { "${it.width}x${it.height}" }
     var lastWindow by rememberSaveable { mutableStateOf(window) }
@@ -735,7 +765,10 @@ private fun LibraryPlates(
         label = "library_plates_view_mode"
     ) { mode ->
         // Only the settled branch registers plate keys, so a crossfade never shows two plates with one key.
-        val branchTransition = plateTransition.takeIf { active && mode == viewMode }
+        val settled = active && mode == viewMode
+        val branchTransition = plateTransition.takeIf { settled }
+        val branchSelection = selection.takeIf { settled }
+        fun originFocus(id: String) = if (settled && id == focus.origin) focus.target(focus.card) else Modifier
         if (mode == LibraryViewMode.GRID) {
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(LibraryPlateMinCellWidth),
@@ -752,7 +785,8 @@ private fun LibraryPlates(
                 }
                 items(count = bookmarks.itemCount, key = bookmarks.itemKey { it.id }, contentType = bookmarks.itemContentType { "library_plate_card" }) { index ->
                     val item = bookmarks[index] ?: return@items LibraryPlatePlaceholder(grid = true)
-                    LibraryPlateCard(item, includeRss && item.rssFeedId != null, onOpen, onPeek, plateTransition = branchTransition)
+                    LibraryPlateCard(item, includeRss && item.rssFeedId != null, onOpen, onPeek, originFocus(item.id), branchTransition,
+                        branchSelection, highlightSpec)
                 }
             }
         } else {
@@ -767,7 +801,8 @@ private fun LibraryPlates(
                 }
                 items(count = bookmarks.itemCount, key = bookmarks.itemKey { it.id }, contentType = bookmarks.itemContentType { "library_plate_row" }) { index ->
                     val item = bookmarks[index] ?: return@items LibraryPlatePlaceholder(grid = false)
-                    LibraryPlateRow(item, includeRss && item.rssFeedId != null, onOpen, onPeek, plateTransition = branchTransition)
+                    LibraryPlateRow(item, includeRss && item.rssFeedId != null, onOpen, onPeek, originFocus(item.id), branchTransition,
+                        branchSelection, highlightSpec)
                 }
             }
         }

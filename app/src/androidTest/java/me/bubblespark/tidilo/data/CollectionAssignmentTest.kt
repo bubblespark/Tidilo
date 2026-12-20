@@ -20,7 +20,7 @@ import org.junit.Test
 class CollectionAssignmentTest {
     private fun model(store: ViewModelStore, db: AppDatabase) =
         ViewModelProvider(store, viewModelFactory { initializer {
-            CollectionMembershipViewModel(CollectionRepository(db).asMembershipStore(), "one")
+            CollectionMembershipViewModel(CollectionRepository(db).asMembershipStore("one"))
         } })[CollectionMembershipViewModel::class.java]
 
     private suspend fun <T> Flow<T>.await(predicate: (T) -> Boolean): T = withTimeout(5_000) { first(predicate) }

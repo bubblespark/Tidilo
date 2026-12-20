@@ -55,9 +55,8 @@ class CollectionRepository(
             value.customSymbol, value.colorIndex, now, now)
     }
 
-    suspend fun hasBookmark(bookmarkId: String): Boolean = withContext(Dispatchers.IO) {
-        database.bookmarkDao().getBookmarkById(bookmarkId) != null
-    }
+    suspend fun hasAnyBookmark(bookmarkIds: Collection<String>): Boolean =
+        bookmarkIds.chunked(BookmarkRepository.BULK_CHUNK).any { selectionDao.countExisting(it) > 0 }
 
     suspend fun create(id: String, draft: CollectionDraft, now: Long): String = withContext(Dispatchers.IO) {
         dao.insert(entityFor(id, draft, now))
@@ -76,7 +75,7 @@ class CollectionRepository(
     ): MembershipChange? = withContext(NonCancellable + Dispatchers.IO) {
         val entity = entityFor(id, draft, now)
         database.withTransaction {
-            if (!anyExists(bookmarkIds)) return@withTransaction null
+            if (!hasAnyBookmark(bookmarkIds)) return@withTransaction null
             val existing = dao.getById(id)
             if (existing == null) {
                 dao.insert(entity)
@@ -86,9 +85,6 @@ class CollectionRepository(
             addMembers(bookmarkIds, id, surface)
         }
     }
-
-    private suspend fun anyExists(bookmarkIds: Collection<String>) =
-        bookmarkIds.chunked(BookmarkRepository.BULK_CHUNK).any { selectionDao.countExisting(it) > 0 }
 
     /** Adds the bookmarks that are not members yet, recording each; called inside the caller's transaction. */
     private suspend fun addMembers(bookmarkIds: Collection<String>, collectionId: String, surface: EngagementSurface): MembershipChange {
@@ -112,14 +108,16 @@ class CollectionRepository(
         }.map { BookmarkCollectionCrossRef(it, collectionId) }
     )
 
-    /** Collection id to how many of [bookmarkIds] it holds; collections that hold none are absent. */
+    /** Each collection that holds any of [bookmarkIds], and whether it holds all of those that still exist. */
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    fun observeMembershipCounts(bookmarkIds: Collection<String>): Flow<Map<String, Int>> {
+    fun observeMemberships(bookmarkIds: Collection<String>): Flow<Map<String, Boolean>> {
         if (bookmarkIds.isEmpty()) return flowOf(emptyMap())
         val chunks = bookmarkIds.distinct().chunked(BookmarkRepository.BULK_CHUNK)
         return selectionDao.observeChanges().mapLatest {
+            val existing = chunks.sumOf { selectionDao.countExisting(it) }
             chunks.flatMap { selectionDao.membershipCounts(it) }
                 .groupingBy { it.collectionId }.fold(0) { sum, row -> sum + row.count }
+                .mapValues { (_, held) -> held >= existing }
         }.distinctUntilChanged()
     }
 
@@ -128,7 +126,7 @@ class CollectionRepository(
         bookmarkIds: Collection<String>, collectionId: String, member: Boolean, surface: EngagementSurface
     ): MembershipChange? = withContext(NonCancellable + Dispatchers.IO) {
         database.withTransaction {
-            if (dao.getById(collectionId) == null || !anyExists(bookmarkIds)) null
+            if (dao.getById(collectionId) == null || !hasAnyBookmark(bookmarkIds)) null
             else if (member) addMembers(bookmarkIds, collectionId, surface)
             else removeMembers(bookmarkIds, collectionId)
         }

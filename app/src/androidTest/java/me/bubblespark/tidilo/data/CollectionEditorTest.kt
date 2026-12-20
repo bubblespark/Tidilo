@@ -331,7 +331,7 @@ class CollectionEditorTest {
             )
             host.runOnMainSync {
                 vm = ViewModelProvider(store, viewModelFactory {
-                    initializer { CollectionEditorViewModel(saved, repo, null, assignToBookmarkId = "bm-1") }
+                    initializer { CollectionEditorViewModel(saved, repo, null, assignTo = listOf("bm-1")) }
                 })[CollectionEditorViewModel::class.java]
                 vm.edit(CollectionDraft("Assigned Collection", "From Detail", "star", null, 3))
                 vm.create()
@@ -359,7 +359,7 @@ class CollectionEditorTest {
             val missingSaved = mutableMapOf<String, Any?>()
             host.runOnMainSync {
                 vm = ViewModelProvider(store, viewModelFactory {
-                    initializer { CollectionEditorViewModel(missingSaved, repo, null, assignToBookmarkId = "missing-bm") }
+                    initializer { CollectionEditorViewModel(missingSaved, repo, null, assignTo = listOf("missing-bm")) }
                 })[CollectionEditorViewModel::class.java]
                 vm.edit(CollectionDraft("Should Not Exist"))
                 vm.create()
@@ -387,9 +387,9 @@ class CollectionEditorTest {
         val repo = CollectionRepository(db)
         val store = ViewModelStore()
         lateinit var vm: CollectionEditorViewModel
-        fun open(saved: MutableMap<String, Any?>, bookmarkId: String = "bm-rec") = host.runOnMainSync {
+        fun open(saved: MutableMap<String, Any?>, vararg bookmarkIds: String = arrayOf("bm-rec")) = host.runOnMainSync {
             vm = ViewModelProvider(store, viewModelFactory {
-                initializer { CollectionEditorViewModel(saved, repo, null, assignToBookmarkId = bookmarkId) }
+                initializer { CollectionEditorViewModel(saved, repo, null, assignTo = bookmarkIds.toList()) }
             })[CollectionEditorViewModel::class.java]
         }
         try {
@@ -436,10 +436,18 @@ class CollectionEditorTest {
             assertTrue(detachedId in db.collectionDao().observeMembershipIds("bm-rec").first())
             host.runOnMainSync { store.clear() }
 
+            // For several bookmarks, one that is still there is enough.
+            val severalId = java.util.UUID.randomUUID().toString()
+            assertNotNull(repo.createAndAssign(severalId, CollectionDraft("Several"), listOf("gone", "bm-rec"), 30))
+            open(mutableMapOf("createId" to severalId, "submitting" to true, "title" to "Several"), "gone", "bm-rec")
+            vm.state.await { !it.loading }
+            assertTrue(vm.state.value.done)
+            host.runOnMainSync { store.clear() }
+
             // 4. Collection exists, target bookmark was deleted before recovery: surfaces missing_bookmark immediately.
             val orphanCreatorHandle = mutableMapOf<String, Any?>("createId" to detachedId, "submitting" to true, "title" to "Detached")
             db.bookmarkDao().deleteById("bm-rec")
-            open(orphanCreatorHandle, bookmarkId = "bm-rec")
+            open(orphanCreatorHandle, "bm-rec")
             vm.state.await { !it.loading }
             assertEquals("missing_bookmark", vm.state.value.error)
             assertFalse(vm.state.value.done)

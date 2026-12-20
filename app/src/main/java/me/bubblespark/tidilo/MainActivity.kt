@@ -1,6 +1,7 @@
 package me.bubblespark.tidilo
 
 import android.content.Intent
+import androidx.compose.runtime.computedStateOf
 import kotlinx.coroutines.launch
 import me.bubblespark.tidilo.data.notifications.NotificationCoordinator
 import android.os.Bundle
@@ -256,6 +257,13 @@ fun TidiloApp(
     val selectedRssFeedFilter by libraryViewModel.selectedRssFeedFilter.collectAsStateWithLifecycle()
     val selectedCollectionId by libraryViewModel.selectedCollectionId.collectAsStateWithLifecycle()
 
+    val librarySelection = libraryViewModel.selection.state.collectAsStateWithLifecycle()
+    val selecting by remember(librarySelection) { computedStateOf { librarySelection.value != null } }
+    // The route is null while the activity is recreated, which must not end a selection.
+    SideEffect(currentRoute) {
+        if (currentRoute != null && currentRoute != Screen.Library.route) libraryViewModel.selection.leave()
+    }
+
     // Scroll visibility drives the floating navigation only.
     var isBarsVisible by remember { mutableStateOf(true) }
     // Restore chrome on navigation and filter changes.
@@ -363,7 +371,7 @@ fun TidiloApp(
                 if (topLevel != null) {
                     TidiloFloatingNavigation(
                         selected = topLevel,
-                        visible = isBarsVisible && !imeVisible && railState.targetValue != WideNavigationRailValue.Expanded,
+                        visible = isBarsVisible && !selecting && !imeVisible && railState.targetValue != WideNavigationRailValue.Expanded,
                         onSelect = { destination ->
                             if (destination == TopLevelDestination.SEARCH) {
                                 libraryViewModel.triggerSearchFocus()

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
@@ -32,6 +33,7 @@ import me.bubblespark.tidilo.ui.components.HeaderDefaults
 import me.bubblespark.tidilo.TidiloApp
 import me.bubblespark.tidilo.data.db.BookmarkEntity
 import me.bubblespark.tidilo.data.db.CollectionEntity
+import me.bubblespark.tidilo.ui.navigation.Screen
 import me.bubblespark.tidilo.ui.screens.library.LibraryFilterMode
 import me.bubblespark.tidilo.ui.screens.library.LibraryScreen
 import me.bubblespark.tidilo.ui.screens.library.LibraryViewModel
@@ -142,6 +144,28 @@ class LibraryNavigationInteractionTest {
         } catch (error: Throwable) {
             throw AssertionError("Navigation test failed while $stage; filter=${model.filterMode.value}; initialized=${model.isInitialized.value}", error)
         }
+    }
+
+    @Test fun selectingHidesTheToolbarAndLeavingTheRouteEndsIt() = withLibrary { library ->
+        withContext(Dispatchers.IO) {
+            library.db.bookmarkDao().insertAll(listOf(BookmarkEntity("one", "One", "https://navigation.invalid/one", "", createdAt = 1, updatedAt = 1)))
+        }
+        val model = library.viewModel()
+        val route = mutableStateOf<String?>(null)
+        composeRule.runOnUiThread { model.setFilterMode(LibraryFilterMode.NEWEST_FIRST); activity.enableEdgeToEdge() }
+        composeRule.setContent {
+            TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) {
+                TidiloApp(libraryViewModel = model, notificationRoute = route.value, onNotificationConsumed = { route.value = null })
+            }
+        }
+        click(await(hasTestTag("floating_nav_library")))
+        click(await(hasTestTag("library_select")))
+        await(hasTestTag("selection_panel"))
+        composeRule.waitUntil(8_000) { safeNodes(hasTestTag("floating_nav_library")).isEmpty() }
+        assertTrue(model.selection.state.value != null)
+        composeRule.runOnIdle { route.value = Screen.Notifications.route }
+        await(text(R.string.settings_notification_title))
+        composeRule.waitUntil(8_000) { model.selection.state.value == null }
     }
 
     @Test fun drawerOpensNotificationsWithoutRootTabs() = withLibrary { library ->

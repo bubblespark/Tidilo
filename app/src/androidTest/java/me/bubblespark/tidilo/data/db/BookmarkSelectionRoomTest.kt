@@ -94,7 +94,7 @@ class BookmarkSelectionRoomTest {
         assertEquals(1, repo.observeSelected(BookmarkListFilter(true), List(501) { "x" }).first().size)
         withTimeout(5_000) {
             assertEquals(listOf(emptyList<SelectedRow>()), repo.observeSelected(BookmarkListFilter(true), emptyList()).toList())
-            assertEquals(listOf(emptyMap<String, Int>()), CollectionRepository(db).observeMembershipCounts(emptyList()).toList())
+            assertEquals(listOf(emptyMap<String, Boolean>()), CollectionRepository(db).observeMemberships(emptyList()).toList())
         }
     }
 

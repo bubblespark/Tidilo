@@ -42,7 +42,9 @@ private val libraryTabs = listOf(
 
 /** Connected button group (§9): Newest / Domain / RSS / Collection; the selected segment becomes a pill. */
 @Composable
-internal fun LibraryTabs(selected: LibraryFilterMode, onSelect: (LibraryFilterMode) -> Unit, modifier: Modifier = Modifier) {
+internal fun LibraryTabs(
+    selected: LibraryFilterMode, onSelect: (LibraryFilterMode) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true
+) {
     val label = stringResource(R.string.library_tabs_label)
     Row(
         modifier
@@ -59,6 +61,7 @@ internal fun LibraryTabs(selected: LibraryFilterMode, onSelect: (LibraryFilterMo
             ToggleButton(
                 checked = mode == selected,
                 onCheckedChange = { onSelect(mode) },
+                enabled = enabled,
                 modifier = Modifier.weight(1f).height(LibraryTabHeight).testTag("library_tab_${mode.name}"),
                 shapes = when (index) {
                     0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
@@ -69,7 +72,10 @@ internal fun LibraryTabs(selected: LibraryFilterMode, onSelect: (LibraryFilterMo
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     contentColor = MaterialTheme.colorScheme.onSurface,
                     checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    // The current tab stays recognizable while the group is disabled.
+                    disabledContainerColor = if (mode == selected) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
+                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
                 ),
                 contentPadding = PaddingValues(horizontal = 4.dp)
             ) {

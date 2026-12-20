@@ -67,7 +67,8 @@ internal fun rememberNewestFirstScopeRowHeight(): Dp {
 internal fun NewestFirstScopeRow(
     includeRss: Boolean,
     onIncludeRssChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     val surfaces = currentThemeSurfaces()
     val unselected = surfaces.resolve(SurfaceRole.FILTER_CHIP, SurfaceVariant.COMPACT, ThemeSurfaceState(selected = false))
@@ -79,6 +80,7 @@ internal fun NewestFirstScopeRow(
         FilterChip(
             selected = includeRss,
             onClick = { onIncludeRssChange(!includeRss) },
+            enabled = enabled,
             label = { Text(stringResource(R.string.library_include_rss_chip)) },
             leadingIcon = if (includeRss) {
                 { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
@@ -93,7 +95,7 @@ internal fun NewestFirstScopeRow(
                 selectedLeadingIconColor = selected.contentColor
             ),
             border = FilterChipDefaults.filterChipBorder(
-                enabled = true,
+                enabled = enabled,
                 selected = includeRss,
                 borderColor = unselected.borderColor,
                 selectedBorderColor = selected.borderColor,

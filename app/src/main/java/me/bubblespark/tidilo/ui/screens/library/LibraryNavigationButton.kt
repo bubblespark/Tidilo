@@ -24,11 +24,13 @@ internal fun LibraryNavigationButton(
     backContentDescription: String,
     onOpenNavigation: () -> Unit,
     onNavigateUp: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     val description = if (isDrillDown) backContentDescription else stringResource(R.string.navigation_open)
     IconButton(
         onClick = { if (isDrillDown) onNavigateUp() else onOpenNavigation() },
+        enabled = enabled,
         modifier = modifier.padding(end = 4.dp).size(48.dp).semantics { contentDescription = description }
     ) {
         Crossfade(
@@ -39,7 +41,7 @@ internal fun LibraryNavigationButton(
             Icon(
                 imageVector = if (drillDown) Icons.AutoMirrored.Filled.ArrowBack else Icons.Default.Menu,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onBackground
+                tint = MaterialTheme.colorScheme.onBackground.copy(alpha = if (enabled) 1f else 0.38f)
             )
         }
     }

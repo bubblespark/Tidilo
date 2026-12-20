@@ -299,7 +299,7 @@ internal fun DetailCollectionSheetHost(
     if (restoration.activePhase == DetailCollectionSheetPhase.CLOSED) return
 
     val membershipModel = collectionSheetModel("collection-membership-${sheetState.membershipSessionId}") { _ ->
-        CollectionMembershipViewModel(CollectionRepository(AppDatabase.getInstance(context)).asMembershipStore(), bookmarkId)
+        CollectionMembershipViewModel(CollectionRepository(AppDatabase.getInstance(context)).asMembershipStore(bookmarkId))
     }
     val membershipScrollState = rememberScrollState()
     BackHandler(

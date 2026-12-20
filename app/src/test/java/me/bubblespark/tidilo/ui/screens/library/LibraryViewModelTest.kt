@@ -23,6 +23,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import me.bubblespark.tidilo.data.BookmarkListFilter
 import me.bubblespark.tidilo.data.BookmarkSearchResult
 import me.bubblespark.tidilo.data.engagement.EngagementSurface
 import me.bubblespark.tidilo.data.BookmarkSource
@@ -49,6 +50,7 @@ class LibraryViewModelTest {
     private class FakeLibraryStore : LibraryStore {
         override val isInitialized = MutableStateFlow(true)
         override val initializationFailure = MutableStateFlow<Throwable?>(null)
+        override val selection = FakeSelectionStore()
         val domainGroups = MutableStateFlow<List<DomainGroupItem>>(emptyList())
         val rssGroups = MutableStateFlow<List<RssFeedGroup>>(emptyList())
         val collectionRows = MutableStateFlow<List<CollectionWithCount>>(emptyList())
@@ -169,6 +171,33 @@ class LibraryViewModelTest {
             "LibraryViewModel must not expose a zero-arg constructor",
             constructors.any { it.parameterTypes.isEmpty() }
         )
+    }
+
+    @Test fun selectionFilterMatchesEachList() = runTest {
+        fixture { f ->
+            fun filter(): BookmarkListFilter? {
+                f.model.selection.start()
+                runCurrent()
+                return f.model.selection.state.value?.filter
+            }
+            assertEquals(BookmarkListFilter(showPrivate = true, source = BookmarkSource.MANUAL), filter())
+            f.model.setIncludeRssInNewestFirst(true)
+            f.visible.value = false
+            assertEquals(BookmarkListFilter(showPrivate = false, source = BookmarkSource.ALL), filter())
+            for (mode in listOf(LibraryFilterMode.DOMAIN, LibraryFilterMode.RSS, LibraryFilterMode.COLLECTION)) {
+                f.model.setFilterMode(mode)
+                assertNull(filter())
+            }
+            f.model.selectCollectionFilter("c")
+            // A collection can hold RSS articles, which Select all must include.
+            assertEquals(BookmarkListFilter(showPrivate = false, source = BookmarkSource.ALL, collectionId = "c"), filter())
+            f.model.setFilterMode(LibraryFilterMode.DOMAIN)
+            f.model.selectDomainFilter("d")
+            assertEquals(BookmarkListFilter(showPrivate = false, source = BookmarkSource.MANUAL, domain = "d"), filter())
+            f.model.setFilterMode(LibraryFilterMode.RSS)
+            f.model.selectRssFeedFilter(feed("f", "Feed").feed)
+            assertEquals(BookmarkListFilter(showPrivate = false, source = BookmarkSource.RSS, rssFeedId = "f"), filter())
+        }
     }
 
     @Test fun rssSubscriptionCountFollowsStore() = runTest {

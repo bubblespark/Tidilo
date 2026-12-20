@@ -8,6 +8,8 @@ The single-column, text-only list shows each deleted bookmark's title, URL and d
 
 Rows have no tap action and do not open Detail. The trailing overflow menu contains Restore and Delete. Both require a confirmation dialog; cancelling performs no writes. Delete permanently removes only that Trash record. There are no bulk actions. Title and overflow icon colors explicitly follow the theme foreground, including when the parent has transparent content.
 
+Deleting several bookmarks at once from Library moves up to 100 of them here in list order; like a single delete, this can push the oldest rows out of the 100-item limit. More than 100 are deleted permanently after a confirmation that says so, and Trash is left as it was.
+
 A small Already in Library label marks URLs present in the active bookmarks table, across manual and RSS sources and including hidden Private Content records. Restore is disabled for those rows. Matching uses exact stored URL equality, following existing ingestion normalization; no new URL equivalence rules are introduced. Other Trash rows alone do not count as active duplicates.
 
 ## Persistence and restoration

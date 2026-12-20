@@ -61,7 +61,7 @@ fun CollectionEditorBottomSheet(
             saved = saved,
             repository = CollectionRepository(AppDatabase.getInstance(context)),
             collectionId = collectionId,
-            assignToBookmarkId = assignToBookmarkId
+            assignTo = listOfNotNull(assignToBookmarkId)
         )
     }
     val state by model.state.collectAsStateWithLifecycle()

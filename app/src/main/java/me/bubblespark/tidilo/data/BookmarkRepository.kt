@@ -419,7 +419,7 @@ class BookmarkRepository internal constructor(
 
     /**
      * [moveToTrash] for several bookmarks. Their times are 1 ms apart in list order, so Trash shows them in that order
-     * and [capacity] evicts a defined set.
+     * and all later than what is already there, so [capacity] evicts older deletions first.
      */
     suspend fun moveAllToTrash(ids: Collection<String>, now: Long = clock(), capacity: Int = MAX_TRASH_CAPACITY): Unit =
         withContext(NonCancellable + Dispatchers.IO) {
@@ -427,7 +427,8 @@ class BookmarkRepository internal constructor(
                 val chunks = ids.distinct().chunked(BULK_CHUNK)
                 val rows = chunks.flatMap { selectionDao.bookmarks(it) }
                     .sortedWith(compareByDescending<BookmarkEntity> { it.createdAt }.thenByDescending { it.id })
-                trashDao.insertAll(rows.mapIndexed { index, row -> row.toTrashed(now - index) })
+                val newest = maxOf(now, (selectionDao.newestTrashedAt() ?: 0) + rows.size)
+                trashDao.insertAll(rows.mapIndexed { index, row -> row.toTrashed(newest - index) })
                 chunks.forEach { selectionDao.deleteBookmarks(it) }
                 trashDao.enforceCapacity(capacity)
             }

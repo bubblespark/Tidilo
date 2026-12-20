@@ -48,6 +48,9 @@ interface BookmarkSelectionDao {
     @Query("UPDATE bookmarks SET isPrivate = :isPrivate, updatedAt = :now WHERE id IN (:ids)")
     suspend fun setPrivate(ids: List<String>, isPrivate: Boolean, now: Long)
 
+    @Query("SELECT MAX(trashedAt) FROM trashed_bookmarks")
+    suspend fun newestTrashedAt(): Long?
+
     @Query("DELETE FROM bookmarks WHERE id IN (:ids)")
     suspend fun deleteBookmarks(ids: List<String>)
 

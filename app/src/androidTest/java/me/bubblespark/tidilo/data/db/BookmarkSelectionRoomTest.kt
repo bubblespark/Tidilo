@@ -160,6 +160,21 @@ class BookmarkSelectionRoomTest {
         assertEquals(0, db.collectionDao().observeCount("c", true).first())
     }
 
+    @Test fun bulkTrashEvictsADeletionMadeMomentsBefore() = runBlocking {
+        dao.insertAll(listOf("before", "a", "b", "c").map { row(it) })
+        repo.moveToTrash("before", now = NOW - 1)
+        repo.moveAllToTrash(listOf("a", "b", "c"), capacity = 3)
+        assertEquals(listOf("c", "b", "a"), db.trashDao().observeTrash(true).first().map { it.item.id })
+    }
+
+    @Test fun capacityEvictsWhatTrashShowsLast() = runBlocking {
+        dao.insertAll(listOf("a", "c", "b").map { row(it) })
+        listOf("a", "c", "b").forEach { repo.moveToTrash(it, now = 5) }
+        val shown = db.trashDao().observeTrash(true).first().map { it.item.id }
+        db.trashDao().enforceCapacity(2)
+        assertEquals(shown.take(2), db.trashDao().observeTrash(true).first().map { it.item.id })
+    }
+
     @Test fun permanentDeleteRemovesRelatedRowsAndLeavesTrash() = runBlocking {
         dao.insertAll(listOf(row("trashed"), row("one").copy(entities = listOf("Kotlin")), row("two"), row("kept")))
         repo.moveToTrash("trashed")

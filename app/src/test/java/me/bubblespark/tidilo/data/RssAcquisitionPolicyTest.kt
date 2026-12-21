@@ -38,7 +38,7 @@ class RssAcquisitionPolicyTest {
         assertEquals(Result.retry(), runRssFetchAttempt({ false }, align))
         assertEquals(Result.retry(), runRssFetchAttempt({ throw RssWifiUnavailable() }, align))
         assertEquals(0, aligned)
-        assertEquals(Result.success(), runRssFetchAttempt({ throw IOException("Could not initialize RSS settings") }, align))
+        assertEquals(Result.success(), runRssFetchAttempt({ throw IOException("Disk I/O error") }, align))
         assertEquals(1, aligned)
         assertEquals(Result.success(), runRssFetchAttempt({ true }, align))
         assertEquals(2, aligned)

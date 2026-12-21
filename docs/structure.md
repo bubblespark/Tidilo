@@ -33,7 +33,7 @@ app/src/main/java/me/bubblespark/tidilo/
 │   ├── debug/                           # CrashLogManager
 │   ├── maintenance/                     # RetentionPolicy, LibraryMaintenanceRepository, Scheduler, Worker
 │   ├── notifications/                   # NotificationCoordinator, NotificationErrorDetail, NotificationPermissionPolicy, RssNotificationRunPolicy
-│   └── rss/                             # RssRepository, RssIngestionStore, RssFeedFetcher, RssFetchWorker, RssHttpClient, RssPolicy, RssPreferences, RssScheduler, RssTriggerTimePolicy
+│   └── rss/                             # RssRepository, RssIngestionStore, RssFeedFetcher, RssFetchWorker, RssHttpClient, RssPolicy, RssPreferences, RssScheduler
 │
 ├── parser/                              # HTML/RSS extraction & standard metadata classification
 │   ├── ArticleNetwork.kt                # Request-scoped HTML transport port, HTTP failure, shared charset regex

@@ -1,6 +1,6 @@
 # Daily Library Maintenance
 
-Tidilo schedules one unique, network-independent WorkManager request for local midnight. Android may delay execution. RSS fetch times, Wi-Fi-only policy, disabled subscriptions, and Daily fetch OFF do not disable maintenance. Startup ensures the request exists without deleting content. Clock/timezone changes realign future idle requests; overdue, running, and retrying work stays pending. Successful execution targets the next local midnight. All age thresholds use elapsed 24-hour days, not calendar date changes.
+Tidilo schedules one unique, network-independent WorkManager request for local midnight. Android may delay execution. The RSS fetch interval, Wi-Fi-only policy, disabled subscriptions, and automatic fetch Off do not disable maintenance. Startup ensures the request exists without deleting content. Clock/timezone changes realign future idle requests; overdue, running, and retrying work stays pending. Successful execution targets the next local midnight. All age thresholds use elapsed 24-hour days, not calendar date changes.
 
 ## RSS article retention
 

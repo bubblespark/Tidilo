@@ -187,7 +187,7 @@ A run requested before the old marker was read gives way to this message, so it 
 
 ### Result
 
-Bookmarks added and already here, collections that were created or gained bookmarks (labeling created collections as created, and showing both created and added count when a created collection also gained bookmarks), subscriptions added, and the items that could not be read. When nothing was added or changed (no bookmark, collection, subscription, keyword alias, merge dismissal, muted topic, or Private domain policy), the title is "Nothing new to restore" instead of "Library restored". If a subscription was added while Daily fetch is off, a note says so with an **Open RSS settings** button that closes the result and opens RSS settings. The result is not stored.
+Bookmarks added and already here, collections that were created or gained bookmarks (labeling created collections as created, and showing both created and added count when a created collection also gained bookmarks), subscriptions added, and the items that could not be read. When nothing was added or changed (no bookmark, collection, subscription, keyword alias, merge dismissal, muted topic, or Private domain policy), the title is "Nothing new to restore" instead of "Library restored". If a subscription was added while automatic fetch is off, a note says so with an **Open RSS settings** button that closes the result and opens RSS settings. The result is not stored.
 
 ### Files That Cannot Be Used
 

@@ -8,6 +8,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import androidx.work.Data
 import androidx.work.WorkManager
+import androidx.work.workDataOf
 import kotlinx.coroutines.CancellationException
 import androidx.room.withTransaction
 import me.bubblespark.tidilo.data.db.AppDatabase
@@ -35,7 +36,7 @@ class RssFetchWorker(context: Context, parameters: WorkerParameters) : Coroutine
         val manualMobileRunId = run.id.takeIf {
             RssScheduler.MANUAL in tags && RssScheduler.MANUAL_MOBILE in tags
         }
-        return runRssFetchAttempt(fetch = {
+        val result = runRssFetchAttempt(fetch = {
             run.completed || RssRepository.getInstance(applicationContext).fetchAll(run.requestedAt, inputData.getString("feedId"),
                 inputData.getString("operationId"), run.id, manualMobileRunId)
         }, realign = {
@@ -43,8 +44,16 @@ class RssFetchWorker(context: Context, parameters: WorkerParameters) : Coroutine
             NotificationCoordinator.getInstance(applicationContext).publishCompletedRssRuns()
             RssScheduler.reschedule(applicationContext, finishingWorkId = id)
         })
+        // Fetch now reports its result on screen through the request's output, not through a notification.
+        if (result is Result.Success && RssScheduler.MANUAL in tags) {
+            return Result.success(workDataOf(MANUAL_SAVED_COUNT to notifications.items(run.id).count { it.outcome == "DIRECT" }))
+        }
+        return result
     }
 }
+
+/** Output key of a finished Fetch now request: articles it saved directly. */
+internal const val MANUAL_SAVED_COUNT = "savedCount"
 
 /** Call under the scheduler lock to serialize selection and logical-run creation. */
 internal suspend fun startScheduledRssFetchRun(db: AppDatabase, manager: WorkManager, family: String,
@@ -87,7 +96,7 @@ internal suspend fun startRssFetchRun(db: AppDatabase, workId: UUID, input: Data
     selectRssNotificationRun(null, notifications.runFor(workId.toString(), requestedAt),
         notifications.latestRun(workId.toString()), attempt, input.keyValueMap.containsKey("requestedAt"))
         ?: RssNotificationRunEntity(UUID.randomUUID().toString(), workId.toString(), requestedAt,
-            input.getString("feedId") == null).also { notifications.putRun(it) }
+            showSummary = scheduled).also { notifications.putRun(it) }
 }
 
 /**

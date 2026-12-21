@@ -42,6 +42,7 @@ import me.bubblespark.tidilo.data.rss.OpmlState
 import me.bubblespark.tidilo.parser.OpmlFormatException
 import me.bubblespark.tidilo.data.browserimport.BookmarkEnrichmentScheduler
 import me.bubblespark.tidilo.data.rss.RssScheduler
+import me.bubblespark.tidilo.data.rss.MANUAL_SAVED_COUNT
 import me.bubblespark.tidilo.data.rss.RssSettings
 import me.bubblespark.tidilo.data.rss.RssRegistrationSnapshot
 import me.bubblespark.tidilo.data.rss.RssRegistrationConfirmationRequired
@@ -73,6 +74,8 @@ internal sealed interface OpmlNotice {
 
 internal enum class ManualFetchStatus { Checking, Idle, Waiting, Running }
 
+private const val TRACKED_MANUAL_FETCH = "trackedManualFetch"
+
 private data class RssConnectivity(val online: Boolean, val wifi: Boolean, val mobile: Boolean)
 
 internal fun manualFetchStatus(states: List<WorkInfo.State>): ManualFetchStatus = when {
@@ -80,6 +83,17 @@ internal fun manualFetchStatus(states: List<WorkInfo.State>): ManualFetchStatus 
     states.any { !it.isFinished } -> ManualFetchStatus.Waiting
     else -> ManualFetchStatus.Idle
 }
+
+/** A Fetch now request as RSS Settings needs it: [savedCount] is set only when it succeeded. */
+internal data class ManualWork(val id: java.util.UUID, val finished: Boolean, val savedCount: Int?)
+
+/** The request whose result the screen reports: the unfinished one it sees now, else the one it saw before. */
+internal fun trackedManualFetch(previous: java.util.UUID?, works: List<ManualWork>): java.util.UUID? =
+    works.firstOrNull { !it.finished }?.id ?: previous
+
+/** The saved count of the tracked request once it succeeded; an older or failed request reports nothing. */
+internal fun manualFetchResult(tracked: java.util.UUID?, works: List<ManualWork>): Int? =
+    works.firstOrNull { it.id == tracked && it.finished }?.savedCount
 
 /** Cancellation propagates so a screen that left mid-load never reports a load failure. */
 internal suspend fun loadRssSettings(initialize: suspend () -> Unit): StorageLoad<Unit> = try {
@@ -123,9 +137,21 @@ class RssSettingsViewModel internal constructor(
     internal val settingsLoad = _settingsLoad.asStateFlow()
     private val settingsReady get() = _settingsLoad.value is StorageLoad.Ready
     internal val manualMobilePrompt = savedState.getStateFlow("manualMobilePrompt", false)
-    internal val manualFetch = WorkManager.getInstance(application).getWorkInfosForUniqueWorkFlow(RssScheduler.MANUAL)
+    private val manualWorkInfos = WorkManager.getInstance(application).getWorkInfosForUniqueWorkFlow(RssScheduler.MANUAL)
+    internal val manualFetch = manualWorkInfos
         .map { infos -> manualFetchStatus(infos.map { it.state }) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), ManualFetchStatus.Checking)
+    /** Saved count of a Fetch now request this screen saw unfinished; a result from before the screen opened is not shown. */
+    internal val manualFetchResult = manualWorkInfos
+        .map { infos -> infos.map { info ->
+            ManualWork(info.id, info.state.isFinished, info.outputData.keyValueMap[MANUAL_SAVED_COUNT] as? Int)
+        } }
+        .map { works ->
+            val tracked = trackedManualFetch(savedState.get<String>(TRACKED_MANUAL_FETCH)?.let(java.util.UUID::fromString), works)
+            savedState[TRACKED_MANUAL_FETCH] = tracked?.toString()
+            manualFetchResult(tracked, works)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), null)
     private val _feeds = MutableStateFlow<StorageLoad<List<RssFeedEntity>>>(StorageLoad.Loading)
     val feeds = _feeds.asStateFlow()
     private val _busy = MutableStateFlow(false)

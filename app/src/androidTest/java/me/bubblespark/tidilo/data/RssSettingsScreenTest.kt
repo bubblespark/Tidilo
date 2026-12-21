@@ -122,12 +122,14 @@ class RssSettingsScreenTest {
         onDelete: (String) -> Unit = {},
         onFetch: () -> Unit = {},
         onEnabled: (String, Boolean) -> Unit = { _, _ -> },
-        manualFetch: ManualFetchStatus = ManualFetchStatus.Idle
+        manualFetch: ManualFetchStatus = ManualFetchStatus.Idle,
+        manualFetchResult: Int? = null
     ) = Themed {
         RssSettingsContent(
             StorageLoad.Ready(feeds), settings, false, null, wifi,
             onBack = onBack, onRetry = {}, onSettings = onSettings, onFeed = onFeed, onDelete = onDelete,
-            onFetch = onFetch, onDismissError = {}, onEnabled = onEnabled, manualFetch = manualFetch
+            onFetch = onFetch, onDismissError = {}, onEnabled = onEnabled, manualFetch = manualFetch,
+            manualFetchResult = manualFetchResult
         )
     }
 
@@ -414,6 +416,22 @@ class RssSettingsScreenTest {
         clickRow(hasText("Fetch now"))
         composeRule.waitUntil(3_000) { fetches > 0 }
         assertEquals(1, fetches)
+    }
+
+    @Test fun fetchNowShowsItsResultUnderTheButton() {
+        val result = mutableStateOf<Int?>(3)
+        val feeds = listOf(RssFeedEntity("result-test", "https://example.invalid/feed", "Example"))
+        composeRule.setContent { Content(feeds = feeds, manualFetchResult = result.value) }
+        val saved = context.resources.getQuantityString(R.plurals.rss_fetch_result_saved, 3, 3)
+        val none = context.getString(R.string.rss_fetch_result_none)
+        composeRule.revealRssRow(hasText(saved))
+        assertTrue(absent(hasText(none)))
+        composeRule.runOnUiThread { result.value = 0 }
+        composeRule.revealRssRow(hasText(none))
+        assertTrue(absent(hasText(saved)))
+        composeRule.runOnUiThread { result.value = null }
+        composeRule.waitUntil(3_000) { absent(hasText(none)) }
+        assertTrue(absent(hasText(saved)))
     }
 
     @Test fun feedListScrollsBehindTheFixedRssHeader() {

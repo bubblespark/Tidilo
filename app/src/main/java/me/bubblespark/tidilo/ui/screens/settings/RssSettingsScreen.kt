@@ -77,6 +77,8 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import me.bubblespark.tidilo.data.rss.OpmlState
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import java.time.format.DateTimeFormatter
 import me.bubblespark.tidilo.data.notifications.hasPostNotificationsPermission
 import me.bubblespark.tidilo.data.rss.replaceRssTriggerTime
@@ -122,6 +124,7 @@ fun RssSettingsScreen(
     val settings by model.settings.collectAsStateWithLifecycle()
     val busy by model.busy.collectAsStateWithLifecycle()
     val manualFetch by model.manualFetch.collectAsStateWithLifecycle()
+    val manualFetchResult by model.manualFetchResult.collectAsStateWithLifecycle()
     val error by model.error.collectAsStateWithLifecycle()
     val wifi by model.wifi.collectAsStateWithLifecycle()
     val registration by model.registration.collectAsStateWithLifecycle()
@@ -215,6 +218,7 @@ fun RssSettingsScreen(
         onEnabled = model::setEnabled,
         onAllowLocalNetwork = model::requestLocalNetworkPermission,
         manualFetch = manualFetch,
+        manualFetchResult = manualFetchResult,
         settingsLoad = settingsLoad,
         onRetrySettings = model::retrySettings,
         opmlCard = {
@@ -399,6 +403,7 @@ internal fun RssSettingsContent(
     onFeed: (RssFeedEntity?, String) -> Unit, onDelete: (String) -> Unit,
     onFetch: () -> Unit, onDismissError: () -> Unit, onEnabled: (String, Boolean) -> Unit = { _, _ -> },
     manualFetch: ManualFetchStatus = ManualFetchStatus.Idle,
+    manualFetchResult: Int? = null,
     settingsLoad: StorageLoad<Unit> = StorageLoad.Ready(Unit),
     onRetrySettings: () -> Unit = {},
     onAllowLocalNetwork: (String) -> Unit = {},
@@ -539,6 +544,14 @@ internal fun RssSettingsContent(
                         ManualFetchStatus.Waiting -> R.string.rss_fetch_waiting
                         else -> R.string.rss_fetch_now
                     }))
+                }
+                // A new request clears the result: the view model tracks only the request it is waiting for.
+                if (manualFetch == ManualFetchStatus.Idle && manualFetchResult != null) {
+                    Text(if (manualFetchResult > 0) pluralStringResource(R.plurals.rss_fetch_result_saved,
+                            manualFetchResult, manualFetchResult)
+                        else stringResource(R.string.rss_fetch_result_none),
+                        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        style = MaterialTheme.typography.bodySmall)
                 }
             }
             }

@@ -16,6 +16,13 @@ class NotificationPolicyTest {
         assertNull(me.bubblespark.tidilo.data.notifications.selectRssNotificationRun(
             unfinished = null, matchingBoundary = null, latest = original, retryAttempt = 1, explicitBoundary = true))
     }
+    @Test fun rssSummaryTagPostsOnlyNonEmptyAutomaticRuns() {
+        val automatic = me.bubblespark.tidilo.data.db.RssNotificationRunEntity("run", "work", 100, showSummary = true)
+        assertNull(me.bubblespark.tidilo.data.notifications.rssSummaryTag(automatic, 0))
+        assertEquals(me.bubblespark.tidilo.data.notifications.RSS_AUTO_SUMMARY_TAG,
+            me.bubblespark.tidilo.data.notifications.rssSummaryTag(automatic, 3))
+        assertNull(me.bubblespark.tidilo.data.notifications.rssSummaryTag(automatic.copy(showSummary = false), 3))
+    }
     @Test fun errorDetailUsesConcreteCauseAndHasSafeLength() {
         assertEquals("HTTP 404", notificationErrorDetail(IllegalStateException("HTTP 404")))
         assertEquals("Import failed", notificationErrorDetail(Exception()))

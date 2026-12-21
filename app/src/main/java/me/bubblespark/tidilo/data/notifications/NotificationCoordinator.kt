@@ -98,10 +98,10 @@ class NotificationCoordinator private constructor(private val context: Context) 
             database.withTransaction {
                 val run = dao.unpublishedRuns(candidate.id).singleOrNull() ?: return@withTransaction
                 val items = dao.items(run.id)
-                if (run.showSummary) {
-                    val directCount = items.count { it.outcome == "DIRECT" }
+                val directCount = items.count { it.outcome == "DIRECT" }
+                rssSummaryTag(run, directCount)?.let { tag ->
                     post(NotificationCategory.RSS_UPDATES, context.resources.getQuantityString(
-                        R.plurals.notification_rss_complete_body, directCount, directCount), run.id)
+                        R.plurals.notification_rss_complete_body, directCount, directCount), tag)
                 }
                 if (items.any { it.outcome == "RSS_ERROR" }) {
                     post(NotificationCategory.RSS_ERROR, context.getString(R.string.notification_rss_disabled_body), run.id)

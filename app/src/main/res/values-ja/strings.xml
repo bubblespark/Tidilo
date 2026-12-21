@@ -419,6 +419,10 @@
     <string name="rss_wifi_only">Wi-Fi接続時のみ取得</string>
     <string name="rss_schedule_note">設定時刻の前後に実行されます。バッテリー最適化により遅延する場合があります。</string>
     <string name="rss_wifi_blocked">Wi-Fiが必要な取得は、Wi-Fiに接続するまで待機します。</string>
+    <plurals name="rss_fetch_result_saved">
+        <item quantity="other">新しい記事を%1$d件保存しました。</item>
+    </plurals>
+    <string name="rss_fetch_result_none">新しい記事はありませんでした。</string>
     <string name="rss_fetch_now">今すぐ取得</string>
     <string name="rss_fetch_checking">状態を確認中</string>
     <string name="rss_fetch_waiting">取得待機中</string>

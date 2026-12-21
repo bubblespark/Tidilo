@@ -387,6 +387,11 @@
     <string name="rss_wifi_only">Fetch only over Wi-Fi</string>
     <string name="rss_schedule_note">Runs around the selected local times. System battery controls may delay fetching.</string>
     <string name="rss_wifi_blocked">Fetches that require Wi-Fi wait for a Wi-Fi connection.</string>
+    <plurals name="rss_fetch_result_saved">
+        <item quantity="one">Saved %1$d new article.</item>
+        <item quantity="other">Saved %1$d new articles.</item>
+    </plurals>
+    <string name="rss_fetch_result_none">No new articles.</string>
     <string name="rss_fetch_now">Fetch now</string>
     <string name="rss_fetch_checking">Checking fetch status</string>
     <string name="rss_fetch_waiting">Waiting to fetch</string>

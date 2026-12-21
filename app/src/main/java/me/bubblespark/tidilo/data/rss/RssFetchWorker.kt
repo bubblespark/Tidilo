@@ -32,19 +32,18 @@ class RssFetchWorker(context: Context, parameters: WorkerParameters) : Coroutine
         val manualMobileRunId = run.id.takeIf {
             RssScheduler.MANUAL in tags && RssScheduler.MANUAL_MOBILE in tags
         }
-        val result = runRssFetchAttempt(fetch = {
+        return runRssFetchAttempt(fetch = {
             run.completed || RssRepository.getInstance(applicationContext).fetchAll(run.requestedAt, inputData.getString("feedId"),
                 inputData.getString("operationId"), run.id, manualMobileRunId)
-        }, realign = {
+        }, finish = {
+            // Fetch now reports its result on screen through the request's output, not through a notification.
+            // Counted before publishing, which prunes the items of runs requested more than seven days ago.
+            val saved = notifications.items(run.id).count { it.outcome == "DIRECT" }.takeIf { RssScheduler.MANUAL in tags }
             notifications.finish(run.id)
             NotificationCoordinator.getInstance(applicationContext).publishCompletedRssRuns()
             RssScheduler.reschedule(applicationContext, finishingWorkId = id)
+            saved?.let { workDataOf(MANUAL_SAVED_COUNT to it) } ?: Data.EMPTY
         })
-        // Fetch now reports its result on screen through the request's output, not through a notification.
-        if (result is Result.Success && RssScheduler.MANUAL in tags) {
-            return Result.success(workDataOf(MANUAL_SAVED_COUNT to notifications.items(run.id).count { it.outcome == "DIRECT" }))
-        }
-        return result
     }
 }
 
@@ -77,9 +76,10 @@ internal suspend fun startRssFetchRun(db: AppDatabase, workId: UUID, input: Data
 /**
  * Every source of an incomplete run is bounded durably (article attempts, transient XML attempts), so an
  * incomplete run retries. An infrastructure error ends the run; the next scheduled run or Fetch now retries.
+ * [finish] closes the run and returns the request's output.
  */
 internal suspend fun runRssFetchAttempt(
-    fetch: suspend () -> Boolean, realign: suspend () -> Unit
+    fetch: suspend () -> Boolean, finish: suspend () -> Data
 ): androidx.work.ListenableWorker.Result {
     val complete = try { fetch() }
     catch (_: RssAcquisitionYield) { return androidx.work.ListenableWorker.Result.retry() }
@@ -87,6 +87,5 @@ internal suspend fun runRssFetchAttempt(
     catch (_: RssWifiUnavailable) { return androidx.work.ListenableWorker.Result.retry() }
     catch (_: java.io.IOException) { true }
     if (!complete) return androidx.work.ListenableWorker.Result.retry()
-    realign()
-    return androidx.work.ListenableWorker.Result.success()
+    return androidx.work.ListenableWorker.Result.success(finish())
 }

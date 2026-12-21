@@ -1,6 +1,8 @@
 package me.bubblespark.tidilo.data
 
+import androidx.work.Data
 import androidx.work.ListenableWorker.Result
+import androidx.work.workDataOf
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
@@ -17,9 +19,10 @@ class RssAcquisitionPolicyTest {
     }
     @Test fun timeSliceContinuationDoesNotExhaustDurableArticleRetries() = runBlocking {
         var aligned = false
-        assertEquals(Result.retry(), runRssFetchAttempt({ false }, { aligned = true }))
+        assertEquals(Result.retry(), runRssFetchAttempt({ false }, { aligned = true; Data.EMPTY }))
         assertFalse(aligned)
-        assertEquals(Result.retry(), runRssFetchAttempt({ throw me.bubblespark.tidilo.data.rss.RssAcquisitionYield() }, { aligned = true }))
+        assertEquals(Result.retry(), runRssFetchAttempt({ throw me.bubblespark.tidilo.data.rss.RssAcquisitionYield() },
+            { aligned = true; Data.EMPTY }))
         assertFalse(aligned)
     }
     @Test fun wifiWinsOverCellularRegardlessOfOrderAndPolicyStillRestrictsFallback() {
@@ -34,13 +37,14 @@ class RssAcquisitionPolicyTest {
 
     @Test fun infrastructureFailureEndsTheRunWhileWaitsAndCancellationDoNot() = runBlocking {
         var aligned = 0
-        val align: suspend () -> Unit = { aligned++ }
+        val output = workDataOf("savedCount" to 3)
+        val align: suspend () -> Data = { aligned++; output }
         assertEquals(Result.retry(), runRssFetchAttempt({ false }, align))
         assertEquals(Result.retry(), runRssFetchAttempt({ throw RssWifiUnavailable() }, align))
         assertEquals(0, aligned)
-        assertEquals(Result.success(), runRssFetchAttempt({ throw IOException("Disk I/O error") }, align))
+        assertEquals(Result.success(output), runRssFetchAttempt({ throw IOException("Disk I/O error") }, align))
         assertEquals(1, aligned)
-        assertEquals(Result.success(), runRssFetchAttempt({ true }, align))
+        assertEquals("The finished run's output is the worker's", Result.success(output), runRssFetchAttempt({ true }, align))
         assertEquals(2, aligned)
         try {
             runRssFetchAttempt({ throw CancellationException("cancel") }, align)

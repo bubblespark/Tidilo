@@ -260,15 +260,15 @@ class RssSettingsViewModel internal constructor(
         permissionGranted: Boolean = hasPostNotificationsPermission(getApplication())
     ) = action {
         if (!settingsReady) return@action
-        val previousDaily = settings.value.dailyEnabled
+        val previousAutoFetch = settings.value.autoFetch
         preferences.save(value)
         RssScheduler.reschedule(getApplication())
         // Fetch only over Wi-Fi also applies to page details of added browser bookmarks.
         BookmarkEnrichmentScheduler.schedule(getApplication())
         evaluateNotificationRationale(
             permissionGranted = permissionGranted,
-            previousDailyEnabled = previousDaily,
-            newDailyEnabled = value.dailyEnabled
+            previousAutoFetch = previousAutoFetch,
+            newAutoFetch = value.autoFetch
         )
     }
 
@@ -452,8 +452,8 @@ class RssSettingsViewModel internal constructor(
 
     private suspend fun evaluateNotificationRationale(
         permissionGranted: Boolean,
-        previousDailyEnabled: Boolean = false,
-        newDailyEnabled: Boolean = false,
+        previousAutoFetch: Boolean = false,
+        newAutoFetch: Boolean = false,
         initialRegistrationCompleted: Boolean = false
     ) {
         rationaleMutex.withLock {
@@ -464,8 +464,8 @@ class RssSettingsViewModel internal constructor(
                 shouldPromptNotificationPermissionOnRssEvent(
                     permissionGranted = permissionGranted,
                     alreadyRequested = alreadyRequested,
-                    previousDailyEnabled = previousDailyEnabled,
-                    newDailyEnabled = newDailyEnabled,
+                    previousAutoFetch = previousAutoFetch,
+                    newAutoFetch = newAutoFetch,
                     initialRegistrationCompleted = initialRegistrationCompleted
                 )
             }

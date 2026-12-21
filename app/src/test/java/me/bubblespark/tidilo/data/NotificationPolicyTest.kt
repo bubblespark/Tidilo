@@ -29,7 +29,7 @@ class NotificationPolicyTest {
         assertTrue(notificationErrorDetail(Exception("x".repeat(2000))).length <= 500)
     }
 
-    @Test fun notificationPermissionPromptTriggersOnlyOnInitialDailyEnableOrRegistrationWhenUnrequested() {
+    @Test fun notificationPermissionPromptTriggersOnlyWhenAutoFetchTurnsOnOrRegistrationWhenUnrequested() {
         assertTrue(shouldOfferNotificationPermissionRationale(permissionGranted = false, alreadyRequested = false))
         assertFalse(shouldOfferNotificationPermissionRationale(permissionGranted = true, alreadyRequested = false))
         assertFalse(shouldOfferNotificationPermissionRationale(permissionGranted = false, alreadyRequested = true))
@@ -38,8 +38,8 @@ class NotificationPolicyTest {
         assertTrue(shouldPromptNotificationPermissionOnRssEvent(
             permissionGranted = false,
             alreadyRequested = false,
-            previousDailyEnabled = false,
-            newDailyEnabled = true
+            previousAutoFetch = false,
+            newAutoFetch = true
         ))
         assertTrue(shouldPromptNotificationPermissionOnRssEvent(
             permissionGranted = false,
@@ -50,14 +50,14 @@ class NotificationPolicyTest {
         assertFalse(shouldPromptNotificationPermissionOnRssEvent(
             permissionGranted = false,
             alreadyRequested = false,
-            previousDailyEnabled = true,
-            newDailyEnabled = true
+            previousAutoFetch = true,
+            newAutoFetch = true
         ))
         assertFalse(shouldPromptNotificationPermissionOnRssEvent(
             permissionGranted = false,
             alreadyRequested = false,
-            previousDailyEnabled = true,
-            newDailyEnabled = false
+            previousAutoFetch = true,
+            newAutoFetch = false
         ))
         assertFalse(shouldPromptNotificationPermissionOnRssEvent(
             permissionGranted = false,
@@ -66,8 +66,8 @@ class NotificationPolicyTest {
         assertFalse(shouldPromptNotificationPermissionOnRssEvent(
             permissionGranted = false,
             alreadyRequested = true,
-            previousDailyEnabled = false,
-            newDailyEnabled = true
+            previousAutoFetch = false,
+            newAutoFetch = true
         ))
         assertFalse(shouldPromptNotificationPermissionOnRssEvent(
             permissionGranted = true,

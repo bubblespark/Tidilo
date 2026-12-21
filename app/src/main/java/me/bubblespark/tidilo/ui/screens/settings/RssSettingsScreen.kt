@@ -44,13 +44,18 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import me.bubblespark.tidilo.ui.components.TidiloDropdownMenu
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.*
@@ -74,14 +79,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.util.Locale
 import java.time.LocalDateTime
-import java.time.LocalTime
 import me.bubblespark.tidilo.data.rss.OpmlState
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import java.time.format.DateTimeFormatter
 import me.bubblespark.tidilo.data.notifications.hasPostNotificationsPermission
-import me.bubblespark.tidilo.data.rss.replaceRssTriggerTime
+import me.bubblespark.tidilo.data.rss.RssFetchInterval
 import me.bubblespark.tidilo.data.rss.LOCAL_NETWORK_PERMISSION_REQUIRED
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.db.RssFeedEntity
@@ -90,7 +94,6 @@ import me.bubblespark.tidilo.ui.components.LocalCacheVisualSource
 import me.bubblespark.tidilo.ui.components.rememberFeedVisual
 import me.bubblespark.tidilo.ui.theme.DestructiveActionColors
 
-private val TRIGGER_TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm", Locale.US)
 
 @SuppressLint("InlinedApi") // Requested only when requiresLocalNetworkPermission, which defaults to API 37+.
 private const val ACCESS_LOCAL_NETWORK = Manifest.permission.ACCESS_LOCAL_NETWORK
@@ -257,7 +260,7 @@ fun RssSettingsScreen(
     // Asked on a resumed screen with loaded settings, so the answer and dailyOff use the saved preferences.
     if (opmlResult?.askFirstFetch == true && initialFetch == null && isResumed && settingsLoad is StorageLoad.Ready) {
         RssOpmlFirstFetchDialog(
-            dailyOff = !settings.dailyEnabled,
+            dailyOff = !settings.autoFetch,
             // The same conditions as the Settings Fetch now button, so the answer is never a silent no-op.
             fetchEnabled = !busy && manualFetch == ManualFetchStatus.Idle,
             fetchStatus = when (manualFetch) {
@@ -411,10 +414,6 @@ internal fun RssSettingsContent(
     onAddFromOpml: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
-    var showTime by rememberSaveable { mutableStateOf(false) }
-    var timeToEdit by rememberSaveable { mutableStateOf<Int?>(null) }
-    var deletingTriggerMinute by rememberSaveable { mutableStateOf<Int?>(null) }
-    val currentSettings by rememberUpdatedState(settings)
     val settingsEditable = !busy && settingsLoad is StorageLoad.Ready
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var showEditor by rememberSaveable { mutableStateOf(false) }
@@ -508,17 +507,7 @@ internal fun RssSettingsContent(
             }
             item(key = "schedule") {
             RssCard {
-                Row(Modifier.fillMaxWidth().toggleable(settings.dailyEnabled, enabled = settingsEditable, role = Role.Switch,
-                    onValueChange = { onSettings(settings.copy(dailyEnabled = it)) }).heightIn(min = 48.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    RssPreferenceIcon(Icons.Default.Sync)
-                    Spacer(Modifier.width(16.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.rss_daily_fetch), style = MaterialTheme.typography.titleMedium)
-                        Text(stringResource(R.string.rss_daily_fetch_desc), style = MaterialTheme.typography.bodySmall)
-                    }
-                    Switch(checked = settings.dailyEnabled, onCheckedChange = null, enabled = settingsEditable)
-                }
+                RssFetchIntervalRow(settings.fetchInterval, settingsEditable) { onSettings(settings.copy(fetchInterval = it)) }
                 HorizontalDivider()
                 if (settings.wifiOnly && wifi == false) Text(stringResource(R.string.rss_wifi_blocked),
                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -555,32 +544,6 @@ internal fun RssSettingsContent(
                 }
             }
             }
-            item(key = "trigger-heading") {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.rss_trigger_time), Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary)
-                    Text(stringResource(R.string.rss_trigger_count, settings.triggerTimes.size),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    IconButton(onClick = { timeToEdit = null; showTime = true }, enabled = settingsEditable && settings.triggerTimes.size < 3,
-                        colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.primary)) {
-                        Icon(Icons.Default.Add, stringResource(R.string.rss_add_trigger_time))
-                    }
-                }
-            }
-            if (settings.triggerTimes.isEmpty()) item(key = "trigger-empty") {
-                RssCard(compact = true) {
-                    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
-                        Text(stringResource(R.string.rss_trigger_unset), style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-            items(settings.triggerTimes.sorted(), key = { "trigger:${it.hour * 60 + it.minute}" }, contentType = { "trigger" }) { trigger ->
-                RssTriggerTimeCard(trigger, settingsEditable,
-                    onRemove = { deletingTriggerMinute = trigger.hour * 60 + trigger.minute },
-                    onEdit = { timeToEdit = trigger.hour * 60 + trigger.minute; showTime = true })
-            }
             item(key = "opml-heading", contentType = "opml-heading") {
                 Text(stringResource(R.string.rss_opml_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
@@ -590,54 +553,6 @@ internal fun RssSettingsContent(
         }
 
         }
-    }
-    deletingTriggerMinute?.let { minute ->
-        val trigger = LocalTime.of(minute / 60, minute % 60)
-        LaunchedEffect(settings.triggerTimes, minute) {
-            if (trigger !in settings.triggerTimes) deletingTriggerMinute = null
-        }
-        if (trigger in settings.triggerTimes) TidiloAlertDialog(
-            containerColor = currentThemeSurfaces().resolve(SurfaceRole.DIALOG).containerColor,
-            shape = currentThemeSurfaces().resolve(SurfaceRole.DIALOG).shape,
-            onDismissRequest = { deletingTriggerMinute = null },
-            title = { Text(stringResource(R.string.rss_delete_trigger_title)) },
-            text = { Text(stringResource(R.string.rss_delete_trigger_message,
-                trigger.format(TRIGGER_TIME_FORMATTER))) },
-            confirmButton = { TextButton(enabled = settingsEditable, onClick = {
-                if (deletingTriggerMinute != null && settingsEditable) {
-                    deletingTriggerMinute = null
-                    if (trigger in currentSettings.triggerTimes) onSettings(currentSettings.copy(triggerTimes = currentSettings.triggerTimes - trigger))
-                }
-            }) { Text(stringResource(R.string.common_delete)) } },
-            dismissButton = { TextButton(onClick = { deletingTriggerMinute = null }) { Text(stringResource(R.string.rss_cancel)) } }
-        )
-    }
-    if (showTime) {
-        val original = timeToEdit?.let { LocalTime.of(it / 60, it % 60) }
-        val time = rememberTimePickerState(original?.hour ?: 8, original?.minute ?: 0, is24Hour = true)
-        val replacement = LocalTime.of(time.hour, time.minute)
-        val duplicate = settings.triggerTimes.any { it == replacement && it != original }
-        LaunchedEffect(settings.triggerTimes, original) {
-            if ((original != null && original !in settings.triggerTimes) || (original == null && settings.triggerTimes.size >= 3)) showTime = false
-        }
-        TidiloAlertDialog(
-            containerColor = currentThemeSurfaces().resolve(SurfaceRole.DIALOG).containerColor,
-            shape = currentThemeSurfaces().resolve(SurfaceRole.DIALOG).shape,onDismissRequest = { showTime = false }, title = { Text(stringResource(R.string.rss_trigger_time)) },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                TimePicker(time)
-                if (duplicate) Text(stringResource(R.string.rss_trigger_duplicate), color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall)
-            } }, confirmButton = {
-                TextButton(enabled = settingsEditable && !duplicate, onClick = {
-                    if (showTime && settingsEditable) {
-                        val updated = replaceRssTriggerTime(currentSettings.triggerTimes, original, replacement)
-                        showTime = false
-                        if (updated != null) onSettings(currentSettings.copy(triggerTimes = updated))
-                    }
-                }) {
-                    Text(stringResource(if (original == null) R.string.rss_add_trigger else R.string.rss_save))
-                }
-            }, dismissButton = { TextButton(onClick = { showTime = false }) { Text(stringResource(R.string.rss_cancel)) } })
     }
     if (showEditor && (editingId == null || editing != null)) RssFeedEditor(editing, onDismiss = { showEditor = false }, onDelete = editing?.let { feed -> { showEditor = false; deletingId = feed.id } }) { url ->
         onFeed(editing, url)
@@ -653,27 +568,42 @@ internal fun RssSettingsContent(
     }
 }
 
+/** A dropdown row choosing how often subscriptions are fetched automatically; the menu stays open across recreation. */
 @Composable
-private fun RssTriggerTimeCard(time: LocalTime, enabled: Boolean, onRemove: () -> Unit, onEdit: () -> Unit) {
-    val label = time.format(TRIGGER_TIME_FORMATTER)
-    val editLabel = stringResource(R.string.rss_edit_trigger_time, label)
-    RssCard(compact = true) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onRemove, enabled = enabled, modifier = Modifier.size(48.dp)) {
-                TidiloSurface(role = SurfaceRole.DESTRUCTIVE_ACTION, modifier = Modifier.size(20.dp)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Remove, stringResource(R.string.rss_remove_trigger_time, label),
-                            tint = currentThemeSurfaces().resolve(SurfaceRole.DESTRUCTIVE_ACTION).contentColor, modifier = Modifier.size(16.dp))
-                    }
-                }
+private fun RssFetchIntervalRow(interval: RssFetchInterval, enabled: Boolean, onSelect: (RssFetchInterval) -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val value = rssFetchIntervalLabel(interval)
+    Box {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .clickable(enabled = enabled, role = Role.DropdownList) { expanded = true }
+            .semantics { stateDescription = value }, verticalAlignment = Alignment.CenterVertically) {
+            RssPreferenceIcon(Icons.Default.Sync)
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.rss_auto_fetch), style = MaterialTheme.typography.titleMedium)
+                Text(value, style = MaterialTheme.typography.bodySmall)
             }
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = onEdit, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = editLabel }) {
-                Text(label, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+            Icon(Icons.Default.ArrowDropDown, contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        TidiloDropdownMenu(expanded = expanded && enabled, onDismissRequest = { expanded = false }) {
+            RssFetchInterval.entries.forEach { choice ->
+                val selected = choice == interval
+                DropdownMenuItem(
+                    text = { Text(rssFetchIntervalLabel(choice),
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) },
+                    onClick = { expanded = false; if (!selected) onSelect(choice) },
+                    trailingIcon = { if (selected) Icon(Icons.Default.Check, contentDescription = null) },
+                    modifier = Modifier.semantics { this.selected = selected })
             }
         }
     }
 }
+
+@Composable
+private fun rssFetchIntervalLabel(interval: RssFetchInterval): String =
+    if (interval == RssFetchInterval.OFF) stringResource(R.string.rss_fetch_interval_off)
+    else pluralStringResource(R.plurals.rss_fetch_interval_hours, interval.hours, interval.hours)
 
 @Composable
 private fun RssPreferenceIcon(icon: androidx.compose.ui.graphics.vector.ImageVector) {

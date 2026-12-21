@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.Density
 import androidx.lifecycle.SavedStateHandle
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
-import java.time.LocalTime
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
@@ -67,6 +66,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import me.bubblespark.tidilo.data.rss.RssFetchInterval
 import org.junit.Test
 
 /** Scrolls the RSS settings list until [matcher] is composed, then returns the first unmerged match. */
@@ -138,7 +139,7 @@ class RssSettingsScreenTest {
         val preferences = RssPreferences.getInstance(context)
         preferences.initialize()
         val original = preferences.state.value
-        val saved = RssSettings(listOf(LocalTime.of(12, 34)), wifiOnly = false, dailyEnabled = false)
+        val saved = RssSettings(RssFetchInterval.HOURS_12, wifiOnly = false)
         val attempts = AtomicInteger()
         try {
             preferences.save(saved)
@@ -159,13 +160,13 @@ class RssSettingsScreenTest {
             composeRule.setContent { Themed { RssSettingsScreen({}, model) } }
             val failure = activity.getString(R.string.rss_settings_load_failed)
             val retry = activity.getString(R.string.summary_retry)
-            val daily = activity.getString(R.string.rss_daily_fetch)
+            val daily = activity.getString(R.string.rss_auto_fetch)
             val wifi = activity.getString(R.string.rss_wifi_only)
             val fetch = activity.getString(R.string.rss_fetch_now)
             composeRule.awaitNode(hasText(failure))
             // The failure state is published before action() clears busy, and a busy model drops the probe.
             withTimeout(3_000) { model.busy.first { !it } }
-            composeRule.runOnUiThread { model.saveSettings(RssSettings(dailyEnabled = true), permissionGranted = true) }
+            composeRule.runOnUiThread { model.saveSettings(RssSettings(RssFetchInterval.HOUR_1), permissionGranted = true) }
             withTimeout(3_000) { model.busy.first { !it } }
             assertEquals(saved, RssPreferences(context).let {
                 it.initialize()
@@ -174,14 +175,6 @@ class RssSettingsScreenTest {
             fun assertEnabled(label: String, expected: Boolean) =
                 assertEquals(label, expected, enabled(composeRule.revealRssRow(hasText(label))))
             for (label in listOf(daily, wifi, fetch)) assertEnabled(label, false)
-            val triggerLabels = listOf(
-                activity.getString(R.string.rss_add_trigger_time),
-                activity.getString(R.string.rss_edit_trigger_time, "12:34"),
-                activity.getString(R.string.rss_remove_trigger_time, "12:34")
-            )
-            for (label in triggerLabels) {
-                assertFalse(label, enabled(composeRule.revealRssRow(hasContentDescription(label))))
-            }
             clickRow(hasText(retry))
             composeRule.waitUntil(3_000) { attempts.get() >= 2 && !model.busy.value }
             assertTrue(absent(hasText(failure)))
@@ -210,7 +203,7 @@ class RssSettingsScreenTest {
         )
         val current = mutableStateOf<RssSettingsViewModel?>(null)
         try {
-            preferences.save(original.copy(wifiOnly = true, dailyEnabled = false))
+            preferences.save(original.copy(wifiOnly = true, fetchInterval = RssFetchInterval.OFF))
             db.rssDao().putFeed(RssFeedEntity("manual-choice", "https://example.invalid/feed", "Example Feed"))
             composeRule.runOnUiThread { current.value = model() }
             composeRule.setContent { Themed { current.value?.let { RssSettingsScreen({}, it) } } }
@@ -236,7 +229,7 @@ class RssSettingsScreenTest {
             composeRule.waitUntil(3_000) { requests.size >= 2 && !busy() }
             assertEquals(listOf(false, true), requests.toList())
             assertTrue(preferences.state.value.wifiOnly)
-            assertFalse(preferences.state.value.dailyEnabled)
+            assertFalse(preferences.state.value.autoFetch)
 
             composeRule.runOnUiThread { connection = true to true }
             clickRow(fetch)
@@ -295,6 +288,11 @@ class RssSettingsScreenTest {
         }
         val add = localized.getString(R.string.rss_add_feed)
         composeRule.awaitNode(hasText(localized.getString(R.string.rss_first_feed_title)))
+        click(hasText(localized.getString(R.string.rss_auto_fetch)))
+        val daily = localized.resources.getQuantityString(R.plurals.rss_fetch_interval_hours, 24, 24)
+        visible(hasText(daily))
+        pressBack()
+        composeRule.waitUntil(3_000) { !exists(hasText(daily)) }
         visible(hasText(add))
         click(hasText(add))
         visible(hasText(localized.getString(R.string.rss_retention_permanent)))
@@ -332,71 +330,44 @@ class RssSettingsScreenTest {
         assertNull(choice)
     }
 
-    @Test fun emptyTriggerSectionIsSeparateAndEditableWhileOff() {
+    private fun intervalLabel(interval: RssFetchInterval) =
+        if (interval == RssFetchInterval.OFF) context.getString(R.string.rss_fetch_interval_off)
+        else context.resources.getQuantityString(R.plurals.rss_fetch_interval_hours, interval.hours, interval.hours)
+
+    @Test fun intervalDropdownListsSixValuesAndSavesTheChoice() {
         val settings = mutableStateOf(RssSettings())
-        composeRule.setContent { Content(settings = settings.value, onSettings = { settings.value = it }) }
-        composeRule.awaitNode(hasText("https://example.com/feed.xml", substring = true))
-        composeRule.awaitNode(hasText("Add feed"))
-        // Each pair of bounds is read at one scroll position, after the reveal that may move the list.
-        val dailyHeading = hasText("Daily fetch time")
-        composeRule.revealRssRow(dailyHeading)
-        val firstTop = composeRule.awaitNode(hasText("Add your first feed")).boundsInRoot.top
-        assertTrue(firstTop < composeRule.awaitNode(dailyHeading).boundsInRoot.top)
-        val trigger = composeRule.revealRssRow(hasText("Trigger time")).boundsInRoot
-        assertTrue(trigger.top > composeRule.awaitNode(dailyHeading).boundsInRoot.bottom)
-        composeRule.revealRssRow(hasText("0 / 3"))
-        composeRule.revealRssRow(hasText("Not set"))
-        assertTrue(absent(hasText("Up to 3 times per day")))
-        val add = description(R.string.rss_add_trigger_time)
-        clickRow(add)
-        clickDialog("Cancel")
-        assertTrue(settings.value.triggerTimes.isEmpty())
-        clickRow(add)
-        clickDialog("Add")
-        composeRule.waitUntil(3_000) { settings.value.triggerTimes.isNotEmpty() }
-        assertEquals(listOf(LocalTime.of(8, 0)), settings.value.triggerTimes)
-        assertFalse(settings.value.dailyEnabled)
-        assertTrue(settings.value.wifiOnly)
-        val remove = description(R.string.rss_remove_trigger_time, "08:00")
-        val confirmation = hasText("Delete the trigger time 08:00?")
-        clickRow(remove)
-        composeRule.awaitNode(confirmation)
-        assertEquals(listOf(LocalTime.of(8, 0)), settings.value.triggerTimes)
-        clickDialog("Cancel")
-        assertEquals(listOf(LocalTime.of(8, 0)), settings.value.triggerTimes)
-        clickRow(remove)
-        clickDialog("Delete")
-        composeRule.revealRssRow(hasText("Not set"))
-        assertTrue(settings.value.triggerTimes.isEmpty())
-        composeRule.runOnUiThread { settings.value = settings.value.copy(triggerTimes = listOf(LocalTime.of(8, 0))) }
-        clickRow(remove)
-        composeRule.awaitNode(confirmation)
-        composeRule.runOnUiThread { settings.value = settings.value.copy(triggerTimes = listOf(LocalTime.NOON), wifiOnly = false) }
-        composeRule.waitUntil(3_000) { !exists(inRssDialog(confirmation)) }
-        assertEquals(listOf(LocalTime.NOON), settings.value.triggerTimes)
-        assertFalse(settings.value.wifiOnly)
+        var fetched = false
+        composeRule.setContent {
+            Content(
+                feeds = listOf(RssFeedEntity("interval-test", "https://example.com/feed", "Example")),
+                settings = settings.value, onSettings = { settings.value = it }, onFetch = { fetched = true }
+            )
+        }
+        val row = hasText(context.getString(R.string.rss_auto_fetch))
+        composeRule.revealRssRow(hasText(intervalLabel(RssFetchInterval.OFF)))
+        clickRow(row)
+        for (interval in RssFetchInterval.entries.drop(1)) composeRule.awaitNode(hasText(intervalLabel(interval)))
+        composeRule.clickNode(composeRule.awaitNode(hasText(intervalLabel(RssFetchInterval.HOURS_3))))
+        composeRule.waitUntil(3_000) { settings.value.fetchInterval == RssFetchInterval.HOURS_3 }
+        composeRule.revealRssRow(hasText(intervalLabel(RssFetchInterval.HOURS_3)))
+        clickRow(hasText("Fetch now"))
+        composeRule.waitUntil(3_000) { fetched }
     }
 
-    @Test fun duplicateAndLimitDoNotMutateSettings() {
-        val settings = mutableStateOf(RssSettings(listOf(LocalTime.of(8, 0), LocalTime.of(18, 30))))
-        composeRule.setContent { Content(settings = settings.value, onSettings = { settings.value = it }) }
-        val add = description(R.string.rss_add_trigger_time)
-        clickRow(add)
-        composeRule.awaitNode(inRssDialog(hasText("This time is already set.")))
-        assertFalse(enabled(composeRule.awaitNode(inRssDialog(hasText("Add")))))
-        clickDialog("Cancel")
-        composeRule.runOnUiThread {
-            settings.value = settings.value.copy(triggerTimes = listOf(LocalTime.of(8, 0), LocalTime.NOON, LocalTime.of(18, 30)))
+    @Test fun intervalMenuSurvivesRecreationAtLargeFont() {
+        val restoration = StateRestorationTester(composeRule)
+        val scale = 1.3f
+        restoration.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(activity.resources.displayMetrics.density, scale)) {
+                Content(feeds = listOf(RssFeedEntity("restore-test", "https://example.com/feed", "Example")),
+                    settings = RssSettings(RssFetchInterval.HOURS_6))
+            }
         }
-        composeRule.revealRssRow(hasText("3 / 3"))
-        assertFalse(enabled(composeRule.revealRssRow(add)))
-        clickRow(description(R.string.rss_remove_trigger_time, "12:00"))
-        clickDialog("Delete")
-        composeRule.revealRssRow(hasText("2 / 3"))
-        assertTrue(enabled(composeRule.revealRssRow(add)))
-        clickRow(description(R.string.rss_edit_trigger_time, "18:30"))
-        clickDialog("Save")
-        assertEquals(listOf(LocalTime.of(8, 0), LocalTime.of(18, 30)), settings.value.triggerTimes)
+        clickRow(hasText(context.getString(R.string.rss_auto_fetch)))
+        val choice = hasText(intervalLabel(RssFetchInterval.HOURS_24))
+        composeRule.awaitNode(choice)
+        restoration.emulateSavedInstanceStateRestore()
+        composeRule.onAllNodes(choice, useUnmergedTree = true).onFirst().assertIsDisplayed()
     }
 
     @Test fun manualFetchWaitsWithoutProgressAndReenablesAfterCompletion() {
@@ -480,21 +451,6 @@ class RssSettingsScreenTest {
         }
         assertFalse(enabled(composeRule.revealRssRow(hasText("Fetch now"))))
         composeRule.awaitNode(progress)
-    }
-
-    @Test fun dailyToggleUpdatesSettingWithoutDisablingManualFetch() {
-        val settings = mutableStateOf(RssSettings(dailyEnabled = true))
-        var fetched = false
-        composeRule.setContent {
-            Content(
-                feeds = listOf(RssFeedEntity("daily-test", "https://example.com/feed", "Example")),
-                settings = settings.value, onSettings = { settings.value = it }, onFetch = { fetched = true }
-            )
-        }
-        clickRow(hasText("Daily fetch"))
-        composeRule.waitUntil(3_000) { !settings.value.dailyEnabled }
-        clickRow(hasText("Fetch now"))
-        composeRule.waitUntil(3_000) { fetched }
     }
 
     @Test fun legacyRssFeedEditorHasNoAiModePicker() {
@@ -618,7 +574,7 @@ class RssSettingsScreenTest {
     }
 
     @Test fun scheduleWifiAndDirectFeedEditorExposeIndependentControls() {
-        val settings = mutableStateOf(RssSettings(listOf(LocalTime.MIDNIGHT)))
+        val settings = mutableStateOf(RssSettings(RssFetchInterval.HOURS_6))
         val wifi = mutableStateOf<Boolean?>(null)
         var savedUrl: String? = null
         var backed = false
@@ -630,7 +586,7 @@ class RssSettingsScreenTest {
         }
         val warning = hasText("Fetches that require Wi-Fi wait for a Wi-Fi connection.")
         val wifiPolicy = hasText("Fetch only over Wi-Fi")
-        composeRule.revealRssRow(hasText("00:00"))
+        composeRule.revealRssRow(hasText("Every 6 hours"))
         assertTrue(absent(warning))
         composeRule.runOnUiThread { wifi.value = false }
         val blocked = composeRule.revealRssRow(warning).boundsInRoot
@@ -639,11 +595,8 @@ class RssSettingsScreenTest {
         assertTrue(generateSequence(wifiLabel) { it.parent }.any { SemanticsProperties.ToggleableState in it.config })
         composeRule.clickNode(wifiLabel)
         composeRule.waitUntil(3_000) { !settings.value.wifiOnly }
-        assertFalse(settings.value.dailyEnabled)
+        assertEquals("The Wi-Fi policy leaves the interval alone", RssFetchInterval.HOURS_6, settings.value.fetchInterval)
         composeRule.waitUntil(3_000) { !exists(warning) }
-        clickRow(description(R.string.rss_edit_trigger_time, "00:00"))
-        clickDialog("Cancel")
-        assertEquals(listOf(LocalTime.MIDNIGHT), settings.value.triggerTimes)
         clickRow(hasText("Add feed"))
         composeRule.awaitNode(hasText("10 days", substring = true))
         assertTrue(absent(hasText("Import Mode")))

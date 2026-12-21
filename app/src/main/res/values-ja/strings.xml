@@ -415,9 +415,14 @@
     <string name="summary_retry">再試行</string>
     <string name="rss_title">RSS</string>
     <string name="rss_subtitle">フィード購読と定期取得</string>
-    <string name="rss_schedule">定期取得時刻</string>
+    <string name="rss_schedule">取得</string>
     <string name="rss_wifi_only">Wi-Fi接続時のみ取得</string>
-    <string name="rss_schedule_note">設定時刻の前後に実行されます。バッテリー最適化により遅延する場合があります。</string>
+    <string name="rss_schedule_note">間隔は目安です。省電力機能や通信状況により遅れることがあります。</string>
+    <string name="rss_auto_fetch">定期取得</string>
+    <string name="rss_fetch_interval_off">オフ</string>
+    <plurals name="rss_fetch_interval_hours">
+        <item quantity="other">%1$d時間ごと</item>
+    </plurals>
     <string name="rss_wifi_blocked">Wi-Fiが必要な取得は、Wi-Fiに接続するまで待機します。</string>
     <plurals name="rss_fetch_result_saved">
         <item quantity="other">新しい記事を%1$d件保存しました。</item>
@@ -445,18 +450,6 @@
     <string name="rss_retention_interactions">詳細画面やブラウザーを開く、要約をプレビューする、いいねする操作で、30日の期限が更新されます。カードの表示だけでは更新されません。最後の保護を外すと、もとの期限が適用されます。</string>
     <string name="rss_add_feed">フィードを追加</string>
     <string name="rss_feed_count">RSS (%1$d)</string>
-    <string name="rss_daily_fetch">定期取得</string>
-    <string name="rss_daily_fetch_desc">指定した時刻に購読フィードを自動取得します</string>
-    <string name="rss_trigger_time">取得時刻</string>
-    <string name="rss_trigger_count">%1$d / 3</string>
-    <string name="rss_trigger_unset">未設定</string>
-    <string name="rss_add_trigger_time">取得時刻を追加</string>
-    <string name="rss_add_trigger">追加</string>
-    <string name="rss_edit_trigger_time">取得時刻 %1$s を編集</string>
-    <string name="rss_remove_trigger_time">取得時刻 %1$s を削除</string>
-    <string name="rss_trigger_duplicate">この時刻は既に設定されています。</string>
-    <string name="rss_delete_trigger_title">取得時刻の削除</string>
-    <string name="rss_delete_trigger_message">取得時刻 %1$s を削除しますか？</string>
     <string name="rss_enabled">有効</string>
     <string name="rss_edit">フィードを編集</string>
     <string name="rss_delete">フィードを削除</string>
@@ -512,7 +505,7 @@
     <string name="rss_opml_retry">再試行</string>
     <string name="rss_opml_first_fetch_title">すべてのフィードを今すぐ取得しますか？</string>
     <string name="rss_opml_first_fetch_message">「今すぐ取得」は追加したフィードを含むすべての購読フィードを取得します。「あとで」を選ぶと、次の定期取得まで待ちます。</string>
-    <string name="rss_opml_first_fetch_daily_off">定期取得がオフのため、「あとで」を選ぶと、定期取得をオンにするか「今すぐ取得」を使うまで何も取得しません。</string>
+    <string name="rss_opml_first_fetch_daily_off">定期取得がオフのため、「あとで」を選ぶと、取得間隔を選ぶか「今すぐ取得」を使うまで何も取得しません。</string>
     <plurals name="rss_opml_saved">
         <item quantity="other">%1$d 件のフィードを「%2$s」に保存しました。</item>
     </plurals>
@@ -800,7 +793,7 @@
     <plurals name="restore_done_subscriptions">
         <item quantity="other">フィード購読を %1$,d件追加</item>
     </plurals>
-    <string name="restore_daily_fetch_off">RSS設定で定期取得をオンにするまで、新しい記事は自動で取得されません。</string>
+    <string name="restore_daily_fetch_off">RSS設定で定期取得の間隔を選ぶまで、新しい記事は自動で取得されません。</string>
     <string name="restore_open_rss_settings">RSS設定を開く</string>
     <string name="restore_done_collection">%1$s: %2$,d件追加</string>
     <string name="restore_done_collection_created">%1$s: 作成</string>

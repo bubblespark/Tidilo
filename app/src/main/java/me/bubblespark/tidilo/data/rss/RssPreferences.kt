@@ -2,7 +2,6 @@ package me.bubblespark.tidilo.data.rss
 
 import android.annotation.SuppressLint
 import android.content.Context
-import java.time.LocalTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -10,9 +9,21 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-data class RssSettings(val triggerTimes: List<LocalTime> = emptyList(), val wifiOnly: Boolean = true, val dailyEnabled: Boolean = false) {
-    init { encodeRssTriggerTimes(triggerTimes) }
+/** How often subscriptions are fetched automatically; [OFF] fetches only on request. */
+enum class RssFetchInterval(val hours: Int) {
+    OFF(0), HOUR_1(1), HOURS_3(3), HOURS_6(6), HOURS_12(12), HOURS_24(24);
+
+    companion object {
+        /** A stored value that is not one of the choices reads as [OFF]. */
+        fun fromHours(hours: Int): RssFetchInterval = entries.firstOrNull { it.hours == hours } ?: OFF
+    }
 }
+
+data class RssSettings(val fetchInterval: RssFetchInterval = RssFetchInterval.OFF, val wifiOnly: Boolean = true) {
+    val autoFetch: Boolean get() = fetchInterval != RssFetchInterval.OFF
+}
+
+private const val SCHEDULE_VERSION = 2
 
 internal class RssPreferences internal constructor(context: Context) {
     private val preferences = context.getSharedPreferences("tidilo_rss", Context.MODE_PRIVATE)
@@ -22,19 +33,21 @@ internal class RssPreferences internal constructor(context: Context) {
     private val _state = MutableStateFlow(RssSettings())
     val state = _state.asStateFlow()
 
+    /** Trigger times (version 1) and the single time before it are discarded; automatic fetching starts OFF. */
     @SuppressLint("UseKtx") // KTX edit() returns Unit; this write needs the result of commit()
     suspend fun initialize() = withContext(Dispatchers.IO) {
         mutex.withLock {
             if (!loaded) {
-                migrationPending = migrationPending || preferences.getInt("scheduleVersion", 0) < 1
+                migrationPending = migrationPending || preferences.getInt("scheduleVersion", 0) < SCHEDULE_VERSION
                 if (migrationPending) {
-                    if (!preferences.edit().putInt("scheduleVersion", 1).putString("triggerMinutes", "")
-                            .putBoolean("dailyEnabled", false).remove("hour").remove("minute").commit())
+                    if (!preferences.edit().putInt("scheduleVersion", SCHEDULE_VERSION)
+                            .putInt("fetchIntervalHours", RssFetchInterval.OFF.hours)
+                            .remove("triggerMinutes").remove("dailyEnabled").remove("hour").remove("minute").commit())
                         throw java.io.IOException("Could not initialize RSS settings")
                     migrationPending = false
                 }
-                _state.value = RssSettings(decodeRssTriggerTimes(preferences.getString("triggerMinutes", "")),
-                    preferences.getBoolean("wifi", true), preferences.getBoolean("dailyEnabled", false))
+                _state.value = RssSettings(RssFetchInterval.fromHours(preferences.getInt("fetchIntervalHours", 0)),
+                    preferences.getBoolean("wifi", true))
                 loaded = true
             }
         }
@@ -42,14 +55,13 @@ internal class RssPreferences internal constructor(context: Context) {
 
     @SuppressLint("UseKtx") // KTX edit() returns Unit; this write needs the result of commit()
     suspend fun save(settings: RssSettings) = withContext(Dispatchers.IO) {
-        val saved = settings.copy(triggerTimes = settings.triggerTimes.sorted())
-        val encoded = encodeRssTriggerTimes(saved.triggerTimes)
         mutex.withLock {
-            if (!preferences.edit().putInt("scheduleVersion", 1).putString("triggerMinutes", encoded)
-                    .remove("hour").remove("minute")
-                    .putBoolean("wifi", saved.wifiOnly).putBoolean("dailyEnabled", saved.dailyEnabled)
+            if (!preferences.edit().putInt("scheduleVersion", SCHEDULE_VERSION)
+                    .putInt("fetchIntervalHours", settings.fetchInterval.hours)
+                    .remove("triggerMinutes").remove("dailyEnabled").remove("hour").remove("minute")
+                    .putBoolean("wifi", settings.wifiOnly)
                     .commit()) throw java.io.IOException("Could not save RSS settings")
-            _state.value = saved
+            _state.value = settings
             migrationPending = false
             loaded = true
         }

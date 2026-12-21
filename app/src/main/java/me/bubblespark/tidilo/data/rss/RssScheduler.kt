@@ -60,7 +60,7 @@ internal object RssScheduler {
             if (db.rssDao().enabledFeeds().isEmpty()) {
                 scheduleAuto(manager, settings.copy(fetchInterval = RssFetchInterval.OFF), now, realignClock, AUTO,
                     notifications, finishingWorkId)
-                manager.cancelUniqueWork(MANUAL).result.get()
+                retireManual(manager, finishingWorkId)
                 return@withLock
             }
             val manual = manager.getWorkInfosForUniqueWork(MANUAL).get().firstOrNull { !it.state.isFinished }
@@ -73,6 +73,13 @@ internal object RssScheduler {
                     MANUAL_MOBILE in manual.tags, manual.id)).get()
             }
             scheduleAuto(manager, settings, now, realignClock, AUTO, notifications, finishingWorkId)
+        }
+    }
+
+    /** Cancels waiting Fetch now work once no feed is enabled; the request that is finishing keeps its result. */
+    internal fun retireManual(manager: WorkManager, finishingWorkId: UUID?, name: String = MANUAL) {
+        if (manager.getWorkInfosForUniqueWork(name).get().any { !it.state.isFinished && it.id != finishingWorkId }) {
+            manager.cancelUniqueWork(name).result.get()
         }
     }
 
@@ -91,8 +98,10 @@ internal object RssScheduler {
     /**
      * Keeps the automatic request in step with [settings]. WorkManager keeps the time the last period ended, so only
      * an interval change or a clock moved back sets the next run explicitly; reconciling with unchanged settings, or a
-     * Wi-Fi-only change, leaves the next run where it is. A request that is running or owns an unfinished run is never
-     * cancelled or moved; the worker reconciles again when it finishes.
+     * Wi-Fi-only change, leaves the next run where it is. The request's anchor tag records when the interval was chosen
+     * or the last automatic fetch ended (the finishing worker moves it), so successive interval changes count from it.
+     * A request that is running or owns an unfinished run is never cancelled or moved; the worker reconciles again
+     * when it finishes.
      */
     internal suspend fun scheduleAuto(manager: WorkManager, settings: RssSettings, now: Long, realignClock: Boolean,
         name: String = AUTO, notifications: RssNotificationDao? = null, finishingWorkId: UUID? = null) {
@@ -105,24 +114,28 @@ internal object RssScheduler {
         }
         val hours = settings.fetchInterval.hours
         val wifiTag = "$name:wifi:${settings.wifiOnly}"
-        fun request(id: UUID?, next: Long?) = PeriodicWorkRequestBuilder<RssFetchWorker>(hours.toLong(), TimeUnit.HOURS)
-            .setConstraints(constraints(settings.wifiOnly)).addTag(name).addTag(wifiTag)
+        val anchorPrefix = "$name:anchor:"
+        fun request(id: UUID?, anchor: Long, next: Long?) = PeriodicWorkRequestBuilder<RssFetchWorker>(hours.toLong(), TimeUnit.HOURS)
+            .setConstraints(constraints(settings.wifiOnly)).addTag(name).addTag(wifiTag).addTag("$anchorPrefix$anchor")
             .apply { id?.let { setId(it) }; next?.let { setNextScheduleTimeOverride(it) } }.build()
         if (current == null) {
             manager.enqueueUniquePeriodicWork(name, ExistingPeriodicWorkPolicy.UPDATE,
-                request(null, now + hours * HOUR_MILLIS)).result.get()
+                request(null, now, now + hours * HOUR_MILLIS)).result.get()
             return
         }
         val oldHours = current.periodicityInfo?.let { (it.repeatIntervalMillis / HOUR_MILLIS).toInt() } ?: hours
+        val oldAnchor = current.tags.firstOrNull { it.startsWith(anchorPrefix) }?.removePrefix(anchorPrefix)?.toLongOrNull()
+        // A finishing worker ends the period, which becomes the anchor of the next interval.
+        val anchor = if (current.id == finishingWorkId) now else oldAnchor ?: (current.nextScheduleTimeMillis - oldHours * HOUR_MILLIS)
         val idle = !busy && current.state == WorkInfo.State.ENQUEUED
         val next = when {
             !idle -> null
-            oldHours != hours -> rssNextAfterIntervalChange(now, current.nextScheduleTimeMillis, oldHours, hours)
+            oldHours != hours -> rssNextAfterIntervalChange(now, anchor, hours)
             realignClock -> rssNextAfterClockChange(now, current.nextScheduleTimeMillis, hours)
             else -> null
         }
-        if (oldHours == hours && wifiTag in current.tags && next == null) return
-        manager.updateWork(request(current.id, next)).get()
+        if (oldHours == hours && wifiTag in current.tags && anchor == oldAnchor && next == null) return
+        manager.updateWork(request(current.id, anchor, next)).get()
     }
 
     internal suspend fun <T> withRunStartLock(block: suspend () -> T): T = lock.withLock { block() }

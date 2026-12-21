@@ -12,6 +12,7 @@ import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.db.RssNotificationRunEntity
 import me.bubblespark.tidilo.data.notifications.NotificationCoordinator
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 import me.bubblespark.tidilo.data.notifications.selectRssNotificationRun
 
 /** Scheduled work only acquires XML/metadata and writes local content or AI-ready tasks. */
@@ -66,9 +67,12 @@ internal suspend fun startRssFetchRun(db: AppDatabase, workId: UUID, input: Data
     if (automatic && (!settings.autoFetch || db.rssDao().enabledFeeds().isEmpty())) return@withTransaction null
     val explicitBoundary = input.keyValueMap.containsKey("requestedAt")
     val requestedAt = input.getLong("requestedAt", now.toEpochMilli())
-    // Periodic IDs repeat; a later start in the same period reuses the run it already completed.
-    selectRssNotificationRun(null, notifications.runFor(workId.toString(), requestedAt),
-        notifications.latestRun(workId.toString()), attempt, explicitBoundary)
+    // Periodic IDs repeat; a later start in the same period reuses the run it already completed. An automatic run
+    // older than one interval belongs to an earlier period, even when a start that stopped early raised the attempt.
+    val latest = notifications.latestRun(workId.toString())?.takeIf {
+        !automatic || now.toEpochMilli() - it.requestedAt < TimeUnit.HOURS.toMillis(settings.fetchInterval.hours.toLong())
+    }
+    selectRssNotificationRun(null, notifications.runFor(workId.toString(), requestedAt), latest, attempt, explicitBoundary)
         ?: RssNotificationRunEntity(UUID.randomUUID().toString(), workId.toString(), requestedAt,
             showSummary = automatic).also { notifications.putRun(it) }
 }

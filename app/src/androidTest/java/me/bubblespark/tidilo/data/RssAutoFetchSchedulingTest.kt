@@ -83,13 +83,35 @@ class RssAutoFetchSchedulingTest {
     }
 
     @Test fun clockMovedBackIsClampedToOneInterval() = withFamily { name ->
-        val now = System.currentTimeMillis()
+        // Every time stays in the device's future, so no request becomes due and starts the worker.
+        val now = System.currentTimeMillis() + 10 * hour
         RssScheduler.scheduleAuto(manager, every(RssFetchInterval.HOUR_1), now, false, name)
         val id = active(name).single().id
-        // The wall clock moved back four hours: the old next run is now five hours away.
-        RssScheduler.scheduleAuto(manager, every(RssFetchInterval.HOUR_1), now - 4 * hour, true, name)
-        near(now - 3 * hour, active(name).single().nextScheduleTimeMillis)
+        // The wall clock moved back five hours: the next run is now six hours away.
+        RssScheduler.scheduleAuto(manager, every(RssFetchInterval.HOUR_1), now - 5 * hour, true, name)
+        near(now - 4 * hour, active(name).single().nextScheduleTimeMillis)
         assertEquals(id, active(name).single().id)
+    }
+
+    @Test fun changingIntervalTwiceKeepsTheAnchor() = withFamily { name ->
+        val anchor = System.currentTimeMillis()
+        RssScheduler.scheduleAuto(manager, every(RssFetchInterval.HOURS_24), anchor, false, name)
+        // 23 hours later 1 hour is overdue, so the next run moves to now; going back to 24 hours restores anchor + 24 h.
+        RssScheduler.scheduleAuto(manager, every(RssFetchInterval.HOUR_1), anchor + 23 * hour, false, name)
+        near(anchor + 23 * hour, active(name).single().nextScheduleTimeMillis)
+        RssScheduler.scheduleAuto(manager, every(RssFetchInterval.HOURS_24), anchor + 23 * hour, false, name)
+        near(anchor + 24 * hour, active(name).single().nextScheduleTimeMillis)
+    }
+
+    @Test fun finishingFetchNowIsNotCancelledWhenNoFeedRemains() = withFamily { name ->
+        val manual = "$name-manual"
+        fun request() = androidx.work.OneTimeWorkRequestBuilder<RssFetchWorker>().setInitialDelay(1, TimeUnit.DAYS).build()
+        val finishing = request()
+        manager.enqueueUniqueWork(manual, androidx.work.ExistingWorkPolicy.KEEP, finishing).result.get()
+        RssScheduler.retireManual(manager, finishing.id, manual)
+        assertEquals(WorkInfo.State.ENQUEUED, manager.getWorkInfoById(finishing.id).get()!!.state)
+        RssScheduler.retireManual(manager, null, manual)
+        assertTrue(manager.getWorkInfoById(finishing.id).get()!!.state.isFinished)
     }
 
     @Test fun offCancelsIdleButDefersAnUnfinishedRun() = withFamily { name ->
@@ -156,6 +178,11 @@ class RssAutoFetchSchedulingTest {
             val next = requireNotNull(start(every(RssFetchInterval.HOURS_6), 0, now = 6 * hour))
             assertTrue("A new period starts a new run", next.id != run.id)
             assertEquals(6 * hour, next.requestedAt)
+            db.rssNotificationDao().finish(next.id)
+            // An attempt of the period after that, counted by an earlier start that stopped before creating its run.
+            val stopped = requireNotNull(start(every(RssFetchInterval.HOURS_6), 1, now = 12 * hour + 1))
+            assertTrue("The previous period's finished run is not reused", stopped.id != next.id)
+            assertEquals(12 * hour + 1, stopped.requestedAt)
         } finally { db.close() }
     }
 }

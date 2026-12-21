@@ -13,12 +13,12 @@ internal fun nextRssFetchAt(now: Instant, time: LocalTime, zone: ZoneId): Instan
 private val HOUR_MILLIS = java.util.concurrent.TimeUnit.HOURS.toMillis(1)
 
 /**
- * Next automatic fetch after the interval changes from [oldHours] to [newHours]. [currentNext] is one old interval
- * after the last automatic fetch ended (or after the interval was chosen), so that anchor is kept; a time already
- * past means as soon as possible.
+ * Next automatic fetch after the interval changes to [newHours]: one interval after [anchor], when the last automatic
+ * fetch ended or the interval was first chosen. A time already past means now; after the wall clock moved back it is
+ * still at most one interval away.
  */
-internal fun rssNextAfterIntervalChange(now: Long, currentNext: Long, oldHours: Int, newHours: Int): Long =
-    maxOf(now, currentNext - oldHours * HOUR_MILLIS + newHours * HOUR_MILLIS)
+internal fun rssNextAfterIntervalChange(now: Long, anchor: Long, newHours: Int): Long =
+    (anchor + newHours * HOUR_MILLIS).coerceIn(now, now + newHours * HOUR_MILLIS)
 
 /** After the wall clock moved back, a next fetch more than one interval away is brought to one interval from now. */
 internal fun rssNextAfterClockChange(now: Long, currentNext: Long, hours: Int): Long? =

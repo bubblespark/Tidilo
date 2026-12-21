@@ -26,10 +26,10 @@ class RssFetchIntervalTest {
 
     @Test fun intervalChangeCountsFromTheLastAutomaticFetch() {
         val anchor = 10 * hour
-        val next = anchor + 6 * hour
-        assertEquals("Already past: as soon as possible", 12 * hour, rssNextAfterIntervalChange(12 * hour, next, 6, 1))
-        assertEquals(11 * hour, rssNextAfterIntervalChange(10 * hour + hour / 2, next, 6, 1))
-        assertEquals(anchor + 24 * hour, rssNextAfterIntervalChange(12 * hour, next, 6, 24))
+        assertEquals("Already past: as soon as possible", 12 * hour, rssNextAfterIntervalChange(12 * hour, anchor, 1))
+        assertEquals(11 * hour, rssNextAfterIntervalChange(10 * hour + hour / 2, anchor, 1))
+        assertEquals(anchor + 24 * hour, rssNextAfterIntervalChange(12 * hour, anchor, 24))
+        assertEquals("A clock moved back keeps it within one interval", 4 * hour, rssNextAfterIntervalChange(3 * hour, anchor, 1))
     }
 
     @Test fun clockMovedBackIsClampedToOneInterval() {

@@ -122,7 +122,7 @@ Drill-downs publish active colors (`ownerId = "library_drilldown"`) via `Remembe
 | Classification/entity badges | Shared badge resolution and Surface | Category hierarchy, Private badge tones, search-match colors |
 | Entity editor/toggle chips | `ENTITY_CHIP` / `FILTER_CHIP` compact native | Flat styling, selection/removal, animated colors, limit state |
 | Navigation, toolbar & actions | `FLOATING_BAR`, `TOOLBAR`, `PRIMARY_ACTION` | Visibility animations, ripple, input semantics |
-| Selection panel (Library, Search, Keywords) | `SELECTION_PANEL`: `tertiaryContainer` with the 1dp outline of frosted dialogs (`floatingOutline`), blur on or off | Panel content draws in `onTertiaryContainer`; tonal chips in a 12% wash of it; Delete and Liked keep `error` unless its contrast is below 3:1 (gray system palettes) |
+| Selection panel (Library, Search, Keywords) | `SELECTION_PANEL`: the `TOOLBAR` surface with the 1dp outline of frosted dialogs (`floatingOutline`) instead of a bevel, blur on or off | Panel content keeps the normal scheme colors |
 | Like & toolbar icon plates | `LIKE_ACTION` / `TOOLBAR_ACTION` wrappers | Semantic foreground tints, native icon/toggle interaction |
 | Grouped settings/RSS/params | `SETTINGS_GROUP` and variants | Flat Modern appearance, padding, disabled parameter styling |
 | Notification history & errors | Material typography, `primary` section headings, dividers, error tone, tonal Retry | Needs attention/History sections, timestamps, inline Retry, overflow Delete, details toggle, Open saved page |

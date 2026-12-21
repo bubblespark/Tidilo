@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.launch
@@ -42,6 +43,7 @@ import me.bubblespark.tidilo.data.rss.OpmlState
 import me.bubblespark.tidilo.parser.OpmlFormatException
 import me.bubblespark.tidilo.data.browserimport.BookmarkEnrichmentScheduler
 import me.bubblespark.tidilo.data.rss.RssScheduler
+import me.bubblespark.tidilo.data.rss.MANUAL_SAVED_COUNT
 import me.bubblespark.tidilo.data.rss.RssSettings
 import me.bubblespark.tidilo.data.rss.RssRegistrationSnapshot
 import me.bubblespark.tidilo.data.rss.RssRegistrationConfirmationRequired
@@ -73,6 +75,8 @@ internal sealed interface OpmlNotice {
 
 internal enum class ManualFetchStatus { Checking, Idle, Waiting, Running }
 
+private const val TRACKED_MANUAL_FETCH = "trackedManualFetch"
+
 private data class RssConnectivity(val online: Boolean, val wifi: Boolean, val mobile: Boolean)
 
 internal fun manualFetchStatus(states: List<WorkInfo.State>): ManualFetchStatus = when {
@@ -80,6 +84,17 @@ internal fun manualFetchStatus(states: List<WorkInfo.State>): ManualFetchStatus 
     states.any { !it.isFinished } -> ManualFetchStatus.Waiting
     else -> ManualFetchStatus.Idle
 }
+
+/** A Fetch now request as RSS Settings needs it: [savedCount] is set only when it succeeded. */
+internal data class ManualWork(val id: java.util.UUID, val finished: Boolean, val savedCount: Int?)
+
+/** The request whose result the screen reports: the unfinished one it sees now, else the one it saw before. */
+internal fun trackedManualFetch(previous: java.util.UUID?, works: List<ManualWork>): java.util.UUID? =
+    works.firstOrNull { !it.finished }?.id ?: previous
+
+/** The saved count of the tracked request once it succeeded; an older or failed request reports nothing. */
+internal fun manualFetchResult(tracked: java.util.UUID?, works: List<ManualWork>): Int? =
+    works.firstOrNull { it.id == tracked && it.finished }?.savedCount
 
 /** Cancellation propagates so a screen that left mid-load never reports a load failure. */
 internal suspend fun loadRssSettings(initialize: suspend () -> Unit): StorageLoad<Unit> = try {
@@ -104,7 +119,8 @@ class RssSettingsViewModel internal constructor(
             .putBoolean(KEY_NOTIFICATION_PERMISSION_REQUESTED, true)
             .commit()
     },
-    private val enqueueManualFetch: suspend (Boolean) -> Unit = { mobileAllowed ->
+    /** Returns the id of the Fetch now request that will run, so its result can be shown even if it finishes at once. */
+    private val enqueueManualFetch: suspend (Boolean) -> java.util.UUID? = { mobileAllowed ->
         RssScheduler.fetchNow(application, mobileAllowed)
     },
     private val initializeSettings: suspend () -> Unit = {
@@ -123,9 +139,23 @@ class RssSettingsViewModel internal constructor(
     internal val settingsLoad = _settingsLoad.asStateFlow()
     private val settingsReady get() = _settingsLoad.value is StorageLoad.Ready
     internal val manualMobilePrompt = savedState.getStateFlow("manualMobilePrompt", false)
-    internal val manualFetch = WorkManager.getInstance(application).getWorkInfosForUniqueWorkFlow(RssScheduler.MANUAL)
+    // One WorkManager observation feeds both the button state and the result.
+    private val manualWorkInfos = WorkManager.getInstance(application).getWorkInfosForUniqueWorkFlow(RssScheduler.MANUAL)
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), replay = 1)
+    internal val manualFetch = manualWorkInfos
         .map { infos -> manualFetchStatus(infos.map { it.state }) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), ManualFetchStatus.Checking)
+    /** Saved count of a Fetch now request this screen saw unfinished; a result from before the screen opened is not shown. */
+    internal val manualFetchResult = manualWorkInfos
+        .map { infos -> infos.map { info ->
+            ManualWork(info.id, info.state.isFinished, info.outputData.keyValueMap[MANUAL_SAVED_COUNT] as? Int)
+        } }
+        .map { works ->
+            val tracked = trackedManualFetch(savedState.get<String>(TRACKED_MANUAL_FETCH)?.let(java.util.UUID::fromString), works)
+            savedState[TRACKED_MANUAL_FETCH] = tracked?.toString()
+            manualFetchResult(tracked, works)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), null)
     private val _feeds = MutableStateFlow<StorageLoad<List<RssFeedEntity>>>(StorageLoad.Loading)
     val feeds = _feeds.asStateFlow()
     private val _busy = MutableStateFlow(false)
@@ -234,15 +264,15 @@ class RssSettingsViewModel internal constructor(
         permissionGranted: Boolean = hasPostNotificationsPermission(getApplication())
     ) = action {
         if (!settingsReady) return@action
-        val previousDaily = settings.value.dailyEnabled
+        val previousAutoFetch = settings.value.autoFetch
         preferences.save(value)
         RssScheduler.reschedule(getApplication())
         // Fetch only over Wi-Fi also applies to page details of added browser bookmarks.
         BookmarkEnrichmentScheduler.schedule(getApplication())
         evaluateNotificationRationale(
             permissionGranted = permissionGranted,
-            previousDailyEnabled = previousDaily,
-            newDailyEnabled = value.dailyEnabled
+            previousAutoFetch = previousAutoFetch,
+            newAutoFetch = value.autoFetch
         )
     }
 
@@ -426,8 +456,8 @@ class RssSettingsViewModel internal constructor(
 
     private suspend fun evaluateNotificationRationale(
         permissionGranted: Boolean,
-        previousDailyEnabled: Boolean = false,
-        newDailyEnabled: Boolean = false,
+        previousAutoFetch: Boolean = false,
+        newAutoFetch: Boolean = false,
         initialRegistrationCompleted: Boolean = false
     ) {
         rationaleMutex.withLock {
@@ -438,8 +468,8 @@ class RssSettingsViewModel internal constructor(
                 shouldPromptNotificationPermissionOnRssEvent(
                     permissionGranted = permissionGranted,
                     alreadyRequested = alreadyRequested,
-                    previousDailyEnabled = previousDailyEnabled,
-                    newDailyEnabled = newDailyEnabled,
+                    previousAutoFetch = previousAutoFetch,
+                    newAutoFetch = newAutoFetch,
                     initialRegistrationCompleted = initialRegistrationCompleted
                 )
             }
@@ -464,14 +494,19 @@ class RssSettingsViewModel internal constructor(
                 if (needsConsent) savedState["manualMobilePrompt"] = true
                 needsConsent
             }
-            if (!prompt) enqueueManualFetch(false)
+            if (!prompt) trackManualFetch(enqueueManualFetch(false))
         }
+    }
+
+    /** A request this screen booked is tracked at once, so a Fetch now that finishes before it is observed still reports. */
+    private suspend fun trackManualFetch(id: java.util.UUID?) {
+        if (id != null) withContext(Dispatchers.Main.immediate) { savedState[TRACKED_MANUAL_FETCH] = id.toString() }
     }
 
     internal fun confirmManualFetch(mobileAllowed: Boolean) {
         if (!manualMobilePrompt.value || !settingsReady) return
         action {
-            enqueueManualFetch(mobileAllowed)
+            trackManualFetch(enqueueManualFetch(mobileAllowed))
             withContext(Dispatchers.Main.immediate) { dismissManualFetchPrompt() }
         }
     }

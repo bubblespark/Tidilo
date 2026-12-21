@@ -42,6 +42,7 @@ import me.bubblespark.tidilo.data.notifications.KEY_NOTIFICATION_PERMISSION_REQU
 import me.bubblespark.tidilo.data.notifications.NOTIFICATION_PREFS_NAME
 import me.bubblespark.tidilo.data.rss.RssPreferences
 import me.bubblespark.tidilo.data.rss.RssRepository
+import me.bubblespark.tidilo.data.rss.RssFetchInterval
 import me.bubblespark.tidilo.data.rss.RssScheduler
 import me.bubblespark.tidilo.data.rss.RssSettings
 import me.bubblespark.tidilo.ui.screens.settings.RssNotificationPermissionDialog
@@ -74,7 +75,7 @@ class RssNotificationRationaleTest {
         rssPreferences.initialize()
         previousRssSettings = rssPreferences.state.value
         assertTrue(notificationPrefs.edit().remove(KEY_NOTIFICATION_PERMISSION_REQUESTED).commit())
-        rssPreferences.save(previousRssSettings.copy(dailyEnabled = false))
+        rssPreferences.save(previousRssSettings.copy(fetchInterval = RssFetchInterval.OFF))
     }
 
     @After fun restoreDeviceState() = runBlocking {
@@ -93,9 +94,11 @@ class RssNotificationRationaleTest {
     private fun showing(text: String) = composeRule.onAllNodes(hasText(text), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
     private fun click(text: String) = composeRule.clickNode(composeRule.awaitNode(inRssDialog(hasText(text))))
 
-    private fun toggleDailyFetch() {
-        val label = activity.getString(R.string.rss_daily_fetch)
-        composeRule.clickNode(composeRule.revealRssRow(hasText(label)))
+    private fun chooseInterval(interval: RssFetchInterval) {
+        composeRule.clickNode(composeRule.revealRssRow(hasText(activity.getString(R.string.rss_auto_fetch))))
+        val label = if (interval == RssFetchInterval.OFF) activity.getString(R.string.rss_fetch_interval_off)
+            else activity.resources.getQuantityString(R.plurals.rss_fetch_interval_hours, interval.hours, interval.hours)
+        composeRule.clickNode(composeRule.awaitNode(hasText(label)))
     }
 
     /** A permission registry that records each launch and answers "denied". */
@@ -113,7 +116,7 @@ class RssNotificationRationaleTest {
         }
     }
 
-    @Test fun dailyFetchOffersRationaleOnceWithoutBlocking(): Unit = runBlocking {
+    @Test fun choosingAnIntervalOffersRationaleOnceWithoutBlocking(): Unit = runBlocking {
         val model = RssSettingsViewModel(activity.application, SavedStateHandle())
         var permissionLaunches = 0
         composeRule.setContent {
@@ -126,19 +129,19 @@ class RssNotificationRationaleTest {
                 )
             }
         }
-        toggleDailyFetch()
-        composeRule.waitUntil(3_000) { model.settings.value.dailyEnabled }
+        chooseInterval(RssFetchInterval.HOURS_6)
+        composeRule.waitUntil(3_000) { model.settings.value.autoFetch }
         composeRule.awaitNode(hasText(rationaleTitle))
         click(activity.getString(R.string.rss_later))
         composeRule.waitUntil(3_000) { !showing(rationaleTitle) && requested }
         assertEquals(0, permissionLaunches)
-        assertTrue("Dismissing notification rationale must not block Daily fetch", model.settings.value.dailyEnabled)
+        assertTrue("Dismissing notification rationale must not block automatic fetch", model.settings.value.autoFetch)
 
         // saveSettings decides the rationale before it clears busy, so an idle model has already decided.
-        toggleDailyFetch()
-        composeRule.waitUntil(3_000) { !model.settings.value.dailyEnabled && !model.busy.value }
-        toggleDailyFetch()
-        composeRule.waitUntil(3_000) { model.settings.value.dailyEnabled && !model.busy.value }
+        chooseInterval(RssFetchInterval.OFF)
+        composeRule.waitUntil(3_000) { !model.settings.value.autoFetch && !model.busy.value }
+        chooseInterval(RssFetchInterval.HOURS_6)
+        composeRule.waitUntil(3_000) { model.settings.value.autoFetch && !model.busy.value }
         composeRule.waitForIdle()
         assertFalse(model.notificationRationale.value)
         assertFalse("Notification rationale must appear only once", showing(rationaleTitle))
@@ -223,13 +226,13 @@ class RssNotificationRationaleTest {
                 db.rssDao().feed(feed.id)?.acquisitionId
             )
 
-            // Daily fetch starts off (set in @Before), so one toggle is the subsequent enable.
-            toggleDailyFetch()
-            composeRule.waitUntil(3_000) { model.settings.value.dailyEnabled && !model.busy.value }
+            // Automatic fetch starts off (set in @Before), so one choice is the subsequent enable.
+            chooseInterval(RssFetchInterval.HOURS_6)
+            composeRule.waitUntil(3_000) { model.settings.value.autoFetch && !model.busy.value }
             composeRule.waitForIdle()
             assertFalse(model.notificationRationale.value)
             assertFalse(
-                "Denied permission must not re-open notification rationale on subsequent Daily fetch enable",
+                "Denied permission must not re-open notification rationale on subsequent automatic fetch enable",
                 showing(rationaleTitle)
             )
 

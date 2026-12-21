@@ -168,10 +168,10 @@ class ThemeConsumerRegressionTest {
                 onBack = {}, onRetry = {}, onSettings = {}, onFeed = { _, _ -> },
                 onDelete = {}, onFetch = {}, onDismissError = {})
         }) {
-            // The card is the list's last item; on shorter screens it sits at or past the viewport edge.
-            composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Not set"))
-            composeRule.onNode(hasText("Not set")).performScrollTo()
-            val text = composeRule.awaitNode(hasText("Not set")).screenBounds()
+            // The schedule card sits below the empty-state card; on shorter screens it is at or past the viewport edge.
+            composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Automatic fetch"))
+            composeRule.onNode(hasText("Automatic fetch")).performScrollTo()
+            val text = composeRule.awaitNode(hasText("Automatic fetch")).screenBounds()
             awaitPixel("cyan RSS card", text.center.x, text.top - 6f) { it == Color.Cyan.toArgb() }
         }
     }

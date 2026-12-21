@@ -16,9 +16,6 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkInfo
 import androidx.work.workDataOf
-import java.time.Duration
-import java.time.Instant
-import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
@@ -32,10 +29,14 @@ import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.db.RssNotificationDao
 
 internal object RssScheduler {
-    const val DAILY = "rss-daily-fetch"
+    /** The one periodic request of automatic fetching; its period is the chosen interval. */
+    const val AUTO = "rss-auto-fetch"
+    /** Per-time requests of versions with trigger times; each is retired once no unfinished run depends on it. */
+    const val LEGACY_DAILY = "rss-daily-fetch"
     const val MANUAL = "rss-manual-fetch"
     const val MANUAL_MOBILE = "$MANUAL:mobile"
     private const val MANUAL_REQUESTED_AT = "$MANUAL:requested-at:"
+    private val HOUR_MILLIS = TimeUnit.HOURS.toMillis(1)
     private val lock = Mutex()
 
     fun constraints(wifiOnly: Boolean): Constraints = Constraints.Builder().apply {
@@ -52,10 +53,14 @@ internal object RssScheduler {
             preferences.initialize()
             val manager = WorkManager.getInstance(context)
             val db = AppDatabase.getInstance(context)
+            val notifications = db.rssNotificationDao()
             val settings = preferences.state.value
+            val now = System.currentTimeMillis()
+            retireLegacyDaily(manager, notifications, finishingWorkId)
             if (db.rssDao().enabledFeeds().isEmpty()) {
-                scheduleDaily(manager, settings.copy(dailyEnabled = false), realignClock, DAILY, db.rssNotificationDao(), finishingWorkId)
-                manager.cancelUniqueWork(MANUAL).result.get()
+                scheduleAuto(manager, settings.copy(fetchInterval = RssFetchInterval.OFF), now, realignClock, AUTO,
+                    notifications, finishingWorkId)
+                retireManual(manager, finishingWorkId)
                 return@withLock
             }
             val manual = manager.getWorkInfosForUniqueWork(MANUAL).get().firstOrNull { !it.state.isFinished }
@@ -67,58 +72,70 @@ internal object RssScheduler {
                 manager.updateWork(manualRequest(requestedAt, settings.wifiOnly,
                     MANUAL_MOBILE in manual.tags, manual.id)).get()
             }
-            scheduleDaily(manager, settings, realignClock, DAILY, db.rssNotificationDao(), finishingWorkId)
+            scheduleAuto(manager, settings, now, realignClock, AUTO, notifications, finishingWorkId)
         }
     }
 
-    internal suspend fun scheduleDaily(manager: WorkManager, settings: RssSettings, realignClock: Boolean, name: String,
-        notifications: RssNotificationDao? = null, finishingWorkId: UUID? = null) {
-        val desired = if (settings.dailyEnabled) settings.triggerTimes.associateBy { it.hour * 60 + it.minute } else emptyMap()
-        val existing = (manager.getWorkInfosByTag("$name:triggers").get() +
-            manager.getWorkInfosForUniqueWork(name).get()).filter { !it.state.isFinished }.distinctBy { it.id }
-        for (work in existing) {
-            val minute = work.tags.firstOrNull { it.startsWith("$name:minute:") }?.substringAfterLast(':')?.toIntOrNull()
-            if (minute in desired.keys) continue
-            val unfinished = notifications?.unfinishedRun(work.id.toString())
-            if (work.id != finishingWorkId && (work.state == WorkInfo.State.RUNNING || unfinished != null)) continue
+    /** Cancels waiting Fetch now work once no feed is enabled; the request that is finishing keeps its result. */
+    internal fun retireManual(manager: WorkManager, finishingWorkId: UUID?, name: String = MANUAL) {
+        if (manager.getWorkInfosForUniqueWork(name).get().any { !it.state.isFinished && it.id != finishingWorkId }) {
+            manager.cancelUniqueWork(name).result.get()
+        }
+    }
+
+    /** Cancels per-time requests of earlier versions, except one still running or owning an unfinished run. */
+    internal suspend fun retireLegacyDaily(manager: WorkManager, notifications: RssNotificationDao?,
+        finishingWorkId: UUID?, name: String = LEGACY_DAILY) {
+        val works = (manager.getWorkInfosByTag("$name:triggers").get() + manager.getWorkInfosForUniqueWork(name).get())
+            .filter { !it.state.isFinished }.distinctBy { it.id }
+        for (work in works) {
+            if (work.id != finishingWorkId && (work.state == WorkInfo.State.RUNNING ||
+                    notifications?.unfinishedRun(work.id.toString()) != null)) continue
             manager.cancelWorkById(work.id).result.get()
         }
-        val zone = ZoneId.systemDefault()
-        for ((minute, time) in desired) {
-            val workName = "$name-$minute"
-            val current = manager.getWorkInfosForUniqueWork(workName).get().firstOrNull { !it.state.isFinished }
-            val tag = "rss-notifications:$minute:${settings.wifiOnly}:$zone"
-            val unchanged = current?.tags?.contains(tag) == true
-            val unfinished = current?.let { notifications?.unfinishedRun(it.id.toString()) }
-            val builder = PeriodicWorkRequestBuilder<RssFetchWorker>(24, TimeUnit.HOURS)
-                .setConstraints(constraints(settings.wifiOnly)).addTag("$name:triggers")
-                .addTag("$name:minute:$minute").addTag("$name:zone:$zone").addTag(tag)
-            if (current != null && current.id != finishingWorkId &&
-                (current.state == WorkInfo.State.RUNNING || unfinished != null)) {
-                // Updating constraints must not override an unfinished run's retry/backoff or boundary.
-                if (!unchanged && unfinished != null) manager.updateWork(builder.setId(current.id)
-                    .addTag("$name:at:${unfinished.requestedAt}")
-                    .setInputData(workDataOf("triggerMinuteOfDay" to minute, "requestedAt" to unfinished.requestedAt)).build()).get()
-                continue
-            }
-            if (unchanged && current.id != finishingWorkId && (!realignClock || finishingWorkId != null)) continue
-            if (current != null && current.id != finishingWorkId && !realignClock && "$name:zone:$zone" in current.tags) {
-                val requestedAt = current.tags.firstOrNull { it.startsWith("$name:at:") }?.substringAfterLast(':')?.toLongOrNull()
-                if (requestedAt != null) {
-                    // The same WorkRequest carries its boundary tag and input atomically. A policy edit
-                    // updates constraints without postponing an overdue, not-yet-started acquisition.
-                    manager.updateWork(builder.setId(current.id).addTag("$name:at:$requestedAt")
-                        .setInputData(workDataOf("triggerMinuteOfDay" to minute, "requestedAt" to requestedAt)).build()).get()
-                    continue
-                }
-            }
-            val now = Instant.now()
-            val next = nextRssFetchAt(now, time, zone)
-            val request = builder.addTag("$name:at:${next.toEpochMilli()}")
-                .setInputData(workDataOf("triggerMinuteOfDay" to minute, "requestedAt" to next.toEpochMilli()))
-                .setInitialDelay(Duration.between(now, next)).setNextScheduleTimeOverride(next.toEpochMilli()).build()
-            manager.enqueueUniquePeriodicWork(workName, ExistingPeriodicWorkPolicy.UPDATE, request).result.get()
+    }
+
+    /**
+     * Keeps the automatic request in step with [settings]. WorkManager keeps the time the last period ended, so only
+     * an interval change or a clock moved back sets the next run explicitly; reconciling with unchanged settings, or a
+     * Wi-Fi-only change, leaves the next run where it is. The request's anchor tag records when the interval was chosen
+     * or the last automatic fetch ended (the finishing worker moves it), so successive interval changes count from it.
+     * A request that is running or owns an unfinished run is never cancelled or moved; the worker reconciles again
+     * when it finishes.
+     */
+    internal suspend fun scheduleAuto(manager: WorkManager, settings: RssSettings, now: Long, realignClock: Boolean,
+        name: String = AUTO, notifications: RssNotificationDao? = null, finishingWorkId: UUID? = null) {
+        val current = manager.getWorkInfosForUniqueWork(name).get().firstOrNull { !it.state.isFinished }
+        val busy = current != null && current.id != finishingWorkId && (current.state == WorkInfo.State.RUNNING ||
+            notifications?.unfinishedRun(current.id.toString()) != null)
+        if (!settings.autoFetch) {
+            if (current != null && !busy) manager.cancelUniqueWork(name).result.get()
+            return
         }
+        val hours = settings.fetchInterval.hours
+        val wifiTag = "$name:wifi:${settings.wifiOnly}"
+        val anchorPrefix = "$name:anchor:"
+        fun request(id: UUID?, anchor: Long, next: Long?) = PeriodicWorkRequestBuilder<RssFetchWorker>(hours.toLong(), TimeUnit.HOURS)
+            .setConstraints(constraints(settings.wifiOnly)).addTag(name).addTag(wifiTag).addTag("$anchorPrefix$anchor")
+            .apply { id?.let { setId(it) }; next?.let { setNextScheduleTimeOverride(it) } }.build()
+        if (current == null) {
+            manager.enqueueUniquePeriodicWork(name, ExistingPeriodicWorkPolicy.UPDATE,
+                request(null, now, now + hours * HOUR_MILLIS)).result.get()
+            return
+        }
+        val oldHours = current.periodicityInfo?.let { (it.repeatIntervalMillis / HOUR_MILLIS).toInt() } ?: hours
+        val oldAnchor = current.tags.firstOrNull { it.startsWith(anchorPrefix) }?.removePrefix(anchorPrefix)?.toLongOrNull()
+        // A finishing worker ends the period, which becomes the anchor of the next interval.
+        val anchor = if (current.id == finishingWorkId) now else oldAnchor ?: (current.nextScheduleTimeMillis - oldHours * HOUR_MILLIS)
+        val idle = !busy && current.state == WorkInfo.State.ENQUEUED
+        val next = when {
+            !idle -> null
+            oldHours != hours -> rssNextAfterIntervalChange(now, anchor, hours)
+            realignClock -> rssNextAfterClockChange(now, current.nextScheduleTimeMillis, hours)
+            else -> null
+        }
+        if (oldHours == hours && wifiTag in current.tags && anchor == oldAnchor && next == null) return
+        manager.updateWork(request(current.id, anchor, next)).get()
     }
 
     internal suspend fun <T> withRunStartLock(block: suspend () -> T): T = lock.withLock { block() }
@@ -135,15 +152,17 @@ internal object RssScheduler {
                 .setConstraints(constraints(!mobileAllowed && preferences.state.value.wifiOnly)).build()).result.get()
     }
 
-    suspend fun fetchNow(context: Context, mobileAllowed: Boolean = false) = withContext(Dispatchers.IO) {
+    /** Books Fetch now unless one is waiting or running; returns the id of the request that will run. */
+    suspend fun fetchNow(context: Context, mobileAllowed: Boolean = false): UUID = withContext(Dispatchers.IO) {
         val preferences = RssPreferences.getInstance(context)
         preferences.initialize()
         lock.withLock {
             val manager = WorkManager.getInstance(context)
-            if (manager.getWorkInfosForUniqueWork(MANUAL).get().any { !it.state.isFinished }) return@withLock
+            manager.getWorkInfosForUniqueWork(MANUAL).get().firstOrNull { !it.state.isFinished }?.let { return@withLock it.id }
             val requestedAt = System.currentTimeMillis()
-            manager.enqueueUniqueWork(MANUAL, ExistingWorkPolicy.KEEP,
-                manualRequest(requestedAt, preferences.state.value.wifiOnly, mobileAllowed)).result.get()
+            val request = manualRequest(requestedAt, preferences.state.value.wifiOnly, mobileAllowed)
+            manager.enqueueUniqueWork(MANUAL, ExistingWorkPolicy.KEEP, request).result.get()
+            request.id
         }
     }
 

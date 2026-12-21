@@ -16,13 +16,20 @@ class NotificationPolicyTest {
         assertNull(me.bubblespark.tidilo.data.notifications.selectRssNotificationRun(
             unfinished = null, matchingBoundary = null, latest = original, retryAttempt = 1, explicitBoundary = true))
     }
+    @Test fun rssSummaryTagPostsOnlyNonEmptyAutomaticRuns() {
+        val automatic = me.bubblespark.tidilo.data.db.RssNotificationRunEntity("run", "work", 100, showSummary = true)
+        assertNull(me.bubblespark.tidilo.data.notifications.rssSummaryTag(automatic, 0))
+        assertEquals(me.bubblespark.tidilo.data.notifications.RSS_AUTO_SUMMARY_TAG,
+            me.bubblespark.tidilo.data.notifications.rssSummaryTag(automatic, 3))
+        assertNull(me.bubblespark.tidilo.data.notifications.rssSummaryTag(automatic.copy(showSummary = false), 3))
+    }
     @Test fun errorDetailUsesConcreteCauseAndHasSafeLength() {
         assertEquals("HTTP 404", notificationErrorDetail(IllegalStateException("HTTP 404")))
         assertEquals("Import failed", notificationErrorDetail(Exception()))
         assertTrue(notificationErrorDetail(Exception("x".repeat(2000))).length <= 500)
     }
 
-    @Test fun notificationPermissionPromptTriggersOnlyOnInitialDailyEnableOrRegistrationWhenUnrequested() {
+    @Test fun notificationPermissionPromptTriggersOnlyWhenAutoFetchTurnsOnOrRegistrationWhenUnrequested() {
         assertTrue(shouldOfferNotificationPermissionRationale(permissionGranted = false, alreadyRequested = false))
         assertFalse(shouldOfferNotificationPermissionRationale(permissionGranted = true, alreadyRequested = false))
         assertFalse(shouldOfferNotificationPermissionRationale(permissionGranted = false, alreadyRequested = true))
@@ -31,8 +38,8 @@ class NotificationPolicyTest {
         assertTrue(shouldPromptNotificationPermissionOnRssEvent(
             permissionGranted = false,
             alreadyRequested = false,
-            previousDailyEnabled = false,
-            newDailyEnabled = true
+            previousAutoFetch = false,
+            newAutoFetch = true
         ))
         assertTrue(shouldPromptNotificationPermissionOnRssEvent(
             permissionGranted = false,
@@ -43,14 +50,14 @@ class NotificationPolicyTest {
         assertFalse(shouldPromptNotificationPermissionOnRssEvent(
             permissionGranted = false,
             alreadyRequested = false,
-            previousDailyEnabled = true,
-            newDailyEnabled = true
+            previousAutoFetch = true,
+            newAutoFetch = true
         ))
         assertFalse(shouldPromptNotificationPermissionOnRssEvent(
             permissionGranted = false,
             alreadyRequested = false,
-            previousDailyEnabled = true,
-            newDailyEnabled = false
+            previousAutoFetch = true,
+            newAutoFetch = false
         ))
         assertFalse(shouldPromptNotificationPermissionOnRssEvent(
             permissionGranted = false,
@@ -59,8 +66,8 @@ class NotificationPolicyTest {
         assertFalse(shouldPromptNotificationPermissionOnRssEvent(
             permissionGranted = false,
             alreadyRequested = true,
-            previousDailyEnabled = false,
-            newDailyEnabled = true
+            previousAutoFetch = false,
+            newAutoFetch = true
         ))
         assertFalse(shouldPromptNotificationPermissionOnRssEvent(
             permissionGranted = true,

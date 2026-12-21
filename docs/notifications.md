@@ -1,24 +1,24 @@
 # Android OS Notifications
 
-Tidilo registers three independently configurable Android notification channels. Settings > Notification uses `ic_notifications` in the standard circular card icon container and directly opens the app's system notification settings. It launches from the host view's Activity context rather than the localized Compose resource context, preserving Back navigation to Tidilo; non-Activity hosts use `FLAG_ACTIVITY_NEW_TASK`. `MainActivity` does not request `POST_NOTIFICATIONS` on cold launch or during manual URL import; instead, `RssSettingsScreen` offers a one-time contextual explanation dialog when turning **Daily fetch** ON or after completing initial feed registration (`RssInitialFetchDialog`), requesting `POST_NOTIFICATIONS` only upon confirmation and recording completion (`tidilo_notifications.permission_requested`) on either confirmation or dismissal. Denial, dismissal, or a blocked channel never prevents RSS scheduling, fetching, or URL ingestion.
+Tidilo registers three independently configurable Android notification channels. Settings > Notification uses `ic_notifications` in the standard circular card icon container and directly opens the app's system notification settings. It launches from the host view's Activity context rather than the localized Compose resource context, preserving Back navigation to Tidilo; non-Activity hosts use `FLAG_ACTIVITY_NEW_TASK`. `MainActivity` does not request `POST_NOTIFICATIONS` on cold launch or during manual URL import; instead, `RssSettingsScreen` offers a one-time contextual explanation dialog when **Automatic fetch** moves from Off to an interval or after completing initial feed registration (`RssInitialFetchDialog`), requesting `POST_NOTIFICATIONS` only upon confirmation and recording completion (`tidilo_notifications.permission_requested`) on either confirmation or dismissal. Denial, dismissal, or a blocked channel never prevents RSS scheduling, fetching, or URL ingestion.
 
 | Channel | Event | Tap destination |
 | --- | --- | --- |
 | Import Errors | Manual import failure, or aggregated RSS article acquisition failures | Notification |
-| RSS Scheduled Updates | Daily fetch or Fetch Now logical operation completes | Library |
+| RSS Scheduled Updates | An automatic fetch completes having saved at least one article | Library |
 | RSS Errors | Feed XML acquisition/parsing failure disables a subscription | RSS Settings |
 
 Startup cancels legacy AI-waiting and AICore error notifications and removes their channels. An unpublished RSS summary waits for eligible prepared legacy AI items to leave the recovery queue. A successful recovery records its direct save in the same transaction.
 
 ## RSS logical operations
 
-Daily execution and Fetch Now use identical summary/error aggregation. Registration's initial feed acquisition emits aggregated errors but no completion summary. RSS workers do not invoke AICore.
+Automatic fetches, Fetch Now, and registration's initial feed acquisition use identical error aggregation. Only an automatic fetch posts a completion summary, and only when it saved at least one article; every automatic summary shares the tag `rss_auto`, so a newer one replaces the older one, and updating a notice that is still shown does not alert again (`setOnlyAlertOnce`, set for every category). Fetch Now shows its result on RSS Settings instead (see [rss.md](rss.md#settings-and-acquisition)); initial acquisition shows none. RSS workers do not invoke AICore.
 
 Room 13 adds `rss_notification_runs` and `rss_notification_items`. Each article's notification outcome is committed atomically with its direct save or acquisition error. The run/item primary key prevents retry duplication. Staging records ownership by the original unfinished logical run, so resumed acquisition workers and explicit article retries update that original run. A recovered article replaces its earlier error outcome. Duplicate or policy-excluded articles resolve previous errors without increasing successful-save counts. XML disable events belong to the current operation and are committed with the feed state. Transient Wi-Fi waits, cancellation, time-slice yields, and stale subscription operations do not become errors.
 
-An unfinished logical run retains its original acquisition boundary across worker retries and midnight. Daily requests persist the scheduled boundary in WorkManager input, just as Fetch Now persists its request timestamp. Legacy periodic-request retries can recover their last completed run across a new schedule boundary. A completed run is reused if WorkManager retries delivery before recording success, preventing a second zero-item summary. Completion counts successfully committed direct saves, without subtracting whole-library counts or including duplicates, excluded items, or rolled-back saves.
+An unfinished logical run retains its original acquisition boundary across worker retries and midnight. An automatic run starts its boundary when its period begins, and Fetch Now persists its request timestamp in WorkManager input. A later start in the same period (`runAttemptCount > 0`) reuses the run it already completed. A completed run is reused if WorkManager retries delivery before recording success, preventing a second zero-item summary. Completion counts successfully committed direct saves, without subtracting whole-library counts or including duplicates, excluded items, or rolled-back saves.
 
-The completion body is:
+The automatic completion body is:
 
 ```text
 RSS import completed.

@@ -24,8 +24,8 @@ fun shouldOfferNotificationPermissionRationale(
 fun shouldPromptNotificationPermissionOnRssEvent(
     permissionGranted: Boolean,
     alreadyRequested: Boolean,
-    previousDailyEnabled: Boolean = false,
-    newDailyEnabled: Boolean = false,
+    previousAutoFetch: Boolean = false,
+    newAutoFetch: Boolean = false,
     initialRegistrationCompleted: Boolean = false
 ): Boolean = shouldOfferNotificationPermissionRationale(permissionGranted, alreadyRequested) &&
-    ((!previousDailyEnabled && newDailyEnabled) || initialRegistrationCompleted)
+    ((!previousAutoFetch && newAutoFetch) || initialRegistrationCompleted)

@@ -470,7 +470,7 @@ class BackupRepository internal constructor(
                     database = database,
                     awaitLibrary = { awaitMigratedLibrary(context) },
                     snapshotLock = { block -> discover.withSnapshotLock { block() } },
-                    isDailyFetchOn = { RssPreferences.getInstance(context).run { initialize(); state.value.dailyEnabled } },
+                    isDailyFetchOn = { RssPreferences.getInstance(context).run { initialize(); state.value.autoFetch } },
                     onDomainsCommitted = { domains.mergeCommitted(it) },
                     refreshers = listOf({ discover.recomputeToday() }, { RssScheduler.reschedule(context) })
                 ),

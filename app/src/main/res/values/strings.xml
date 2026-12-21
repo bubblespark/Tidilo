@@ -382,11 +382,22 @@
     <string name="summary_error">Could not load these statistics.</string>
     <string name="summary_retry">Retry</string>
     <string name="rss_title">RSS</string>
-    <string name="rss_subtitle">Feed subscriptions and daily fetching</string>
-    <string name="rss_schedule">Daily fetch time</string>
+    <string name="rss_subtitle">Feed subscriptions and automatic fetching</string>
+    <string name="rss_schedule">Fetching</string>
     <string name="rss_wifi_only">Fetch only over Wi-Fi</string>
-    <string name="rss_schedule_note">Runs around the selected local times. System battery controls may delay fetching.</string>
+    <string name="rss_schedule_note">The interval is approximate. Battery saving and network conditions can delay fetching.</string>
+    <string name="rss_auto_fetch">Automatic fetch</string>
+    <string name="rss_fetch_interval_off">Off</string>
+    <plurals name="rss_fetch_interval_hours">
+        <item quantity="one">Every hour</item>
+        <item quantity="other">Every %1$d hours</item>
+    </plurals>
     <string name="rss_wifi_blocked">Fetches that require Wi-Fi wait for a Wi-Fi connection.</string>
+    <plurals name="rss_fetch_result_saved">
+        <item quantity="one">Saved %1$d new article.</item>
+        <item quantity="other">Saved %1$d new articles.</item>
+    </plurals>
+    <string name="rss_fetch_result_none">No new articles.</string>
     <string name="rss_fetch_now">Fetch now</string>
     <string name="rss_fetch_checking">Checking fetch status</string>
     <string name="rss_fetch_waiting">Waiting to fetch</string>
@@ -409,18 +420,6 @@
     <string name="rss_retention_interactions">Opening the details or browser, previewing the summary, or adding a Like renews the 30-day period. Viewing a card does not count. Removing the last protection resumes the previous expiration date.</string>
     <string name="rss_add_feed">Add feed</string>
     <string name="rss_feed_count">RSS (%1$d)</string>
-    <string name="rss_daily_fetch">Daily fetch</string>
-    <string name="rss_daily_fetch_desc">Automatically fetch subscriptions at your scheduled times</string>
-    <string name="rss_trigger_time">Trigger time</string>
-    <string name="rss_trigger_count">%1$d / 3</string>
-    <string name="rss_trigger_unset">Not set</string>
-    <string name="rss_add_trigger_time">Add trigger time</string>
-    <string name="rss_add_trigger">Add</string>
-    <string name="rss_edit_trigger_time">Edit trigger time %1$s</string>
-    <string name="rss_remove_trigger_time">Remove trigger time %1$s</string>
-    <string name="rss_trigger_duplicate">This time is already set.</string>
-    <string name="rss_delete_trigger_title">Delete trigger time</string>
-    <string name="rss_delete_trigger_message">Delete the trigger time %1$s?</string>
     <string name="rss_enabled">Enabled</string>
     <string name="rss_edit">Edit feed</string>
     <string name="rss_delete">Delete feed</string>
@@ -478,7 +477,7 @@
     <string name="rss_opml_retry">Retry</string>
     <string name="rss_opml_first_fetch_title">Fetch all feeds now?</string>
     <string name="rss_opml_first_fetch_message">Fetch now fetches every subscribed feed, including the added ones. Later waits for the next scheduled fetch.</string>
-    <string name="rss_opml_first_fetch_daily_off">Daily fetch is off, so Later fetches nothing until you turn on Daily fetch or use Fetch now.</string>
+    <string name="rss_opml_first_fetch_daily_off">Automatic fetch is off, so Later fetches nothing until you choose an interval or use Fetch now.</string>
     <plurals name="rss_opml_saved">
         <item quantity="one">Saved %1$d feed to “%2$s”.</item>
         <item quantity="other">Saved %1$d feeds to “%2$s”.</item>
@@ -836,7 +835,7 @@
         <item quantity="one">%1$,d subscription added</item>
         <item quantity="other">%1$,d subscriptions added</item>
     </plurals>
-    <string name="restore_daily_fetch_off">New articles are not fetched automatically until you turn on Daily fetch in RSS settings.</string>
+    <string name="restore_daily_fetch_off">New articles are not fetched automatically until you choose an automatic fetch interval in RSS settings.</string>
     <string name="restore_open_rss_settings">Open RSS settings</string>
     <string name="restore_done_collection">%1$s: %2$,d added</string>
     <string name="restore_done_collection_created">%1$s: created</string>

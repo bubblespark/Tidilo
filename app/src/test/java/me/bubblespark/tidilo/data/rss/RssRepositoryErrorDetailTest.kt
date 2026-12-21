@@ -167,8 +167,10 @@ class RssRepositoryErrorDetailTest {
         assertFalse("active acquisition", shouldSkipRssFeed(base.copy(acquisitionId = "op", lastSuccessAt = since), since, false))
         assertTrue("succeeded this run", shouldSkipRssFeed(base.copy(lastSuccessAt = since), since, false))
         assertFalse("succeeded this run with retries", shouldSkipRssFeed(base.copy(lastSuccessAt = since), since, true))
-        assertTrue("abandoned this run", shouldSkipRssFeed(base.copy(error = "HTTP 503", lastAttemptAt = since), since, true))
-        assertFalse("abandoned earlier", shouldSkipRssFeed(base.copy(error = "HTTP 503", lastAttemptAt = since - 1), since, false))
+        assertTrue("abandoned this run", shouldSkipRssFeed(base.copy(error = "HTTP 503", acquisitionRequestedAt = since), since, true))
+        assertTrue("abandoned this run, error dismissed", shouldSkipRssFeed(base.copy(acquisitionRequestedAt = since), since, true))
+        assertFalse("abandoned earlier", shouldSkipRssFeed(base.copy(error = "HTTP 503", acquisitionRequestedAt = since - 1), since, false))
+        assertFalse("re-enabled this run", shouldSkipRssFeed(base.copy(error = "HTTP 503", lastAttemptAt = since, acquisitionRequestedAt = 0), since, false))
         assertFalse("never fetched", shouldSkipRssFeed(base, since, false))
     }
 

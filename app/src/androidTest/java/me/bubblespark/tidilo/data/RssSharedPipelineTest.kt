@@ -575,6 +575,12 @@ class RssSharedPipelineTest {
             repeat(RSS_XML_ATTEMPTS_PER_ACQUISITION + 2) { assertFalse(repo.fetchAll(1)) }
             assertEquals(RSS_XML_ATTEMPTS_PER_ACQUISITION, badRequests)
             assertEquals("ERROR", db.importTaskDao().getAllTasks().single().status)
+            // Deleting the error notice must not restart the feed in the same run.
+            val abandoned = db.rssDao().feed(bad.id)!!
+            repo.dismissXmlError(bad.id, abandoned.revision, abandoned.lastAttemptAt!!)
+            assertNull(db.rssDao().feed(bad.id)!!.error)
+            assertFalse(repo.fetchAll(1))
+            assertEquals(RSS_XML_ATTEMPTS_PER_ACQUISITION, badRequests)
         } finally { db.close() }
     }
 

@@ -120,7 +120,8 @@ internal class RssRepository internal constructor(private val context: Context,
         db.withTransaction {
             val feed = requireNotNull(dao.feed(id))
             require(!feed.deleted)
-            dao.putFeed(feed.copy(enabled = enabled, revision = feed.revision + 1, acquisitionId = null, acquisitionMobileOverride = false, acquisitionXmlDone = false, acquisitionXmlFailures = 0))
+            dao.putFeed(feed.copy(enabled = enabled, revision = feed.revision + 1, acquisitionId = null, acquisitionMobileOverride = false, acquisitionXmlDone = false, acquisitionXmlFailures = 0,
+                acquisitionRequestedAt = 0))
         }
         scheduleChanged()
         if (enabled) resumeAcquisitions()

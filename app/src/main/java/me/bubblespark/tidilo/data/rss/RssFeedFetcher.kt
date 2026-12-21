@@ -135,9 +135,9 @@ internal fun applyRssFetchFailure(
 
 /**
  * Whether [fetchAll][RssRepository.fetchAll] leaves a feed alone in the run that started at [since]: it already
- * succeeded with nothing left to retry, or it gave up after transient XML failures in this run.
+ * succeeded with nothing left to retry, or its acquisition for this run has ended. An ended acquisition keeps its
+ * [RssFeedEntity.acquisitionRequestedAt], so dismissing the error notice does not restart it; re-enabling resets it.
  */
 internal fun shouldSkipRssFeed(feed: RssFeedEntity, since: Long, hasRetryTasks: Boolean): Boolean =
     feed.acquisitionId == null && (
-        (!hasRetryTasks && (feed.lastSuccessAt ?: Long.MIN_VALUE) >= since) ||
-            (feed.error != null && (feed.lastAttemptAt ?: Long.MIN_VALUE) >= since))
+        (!hasRetryTasks && (feed.lastSuccessAt ?: Long.MIN_VALUE) >= since) || feed.acquisitionRequestedAt >= since)

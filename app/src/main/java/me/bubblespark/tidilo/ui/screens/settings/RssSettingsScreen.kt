@@ -46,7 +46,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import me.bubblespark.tidilo.ui.components.TidiloDropdownMenu
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -572,11 +571,13 @@ internal fun RssSettingsContent(
 @Composable
 private fun RssFetchIntervalRow(interval: RssFetchInterval, enabled: Boolean, onSelect: (RssFetchInterval) -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(false) }
+    // A row disabled while the menu was open (busy, settings reload) must not reopen it once enabled again.
+    LaunchedEffect(enabled) { if (!enabled) expanded = false }
     val value = rssFetchIntervalLabel(interval)
     Box {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .clickable(enabled = enabled, role = Role.DropdownList) { expanded = true }
-            .semantics { stateDescription = value }, verticalAlignment = Alignment.CenterVertically) {
+            .clickable(enabled = enabled, role = Role.DropdownList) { expanded = true },
+            verticalAlignment = Alignment.CenterVertically) {
             RssPreferenceIcon(Icons.Default.Sync)
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {

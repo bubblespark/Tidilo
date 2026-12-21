@@ -350,8 +350,31 @@ class RssSettingsScreenTest {
         composeRule.clickNode(composeRule.awaitNode(hasText(intervalLabel(RssFetchInterval.HOURS_3))))
         composeRule.waitUntil(3_000) { settings.value.fetchInterval == RssFetchInterval.HOURS_3 }
         composeRule.revealRssRow(hasText(intervalLabel(RssFetchInterval.HOURS_3)))
+        // TalkBack reads the merged row: the value appears once, as its supporting text.
+        val merged = composeRule.onAllNodes(row).fetchSemanticsNodes().single().config
+        assertEquals(listOf("Automatic fetch", intervalLabel(RssFetchInterval.HOURS_3)), merged[SemanticsProperties.Text].map { it.text })
+        assertNull(merged.getOrNull(SemanticsProperties.StateDescription))
         clickRow(hasText("Fetch now"))
         composeRule.waitUntil(3_000) { fetched }
+    }
+
+    @Test fun intervalMenuStaysClosedAfterTheRowIsDisabled() {
+        val busy = mutableStateOf(false)
+        composeRule.setContent {
+            Themed {
+                RssSettingsContent(StorageLoad.Ready(listOf(RssFeedEntity("busy-test", "https://example.com/feed", "Example"))),
+                    RssSettings(), busy.value, null, true, onBack = {}, onRetry = {}, onSettings = {}, onFeed = { _, _ -> },
+                    onDelete = {}, onFetch = {}, onDismissError = {})
+            }
+        }
+        val choice = hasText(intervalLabel(RssFetchInterval.HOURS_12))
+        clickRow(hasText(context.getString(R.string.rss_auto_fetch)))
+        composeRule.awaitNode(choice)
+        composeRule.runOnUiThread { busy.value = true }
+        composeRule.waitUntil(3_000) { absent(choice) }
+        composeRule.runOnUiThread { busy.value = false }
+        composeRule.waitForIdle()
+        assertTrue("The menu does not reopen by itself", absent(choice))
     }
 
     @Test fun intervalMenuSurvivesRecreationAtLargeFont() {

@@ -119,6 +119,8 @@
     <string name="notification_status_import_failed">ページを保存できませんでした</string>
     <string name="notification_status_feed_disabled">フィードが停止しました</string>
     <string name="notification_feed_retry_hint">再試行するとフィードが再開します。</string>
+    <string name="notification_status_feed_not_fetched">フィードを取得できませんでした</string>
+    <string name="notification_feed_retry_next_hint">次回の取得で再試行します。再試行すると今すぐ取得します。</string>
     <string name="notification_retrying">再試行中</string>
 
     <!-- AICore Dialogs -->

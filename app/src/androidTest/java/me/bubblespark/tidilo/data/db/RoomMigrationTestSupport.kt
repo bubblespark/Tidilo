@@ -34,6 +34,7 @@ internal fun openMigratedDatabase(context: Context, name: String): AppDatabase =
             AppDatabase.MIGRATION_24_25,
             AppDatabase.MIGRATION_25_26,
             AppDatabase.MIGRATION_26_27,
+            AppDatabase.MIGRATION_27_28,
         )
         .addCallback(AppDatabase.DERIVED_DATA_CALLBACK)
         .build()
@@ -72,8 +73,14 @@ internal fun restoreLegacyAiSkippedColumns(execSql: (String) -> Unit) {
     execSql("ALTER TABLE trashed_bookmarks ADD COLUMN isAiSkipped INTEGER NOT NULL DEFAULT 0")
 }
 
-/** Undoes v27 on a current-schema database: removes the page details queue. */
+/** Undoes v28 on a current-schema database: removes the feed XML failure count. */
+internal fun undoVersion28(execSql: (String) -> Unit) {
+    execSql("ALTER TABLE `rss_feeds` DROP COLUMN `acquisitionXmlFailures`")
+}
+
+/** Undoes v28 and v27 on a current-schema database: also removes the page details queue. */
 internal fun undoVersion27(execSql: (String) -> Unit) {
+    undoVersion28(execSql)
     execSql("DROP TABLE IF EXISTS `bookmark_enrichment_queue`")
 }
 

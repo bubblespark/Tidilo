@@ -17,7 +17,7 @@ Applying a proposal updates the saved bookmark; dismissing review preserves the 
 
 ## 2. Core Architectural Patterns
 
-RSS/Atom scheduling and XML bookkeeping use WorkManager, while manual and RSS imports share article HTML acquisition, preparation, and unconditional Direct saving. XML-only registration precedes an initial-fetch choice. Feed XML failures disable the affected subscription with a persistent card explanation. Library source filters separate manual and RSS articles while Search and Storage include both. See [RSS and Atom Subscriptions](rss.md) for scheduling, Wi-Fi policy, receipts, retention, and lifecycle behavior.
+RSS/Atom scheduling and XML bookkeeping use WorkManager, while manual and RSS imports share article HTML acquisition, preparation, and unconditional Direct saving. XML-only registration precedes an initial-fetch choice. Fatal feed XML failures disable the affected subscription with a persistent card explanation; transient ones keep it enabled and are tried again on the next run (see [Acquisition reliability](rss.md#acquisition-reliability-and-http-policy)). Library source filters separate manual and RSS articles while Search and Storage include both. See [RSS and Atom Subscriptions](rss.md) for scheduling, Wi-Fi policy, receipts, retention, and lifecycle behavior.
 
 Tidilo is built with modern **Android Clean Architecture** and **Unidirectional Data Flow (UDF)** principles using 100% Jetpack Compose and Kotlin Coroutines/Flow.
 

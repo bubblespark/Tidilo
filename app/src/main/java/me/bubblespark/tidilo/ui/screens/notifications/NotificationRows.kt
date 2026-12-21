@@ -65,10 +65,7 @@ internal fun NotificationSectionHeader(title: String, topPadding: Dp, descriptio
 @Composable
 internal fun NeedsAttentionRow(row: NotificationListItem.NeedsAttention, busy: Boolean, zone: ZoneId,
     onRetry: (NotificationListItem) -> Unit, onDelete: (NotificationListItem) -> Unit) {
-    val status = stringResource(when (row) {
-        is NotificationListItem.Failure -> R.string.notification_status_import_failed
-        is NotificationListItem.RssXmlFailure -> R.string.notification_status_feed_disabled
-    })
+    val status = stringResource(row.statusRes)
     val title = when (row) {
         is NotificationListItem.Failure -> row.task.title
         is NotificationListItem.RssXmlFailure -> row.feed.title
@@ -85,8 +82,8 @@ internal fun NeedsAttentionRow(row: NotificationListItem.NeedsAttention, busy: B
         Text(title, style = MaterialTheme.typography.titleSmall)
         Text(stringResource(reason.explanationRes), style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface)
-        if (row is NotificationListItem.RssXmlFailure) {
-            Text(stringResource(R.string.notification_feed_retry_hint), style = MaterialTheme.typography.bodyMedium,
+        row.hintRes?.let { hint ->
+            Text(stringResource(hint), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface)
         }
         // The sentinel is an internal code, not a diagnostic a user can act on.

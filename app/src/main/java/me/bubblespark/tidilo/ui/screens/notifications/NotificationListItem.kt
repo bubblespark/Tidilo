@@ -4,6 +4,7 @@ import java.time.ZoneId
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.ImportTask
 import me.bubblespark.tidilo.data.TaskStatus
 import me.bubblespark.tidilo.data.db.ImportNotificationEntity
@@ -33,6 +34,22 @@ val NotificationListItem.NeedsAttention.diagnostic: String
     get() = when (this) {
         is NotificationListItem.Failure -> task.errorMessage ?: task.statusText
         is NotificationListItem.RssXmlFailure -> feed.error.orEmpty()
+    }
+
+/** Status label; a feed that is still on after transient failures is not described as turned off. */
+val NotificationListItem.NeedsAttention.statusRes: Int
+    get() = when (this) {
+        is NotificationListItem.Failure -> R.string.notification_status_import_failed
+        is NotificationListItem.RssXmlFailure ->
+            if (feed.enabled) R.string.notification_status_feed_not_fetched else R.string.notification_status_feed_disabled
+    }
+
+/** Next-step hint shown under the explanation, or null when the explanation suffices. */
+val NotificationListItem.NeedsAttention.hintRes: Int?
+    get() = when (this) {
+        is NotificationListItem.Failure -> null
+        is NotificationListItem.RssXmlFailure ->
+            if (feed.enabled) R.string.notification_feed_retry_next_hint else R.string.notification_feed_retry_hint
     }
 
 /** Notification screen content: unresolved failures above past history, each newest first. */

@@ -123,6 +123,58 @@ class RssRepositoryErrorDetailTest {
         assertEquals(now, updated.lastAttemptAt)
         assertEquals(2L, updated.revision)
         assertFalse(updated.acquisitionXmlDone)
+        assertEquals(1, updated.acquisitionXmlFailures)
+    }
+
+    @Test
+    fun transientErrorCountsAttemptsUntilTheLimit() {
+        val feed = RssFeedEntity("feed-1", "https://example.com/rss", "Sample Feed", acquisitionId = "op",
+            acquisitionXmlFailures = RSS_XML_ATTEMPTS_PER_ACQUISITION - 2)
+        val updated = applyRssFetchFailure(feed, SocketTimeoutException(), 1000L)
+        assertEquals(RSS_XML_ATTEMPTS_PER_ACQUISITION - 1, updated.acquisitionXmlFailures)
+        assertEquals("op", updated.acquisitionId)
+        assertTrue(updated.enabled)
+    }
+
+    @Test
+    fun transientErrorAbandonsAcquisitionAtTheLimit() {
+        val feed = RssFeedEntity("feed-1", "https://example.com/rss", "Sample Feed", revision = 2,
+            acquisitionId = "op", acquisitionMobileOverride = true,
+            acquisitionXmlFailures = RSS_XML_ATTEMPTS_PER_ACQUISITION - 1)
+        val updated = applyRssFetchFailure(feed, SocketTimeoutException(), 1000L)
+        assertEquals(0, updated.acquisitionXmlFailures)
+        assertEquals(null, updated.acquisitionId)
+        assertFalse(updated.acquisitionMobileOverride)
+        assertFalse(updated.acquisitionXmlDone)
+        assertTrue(updated.enabled)
+        assertEquals("Connection timed out", updated.error)
+        assertEquals(1000L, updated.lastAttemptAt)
+        assertEquals(2L, updated.revision)
+    }
+
+    @Test
+    fun fatalErrorResetsXmlFailureCount() {
+        val feed = RssFeedEntity("feed-1", "https://example.com/rss", "Sample Feed", acquisitionXmlFailures = 3)
+        val updated = applyRssFetchFailure(feed, RssHttpFailure(404), 1000L)
+        assertFalse(updated.enabled)
+        assertEquals(0, updated.acquisitionXmlFailures)
+    }
+
+    @Test
+    fun shouldSkipRssFeedSkipsOnlyFeedsThatFinishedThisRun() {
+        val since = 100L
+        val base = RssFeedEntity("feed-1", "https://example.com/rss", "Sample Feed")
+        assertFalse("active acquisition", shouldSkipRssFeed(base.copy(acquisitionId = "op", lastSuccessAt = since), since, false))
+        assertTrue("succeeded this run", shouldSkipRssFeed(base.copy(lastSuccessAt = since), since, false))
+        assertFalse("succeeded this run with retries", shouldSkipRssFeed(base.copy(lastSuccessAt = since), since, true))
+        val abandoned = base.copy(error = "HTTP 503", lastAttemptAt = since + 5, lastSuccessAt = since - 50, acquisitionRequestedAt = since)
+        assertTrue("abandoned this run", shouldSkipRssFeed(abandoned, since, true))
+        assertTrue("abandoned this run, error dismissed", shouldSkipRssFeed(abandoned.copy(error = null), since, true))
+        assertFalse("abandoned earlier", shouldSkipRssFeed(abandoned.copy(acquisitionRequestedAt = since - 1), since, false))
+        assertFalse("re-enabled this run", shouldSkipRssFeed(abandoned.copy(acquisitionRequestedAt = 0), since, false))
+        assertFalse("completed this run, then an article retry", shouldSkipRssFeed(
+            base.copy(lastAttemptAt = since + 5, lastSuccessAt = since + 6, acquisitionRequestedAt = since), since, true))
+        assertFalse("never fetched", shouldSkipRssFeed(base, since, false))
     }
 
     @Test

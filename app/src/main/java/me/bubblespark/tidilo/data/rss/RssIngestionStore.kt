@@ -134,7 +134,7 @@ internal class RssIngestionStore(
         if (current.deleted || !current.enabled || current.revision != feed.revision) return@withTransaction false
         rss.putFeed(current.copy(enabled = false, revision = current.revision + 1,
             lastAttemptAt = System.currentTimeMillis(), error = errorDetail,
-            acquisitionId = null, acquisitionMobileOverride = false, acquisitionXmlDone = false))
+            acquisitionId = null, acquisitionMobileOverride = false, acquisitionXmlDone = false, acquisitionXmlFailures = 0))
         recordOutcome(runId, "feed:${feed.id}", "RSS_ERROR", errorDetail)
         true
     }

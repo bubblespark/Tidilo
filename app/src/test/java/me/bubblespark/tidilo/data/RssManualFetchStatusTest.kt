@@ -38,5 +38,9 @@ class RssManualFetchStatusTest {
         assertEquals(2, manualFetchResult(mine, done))
         assertNull("Cancelled or failed work has no count", manualFetchResult(mine, listOf(ManualWork(mine, true, null))))
         assertNull("A finished older request is not reported", manualFetchResult(mine, untrackedDone))
+        val booked = UUID.randomUUID()
+        val finishedBeforeSeen = listOf(ManualWork(booked, finished = true, savedCount = 5))
+        assertEquals("A request the screen booked reports even if first seen finished", 5,
+            manualFetchResult(trackedManualFetch(booked, finishedBeforeSeen), finishedBeforeSeen))
     }
 }

@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.launch
@@ -118,7 +119,8 @@ class RssSettingsViewModel internal constructor(
             .putBoolean(KEY_NOTIFICATION_PERMISSION_REQUESTED, true)
             .commit()
     },
-    private val enqueueManualFetch: suspend (Boolean) -> Unit = { mobileAllowed ->
+    /** Returns the id of the Fetch now request that will run, so its result can be shown even if it finishes at once. */
+    private val enqueueManualFetch: suspend (Boolean) -> java.util.UUID? = { mobileAllowed ->
         RssScheduler.fetchNow(application, mobileAllowed)
     },
     private val initializeSettings: suspend () -> Unit = {
@@ -137,7 +139,9 @@ class RssSettingsViewModel internal constructor(
     internal val settingsLoad = _settingsLoad.asStateFlow()
     private val settingsReady get() = _settingsLoad.value is StorageLoad.Ready
     internal val manualMobilePrompt = savedState.getStateFlow("manualMobilePrompt", false)
+    // One WorkManager observation feeds both the button state and the result.
     private val manualWorkInfos = WorkManager.getInstance(application).getWorkInfosForUniqueWorkFlow(RssScheduler.MANUAL)
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), replay = 1)
     internal val manualFetch = manualWorkInfos
         .map { infos -> manualFetchStatus(infos.map { it.state }) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), ManualFetchStatus.Checking)
@@ -490,14 +494,19 @@ class RssSettingsViewModel internal constructor(
                 if (needsConsent) savedState["manualMobilePrompt"] = true
                 needsConsent
             }
-            if (!prompt) enqueueManualFetch(false)
+            if (!prompt) trackManualFetch(enqueueManualFetch(false))
         }
+    }
+
+    /** A request this screen booked is tracked at once, so a Fetch now that finishes before it is observed still reports. */
+    private suspend fun trackManualFetch(id: java.util.UUID?) {
+        if (id != null) withContext(Dispatchers.Main.immediate) { savedState[TRACKED_MANUAL_FETCH] = id.toString() }
     }
 
     internal fun confirmManualFetch(mobileAllowed: Boolean) {
         if (!manualMobilePrompt.value || !settingsReady) return
         action {
-            enqueueManualFetch(mobileAllowed)
+            trackManualFetch(enqueueManualFetch(mobileAllowed))
             withContext(Dispatchers.Main.immediate) { dismissManualFetchPrompt() }
         }
     }

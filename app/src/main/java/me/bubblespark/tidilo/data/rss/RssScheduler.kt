@@ -152,15 +152,17 @@ internal object RssScheduler {
                 .setConstraints(constraints(!mobileAllowed && preferences.state.value.wifiOnly)).build()).result.get()
     }
 
-    suspend fun fetchNow(context: Context, mobileAllowed: Boolean = false) = withContext(Dispatchers.IO) {
+    /** Books Fetch now unless one is waiting or running; returns the id of the request that will run. */
+    suspend fun fetchNow(context: Context, mobileAllowed: Boolean = false): UUID = withContext(Dispatchers.IO) {
         val preferences = RssPreferences.getInstance(context)
         preferences.initialize()
         lock.withLock {
             val manager = WorkManager.getInstance(context)
-            if (manager.getWorkInfosForUniqueWork(MANUAL).get().any { !it.state.isFinished }) return@withLock
+            manager.getWorkInfosForUniqueWork(MANUAL).get().firstOrNull { !it.state.isFinished }?.let { return@withLock it.id }
             val requestedAt = System.currentTimeMillis()
-            manager.enqueueUniqueWork(MANUAL, ExistingWorkPolicy.KEEP,
-                manualRequest(requestedAt, preferences.state.value.wifiOnly, mobileAllowed)).result.get()
+            val request = manualRequest(requestedAt, preferences.state.value.wifiOnly, mobileAllowed)
+            manager.enqueueUniqueWork(MANUAL, ExistingWorkPolicy.KEEP, request).result.get()
+            request.id
         }
     }
 

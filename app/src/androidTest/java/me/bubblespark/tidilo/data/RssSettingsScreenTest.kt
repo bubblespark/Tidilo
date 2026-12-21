@@ -199,7 +199,7 @@ class RssSettingsScreenTest {
         fun model() = RssSettingsViewModel(
             activity.application, state, repo,
             networkStateOverride = { connection },
-            enqueueManualFetch = { requests.add(it) }
+            enqueueManualFetch = { requests.add(it); null }
         )
         val current = mutableStateOf<RssSettingsViewModel?>(null)
         try {

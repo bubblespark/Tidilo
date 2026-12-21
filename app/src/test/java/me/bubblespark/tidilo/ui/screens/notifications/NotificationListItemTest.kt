@@ -2,6 +2,7 @@ package me.bubblespark.tidilo.ui.screens.notifications
 
 import java.time.Instant
 import java.time.ZoneId
+import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.ImportTask
 import me.bubblespark.tidilo.data.TaskStatus
 import me.bubblespark.tidilo.data.db.ImportNotificationEntity
@@ -46,6 +47,19 @@ class NotificationListItemTest {
         val feed = RssFeedEntity("feed", "https://example.com/feed", "Feed", error = "HTTP 503", lastAttemptAt = 5)
         assertEquals("HTTP 503", NotificationListItem.RssXmlFailure(feed).diagnostic)
         assertEquals("", NotificationListItem.RssXmlFailure(feed.copy(error = null)).diagnostic)
+    }
+
+    @Test fun feedStatusAndHintFollowWhetherTheFeedIsStillOn() {
+        val task = NotificationListItem.Failure(ImportTask("task", "https://example.com", "Page", TaskStatus.ERROR, "Failed"))
+        assertEquals(R.string.notification_status_import_failed, task.statusRes)
+        assertNull(task.hintRes)
+        val feed = RssFeedEntity("feed", "https://example.com/feed", "Feed", error = "HTTP 503", lastAttemptAt = 5)
+        val on = NotificationListItem.RssXmlFailure(feed.copy(enabled = true))
+        assertEquals(R.string.notification_status_feed_not_fetched, on.statusRes)
+        assertEquals(R.string.notification_feed_retry_next_hint, on.hintRes)
+        val off = NotificationListItem.RssXmlFailure(feed.copy(enabled = false, error = "HTTP 404"))
+        assertEquals(R.string.notification_status_feed_disabled, off.statusRes)
+        assertEquals(R.string.notification_feed_retry_hint, off.hintRes)
     }
 
     @Test fun datesUsePersistedSecondsAndRequestedZoneAcrossYearBoundary() {

@@ -139,7 +139,7 @@ class NotificationScreenTest {
                 NotificationListItem.Failure(ImportTask("task", "https://task.invalid/page", "Task fixture",
                     TaskStatus.ERROR, "Failed", errorMessage = "Article HTTP 503", createdAt = 300)),
                 NotificationListItem.RssXmlFailure(RssFeedEntity("feed", "https://feed.invalid/rss", "Feed fixture",
-                    error = "HTTP 404", lastAttemptAt = 200))),
+                    error = "HTTP 404", lastAttemptAt = 200, enabled = false))),
             history = listOf(history(id = 1, domain = "History fixture", message = "Saved", createdAt = 400)))
         await(string(R.string.notification_failure_server_unavailable))
         val attention = string(R.string.notification_section_attention)
@@ -170,6 +170,10 @@ class NotificationScreenTest {
             NotificationListItem.RssXmlFailure(RssFeedEntity("second", "https://second.invalid/rss",
                 "Second fixture", error = long, lastAttemptAt = 1))), emptyList())
         await("Second fixture")
+        // A feed that stays on after transient failures is not described as turned off.
+        assertTrue(nodes(hasText(string(R.string.notification_status_feed_not_fetched))).isNotEmpty())
+        assertTrue(nodes(hasText(string(R.string.notification_feed_retry_next_hint))).isNotEmpty())
+        assertTrue(nodes(hasText(string(R.string.notification_status_feed_disabled))).isEmpty())
         listOf("First fixture", "Second fixture").forEach { title ->
             listOf(R.string.notification_retry_item, R.string.notification_details_show_item,
                 R.string.notification_more_actions_item).forEach { id ->

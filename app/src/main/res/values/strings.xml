@@ -125,6 +125,8 @@
     <string name="notification_status_import_failed">Couldn’t save page</string>
     <string name="notification_status_feed_disabled">Feed turned off</string>
     <string name="notification_feed_retry_hint">Retry turns the feed back on.</string>
+    <string name="notification_status_feed_not_fetched">Couldn’t fetch feed</string>
+    <string name="notification_feed_retry_next_hint">It will be tried again on the next fetch. Retry fetches it now.</string>
     <string name="notification_retrying">Retrying</string>
 
     <!-- AICore Dialogs -->

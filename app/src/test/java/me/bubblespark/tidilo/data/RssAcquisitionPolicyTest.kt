@@ -17,9 +17,9 @@ class RssAcquisitionPolicyTest {
     }
     @Test fun timeSliceContinuationDoesNotExhaustDurableArticleRetries() = runBlocking {
         var aligned = false
-        assertEquals(Result.retry(), runRssFetchAttempt(10, { false }, { aligned = true }))
+        assertEquals(Result.retry(), runRssFetchAttempt({ false }, { aligned = true }))
         assertFalse(aligned)
-        assertEquals(Result.retry(), runRssFetchAttempt(10, { throw me.bubblespark.tidilo.data.rss.RssAcquisitionYield() }, { aligned = true }))
+        assertEquals(Result.retry(), runRssFetchAttempt({ throw me.bubblespark.tidilo.data.rss.RssAcquisitionYield() }, { aligned = true }))
         assertFalse(aligned)
     }
     @Test fun wifiWinsOverCellularRegardlessOfOrderAndPolicyStillRestrictsFallback() {
@@ -32,19 +32,18 @@ class RssAcquisitionPolicyTest {
         assertNull(selectRssNetwork(emptyList<Pair<String, Boolean>>(), false))
     }
 
-    @Test fun failedRequestsStopAfterFiveAttemptsWhileWifiWaitAndCancellationRemainDistinct() = runBlocking {
+    @Test fun infrastructureFailureEndsTheRunWhileWaitsAndCancellationDoNot() = runBlocking {
         var aligned = 0
         val align: suspend () -> Unit = { aligned++ }
-        assertEquals(Result.retry(), runRssFetchAttempt(3, { false }, align))
-        assertEquals(Result.retry(), runRssFetchAttempt(3, { throw IOException() }, align))
+        assertEquals(Result.retry(), runRssFetchAttempt({ false }, align))
+        assertEquals(Result.retry(), runRssFetchAttempt({ throw RssWifiUnavailable() }, align))
         assertEquals(0, aligned)
-        assertEquals(Result.retry(), runRssFetchAttempt(4, { false }, align))
-        assertEquals(Result.success(), runRssFetchAttempt(4, { throw IOException() }, align))
-        assertEquals(Result.success(), runRssFetchAttempt(0, { true }, align))
+        assertEquals(Result.success(), runRssFetchAttempt({ throw IOException("Could not initialize RSS settings") }, align))
+        assertEquals(1, aligned)
+        assertEquals(Result.success(), runRssFetchAttempt({ true }, align))
         assertEquals(2, aligned)
-        assertEquals(Result.retry(), runRssFetchAttempt(10, { throw RssWifiUnavailable() }, align))
         try {
-            runRssFetchAttempt(10, { throw CancellationException("cancel") }, align)
+            runRssFetchAttempt({ throw CancellationException("cancel") }, align)
             fail("Cancellation must propagate")
         } catch (_: CancellationException) { }
         assertEquals(2, aligned)

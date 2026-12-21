@@ -35,7 +35,7 @@ class RssFetchWorker(context: Context, parameters: WorkerParameters) : Coroutine
         val manualMobileRunId = run.id.takeIf {
             RssScheduler.MANUAL in tags && RssScheduler.MANUAL_MOBILE in tags
         }
-        return runRssFetchAttempt(runAttemptCount, fetch = {
+        return runRssFetchAttempt(fetch = {
             run.completed || RssRepository.getInstance(applicationContext).fetchAll(run.requestedAt, inputData.getString("feedId"),
                 inputData.getString("operationId"), run.id, manualMobileRunId)
         }, realign = {
@@ -90,17 +90,19 @@ internal suspend fun startRssFetchRun(db: AppDatabase, workId: UUID, input: Data
             input.getString("feedId") == null).also { notifications.putRun(it) }
 }
 
-/** Article retries are bounded durably per item; infrastructure errors have five worker attempts. */
+/**
+ * Every source of an incomplete run is bounded durably (article attempts, transient XML attempts), so an
+ * incomplete run retries. An infrastructure error ends the run; the next scheduled run or Fetch now retries.
+ */
 internal suspend fun runRssFetchAttempt(
-    attempt: Int, fetch: suspend () -> Boolean, realign: suspend () -> Unit
+    fetch: suspend () -> Boolean, realign: suspend () -> Unit
 ): androidx.work.ListenableWorker.Result {
-    var infrastructureFailure = false
-    val success = try { fetch() }
+    val complete = try { fetch() }
     catch (_: RssAcquisitionYield) { return androidx.work.ListenableWorker.Result.retry() }
     catch (cancelled: CancellationException) { throw cancelled }
     catch (_: RssWifiUnavailable) { return androidx.work.ListenableWorker.Result.retry() }
-    catch (_: java.io.IOException) { infrastructureFailure = true; false }
-    if (!success && (!infrastructureFailure || attempt < 4)) return androidx.work.ListenableWorker.Result.retry()
+    catch (_: java.io.IOException) { true }
+    if (!complete) return androidx.work.ListenableWorker.Result.retry()
     realign()
     return androidx.work.ListenableWorker.Result.success()
 }

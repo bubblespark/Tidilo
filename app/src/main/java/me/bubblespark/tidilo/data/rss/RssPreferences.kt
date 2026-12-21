@@ -14,8 +14,10 @@ enum class RssFetchInterval(val hours: Int) {
     OFF(0), HOUR_1(1), HOURS_3(3), HOURS_6(6), HOURS_12(12), HOURS_24(24);
 
     companion object {
+        private val BY_HOURS = entries.associateBy { it.hours }
+
         /** A stored value that is not one of the choices reads as [OFF]. */
-        fun fromHours(hours: Int): RssFetchInterval = entries.firstOrNull { it.hours == hours } ?: OFF
+        fun fromHours(hours: Int): RssFetchInterval = BY_HOURS[hours] ?: OFF
     }
 }
 

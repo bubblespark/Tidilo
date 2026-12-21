@@ -109,7 +109,7 @@ internal class RssRepository internal constructor(private val context: Context,
         run {
             db.withTransaction {
                 val feed = requireNotNull(dao.feed(id))
-                dao.putFeed(feed.copy(deleted = true, revision = feed.revision + 1, acquisitionId = null, acquisitionMobileOverride = false, acquisitionXmlDone = false))
+                dao.putFeed(feed.copy(deleted = true, revision = feed.revision + 1, acquisitionId = null, acquisitionMobileOverride = false, acquisitionXmlDone = false, acquisitionXmlFailures = 0))
                 db.importTaskDao().deleteByIds((dao.pending(id) + dao.unstartedAcquisitions(id)).map { it.id })
             }
             scheduleChanged()
@@ -120,7 +120,7 @@ internal class RssRepository internal constructor(private val context: Context,
         db.withTransaction {
             val feed = requireNotNull(dao.feed(id))
             require(!feed.deleted)
-            dao.putFeed(feed.copy(enabled = enabled, revision = feed.revision + 1, acquisitionId = null, acquisitionMobileOverride = false, acquisitionXmlDone = false))
+            dao.putFeed(feed.copy(enabled = enabled, revision = feed.revision + 1, acquisitionId = null, acquisitionMobileOverride = false, acquisitionXmlDone = false, acquisitionXmlFailures = 0))
         }
         scheduleChanged()
         if (enabled) resumeAcquisitions()
@@ -144,7 +144,7 @@ internal class RssRepository internal constructor(private val context: Context,
                 val id = UUID.randomUUID().toString()
                 dao.putFeed(feed.copy(enabled = true, error = null, revision = feed.revision + 1,
                     acquisitionId = id, acquisitionMobileOverride = false, acquisitionXmlDone = false,
-                    acquisitionRequestedAt = System.currentTimeMillis()))
+                    acquisitionRequestedAt = System.currentTimeMillis(), acquisitionXmlFailures = 0))
                 id
             } ?: return@withLock
             scheduleChanged()
@@ -160,7 +160,7 @@ internal class RssRepository internal constructor(private val context: Context,
                 require(feed.enabled && !feed.deleted)
                 val id = feed.acquisitionId ?: UUID.randomUUID().toString()
                 dao.putFeed(feed.copy(acquisitionId = id, acquisitionMobileOverride = mobileAllowed,
-                    acquisitionRequestedAt = System.currentTimeMillis()))
+                    acquisitionRequestedAt = System.currentTimeMillis(), acquisitionXmlFailures = 0))
                 id
             }
         }
@@ -193,12 +193,12 @@ internal class RssRepository internal constructor(private val context: Context,
                     it.rssFeedId == snapshot.id && !it.articlePrepared &&
                         it.acquisitionAttempts < 5 && it.acquisitionRetryAt != Long.MAX_VALUE
                 }
-                if (snapshot.acquisitionId == null && !retryTasks && (snapshot.lastSuccessAt ?: Long.MIN_VALUE) >= since) continue
+                if (shouldSkipRssFeed(snapshot, since, retryTasks)) continue
                 var feed = db.withTransaction {
                     val current = dao.feed(snapshot.id)?.takeIf { !it.deleted && it.enabled && it.revision == snapshot.revision }
                         ?: return@withTransaction null
                     if (current.acquisitionId != null) current else current.copy(acquisitionId = UUID.randomUUID().toString(),
-                        acquisitionRequestedAt = since, acquisitionXmlDone = false).also { dao.putFeed(it) }
+                        acquisitionRequestedAt = since, acquisitionXmlDone = false, acquisitionXmlFailures = 0).also { dao.putFeed(it) }
                 } ?: continue
                 val mobileOperation = feed.acquisitionId?.takeIf { it == authorizedOperation && feed.acquisitionMobileOverride }
                 val network = articleNetwork(mobileOperation, deadline, feed, manualMobileRunId)
@@ -215,12 +215,13 @@ internal class RssRepository internal constructor(private val context: Context,
                         if (isTransientRssError(e)) {
                             Log.w("RssRepository", "Transient RSS fetch error for ${feed.url}: $readableError", e)
                             val now = System.currentTimeMillis()
-                            db.withTransaction {
+                            val updated = db.withTransaction {
                                 dao.feed(feed.id)?.takeIf { !it.deleted && it.enabled && it.revision == feed.revision }?.let { current ->
-                                    dao.putFeed(applyRssFetchFailure(current, e, now))
+                                    applyRssFetchFailure(current, e, now).also { dao.putFeed(it) }
                                 }
                             }
-                            incomplete = true
+                            // A feed that reached its attempt limit no longer holds the run open; a changed one is rechecked.
+                            incomplete = incomplete || updated == null || updated.acquisitionId != null
                             continue
                         } else {
                             Log.e("RssRepository", "Fatal RSS fetch error for ${feed.url}: $readableError", e)
@@ -238,7 +239,7 @@ internal class RssRepository internal constructor(private val context: Context,
                             siteUrl = if (fetched.document == null) current.siteUrl else fetched.document.siteUrl,
                             etag = if (fetched.page.status == 304) current.etag else fetched.page.etag,
                             lastModified = if (fetched.page.status == 304) current.lastModified else fetched.page.lastModified,
-                            lastAttemptAt = now, error = null, acquisitionXmlDone = true))
+                            lastAttemptAt = now, error = null, acquisitionXmlDone = true, acquisitionXmlFailures = 0))
                         true
                     }
                     if (!committed) continue
@@ -263,7 +264,7 @@ internal class RssRepository internal constructor(private val context: Context,
                 db.withTransaction {
                     dao.feed(feed.id)?.takeIf { !it.deleted && it.enabled && it.revision == feed.revision }?.let {
                         if (!pending) dao.putFeed(it.copy(lastSuccessAt = System.currentTimeMillis(), acquisitionId = null,
-                            acquisitionMobileOverride = false, acquisitionXmlDone = false))
+                            acquisitionMobileOverride = false, acquisitionXmlDone = false, acquisitionXmlFailures = 0))
                     }
                 }
             }

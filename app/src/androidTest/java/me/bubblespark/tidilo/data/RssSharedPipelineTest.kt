@@ -519,4 +519,98 @@ class RssSharedPipelineTest {
             assertFalse(db.rssDao().feed(feed.id)!!.acquisitionMobileOverride)
         } finally { db.close() }
     }
+
+    @Test fun transientXmlFailureEndsAfterFiveAttemptsWithoutBlockingOtherFeeds() = runBlocking {
+        val db = database()
+        try {
+            val bad = RssFeedEntity("bad", "https://fixture-feed.example/bad", "Bad")
+            val good = RssFeedEntity("good", "https://fixture-feed.example/good", "Good")
+            db.rssDao().putFeed(bad); db.rssDao().putFeed(good)
+            var badRequests = 0
+            var badFails = true
+            val repo = repository(db, { request, _, _ ->
+                if (request == bad.url) {
+                    badRequests++
+                    if (badFails) throw RssHttpFailure(503)
+                }
+                RssHttpPage(200, request, xml())
+            })
+            repeat(RSS_XML_ATTEMPTS_PER_ACQUISITION - 1) {
+                assertFalse("Attempt ${it + 1} keeps the run open", repo.fetchAll(1))
+                assertEquals(1, db.bookmarkDao().getCount())
+            }
+            assertTrue(repo.fetchAll(1))
+            assertEquals(RSS_XML_ATTEMPTS_PER_ACQUISITION, badRequests)
+            db.rssDao().feed(bad.id)!!.let {
+                assertTrue(it.enabled)
+                assertEquals("HTTP 503", it.error)
+                assertNull(it.acquisitionId)
+                assertEquals(0, it.acquisitionXmlFailures)
+            }
+            assertTrue("A retry of the same run leaves the feed alone", repo.fetchAll(1))
+            assertEquals(RSS_XML_ATTEMPTS_PER_ACQUISITION, badRequests)
+
+            badFails = false
+            assertTrue(repo.fetchAll(System.currentTimeMillis() + 1))
+            assertEquals(RSS_XML_ATTEMPTS_PER_ACQUISITION + 1, badRequests)
+            db.rssDao().feed(bad.id)!!.let {
+                assertNull(it.error)
+                assertEquals(0, it.acquisitionXmlFailures)
+            }
+        } finally { db.close() }
+    }
+
+    @Test fun abandonedFeedIsNotRestartedWithinTheSameRun() = runBlocking {
+        val db = database()
+        try {
+            val bad = RssFeedEntity("bad", "https://fixture-feed.example/bad", "Bad")
+            val good = RssFeedEntity("good", "https://fixture-feed.example/good", "Good")
+            db.rssDao().putFeed(bad); db.rssDao().putFeed(good)
+            var badRequests = 0
+            val repo = repository(db, { request, _, _ ->
+                if (request == bad.url) { badRequests++; throw RssHttpFailure(503) }
+                RssHttpPage(200, request, xml())
+            }, network { throw IOException("Timed out") })
+            // The good feed's article waits for its retry time, so every call leaves the run incomplete.
+            repeat(RSS_XML_ATTEMPTS_PER_ACQUISITION + 2) { assertFalse(repo.fetchAll(1)) }
+            assertEquals(RSS_XML_ATTEMPTS_PER_ACQUISITION, badRequests)
+            assertEquals("ERROR", db.importTaskDao().getAllTasks().single().status)
+        } finally { db.close() }
+    }
+
+    @Test fun initialFetchCompletesWhenItsFeedKeepsFailing() = runBlocking {
+        val db = database()
+        try {
+            val feed = RssFeedEntity("feed", "https://fixture-feed.example/feed", "Feed", acquisitionId = "op")
+            db.rssDao().putFeed(feed)
+            val repo = repository(db, { _, _, _ -> throw java.net.SocketTimeoutException() })
+            repeat(RSS_XML_ATTEMPTS_PER_ACQUISITION - 1) {
+                assertFalse(repo.fetchAll(1, onlyFeedId = feed.id, authorizedOperation = "op"))
+            }
+            assertTrue(repo.fetchAll(1, onlyFeedId = feed.id, authorizedOperation = "op"))
+            assertNull(db.rssDao().feed(feed.id)!!.acquisitionId)
+            assertTrue(db.rssDao().feed(feed.id)!!.enabled)
+        } finally { db.close() }
+    }
+
+    @Test fun wifiWaitAndYieldDoNotConsumeXmlAttempts() = runBlocking {
+        val db = database()
+        try {
+            val feed = RssFeedEntity("feed", "https://fixture-feed.example/feed", "Feed")
+            db.rssDao().putFeed(feed)
+            val waiting = repository(db, { _, _, _ -> throw RssWifiUnavailable() })
+            try { waiting.fetchAll(1); fail("Expected a Wi-Fi wait") } catch (_: RssWifiUnavailable) { }
+            assertEquals(0, db.rssDao().feed(feed.id)!!.acquisitionXmlFailures)
+
+            var requests = 0
+            var clock = 0L
+            val yielding = RssRepository(context, db, requestOverride = { request, _, _ ->
+                requests++
+                RssHttpPage(200, request, xml())
+            }, scheduleChanged = {}, elapsedMillis = { clock.also { clock = Long.MAX_VALUE / 2 } })
+            try { yielding.fetchAll(1); fail("Expected a time-slice yield") } catch (_: RssAcquisitionYield) { }
+            assertEquals(0, requests)
+            assertEquals(0, db.rssDao().feed(feed.id)!!.acquisitionXmlFailures)
+        } finally { db.close() }
+    }
 }

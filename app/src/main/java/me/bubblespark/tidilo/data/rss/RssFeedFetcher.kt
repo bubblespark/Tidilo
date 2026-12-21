@@ -91,6 +91,13 @@ internal fun isTransientRssError(error: Throwable): Boolean {
     }
 }
 
+/** Transient XML failures one logical run tolerates per feed before it moves on without that feed. */
+internal const val RSS_XML_ATTEMPTS_PER_ACQUISITION = 5
+
+/**
+ * A transient failure keeps the feed enabled. At [RSS_XML_ATTEMPTS_PER_ACQUISITION] it also ends the acquisition,
+ * so the run can finish; the next run starts a new one.
+ */
 internal fun applyRssFetchFailure(
     feed: RssFeedEntity,
     error: Throwable,
@@ -98,10 +105,19 @@ internal fun applyRssFetchFailure(
 ): RssFeedEntity {
     val readableError = rssErrorDetail(error)
     return if (isTransientRssError(error)) {
-        feed.copy(
+        val failures = feed.acquisitionXmlFailures + 1
+        if (failures < RSS_XML_ATTEMPTS_PER_ACQUISITION) feed.copy(
             lastAttemptAt = now,
             error = readableError,
-            acquisitionXmlDone = false
+            acquisitionXmlDone = false,
+            acquisitionXmlFailures = failures
+        ) else feed.copy(
+            lastAttemptAt = now,
+            error = readableError,
+            acquisitionId = null,
+            acquisitionMobileOverride = false,
+            acquisitionXmlDone = false,
+            acquisitionXmlFailures = 0
         )
     } else {
         feed.copy(
@@ -111,7 +127,17 @@ internal fun applyRssFetchFailure(
             error = readableError,
             acquisitionId = null,
             acquisitionMobileOverride = false,
-            acquisitionXmlDone = false
+            acquisitionXmlDone = false,
+            acquisitionXmlFailures = 0
         )
     }
 }
+
+/**
+ * Whether [fetchAll][RssRepository.fetchAll] leaves a feed alone in the run that started at [since]: it already
+ * succeeded with nothing left to retry, or it gave up after transient XML failures in this run.
+ */
+internal fun shouldSkipRssFeed(feed: RssFeedEntity, since: Long, hasRetryTasks: Boolean): Boolean =
+    feed.acquisitionId == null && (
+        (!hasRetryTasks && (feed.lastSuccessAt ?: Long.MIN_VALUE) >= since) ||
+            (feed.error != null && (feed.lastAttemptAt ?: Long.MIN_VALUE) >= since))

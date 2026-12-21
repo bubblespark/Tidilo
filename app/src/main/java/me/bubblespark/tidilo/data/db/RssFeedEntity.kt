@@ -25,7 +25,9 @@ data class RssFeedEntity(
     @androidx.room.ColumnInfo(defaultValue = "0") val acquisitionXmlDone: Boolean = false,
     @androidx.room.ColumnInfo(defaultValue = "0") val acquisitionRequestedAt: Long = 0,
     val iconUrl: String? = null,
-    val siteUrl: String? = null
+    val siteUrl: String? = null,
+    /** Transient XML failures of the current acquisition; at the limit the run gives up on this feed. */
+    @androidx.room.ColumnInfo(defaultValue = "0") val acquisitionXmlFailures: Int = 0
 )
 
 /** Durable receipts prevent retained-out and rolled-out entries from reappearing. */

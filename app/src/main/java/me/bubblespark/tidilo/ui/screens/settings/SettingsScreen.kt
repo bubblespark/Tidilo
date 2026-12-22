@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.RssFeed
 import androidx.compose.material.icons.filled.SettingsBackupRestore
 import androidx.compose.material.icons.filled.Tag
+import androidx.compose.material.icons.filled.Wallpaper
 import me.bubblespark.tidilo.ui.components.TidiloAlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -59,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.config.AiAnalysisMode
 import me.bubblespark.tidilo.config.AppConfig
+import me.bubblespark.tidilo.config.BackgroundMotion
 import me.bubblespark.tidilo.config.AppLanguage
 import me.bubblespark.tidilo.config.AppTheme
 import me.bubblespark.tidilo.data.notifications.NotificationCoordinator
@@ -80,10 +82,13 @@ fun SettingsScreen(
     onNavigateToBackup: () -> Unit = {},
     onNavigateToRss: () -> Unit = {},
     onNavigateToKeywords: () -> Unit = {},
+    onNavigateToBackground: () -> Unit = {},
     onResetDiscoverHistory: (suspend () -> Unit)? = null
 ) {
     val currentLanguage by AppConfig.currentLanguage.collectAsStateWithLifecycle()
     val currentTheme by AppConfig.currentTheme.collectAsStateWithLifecycle()
+    val backgroundMotion by AppConfig.backgroundMotion.collectAsStateWithLifecycle()
+    val backgroundPalette by AppConfig.backgroundPalette.collectAsStateWithLifecycle()
     val blurSetting = LocalOverlayBlurSetting.current
     val aiAnalysisMode by AppConfig.aiAnalysisMode.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -112,6 +117,15 @@ fun SettingsScreen(
                         subtitle = stringResource(currentTheme.labelRes),
                         icon = Icons.Default.Palette,
                         onClick = { showThemeDialog = true }
+                    )
+                    SettingsDivider()
+                    SettingsNavigationRow(
+                        title = stringResource(R.string.background_title),
+                        subtitle = if (backgroundMotion == BackgroundMotion.NONE) stringResource(backgroundMotion.labelRes)
+                            else stringResource(R.string.background_summary, stringResource(backgroundMotion.labelRes),
+                                stringResource(backgroundPalette.labelRes)),
+                        icon = Icons.Default.Wallpaper,
+                        onClick = onNavigateToBackground
                     )
                     SettingsDivider()
                     SettingsNavigationRow(stringResource(R.string.settings_notification_title),

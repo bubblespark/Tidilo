@@ -7,13 +7,21 @@
 ## 1. Settings Root (`SettingsScreen.kt`)
 
 - **Groups**:
-  - **General**: Language, Theme, Notification (opens OS system notification settings directly), AI Analysis, Private Content.
+  - **General**: Language, Theme, **Background** (§1.1), Notification (opens OS system notification settings directly), AI Analysis, Private Content.
   - **Data Management**: Storage, **Backup & restore** ([backup_restore.md](backup_restore.md)), RSS, **Keywords** (§6), and **Reset rediscovery history**. Reset asks for confirmation (Cancel / Reset in the error color), then clears engagement events, hidden cards, muted topics, and Discover snapshots (`DiscoverRepository.resetHistory`) and recomputes today's shelves. Bookmarks, notes, and collections are unchanged. A toast confirms success. The clears run in one transaction, so a failure there leaves the history unchanged; if recomputing today's shelves fails after the clears committed, the history stays cleared and Discover recomputes on its next open. Either failure shows no toast.
   - **Debug**: Web Parser, Prompt Test, etc.
 - **Layout**: The scrolling list stays full window inside the scaffold's system/cutout padding; its groups are capped at `840.dp` and centered on wider windows, keeping compact margins unchanged. Foldable hinge avoidance is not applied yet.
 - **Section Titles**: `SettingsSectionTitle` renders an emphasized `labelLarge` `primary` label exposed as a heading (`semantics { heading() }`); row titles keep `titleMedium`. AI Analysis shares the same section title.
 - **Language & Theme Dialogs**: Both call sites pass the `SurfaceRole.DIALOG` shape and container color to `TidiloAlertDialog`, whose own `shape` default stays `AlertDialogDefaults.shape`. Each body scrolls vertically between the title and the fixed Close action, so every option and the Theme dialog's Blur effects switch stay reachable at large font scales and in short windows. Selecting a language or theme applies it and dismisses the dialog; Blur effects persists and keeps Theme open.
 - **Card & Row Styling**: `20.dp` rounded `surfaceContainerHigh` cards, `20.dp` row padding, `40.dp` circular `primaryContainer` / `onPrimaryContainer` icons, and inset `outlineVariant` dividers (`0.25` alpha). Navigation rows expose a single `Button` target with text wrapping inside a weighted column. Manual domain icon re-fetch is omitted; Cache clearing on Storage handles automatic recovery.
+
+### 1.1 Background (`BackgroundSettingsScreen.kt`)
+
+- **Navigation**: `Settings -> General -> Background` (route `settings_background`). The row shows the motion, or the motion and color once a motion is selected.
+- **Preview**: a `200.dp` card at the top shows the choice as Discover does, with the color Discover showed last for Card colors. It moves after a choice or a touch and settles like the real background.
+- **Motion** and **Color**: radio rows (`SettingsRadioRow`) that apply at once and persist (`AppConfig.backgroundMotion`, `backgroundPalette`; stable codes, unknown codes fall back to None and Card colors). Sunset, Deep sea, Forest, and Polar lights show their three colors; Card colors and Random shift show none, because their colors change. Color rows are disabled while the motion is None.
+- **Paused note**: one line under the preview says when Battery Saver or removed animations hold the background still.
+- See [UI Design §7.2](ui_design.md#72-ambient-lighting-localambientlighting-rememberambientlighting) for the background itself.
 
 ---
 

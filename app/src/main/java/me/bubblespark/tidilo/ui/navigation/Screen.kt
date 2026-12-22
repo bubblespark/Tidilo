@@ -57,6 +57,11 @@ sealed class Screen(
         selectedIcon = Icons.Filled.CollectionsBookmark, unselectedIcon = Icons.Outlined.CollectionsBookmark
     )
 
+    data object BackgroundSettings : Screen(
+        route = "settings_background", titleRes = R.string.background_title,
+        selectedIcon = Icons.Filled.CollectionsBookmark, unselectedIcon = Icons.Outlined.CollectionsBookmark
+    )
+
     data object Keywords : Screen(
         route = "settings_keywords", titleRes = R.string.settings_keywords_title,
         selectedIcon = Icons.Filled.CollectionsBookmark, unselectedIcon = Icons.Outlined.CollectionsBookmark

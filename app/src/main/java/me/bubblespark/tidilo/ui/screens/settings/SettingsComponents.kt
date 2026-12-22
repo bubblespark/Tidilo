@@ -109,7 +109,8 @@ internal fun SettingsRadioRow(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     subtitle: String? = null,
-    isError: Boolean = false
+    isError: Boolean = false,
+    trailing: (@Composable () -> Unit)? = null
 ) {
     Row(modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
         .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
@@ -127,6 +128,10 @@ internal fun SettingsRadioRow(
                 Text(subtitle, style = MaterialTheme.typography.bodySmall,
                     color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }
+        if (trailing != null) {
+            Spacer(Modifier.width(16.dp))
+            trailing()
         }
     }
 }

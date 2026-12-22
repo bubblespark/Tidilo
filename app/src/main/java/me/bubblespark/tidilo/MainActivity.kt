@@ -45,10 +45,18 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import me.bubblespark.tidilo.config.AppConfig
+import me.bubblespark.tidilo.config.BackgroundMotion
 import me.bubblespark.tidilo.data.ImportOutcome
 import me.bubblespark.tidilo.ui.components.AmbientLightingState
+import me.bubblespark.tidilo.ui.components.BackgroundMotionClock
+import me.bubblespark.tidilo.ui.components.BackgroundMotionEffect
+import me.bubblespark.tidilo.ui.components.BackgroundPlace
+import me.bubblespark.tidilo.ui.components.BackgroundPresence
 import me.bubblespark.tidilo.ui.components.LocalAmbientLighting
+import me.bubblespark.tidilo.ui.components.LocalBackgroundPresence
 import me.bubblespark.tidilo.ui.components.TidiloBackground
+import me.bubblespark.tidilo.ui.components.rememberPowerSaveMode
+import me.bubblespark.tidilo.ui.components.wakesBackground
 import me.bubblespark.tidilo.ui.navigation.Screen
 import me.bubblespark.tidilo.ui.navigation.LibraryNavigationRail
 import me.bubblespark.tidilo.ui.navigation.TidiloFloatingNavigation
@@ -56,6 +64,7 @@ import me.bubblespark.tidilo.ui.navigation.TopLevelDestination
 import me.bubblespark.tidilo.ui.navigation.navigateTopLevel
 import me.bubblespark.tidilo.ui.navigation.normalizeNotificationDestination
 import me.bubblespark.tidilo.ui.navigation.topLevelDestinationOf
+import me.bubblespark.tidilo.ui.screens.discover.rememberReducedMotion
 import me.bubblespark.tidilo.ui.screens.importscreen.ImportUrlDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.WideNavigationRailValue
@@ -324,14 +333,41 @@ fun TidiloApp(
         me.bubblespark.tidilo.ui.screens.library.LibraryFilterMode.DOMAIN -> selectedDomainFilter != null
         me.bubblespark.tidilo.ui.screens.library.LibraryFilterMode.NEWEST_FIRST -> false
     }
-    // Discover lights the background from the shelf in view.
-    val isAmbientRoute = (currentRoute == Screen.Library.route && isLibraryDrillDown) || currentRoute == Screen.Discover.route
-    SideEffect {
-        ambientLightingState.isDestinationAllowed = isAmbientRoute
+    val backgroundMotion by AppConfig.backgroundMotion.collectAsStateWithLifecycle()
+    val backgroundPalette by AppConfig.backgroundPalette.collectAsStateWithLifecycle()
+    val backgroundPlace = when (topLevel) {
+        TopLevelDestination.DISCOVER -> BackgroundPlace.DISCOVER
+        TopLevelDestination.LIBRARY -> BackgroundPlace.LIBRARY
+        TopLevelDestination.SEARCH -> BackgroundPlace.SEARCH
+        null -> null
+    }
+    // The light each page may show: Discover's centered shelf, a Library drill-down, and, for a moving
+    // background, the centered card of the views that have no light otherwise.
+    val lightOwners = remember(isLibraryDrillDown, backgroundMotion) {
+        buildMap {
+            put(BackgroundPlace.DISCOVER, AmbientLightingState.DISCOVER_OWNER)
+            if (isLibraryDrillDown) put(BackgroundPlace.LIBRARY, AmbientLightingState.LIBRARY_DRILLDOWN_OWNER)
+            if (backgroundMotion != BackgroundMotion.NONE) {
+                if (!isLibraryDrillDown) put(BackgroundPlace.LIBRARY, AmbientLightingState.LIBRARY_ROOT_OWNER)
+                put(BackgroundPlace.SEARCH, AmbientLightingState.SEARCH_OWNER)
+            }
+        }
+    }
+    val backgroundClock = remember { BackgroundMotionClock() }
+    val backgroundPresence = remember { BackgroundPresence() }
+    if (backgroundMotion != BackgroundMotion.NONE) {
+        val powerSaving = rememberPowerSaveMode()
+        val reducedMotion = rememberReducedMotion()
+        BackgroundMotionEffect(
+            clock = backgroundClock,
+            enabled = backgroundPlace != null && !powerSaving && !reducedMotion,
+            wakeKey = backgroundPlace
+        )
     }
 
     CompositionLocalProvider(
-        LocalAmbientLighting provides ambientLightingState
+        LocalAmbientLighting provides ambientLightingState,
+        LocalBackgroundPresence provides backgroundPresence
     ) {
         Scaffold(
             modifier = modifier.fillMaxSize(),
@@ -344,16 +380,16 @@ fun TidiloApp(
                     .fillMaxSize()
                     .padding(innerPadding)
                     .nestedScroll(nestedScrollConnection)
+                    .then(if (backgroundMotion == BackgroundMotion.NONE) Modifier else Modifier.wakesBackground(backgroundClock))
             ) {
                 // Stationary centralized background layer
                 TidiloBackground(
                     modifier = Modifier.fillMaxSize(),
-                    isDestinationAllowed = isAmbientRoute,
-                    ambientOwner = when (currentRoute) {
-                        Screen.Discover.route -> AmbientLightingState.DISCOVER_OWNER
-                        Screen.Library.route -> AmbientLightingState.LIBRARY_DRILLDOWN_OWNER
-                        else -> null
-                    }
+                    lightOwners = lightOwners,
+                    motion = backgroundMotion,
+                    palette = backgroundPalette,
+                    place = backgroundPlace,
+                    clock = backgroundClock
                 )
 
                 // Full-screen content layer extending edge-to-edge

@@ -82,6 +82,10 @@ import me.bubblespark.tidilo.data.DomainPolicyManager
 import me.bubblespark.tidilo.ui.components.HeaderDefaults
 import me.bubblespark.tidilo.ui.components.LocalCacheVisualSource
 import me.bubblespark.tidilo.ui.components.AmbientLightingState
+import me.bubblespark.tidilo.ui.components.CenteredCardLight
+import me.bubblespark.tidilo.ui.components.centerCardKey
+import me.bubblespark.tidilo.ui.components.domainAccent
+import me.bubblespark.tidilo.ui.components.isKnownEmpty
 import me.bubblespark.tidilo.ui.components.RememberAmbientLighting
 import me.bubblespark.tidilo.ui.components.TidiloHeaderRow
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
@@ -501,6 +505,8 @@ fun LibraryScreen(
                     val stateHeaderHeight = headerHeight + stateTabsOffset
                     val collectionGrid = state == LibraryDisplayState.DomainGrid || state == LibraryDisplayState.RssFeedGrid || state == LibraryDisplayState.CollectionList
                     val isNewestFirst = state == LibraryDisplayState.NewestFirst
+                    // The view that is fading out shares its light with the one coming in, so it no longer changes it.
+                    val leaving = state != displayState
                     val sessionIncludesRss = isNewestFirst && includeRss
                     val session = remember(state, sessionIncludesRss) {
                         if (collectionGrid) null
@@ -576,11 +582,17 @@ fun LibraryScreen(
                         }
                     } else when (state) {
                         is LibraryDisplayState.CollectionList -> if (collectionGroups.isEmpty()) {
+                            CenteredCardLight(AmbientLightingState.LIBRARY_ROOT_OWNER, empty = { true }, isScrolling = { leaving },
+                                centerKey = { null }) { null }
                             LibraryEmptyState(LibraryEmpty.COLLECTION, contentPadding = statePadding, onAction = {
                                 editingCollectionId = null
                                 showCollectionEditorSheet = true
                             })
                         } else {
+                            CenteredCardLight(AmbientLightingState.LIBRARY_ROOT_OWNER, empty = { false },
+                                isScrolling = { leaving || collectionListState.isScrollInProgress },
+                                centerKey = { collectionListState.centerCardKey { it != AddCollectionKey } }
+                            ) { center -> collectionGroups.firstOrNull { it.id == center }?.accentColor }
                             LazyColumn(
                                 state = collectionListState,
                                 modifier = Modifier.fillMaxSize(),
@@ -601,7 +613,7 @@ fun LibraryScreen(
                                         }
                                     )
                                 }
-                                item(key = "add_collection_dummy_card", contentType = "add_collection_dummy") {
+                                item(key = AddCollectionKey, contentType = "add_collection_dummy") {
                                     AddCollectionDummyCard(
                                         onClick = {
                                             editingCollectionId = null
@@ -613,6 +625,15 @@ fun LibraryScreen(
                         }
                         is LibraryDisplayState.DomainGrid, is LibraryDisplayState.RssFeedGrid -> {
                             val rss = state is LibraryDisplayState.RssFeedGrid
+                            val overviewGridState = if (rss) rssFeedGridState else domainGridState
+                            CenteredCardLight(AmbientLightingState.LIBRARY_ROOT_OWNER,
+                                empty = { if (rss) rssFeedGroups.isEmpty() else domainGroups.isEmpty() },
+                                isScrolling = { leaving || overviewGridState.isScrollInProgress },
+                                centerKey = { overviewGridState.centerCardKey { true } }
+                            ) { center ->
+                                if (rss) rssFeedGroups.firstOrNull { it.feed.id == center }?.let { rememberFeedVisual(it.feed, context, visualSource).value.color }
+                                else domainGroups.firstOrNull { it.domain == center }?.let { domainAccent(it.domain) }
+                            }
                             if (if (rss) rssFeedGroups.isEmpty() else domainGroups.isEmpty()) {
                                 LibraryEmptyState(
                                     if (rss) rssEmpty(rssSubscriptionCount) else LibraryEmpty.DOMAIN,
@@ -621,7 +642,7 @@ fun LibraryScreen(
                                 )
                             } else {
                                 LazyVerticalGrid(
-                                    state = if (rss) rssFeedGridState else domainGridState,
+                                    state = overviewGridState,
                                     columns = GridCells.Fixed(2),
                                     modifier = Modifier.fillMaxSize(),
                                     contentPadding = statePadding,
@@ -685,6 +706,15 @@ fun LibraryScreen(
                             }
                         }
                         is LibraryDisplayState.NewestFirst -> {
+                            CenteredCardLight(AmbientLightingState.LIBRARY_ROOT_OWNER, empty = { bookmarks.isKnownEmpty() },
+                                isScrolling = { leaving || newestFirstListState.isScrollInProgress || newestFirstGridState.isScrollInProgress },
+                                centerKey = {
+                                    if (viewMode == LibraryViewMode.LIST) newestFirstListState.centerCardKey { it != NewestFirstScopeKey }
+                                    else newestFirstGridState.centerCardKey { it != NewestFirstScopeKey }
+                                }
+                            ) { center ->
+                                bookmarks.itemSnapshotList.firstOrNull { it?.id == center }?.let { domainAccent(it.domain) }
+                            }
                             if (bookmarks.itemCount == 0) {
                                 LibraryEmptyState(LibraryEmpty.NEWEST, onAction = onOpenManualImport,
                                     contentPadding = statePadding, leadingContent = scopeRow)
@@ -709,6 +739,8 @@ fun LibraryScreen(
 
     }
 }
+
+private const val AddCollectionKey = "add_collection_dummy_card"
 
 private val LibraryDisplayState.isDrillDown: Boolean
     get() = this is LibraryDisplayState.DomainDrillDown || this is LibraryDisplayState.RssFeedDrillDown ||

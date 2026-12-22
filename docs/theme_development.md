@@ -36,7 +36,7 @@ Start with an affected component and identify its role, variant, state, and rend
 | `shapeScale` | Named corner sizes used by Material shape slots and consumers that use the scale. A role or component with an explicit shape can use a different radius. |
 | `wallChroma` | Share of Oklab chroma kept on the wall roles (`background`, `surface*`, `surfaceVariant`) of an inherited Dynamic Color or fallback scheme; accents, ink, and outlines are untouched. `1` keeps the scheme as is; Gallery uses `0.2`. Ignored when the preset supplies its own palette. |
 | `colorRole` | Source of the ambient lighting color, including the contextual accent or a Material color role. |
-| `ambientAccentBlend` | Share of `primary` blended into the resolved ambient color (`AppThemeStyle.resolveAmbient`, read by `TidiloBackground`). Modern uses `0.3` for its warm lighting; Gallery `0`. |
+| `ambientAccentBlend` | Share of `primary` blended into the resolved ambient color (`AppThemeStyle.resolveAmbient`, read by `BackgroundLight`, for the light and for a moving background in card colors). Modern uses `0.3` for its warm lighting; Gallery `0`. |
 | `cardStyle` | Treatment, depth, shape, gradient fill, and accent rim policy for the shared bookmark and front deck cards. Back deck layers have their own role. |
 | `chipStyle` | Display badge treatment, depth, shape, gradient fill, category or unified color policy, category and subcategory icon tint, and light and dark neutral and content colors. Editor and filter chips have separate native role variants. |
 | `floatingBarStyle` | Treatment, depth, and gradient fill of the floating bar and toolbar roles. |

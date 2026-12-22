@@ -86,6 +86,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.db.BookmarkMatchField
 import me.bubblespark.tidilo.config.AppConfig
+import me.bubblespark.tidilo.ui.components.AmbientLightingState
+import me.bubblespark.tidilo.ui.components.CenteredCardLight
+import me.bubblespark.tidilo.ui.components.centerCardKey
+import me.bubblespark.tidilo.ui.components.domainAccent
+import me.bubblespark.tidilo.ui.components.isKnownEmpty
 import me.bubblespark.tidilo.ui.components.HeaderDefaults
 import me.bubblespark.tidilo.ui.components.TidiloHeaderRow
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
@@ -94,6 +99,7 @@ import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
 private val SearchTrailingPadding = 24.dp
 private val SearchInputVerticalPadding = 16.dp
 private const val SearchInputKey = "search_input"
+private const val ResultKeyPrefix = "bookmark:"
 
 /**
  * Secondary Search screen
@@ -121,6 +127,15 @@ fun SearchScreen(
     val historyState = rememberLazyListState()
     val feedbackState = rememberLazyListState()
     val resultListState = rememberLazyListState()
+    CenteredCardLight(AmbientLightingState.SEARCH_OWNER,
+        // A blank query shows the history instead of its results.
+        empty = { searchQuery.isBlank() || filteredBookmarks.isKnownEmpty() },
+        isScrolling = { resultListState.isScrollInProgress },
+        centerKey = { resultListState.centerCardKey { it is String && it.startsWith(ResultKeyPrefix) } }
+    ) { center ->
+        filteredBookmarks.itemSnapshotList.firstOrNull { it != null && ResultKeyPrefix + it.bookmark.id == center }
+            ?.let { domainAccent(it.bookmark.domain) }
+    }
     var lastScrollQuery by rememberSaveable { mutableStateOf(searchQuery) }
     val peek = rememberLibraryPeekState()
     val selection = viewModel.searchSelection
@@ -493,7 +508,7 @@ fun SearchScreen(
                     }
                 } else {
                     items(count = filteredBookmarks.itemCount,
-                        key = filteredBookmarks.itemKey { "bookmark:${it.bookmark.id}" },
+                        key = filteredBookmarks.itemKey { ResultKeyPrefix + it.bookmark.id },
                         contentType = { "bookmark_card" }
                     ) { index ->
                         val result = filteredBookmarks[index] ?: return@items

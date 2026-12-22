@@ -8,7 +8,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
@@ -51,8 +55,9 @@ class CenteredCardLightTest {
             CompositionLocalProvider(LocalAmbientLighting provides lighting, LocalCacheVisualSource provides SingletonCacheVisualAdapter) {
                 val items = pages.collectAsLazyPagingItems()
                 CenteredCardLight(AmbientLightingState.SEARCH_OWNER, items,
+                    isScrolling = { list.isScrollInProgress },
                     centerKey = { list.centerCardKey { it != "header" } }, keyOf = { it }, domainOf = { it })
-                LazyColumn(Modifier.size(100.dp), list) {
+                LazyColumn(Modifier.size(100.dp).testTag("list"), list) {
                     // Taller than a card and nearest the center, but not a card.
                     item(key = "header") { Box(Modifier.fillMaxWidth().height(60.dp)) }
                     items(items.itemCount, key = { items.peek(it)!! }) { Box(Modifier.fillMaxWidth().height(100.dp)) }
@@ -70,8 +75,24 @@ class CenteredCardLightTest {
         assertNotEquals(accent("one.example"), accent("three.example"))
         assertEquals(accent("one.example"), light())
         composeRule.runOnIdle { runBlocking { list.scrollToItem(3) } }
+        composeRule.waitUntil(5_000) { light() == accent("three.example") }
+    }
+
+    @Test fun keepsItsColorUntilTheListRests() {
+        show(BackgroundMotion.AURORA)
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onNodeWithTag("list").performTouchInput {
+            down(center)
+            repeat(4) { moveBy(Offset(0f, -height * 0.6f)) }
+        }
+        composeRule.mainClock.advanceTimeBy(1_000)
+        assertNotEquals("one.example", composeRule.runOnUiThread { list.centerCardKey { it != "header" } })
+        assertEquals("while the finger is down", accent("one.example"), light())
+        composeRule.onNodeWithTag("list").performTouchInput { up() }
+        composeRule.mainClock.autoAdvance = true
         composeRule.waitForIdle()
-        assertEquals(accent("three.example"), light())
+        composeRule.waitUntil(5_000) { light() != accent("one.example") }
+        assertEquals(accent(composeRule.runOnUiThread { list.centerCardKey { it != "header" } } as String), light())
     }
 
     @Test fun publishesNothingWithoutAMovingBackground() {

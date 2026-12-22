@@ -86,9 +86,9 @@ float soft(float2 p) { return (noise(p) + 0.35 * noise(p * 2.1 + 4.3)) / 1.35; }
 float4 effect(float2 p) {
     float2 q = float2(soft(p * 1.5 + time * 0.09), soft(p * 1.5 + 5.2 - time * 0.08));
     float amount = soft(p * 1.2 + 2.2 * q + time * 0.05);
-    float3 color = mix(colorA, colorB, smoothstep(0.32, 0.66, q.x));
-    color = mix(color, colorC, smoothstep(0.42, 0.72, q.y));
-    return float4(color, smoothstep(0.22, 0.74, amount));
+    float3 color = mix(colorA, colorB, smoothstep(0.42, 0.56, q.x));
+    color = mix(color, colorC, smoothstep(0.51, 0.63, q.y));
+    return float4(color, smoothstep(0.37, 0.59, amount));
 }
 """
 

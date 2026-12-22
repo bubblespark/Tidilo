@@ -3,14 +3,18 @@ package me.bubblespark.tidilo.ui.components
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.config.BackgroundMotion
 import me.bubblespark.tidilo.config.BackgroundPalette
@@ -40,11 +44,15 @@ internal fun centeredCardLight(accent: Color?, count: Int, loaded: Boolean): Col
 /**
  * Publishes the domain color of the card at [centerKey] for [ownerId], for a moving background in card colors.
  * Does nothing otherwise: these lists have no light of their own. Reduced motion turns it off, as on Discover.
+ *
+ * Neighboring rows rarely share a color, so following every card flickers. The light changes only once
+ * [isScrolling] has been false for a moment, which also spans the pauses between flicks.
  */
 @Composable
 internal fun <T : Any> CenteredCardLight(
     ownerId: String,
     items: LazyPagingItems<T>,
+    isScrolling: () -> Boolean,
     centerKey: () -> Any?,
     keyOf: (T) -> Any,
     domainOf: (T) -> String?
@@ -54,8 +62,9 @@ internal fun <T : Any> CenteredCardLight(
     if (motion == BackgroundMotion.NONE || palette != BackgroundPalette.CARDS || rememberReducedMotion()) return
     val source = LocalCacheVisualSource.current
     val currentCenter by rememberUpdatedState(centerKey)
+    val currentScrolling by rememberUpdatedState(isScrolling)
+    val lighting = LocalAmbientLighting.current
     val light = remember(source, items) {
-        // Scrolling changes the layout every frame, but the card is looked up only when the centered one changes.
         val centered = derivedStateOf { currentCenter() }
         derivedStateOf {
             val item = centered.value?.let { key -> items.itemSnapshotList.firstOrNull { it != null && keyOf(it) == key } }
@@ -66,5 +75,13 @@ internal fun <T : Any> CenteredCardLight(
             )
         }
     }
-    AmbientLightingEffect(light, ownerId = ownerId, keepOnDispose = true)
+    LaunchedEffect(lighting, ownerId, light) {
+        snapshotFlow { if (currentScrolling()) Color.Unspecified else light.value }.collectLatest { color ->
+            if (color == Color.Unspecified) return@collectLatest
+            if (lighting.colorOf(ownerId) != null) delay(SETTLE_MILLIS)
+            lighting.setAmbientColor(ownerId, color)
+        }
+    }
 }
+
+private const val SETTLE_MILLIS = 300L

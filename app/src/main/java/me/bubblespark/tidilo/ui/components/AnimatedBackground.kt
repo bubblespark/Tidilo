@@ -80,15 +80,17 @@ internal fun AnimatedBackground(
     val colors = if (place == null && kept != null) kept else remember(palette, cardColor, scheme) { palette.colors(cardColor, scheme.primary) }
     SideEffect { shown[0] = colors }
 
+    // On a list the whole screen changes color after a scroll, so it changes gently.
+    val fade = if (place == BackgroundPlace.LIBRARY || place == BackgroundPlace.SEARCH) 900 else 350
     val strengths = BackgroundPlace.entries.map { page ->
         val target = remember(motion, page, colors, scheme, canvas, isDark) {
             legibleStrength(colors, scheme, canvas, isDark, motion.requestedStrength(page, isDark))
         }
-        animateFloatAsState(target, colorCrossfade(), label = "backgroundStrength")
+        animateFloatAsState(target, colorCrossfade(fade), label = "backgroundStrength")
     }
-    val a = animateColorAsState(colors.a, colorCrossfade(), label = "backgroundColorA")
-    val b = animateColorAsState(colors.b, colorCrossfade(), label = "backgroundColorB")
-    val c = animateColorAsState(colors.c, colorCrossfade(), label = "backgroundColorC")
+    val a = animateColorAsState(colors.a, colorCrossfade(fade), label = "backgroundColorA")
+    val b = animateColorAsState(colors.b, colorCrossfade(fade), label = "backgroundColorB")
+    val c = animateColorAsState(colors.c, colorCrossfade(fade), label = "backgroundColorC")
 
     val downscale = motion.downscale
     val shader = remember(source) { RuntimeShader(source) }
@@ -122,7 +124,7 @@ internal fun AnimatedBackground(
     )
 }
 
-private fun <T> colorCrossfade() = tween<T>(350, easing = EaseInOutCubic)
+private fun <T> colorCrossfade(millis: Int) = tween<T>(millis, easing = EaseInOutCubic)
 private const val MIN_VISIBLE_STRENGTH = 0.002f
 
 private fun RuntimeShader.setColor(name: String, color: Color) = setFloatUniform(name, color.red, color.green, color.blue)

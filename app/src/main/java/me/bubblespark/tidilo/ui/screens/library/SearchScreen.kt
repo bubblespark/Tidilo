@@ -126,6 +126,7 @@ fun SearchScreen(
     val feedbackState = rememberLazyListState()
     val resultListState = rememberLazyListState()
     CenteredCardLight(AmbientLightingState.SEARCH_OWNER, filteredBookmarks,
+        isScrolling = { resultListState.isScrollInProgress },
         centerKey = { resultListState.centerCardKey { it is String && it.startsWith(ResultKeyPrefix) } },
         keyOf = { ResultKeyPrefix + it.bookmark.id }, domainOf = { it.bookmark.domain })
     var lastScrollQuery by rememberSaveable { mutableStateOf(searchQuery) }

@@ -687,6 +687,7 @@ fun LibraryScreen(
                         }
                         is LibraryDisplayState.NewestFirst -> {
                             CenteredCardLight(AmbientLightingState.LIBRARY_ROOT_OWNER, bookmarks,
+                                isScrolling = { newestFirstListState.isScrollInProgress || newestFirstGridState.isScrollInProgress },
                                 centerKey = {
                                     if (viewMode == LibraryViewMode.LIST) newestFirstListState.centerCardKey { it != NewestFirstScopeKey }
                                     else newestFirstGridState.centerCardKey { it != NewestFirstScopeKey }

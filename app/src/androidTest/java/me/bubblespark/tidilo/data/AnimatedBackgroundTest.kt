@@ -76,7 +76,7 @@ class AnimatedBackgroundTest {
         assertFalse("the background does not move", first.contentEquals(pixels()))
 
         // A running background would keep this from ever becoming idle.
-        composeRule.mainClock.advanceTimeBy(11_000)
+        composeRule.mainClock.advanceTimeBy(30_000)
         composeRule.mainClock.autoAdvance = true
         composeRule.waitForIdle()
         val rested = pixels()

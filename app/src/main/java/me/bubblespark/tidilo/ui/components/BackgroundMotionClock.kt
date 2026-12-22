@@ -32,7 +32,7 @@ internal fun motionSpeed(idleSeconds: Float): Float {
     return 1f - rest * rest * (3f - 2f * rest)
 }
 
-private const val FULL_SPEED_SECONDS = 8f
+private const val FULL_SPEED_SECONDS = 27f
 private const val SETTLE_SECONDS = 3f
 
 /** Every second frame at 60 Hz and every fourth at 120 Hz, so about 30 updates a second. */

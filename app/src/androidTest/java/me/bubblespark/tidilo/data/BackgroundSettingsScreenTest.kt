@@ -34,7 +34,7 @@ class BackgroundSettingsScreenTest {
     @Test fun choicesApplyAtOnce_andColorsNeedAMotion() {
         val motion = AppConfig.backgroundMotion.value
         val palette = AppConfig.backgroundPalette.value
-        // The preview moves for a few seconds after a choice; the test steps time instead of waiting for it.
+        // The preview moves for half a minute after a choice; the test steps time instead of waiting for it.
         composeRule.mainClock.autoAdvance = false
         try {
             AppConfig.setBackgroundMotion(BackgroundMotion.NONE)

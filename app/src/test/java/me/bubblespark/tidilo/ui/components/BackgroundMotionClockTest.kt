@@ -29,9 +29,9 @@ class BackgroundMotionClockTest {
     @Test
     fun speedIsFullThenEasesToZero() {
         assertEquals(1f, motionSpeed(0f), 0f)
-        assertEquals(1f, motionSpeed(8f), 0f)
-        assertEquals(0.5f, motionSpeed(9.5f), 0.001f)
-        assertEquals(0f, motionSpeed(11f), 0f)
+        assertEquals(1f, motionSpeed(27f), 0f)
+        assertEquals(0.5f, motionSpeed(28.5f), 0.001f)
+        assertEquals(0f, motionSpeed(30f), 0f)
         assertEquals(0f, motionSpeed(60f), 0f)
     }
 
@@ -48,13 +48,13 @@ class BackgroundMotionClockTest {
         start()
         clock.wake()
         var previous = 0f
-        repeat(300) {
+        repeat(800) {
             if (frames.hasAwaiters) frame(40)
             assertTrue(clock.seconds.floatValue >= previous)
             previous = clock.seconds.floatValue
         }
         assertFalse(frames.hasAwaiters)
-        assertEquals(9.5f, previous, 0.1f)
+        assertEquals(28.5f, previous, 0.1f)
 
         now += 600_000_000_000L // Ten minutes later
         clock.wake()
@@ -68,12 +68,12 @@ class BackgroundMotionClockTest {
     fun useKeepsItMoving() = runTest {
         start()
         clock.wake()
-        repeat(6) {
-            play(5)
+        repeat(4) {
+            play(20)
             clock.wake()
         }
         assertTrue(frames.hasAwaiters)
-        assertEquals(30f, clock.seconds.floatValue, 0.2f)
+        assertEquals(80f, clock.seconds.floatValue, 0.2f)
     }
 
     @Test

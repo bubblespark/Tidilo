@@ -8,18 +8,16 @@ class CenteredCardColorTest {
 
     @Test
     fun aKnownCardLightsTheBackground() {
-        assertEquals(Color.Red, centeredCardLight(Color.Red, count = 3, loaded = true))
-        assertEquals(Color.Red, centeredCardLight(Color.Red, count = 3, loaded = false))
+        assertEquals(Color.Red, centeredCardLight(Color.Red, empty = false))
     }
 
     @Test
     fun aCardThatIsNotKnownYetKeepsTheLightShown() {
-        assertEquals(Color.Unspecified, centeredCardLight(null, count = 0, loaded = false))
-        assertEquals(Color.Unspecified, centeredCardLight(null, count = 3, loaded = true))
+        assertEquals(Color.Unspecified, centeredCardLight(null, empty = false))
     }
 
     @Test
     fun anEmptyListClearsTheLight() {
-        assertEquals(Color.Transparent, centeredCardLight(null, count = 0, loaded = true))
+        assertEquals(Color.Transparent, centeredCardLight(Color.Red, empty = true))
     }
 }

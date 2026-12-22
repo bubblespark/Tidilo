@@ -37,7 +37,7 @@ import kotlin.random.Random
 internal enum class BackgroundPlace { DISCOVER, LIBRARY, SEARCH }
 
 /** The strength the design asks for; [legibleStrength] lowers it where text would suffer. */
-private fun BackgroundMotion.requestedStrength(place: BackgroundPlace, isDark: Boolean): Float {
+internal fun BackgroundMotion.requestedStrength(place: BackgroundPlace, isDark: Boolean): Float {
     fun pick(discover: Float, library: Float, search: Float) = when (place) {
         BackgroundPlace.DISCOVER -> discover
         BackgroundPlace.LIBRARY -> library
@@ -47,7 +47,7 @@ private fun BackgroundMotion.requestedStrength(place: BackgroundPlace, isDark: B
         BackgroundMotion.NONE -> 0f
         BackgroundMotion.AURORA -> if (isDark) pick(0.34f, 0.29f, 0.24f) else pick(0.50f, 0.42f, 0.34f)
         BackgroundMotion.LIQUID -> if (isDark) pick(0.33f, 0.27f, 0.22f) else pick(0.46f, 0.38f, 0.32f)
-        BackgroundMotion.WATER -> if (isDark) pick(0.32f, 0.32f, 0.26f) else pick(0.40f, 0.33f, 0.28f)
+        BackgroundMotion.WATER -> if (isDark) pick(0.32f, 0.28f, 0.24f) else pick(0.40f, 0.33f, 0.28f)
         BackgroundMotion.STARDUST -> if (isDark) pick(0.40f, 0.36f, 0.32f) else pick(0.46f, 0.40f, 0.34f)
         BackgroundMotion.RAYS -> if (isDark) pick(0.34f, 0.29f, 0.25f) else pick(0.46f, 0.38f, 0.32f)
     }
@@ -80,16 +80,22 @@ internal fun AnimatedBackground(
     val scheme = MaterialTheme.colorScheme
 
     // Other screens keep the colors last shown, for the fade there and back. A plain holder: it is only read here.
-    val shown = remember(palette, scheme) { arrayOfNulls<BackgroundColors>(1) }
-    val kept = shown[0]
-    val colors = if (place == null && kept != null) kept else remember(palette, cardColor, scheme) { palette.colors(cardColor, scheme.primary) }
-    SideEffect { shown[0] = colors }
+    val lastColors = remember(palette, scheme) { arrayOfNulls<BackgroundColors>(1) }
+    val kept = lastColors[0]
+    val colors = if (place == null && kept != null) kept else {
+        // Only one palette follows the card; for the others a new card must not start the work below again.
+        val card = cardColor.takeIf { palette == BackgroundPalette.CARDS }
+        remember(palette, card, scheme) { palette.colors(card, scheme.primary) }
+    }
+    SideEffect { lastColors[0] = colors }
+    val mixes = remember(palette, colors, isDark) {
+        if (palette == BackgroundPalette.RANDOM) randomMixes(isDark) else colors.mixes()
+    }
 
     // On a list the whole screen changes color after a scroll, so it changes gently.
     val fade = if (place == BackgroundPlace.LIBRARY || place == BackgroundPlace.SEARCH) 900 else 350
     val strengths = BackgroundPlace.entries.map { page ->
-        val target = remember(motion, palette, page, colors, scheme, canvas, isDark) {
-            val mixes = if (palette == BackgroundPalette.RANDOM) randomMixes(isDark) else colors.mixes()
+        val target = remember(motion, page, mixes, scheme, canvas, isDark) {
             legibleStrength(mixes, scheme, canvas, isDark, motion.requestedStrength(page, isDark))
         }
         animateFloatAsState(target, colorCrossfade(fade), label = "backgroundStrength")

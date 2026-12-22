@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -35,6 +36,8 @@ import me.bubblespark.tidilo.data.db.BookmarkEntity
 import me.bubblespark.tidilo.data.db.CollectionEntity
 import me.bubblespark.tidilo.data.db.RssFeedEntity
 import me.bubblespark.tidilo.ui.components.AmbientLightingState
+import me.bubblespark.tidilo.ui.components.BackgroundPlace
+import me.bubblespark.tidilo.ui.components.BackgroundPresence
 import me.bubblespark.tidilo.ui.components.CacheVisualSource
 import me.bubblespark.tidilo.ui.components.IconWatermark
 import me.bubblespark.tidilo.ui.components.LocalAmbientLighting
@@ -57,6 +60,10 @@ import org.junit.Test
 /** Library text over a publisher color stays readable against the pixels it is really drawn on. */
 class LibraryPublisherContrastTest {
     @get:Rule val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    private val drillDownLight = mapOf(BackgroundPlace.LIBRARY to AmbientLightingState.LIBRARY_DRILLDOWN_OWNER)
+    /** Library as it is lit once its page transition has ended. */
+    private val libraryShown = BackgroundPresence().apply { show(BackgroundPlace.LIBRARY, mutableFloatStateOf(1f)) }
 
     /** A theme configuration with the icon color and icon that leave the least contrast for `onSurface`. */
     private data class Case(val theme: AppTheme, val dark: Boolean, val iconColor: Color, val icon: Color) {
@@ -101,7 +108,7 @@ class LibraryPublisherContrastTest {
                     onSurface = MaterialTheme.colorScheme.onSurface
                     CompositionLocalProvider(LocalAmbientLighting provides lighting, LocalCacheVisualSource provides RedPublishers(caches.source)) {
                         Box(Modifier.fillMaxSize()) {
-                            TidiloBackground(ambientOwner = AmbientLightingState.LIBRARY_DRILLDOWN_OWNER)
+                            TidiloBackground(lightOwners = drillDownLight, presence = libraryShown)
                             LibraryScreen(viewModel = vm)
                         }
                     }
@@ -140,7 +147,7 @@ class LibraryPublisherContrastTest {
                 CompositionLocalProvider(LocalAmbientLighting provides lighting) {
                     RememberAmbientLighting(case.accent, ownerId = AmbientLightingState.LIBRARY_DRILLDOWN_OWNER)
                     Box(Modifier.fillMaxSize()) {
-                        TidiloBackground(ambientOwner = AmbientLightingState.LIBRARY_DRILLDOWN_OWNER)
+                        TidiloBackground(lightOwners = drillDownLight, presence = libraryShown)
                         TidiloHeaderRow(
                             title = {
                                 Text("Publisher", style = MaterialTheme.typography.headlineMedium)

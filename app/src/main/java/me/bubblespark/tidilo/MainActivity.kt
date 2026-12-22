@@ -342,15 +342,13 @@ fun TidiloApp(
         null -> null
     }
     // The light each page may show: Discover's centered shelf, a Library drill-down, and, for a moving
-    // background, the centered card of the lists that have no light otherwise.
-    val lightOwners = remember(isLibraryDrillDown, filterMode, backgroundMotion) {
+    // background, the centered card of the views that have no light otherwise.
+    val lightOwners = remember(isLibraryDrillDown, backgroundMotion) {
         buildMap {
             put(BackgroundPlace.DISCOVER, AmbientLightingState.DISCOVER_OWNER)
             if (isLibraryDrillDown) put(BackgroundPlace.LIBRARY, AmbientLightingState.LIBRARY_DRILLDOWN_OWNER)
             if (backgroundMotion != BackgroundMotion.NONE) {
-                if (filterMode == me.bubblespark.tidilo.ui.screens.library.LibraryFilterMode.NEWEST_FIRST) {
-                    put(BackgroundPlace.LIBRARY, AmbientLightingState.LIBRARY_ROOT_OWNER)
-                }
+                if (!isLibraryDrillDown) put(BackgroundPlace.LIBRARY, AmbientLightingState.LIBRARY_ROOT_OWNER)
                 put(BackgroundPlace.SEARCH, AmbientLightingState.SEARCH_OWNER)
             }
         }

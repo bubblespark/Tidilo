@@ -89,6 +89,8 @@ import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.ui.components.AmbientLightingState
 import me.bubblespark.tidilo.ui.components.CenteredCardLight
 import me.bubblespark.tidilo.ui.components.centerCardKey
+import me.bubblespark.tidilo.ui.components.domainAccent
+import me.bubblespark.tidilo.ui.components.isKnownEmpty
 import me.bubblespark.tidilo.ui.components.HeaderDefaults
 import me.bubblespark.tidilo.ui.components.TidiloHeaderRow
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
@@ -125,10 +127,15 @@ fun SearchScreen(
     val historyState = rememberLazyListState()
     val feedbackState = rememberLazyListState()
     val resultListState = rememberLazyListState()
-    CenteredCardLight(AmbientLightingState.SEARCH_OWNER, filteredBookmarks,
+    CenteredCardLight(AmbientLightingState.SEARCH_OWNER,
+        // A blank query shows the history instead of its results.
+        empty = { searchQuery.isBlank() || filteredBookmarks.isKnownEmpty() },
         isScrolling = { resultListState.isScrollInProgress },
-        centerKey = { resultListState.centerCardKey { it is String && it.startsWith(ResultKeyPrefix) } },
-        keyOf = { ResultKeyPrefix + it.bookmark.id }, domainOf = { it.bookmark.domain })
+        centerKey = { resultListState.centerCardKey { it is String && it.startsWith(ResultKeyPrefix) } }
+    ) { center ->
+        filteredBookmarks.itemSnapshotList.firstOrNull { it != null && ResultKeyPrefix + it.bookmark.id == center }
+            ?.let { domainAccent(it.bookmark.domain) }
+    }
     var lastScrollQuery by rememberSaveable { mutableStateOf(searchQuery) }
     val peek = rememberLibraryPeekState()
     val selection = viewModel.searchSelection

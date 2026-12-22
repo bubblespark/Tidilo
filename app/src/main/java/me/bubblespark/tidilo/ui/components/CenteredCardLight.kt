@@ -4,10 +4,12 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -35,53 +37,62 @@ internal fun LazyGridState.centerCardKey(isCard: (Any) -> Boolean): Any? = layou
 }
 
 /**
- * What a list of [count] cards lights the background with, given the [accent] of its centered card: nothing when
- * the list is known to be empty, and Unspecified (keep the light shown) while the card is not known yet.
+ * What a list lights the background with, given the [accent] of its centered card: nothing when the list is
+ * [empty], and Unspecified (keep the light shown) while the card is not known yet.
  */
-internal fun centeredCardLight(accent: Color?, count: Int, loaded: Boolean): Color =
-    if (count == 0 && loaded) Color.Transparent else accent ?: Color.Unspecified
+internal fun centeredCardLight(accent: Color?, empty: Boolean): Color =
+    if (empty) Color.Transparent else accent ?: Color.Unspecified
 
 /**
- * Publishes the domain color of the card at [centerKey] for [ownerId], for a moving background in card colors.
- * Does nothing otherwise: these lists have no light of their own. Reduced motion turns it off, as on Discover.
+ * Publishes the color of the card at [centerKey] for [ownerId], for a moving background in card colors.
+ * Otherwise it removes the owner's color: these lists have no light of their own, and with [reducedMotion] the
+ * background does not follow cards, as on Discover. [empty] says that no card is shown.
  *
- * Neighboring rows rarely share a color, so following every card flickers. The light changes only once
- * [isScrolling] has been false for a moment, which also spans the pauses between flicks.
+ * Neighboring cards rarely share a color, so following every card flickers. The light changes only once
+ * [isScrolling] has been false for a moment, which also spans the pauses between flicks. [accentOf] is composed
+ * for that card, so a color that loads late still arrives.
  */
 @Composable
-internal fun <T : Any> CenteredCardLight(
+internal fun CenteredCardLight(
     ownerId: String,
-    items: LazyPagingItems<T>,
+    empty: () -> Boolean,
     isScrolling: () -> Boolean,
     centerKey: () -> Any?,
-    keyOf: (T) -> Any,
-    domainOf: (T) -> String?
+    reducedMotion: Boolean = rememberReducedMotion(),
+    accentOf: @Composable (key: Any) -> Color?
 ) {
     val motion by AppConfig.backgroundMotion.collectAsStateWithLifecycle()
     val palette by AppConfig.backgroundPalette.collectAsStateWithLifecycle()
-    if (motion == BackgroundMotion.NONE || palette != BackgroundPalette.CARDS || rememberReducedMotion()) return
-    val source = LocalCacheVisualSource.current
+    val lighting = LocalAmbientLighting.current
+    if (motion == BackgroundMotion.NONE || palette != BackgroundPalette.CARDS || reducedMotion) {
+        LaunchedEffect(lighting, ownerId) { lighting.removeAmbientColor(ownerId) }
+        return
+    }
     val currentCenter by rememberUpdatedState(centerKey)
     val currentScrolling by rememberUpdatedState(isScrolling)
-    val lighting = LocalAmbientLighting.current
-    val light = remember(source, items) {
-        val centered = derivedStateOf { currentCenter() }
-        derivedStateOf {
-            val item = centered.value?.let { key -> items.itemSnapshotList.firstOrNull { it != null && keyOf(it) == key } }
-            centeredCardLight(
-                accent = item?.let(domainOf)?.let(source::resolveInstantDomainAccentColor),
-                count = items.itemCount,
-                loaded = items.loadState.refresh is LoadState.NotLoading
-            )
+    var restingKey by remember { mutableStateOf<Any?>(null) }
+    LaunchedEffect(Unit) {
+        snapshotFlow { if (currentScrolling()) null else currentCenter() }.collectLatest { center ->
+            if (center == null) return@collectLatest
+            if (restingKey != null) delay(SETTLE_MILLIS)
+            restingKey = center
         }
     }
-    LaunchedEffect(lighting, ownerId, light) {
-        snapshotFlow { if (currentScrolling()) Color.Unspecified else light.value }.collectLatest { color ->
-            if (color == Color.Unspecified) return@collectLatest
-            if (lighting.colorOf(ownerId) != null) delay(SETTLE_MILLIS)
-            lighting.setAmbientColor(ownerId, color)
+    val accent = restingKey?.let { resting -> key(resting) { accentOf(resting) } }
+    val light = rememberUpdatedState(centeredCardLight(accent, empty()))
+    LaunchedEffect(lighting, ownerId) {
+        snapshotFlow { if (currentScrolling()) Color.Unspecified else light.value }.collect { color ->
+            if (color != Color.Unspecified) lighting.setAmbientColor(ownerId, color)
         }
     }
 }
 
 private const val SETTLE_MILLIS = 300L
+
+/** Whether these pages are known to hold no items. */
+internal fun LazyPagingItems<*>.isKnownEmpty(): Boolean = itemCount == 0 && loadState.refresh is LoadState.NotLoading
+
+/** The color of [domain]'s icon as its cards show it. The cards fetch the icon; this only follows. */
+@Composable
+internal fun domainAccent(domain: String?): Color? =
+    rememberDomainVisual(domain, allowNetwork = false).value.accentColor.takeIf { it != Color.Unspecified }

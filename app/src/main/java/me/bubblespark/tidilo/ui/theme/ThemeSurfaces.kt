@@ -162,13 +162,9 @@ data class ResolvedThemeSurfaces(
                 elevation = if (bar.treatment == SurfaceTreatment.DECORATED) bar.depth * 2 else 10.dp,
                 tonalElevation = if (bar.treatment == SurfaceTreatment.DECORATED) 0.dp else 6.dp
             ).decorate(isDark, bar.useGradientFill, DecorationFamily.BAR)
-            // Cards are neutral and selected ones primary, so the panel over them takes the third color. Its corners are
-            // fixed: the pill of FLOATING_BAR clips the count when the panel grows.
-            SurfaceRole.SELECTION_PANEL -> base.copy(
-                containerColor = c.tertiaryContainer, contentColor = c.onTertiaryContainer,
-                shape = shapes.shape(ThemeCorner.TOOLBAR), treatment = bar.treatment,
-                elevation = if (bar.treatment == SurfaceTreatment.DECORATED) bar.depth * 2 else 10.dp
-            ).decorate(isDark, gradientFill = false, DecorationFamily.BAR)
+            // The outline sets the panel apart from the cards behind it; a bevel would replace it. The corners are fixed:
+            // the pill of FLOATING_BAR clips the count when the panel grows.
+            SurfaceRole.SELECTION_PANEL -> resolve(SurfaceRole.TOOLBAR)
                 .copy(borderWidth = 1.dp, borderColor = floatingOutline, bevel = null)
             SurfaceRole.PRIMARY_ACTION, SurfaceRole.LIKE_ACTION, SurfaceRole.TOOLBAR_ACTION -> {
                 val plate = when (role) {

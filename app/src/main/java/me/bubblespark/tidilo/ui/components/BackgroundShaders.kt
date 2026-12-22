@@ -98,8 +98,10 @@ private const val WATER = """
 float cells(float2 p) {
     float2 i = floor(p);
     float2 f = fract(p);
-    float nearest = 9.0;
-    float second = 9.0;
+    // Points outside the nine cells below are at least this far away. Without the limit, one that is nearer
+    // than all but one of the points found shows as a break at the cell border.
+    float nearest = 1.08;
+    float second = 1.08;
     for (int y = -1; y <= 1; y++) {
         for (int x = -1; x <= 1; x++) {
             float2 g = float2(float(x), float(y));
@@ -138,11 +140,15 @@ float4 effect(float2 p) {
         float2 u = p * (6.0 + n * 5.0) + float2(time * 0.05 * (n + 1.0), time * 0.16 * (1.0 + n * 0.5));
         float2 id = floor(u);
         float2 random = hash2(id + n * 17.0);
-        float d = length(fract(u) - (0.2 + 0.6 * random));
+        float2 center = 0.2 + 0.6 * random;
+        float d = length(fract(u) - center);
         float present = step(0.52, hash(id + n * 5.0 + 101.0));
         float twinkle = 0.45 + 0.55 * sin(time * (0.6 + random.x * 1.4) + random.y * 6.28);
         float radius = 0.05 + 0.09 * random.x;
-        float light = 1.0 - smoothstep(0.0, radius, d) + 0.28 * (1.0 - smoothstep(0.0, radius * 3.6, d));
+        // Each cell draws only its own star, so a glow that reaches past the cell would be cut off straight.
+        float2 room = min(center, 1.0 - center);
+        float glow = min(radius * 3.6, min(room.x, room.y));
+        float light = 1.0 - smoothstep(0.0, radius, d) + 0.28 * (1.0 - smoothstep(0.0, glow, d));
         stars += present * max(twinkle, 0.0) * light;
     }
     stars = min(stars, 1.0);

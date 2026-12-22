@@ -15,6 +15,7 @@ AGENTS.md
 .claude/
 
 # Generated files
+__pycache__/
 bin/
 gen/
 out/

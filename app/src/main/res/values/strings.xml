@@ -552,6 +552,13 @@
     <string name="collection_delete_title">Delete collection?</string>
     <string name="collection_delete_message">Delete “%1$s”? Your bookmarks will be kept.</string>
     <string name="collection_color_option">Color %1$d</string>
+    <string name="collection_pin_title">Pin to top</string>
+    <string name="collection_pin_summary">You can pin up to %1$d collections.</string>
+    <string name="collection_pin_limit">%1$d collections are already pinned. Unpin one to pin this one.</string>
+    <string name="collection_pinned">Pinned</string>
+    <string name="collection_sort_newest">Newest first</string>
+    <string name="collection_sort_name">Name</string>
+    <string name="collection_sort_count">Most bookmarks</string>
     <string name="collection_icon_folder">Folder</string>
     <string name="collection_icon_schedule">Schedule</string>
     <string name="collection_icon_star">Star</string>

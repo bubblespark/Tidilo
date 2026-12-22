@@ -10,6 +10,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
@@ -24,7 +25,9 @@ import java.util.UUID
 data class CollectionEditorState(
     val draft: CollectionDraft = CollectionDraft(), val loading: Boolean = false,
     val pending: Boolean = false, val missing: Boolean = false, val done: Boolean = false,
-    val error: String? = null, val confirmDelete: Boolean = false
+    val error: String? = null, val confirmDelete: Boolean = false,
+    /** The stored pin state; the switch never runs ahead of it. */
+    val pinned: Boolean = false, val pinLimitReached: Boolean = false
 )
 
 /**
@@ -139,7 +142,7 @@ class CollectionEditorViewModel(
                     }
                     mutable.value = mutable.value.copy(loading = false)
                 } else {
-                    repository.observeCollection(collectionId).collect { row ->
+                    combine(repository.observeCollection(collectionId), repository.observePinnedIds(), ::Pair).collect { (row, pins) ->
                         if (row == null) mutable.value = mutable.value.copy(loading = false, missing = true)
                         else {
                             stored = CollectionDraft(row.title, row.description, row.presetIconId, row.customSymbol, row.colorIndex)
@@ -150,7 +153,8 @@ class CollectionEditorViewModel(
                                 // Edits restored after rotation or process recreation are still owed.
                                 submitEdits()
                             }
-                            mutable.value = mutable.value.copy(loading = false, missing = false)
+                            mutable.value = mutable.value.copy(loading = false, missing = false,
+                                pinned = collectionId in pins, pinLimitReached = pins.size >= CollectionPolicy.MAX_PINNED)
                         }
                     }
                 }
@@ -177,6 +181,19 @@ class CollectionEditorViewModel(
         edits.markEdited(changed)
         saveEdits()
         submitEdits()
+    }
+
+    /** Saved at once and apart from the autosaved draft, because the limit is checked when it is written. */
+    fun setPinned(pinned: Boolean) {
+        val id = collectionId ?: return
+        if (state.value.pending || state.value.loading || state.value.missing || state.value.hasTerminalLoadError()) return
+        mutable.value = state.value.copy(error = null)
+        viewModelScope.launch {
+            try {
+                repository.setPinned(id, pinned, System.currentTimeMillis())
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { mutable.value = state.value.copy(error = "save") }
+        }
     }
 
     /** Re-attempts a failed autosave of the current draft. */

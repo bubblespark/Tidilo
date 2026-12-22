@@ -74,12 +74,13 @@ class BackupFileReaderTest {
         assertEquals("a.example", contents.domains.single().domain)
         assertEquals(listOf("a", "b", "USER"), contents.dismissals.single().let { listOf(it.firstKey, it.secondKey, it.reason) })
         assertEquals(listOf("Tech"), contents.mutes.map { it.key })
-        with(contents.collections.single()) { assertEquals(listOf<Any?>(null, 0, 500L), listOf<Any?>(presetIconId, colorIndex, createdAt)) }
+        with(contents.collections.single()) { assertEquals(listOf<Any?>(null, 0, 500L, null), listOf<Any?>(presetIconId, colorIndex, createdAt, pinnedAt)) }
     }
 
     @Test fun badOptionalValuesCostOnlyThemselves() {
         val contents = read(backup(
-            """"collections": [{"id": "c", "title": "C", "presetIconId": "rocket", "colorIndex": 8, "createdAt": "x"}]""",
+            """"collections": [{"id": "c", "title": "C", "presetIconId": "rocket", "colorIndex": 8, "createdAt": "x", "pinnedAt": "x"},
+                {"id": "p", "title": "P", "pinnedAt": 7}]""",
             bookmarks = """{"id": 5, "url": "https://a.example/1", "title": "A", "isPrivate": false, "category": "Future", "subcategory": "None",
                 "note": 3, "createdAt": 1.5, "entities": ["Kotlin", 4, null], "suppression": 3,
                 "events": [{"type": 99, "surface": 1, "at": 1}, {"type": 2, "surface": 99, "at": 2}, {"type": 2}, 7]}"""))
@@ -93,7 +94,8 @@ class BackupFileReaderTest {
             assertNull(suppression)
             assertEquals(listOf(Triple(2, 0, 2L)), events.map { Triple(it.type, it.surface, it.at) })
         }
-        with(contents.collections.single()) { assertEquals(listOf("folder", 0, 900L), listOf(presetIconId, colorIndex, createdAt)) }
+        with(contents.collections.first()) { assertEquals(listOf("folder", 0, 900L, null), listOf(presetIconId, colorIndex, createdAt, pinnedAt)) }
+        assertEquals(7L, contents.collections.last().pinnedAt)
     }
 
     @Test fun unreadableItemsAreNamedAndExplained() {

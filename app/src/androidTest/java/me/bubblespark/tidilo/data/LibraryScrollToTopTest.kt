@@ -10,15 +10,18 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import androidx.room.withTransaction
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.UUID
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.db.BookmarkEntity
+import me.bubblespark.tidilo.data.db.CollectionEntity
 import me.bubblespark.tidilo.data.db.RssFeedEntity
 import me.bubblespark.tidilo.ui.screens.library.LibraryFilterMode
 import me.bubblespark.tidilo.ui.screens.library.LibraryScreen
@@ -34,6 +37,39 @@ class LibraryScrollToTopTest {
     val composeRule = createComposeRule()
 
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    @Test
+    fun collectionListShowsTheTopAfterASortChangeOrAPin() = InMemoryLibrary(context).use { library ->
+        runBlocking {
+            library.awaitReady()
+            library.db.collectionDao().insertAll((0 until 10).map {
+                CollectionEntity("c$it", "Collection $it", "", "folder", null, 0, createdAt = 100L - it, updatedAt = 1)
+            })
+        }
+        val sort = MutableStateFlow(CollectionSort.NEWEST)
+        val vm = library.viewModel(sort)
+        vm.setFilterMode(LibraryFilterMode.COLLECTION)
+        composeRule.setContent {
+            TidiloTheme(blurEnabled = false, dynamicColor = false) {
+                Box(Modifier.size(320.dp, 500.dp)) { LibraryScreen(viewModel = vm) }
+            }
+        }
+        val list = SemanticsMatcher("collection list") {
+            it.config.getOrNull(SemanticsActions.ScrollBy) != null && it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null
+        }
+        fun offset() = composeRule.onAllNodes(list, useUnmergedTree = true).fetchSemanticsNodes()
+            .firstOrNull()?.config?.get(SemanticsProperties.VerticalScrollAxisRange)?.value?.invoke()
+        fun shows(title: String) = composeRule.onAllNodes(hasText(title), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+        composeRule.waitUntil(8_000) { shows("Collection 0") }
+        runBlocking { CollectionRepository(library.db).setPinned("c9", true, 1) }
+        composeRule.waitUntil(5_000) { shows("Collection 9") && offset() == 0f }
+
+        composeRule.onAllNodes(list, useUnmergedTree = true)[0].performSemanticsAction(SemanticsActions.ScrollBy) { assertTrue(it(0f, 1500f)) }
+        composeRule.waitUntil(5_000) { !shows("Collection 9") }
+        sort.value = CollectionSort.NAME
+        composeRule.waitUntil(5_000) { shows("Collection 9") && offset() == 0f }
+    }
 
     @Test
     fun titleReturnsAllEightActiveLayoutsToTheBeginning() = run {

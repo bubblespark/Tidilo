@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CancellationException
 import me.bubblespark.tidilo.R
+import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.data.CollectionRepository
 import me.bubblespark.tidilo.data.db.AppDatabase
 import java.util.UUID
@@ -81,7 +82,7 @@ fun CollectionMembershipBottomSheet(
 }
 
 internal fun CollectionRepository.asMembershipStore(bookmarkId: String): MembershipStore = object : MembershipStore {
-    override fun observeCollections() = this@asMembershipStore.observeCollections(true)
+    override fun observeCollections() = this@asMembershipStore.observeCollections(AppConfig.isPrivateContentVisible.value)
     override fun observeMemberships() = observeMembershipIds(bookmarkId).map { ids -> ids.associateWith { true } }
     override suspend fun setMembership(collectionId: String, member: Boolean) =
         if (member) addMembership(bookmarkId, collectionId) else removeMembership(bookmarkId, collectionId)

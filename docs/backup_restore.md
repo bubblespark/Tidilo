@@ -40,7 +40,7 @@ One UTF-8 JSON object, uncompressed. The suggested name is `tidilo-backup-YYYYMM
       "suppression": { "until": null, "permanent": true }
     }
   ],
-  "collections": [{ "id": "…", "title": "…", "description": "…", "presetIconId": "folder", "customSymbol": null, "colorIndex": 0, "createdAt": 0, "updatedAt": 0 }],
+  "collections": [{ "id": "…", "title": "…", "description": "…", "presetIconId": "folder", "customSymbol": null, "colorIndex": 0, "createdAt": 0, "updatedAt": 0, "pinnedAt": null }],
   "feeds": [{ "id": "…", "url": "…", "title": "…", "enabled": true, "subscribed": true, "iconUrl": null, "siteUrl": null }],
   "domains": [{ "domain": "…", "isPrivate": false, "displayName": "…" }],
   "aliases": [{ "fromKey": "…", "fromValue": "…", "fromPrivateOnly": false, "toKey": "…", "toValue": "…", "createdAt": 0 }],
@@ -171,7 +171,7 @@ A run requested before the old marker was read gives way to this message, so it 
 | Item | Already here when | Then |
 | :--- | :--- | :--- |
 | Bookmark | Same URL in the Library | Skipped. A second entry with the same URL in the file counts as already here |
-| Collection | Same ID | Skipped |
+| Collection | Same ID | Skipped, its pin included. An added one is pinned as in the file while fewer than 3 collections are pinned, the file's earliest pins first |
 | Feed | Same URL | Articles attach to it. An unsubscribed one is subscribed again when the file has it as subscribed, without its old validators, which would hide articles behind a 304 reply |
 | Domain setting | Same domain | Private if either side is. An empty display name is filled |
 | Alias | Its source is a keyword, alias source, or alias target here, or its target is an alias source | Skipped, so no chain can form |
@@ -208,7 +208,7 @@ Sections can come in any order. An item without a required value is skipped and 
 | Item | Required | Defaults of other values |
 | :--- | :--- | :--- |
 | Bookmark | `url` (HTTP or HTTPS), `title`, `isPrivate` | `id`: new. `createdAt`: `exportedAt`, else the restore time. `updatedAt`: `createdAt`. Unknown category: none. Unknown event type: event dropped. Unknown surface: `UNKNOWN` |
-| Collection | `id`, `title` | Unknown icon: `folder`. Unknown color: 0 |
+| Collection | `id`, `title` | Unknown icon: `folder`. Unknown color: 0. `pinnedAt`: not pinned (files from before pins do not have it) |
 | Feed | `id`, `url` | `title`: the URL. `enabled`, `subscribed`: `true` |
 | Domain | `domain`, `isPrivate` | |
 | Alias | `fromKey`, `fromValue`, `fromPrivateOnly`, `toKey`, `toValue`; `toKey` is the key of `toValue` | |

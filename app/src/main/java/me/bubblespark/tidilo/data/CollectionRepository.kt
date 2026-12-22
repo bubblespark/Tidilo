@@ -41,6 +41,7 @@ class CollectionRepository(
             surface = EngagementSurface.DETAIL.code, at = clock()))
     fun observeCollections(showPrivate: Boolean) = dao.observeCollections(showPrivate)
     fun observeCollection(id: String) = dao.observeCollection(id)
+    fun observePinnedIds() = dao.observePinnedIds()
     fun observeMembershipIds(bookmarkId: String) = dao.observeMembershipIds(bookmarkId)
     fun observeCount(collectionId: String, showPrivate: Boolean) = dao.observeCount(collectionId, showPrivate)
     fun pagedBookmarks(collectionId: String, showPrivate: Boolean) =
@@ -80,7 +81,7 @@ class CollectionRepository(
             if (existing == null) {
                 dao.insert(entity)
             } else {
-                dao.update(entity.copy(createdAt = existing.createdAt))
+                dao.update(entity.copy(createdAt = existing.createdAt, pinnedAt = existing.pinnedAt))
             }
             addMembers(bookmarkIds, id, surface)
         }
@@ -176,6 +177,11 @@ class CollectionRepository(
                 if (updated) merged else null
             }
         }
+
+    /** Pinning does nothing while [CollectionPolicy.MAX_PINNED] others are pinned. Completes even if the editor closes mid-write. */
+    suspend fun setPinned(id: String, pinned: Boolean, now: Long): Unit = withContext(NonCancellable + Dispatchers.IO) {
+        if (pinned) dao.pin(id, now, CollectionPolicy.MAX_PINNED) else dao.unpin(id)
+    }
 
     suspend fun delete(id: String): Boolean = withContext(Dispatchers.IO) { dao.delete(id) > 0 }
 

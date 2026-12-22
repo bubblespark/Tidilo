@@ -31,6 +31,8 @@ fun CollectionDraft.withFields(source: CollectionDraft, fields: Set<CollectionFi
 )
 
 object CollectionPolicy {
+    /** How many collections can be pinned to the top at once. */
+    const val MAX_PINNED = 3
     val presetIds = listOf("folder", "schedule", "star", "work", "code", "lightbulb", "palette", "favorite")
 
     fun normalize(draft: CollectionDraft): CollectionDraft {

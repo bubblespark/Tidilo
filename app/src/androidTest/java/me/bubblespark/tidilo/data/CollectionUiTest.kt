@@ -116,6 +116,55 @@ class CollectionUiTest : CollectionComposeTestBase() {
         }
     }
 
+    @Test fun pinSwitchReportsAndExplainsTheLimit() {
+        val state = mutableStateOf(CollectionEditorState(draft = CollectionDraft("Pins")))
+        val editing = mutableStateOf(true)
+        val requests = mutableListOf<Boolean>()
+        composeRule.setContent { Themed {
+            CollectionEditorContent(state.value, editing.value, {}, {}, {}, {}, {}, onPin = { requests += it })
+        } }
+        val switch = SemanticsMatcher("switch") { it.config.getOrNull(SemanticsProperties.Role) == Role.Switch }
+        val limit = text(context.getString(R.string.collection_pin_limit, 3))
+        await(text("Pin to top"))
+        assertTrue(none(limit))
+        click(switch)
+        composeRule.waitUntil(5_000) { requests == listOf(true) }
+
+        state.value = state.value.copy(pinLimitReached = true)
+        await(limit)
+        assertTrue(await(switch).config.contains(SemanticsProperties.Disabled))
+
+        // One of the pinned collections can still be unpinned.
+        state.value = state.value.copy(pinned = true)
+        composeRule.waitUntil(5_000) { none(limit) }
+        click(switch)
+        composeRule.waitUntil(5_000) { requests == listOf(true, false) }
+
+        editing.value = false
+        composeRule.waitUntil(5_000) { none(switch) }
+    }
+
+    @Test fun pinnedCardAnnouncesItsState() {
+        val row = mutableStateOf(CollectionWithCount(CollectionEntity("pin", "Pin card", "", "folder", null, 0, 1, 1), 0))
+        composeRule.setContent { Themed { CollectionCard(row.value, {}) } }
+        await(text("Pin card"))
+        assertTrue(none(description("Pinned")))
+        row.value = row.value.copy(collection = row.value.collection.copy(pinnedAt = 1))
+        await(description("Pinned"))
+    }
+
+    @Test fun sortMenuMarksAndReportsTheChoice() {
+        val sort = mutableStateOf(CollectionSort.NEWEST)
+        composeRule.setContent { Themed { CollectionSortMenu(sort.value) { sort.value = it } } }
+        fun chosen(label: String) = clickable(await(text(label))).config.getOrNull(SemanticsProperties.Selected)
+        click(description("Sort"))
+        assertEquals(listOf(true, false, false), listOf("Newest first", "Name", "Most bookmarks").map(::chosen))
+        click(text("Most bookmarks"))
+        composeRule.waitUntil(5_000) { sort.value == CollectionSort.COUNT && none(text("Name")) }
+        click(description("Sort"))
+        assertEquals(listOf(false, false, true), listOf("Newest first", "Name", "Most bookmarks").map(::chosen))
+    }
+
     @Test fun collectionSubtitleUsesSingularAndPluralForms() {
         val resources = context.createConfigurationContext(android.content.res.Configuration(context.resources.configuration).apply {
             setLocale(java.util.Locale.ENGLISH)

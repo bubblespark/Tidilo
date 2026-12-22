@@ -61,6 +61,7 @@ internal class BackupSnapshotWriter(
             name("colorIndex").value(it.colorIndex)
             name("createdAt").value(it.createdAt)
             name("updatedAt").value(it.updatedAt)
+            name("pinnedAt").value(it.pinnedAt)
         }
         val feeds = feeds(includePrivate)
         array("feeds", feeds) {

@@ -33,9 +33,10 @@ class BackupRestoreRoomTest {
     private fun sample() = JSONObject(InstrumentationRegistry.getInstrumentation().context.assets
         .open("backup-v1.json").bufferedReader().use { it.readText() })
 
-    /** The file as the restored library writes it again. Only RSS dates change. */
+    /** The file as the restored library writes it again. Only RSS dates change, and collections gain the later `pinnedAt` key. */
     private fun expected(source: JSONObject): JSONObject = JSONObject(source.toString()).apply {
         remove("exportedAt")
+        getJSONArray("collections").let { rows -> repeat(rows.length()) { rows.getJSONObject(it).put("pinnedAt", JSONObject.NULL) } }
         val rss = getJSONArray("bookmarks").let { rows -> List(rows.length()) { rows.getJSONObject(it) } }.filter { !it.isNull("rssFeedId") }
         rss.sortedByDescending { it.getLong("createdAt") }.forEachIndexed { rank, row ->
             if (row.isNull("lastInteractedAt")) row.put("createdAt", fixture.now - rank) else row.put("lastInteractedAt", fixture.now)

@@ -56,7 +56,8 @@ class BackupSnapshotRoomTest {
     }
 
     @Test fun writesEveryIncludedFieldAndNothingLeftOut(): Unit = runBlocking {
-        db.collectionDao().insertAll(listOf(CollectionEntity("c", "Reading", "Later", "folder", null, 3, 10, 11)))
+        db.collectionDao().insertAll(listOf(CollectionEntity("c", "Reading", "Later", "folder", null, 3, 10, 11, pinnedAt = 12),
+            CollectionEntity("d", "Plain", "", null, null, 0, 13, 14)))
         db.rssDao().putFeed(feed("f", enabled = false, siteUrl = "https://f.example"))
         db.bookmarkDao().insertAll(listOf(
             BookmarkEntity("a", "Title", "https://f.example/a", "Summary", "Article", "Tech", listOf("Android", "Kotlin"),
@@ -97,7 +98,9 @@ class BackupSnapshotRoomTest {
                "rssFeedId": null, "rssPublishedAt": null, "collectionIds": [], "pageTags": [], "events": [], "suppression": null}
             ],
             "collections": [{"id": "c", "title": "Reading", "description": "Later", "presetIconId": "folder", "customSymbol": null,
-              "colorIndex": 3, "createdAt": 10, "updatedAt": 11}],
+              "colorIndex": 3, "createdAt": 10, "updatedAt": 11, "pinnedAt": 12},
+              {"id": "d", "title": "Plain", "description": "", "presetIconId": null, "customSymbol": null,
+              "colorIndex": 0, "createdAt": 13, "updatedAt": 14, "pinnedAt": null}],
             "feeds": [{"id": "f", "url": "https://f.example/rss", "title": "Feed f", "enabled": false, "subscribed": true,
               "iconUrl": null, "siteUrl": "https://f.example"}],
             "domains": [{"domain": "f.example", "isPrivate": true, "displayName": "F"}],
@@ -107,7 +110,7 @@ class BackupSnapshotRoomTest {
             "topicMutes": [{"axis": 1, "key": "android"}]
         }"""
         assertEquals(plain(JSONObject(expected)), plain(JSONObject(text)))
-        assertEquals(BackupCounts(2, 1, 1), counts)
+        assertEquals(BackupCounts(2, 2, 1), counts)
     }
 
     @Test fun keepsTextUnchanged(): Unit = runBlocking {

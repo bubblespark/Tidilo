@@ -14,6 +14,7 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -40,6 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CancellationException
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.CollectionDraft
+import me.bubblespark.tidilo.data.CollectionPolicy
 import me.bubblespark.tidilo.data.CollectionRepository
 import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.ui.theme.CollectionColorPalette
@@ -81,7 +83,8 @@ fun CollectionEditorBottomSheet(
         onDismiss = onDismiss,
         onCreated = onCreated,
         onClosing = onClosing,
-        modifier = modifier
+        modifier = modifier,
+        onPin = model::setPinned
     )
 }
 
@@ -101,7 +104,8 @@ internal fun CollectionEditorSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     onCreated: (String) -> Unit = { onDismiss() },
-    onClosing: (String?) -> Unit = {}
+    onClosing: (String?) -> Unit = {},
+    onPin: (Boolean) -> Unit = {}
 ) {
     var closing by rememberSaveable(sessionId) { mutableStateOf(false) }
     var created by rememberSaveable(sessionId) { mutableStateOf(false) }
@@ -136,7 +140,8 @@ internal fun CollectionEditorSheet(
         autosaveStatus = autosaveStatus,
         onRetrySave = onRetrySave,
         closing = closing,
-        onClosed = { if (effectiveCreated) onCreated(createdId) else onDismiss() }
+        onClosed = { if (effectiveCreated) onCreated(createdId) else onDismiss() },
+        onPin = onPin
     )
 }
 
@@ -147,7 +152,7 @@ internal fun CollectionEditorContent(
     onSave: () -> Unit, onConfirmDelete: (Boolean) -> Unit, onDelete: () -> Unit,
     onDismiss: () -> Unit, modifier: Modifier = Modifier, onRetry: () -> Unit = {},
     autosaveStatus: AutosaveStatus = AutosaveStatus.Idle, onRetrySave: () -> Unit = {},
-    closing: Boolean = false, onClosed: (() -> Unit)? = null
+    closing: Boolean = false, onClosed: (() -> Unit)? = null, onPin: (Boolean) -> Unit = {}
 ) {
     val draft = state.draft
     val canEdit = !state.pending && !state.loading && !state.missing &&
@@ -249,6 +254,27 @@ internal fun CollectionEditorContent(
                                 Text(stringResource(R.string.common_retry))
                             }
                         }
+                    }
+                }
+                if (editing && !state.missing) {
+                    val limited = state.pinLimitReached && !state.pinned
+                    val pinEnabled = canEdit && !limited
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .toggleable(state.pinned, enabled = pinEnabled, role = Role.Switch, onValueChange = onPin)
+                            .heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.collection_pin_title), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                stringResource(if (limited) R.string.collection_pin_limit else R.string.collection_pin_summary, CollectionPolicy.MAX_PINNED),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Switch(checked = state.pinned, onCheckedChange = null, enabled = pinEnabled)
                     }
                 }
                 Text(stringResource(R.string.collection_icon_label), style = MaterialTheme.typography.labelLarge)

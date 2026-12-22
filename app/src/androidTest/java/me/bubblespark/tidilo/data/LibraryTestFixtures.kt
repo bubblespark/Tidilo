@@ -33,6 +33,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import me.bubblespark.tidilo.data.cache.IconDownloadResult
@@ -133,7 +134,8 @@ internal class InMemoryLibrary(private val context: Context) : AutoCloseable {
     )
 
     /** A ViewModel whose coroutines end with [close]. */
-    fun viewModel(): LibraryViewModel = LibraryViewModel(store, SavedStateHandle(), MutableStateFlow(true), uiScope)
+    fun viewModel(collectionSort: StateFlow<CollectionSort> = MutableStateFlow(CollectionSort.NEWEST)): LibraryViewModel =
+        LibraryViewModel(store, SavedStateHandle(), MutableStateFlow(true), uiScope, collectionSort = collectionSort)
 
     suspend fun awaitReady() = repository.retryInitializationAndAwait()
 

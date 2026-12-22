@@ -13,7 +13,9 @@ data class CollectionEntity(
     val customSymbol: String?,
     val colorIndex: Int,
     val createdAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    /** When it was pinned to the top; null while it is not. */
+    val pinnedAt: Long? = null
 )
 
 data class CollectionWithCount(@Embedded val collection: CollectionEntity, val count: Int)

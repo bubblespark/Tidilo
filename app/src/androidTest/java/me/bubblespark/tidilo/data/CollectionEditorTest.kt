@@ -121,6 +121,29 @@ class CollectionEditorTest {
             assertTrue(db.collectionDao().observeMembershipIds("one").first().isEmpty())
         } finally { host.runOnMainSync { store.clear() }; db.close() }
     }
+    @Test fun pinFollowsTheStoredRowAndKeepsPendingEdits(): Unit = runBlocking {
+        val host = InstrumentationRegistry.getInstrumentation()
+        val db = Room.inMemoryDatabaseBuilder(host.targetContext, AppDatabase::class.java).build()
+        val store = ViewModelStore()
+        lateinit var vm: CollectionEditorViewModel
+        try {
+            val repository = CollectionRepository(db)
+            db.collectionDao().insertAll(listOf("a", "b", "c", "d").map { CollectionEntity(it, it, "", "folder", null, 0, 1, 1) })
+            listOf("b", "c", "d").forEachIndexed { index, id -> repository.setPinned(id, true, 1L + index) }
+            host.runOnMainSync {
+                vm = ViewModelProvider(store, viewModelFactory { initializer { CollectionEditorViewModel(mutableMapOf(), repository, "a") } })[CollectionEditorViewModel::class.java]
+            }
+            vm.state.await { !it.loading && it.pinLimitReached && !it.pinned }
+            repository.setPinned("b", false, 0)
+            vm.state.await { !it.pinLimitReached }
+            host.runOnMainSync { vm.edit(vm.state.value.draft.copy(title = "Edited")); vm.setPinned(true) }
+            vm.state.await { it.pinned && it.pinLimitReached && it.draft.title == "Edited" }
+            assertNotNull(db.awaitCollection("a") { it?.title == "Edited" }?.pinnedAt)
+            host.runOnMainSync { vm.setPinned(false) }
+            vm.state.await { !it.pinned }
+            assertEquals("Edited", vm.state.value.draft.title)
+        } finally { host.runOnMainSync { store.clear() }; db.close() }
+    }
     @Test fun draftsSurviveRecreationAndRepeatedCreateSavesOnlyOnce(): Unit = runBlocking {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val db = Room.inMemoryDatabaseBuilder(instrumentation.targetContext, AppDatabase::class.java).build()

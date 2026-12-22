@@ -68,6 +68,19 @@ class BackupRestoreRulesRoomTest {
         assertEquals(listOf(true, true, false), result.problems.map { it.isPrivate })
     }
 
+    @Test fun restoredPinsFillOnlyFreePlaces(): Unit = runBlocking {
+        fun here(id: String, pinnedAt: Long?) = CollectionEntity(id, id, "", null, null, 0, 1, 1, pinnedAt)
+        fun inFile(id: String, pinnedAt: Long?) = json("id" to id, "title" to id, "pinnedAt" to pinnedAt)
+        suspend fun pins() = db.collectionDao().observeCollections(true).first()
+            .mapNotNull { row -> row.collection.pinnedAt?.let { row.collection.id to it } }.toMap()
+        db.collectionDao().insertAll(listOf(here("a", 100), here("b", 101), here("plain", null)))
+        fixture.restore(backup(collections = listOf(inFile("late", 9), inFile("early", 5), inFile("plain", 1), inFile("a", 2), inFile("none", null))))
+        assertEquals(mapOf("a" to 100L, "b" to 101L, "early" to 5L), pins())
+        assertEquals(6, db.collectionDao().getCount())
+        fixture.restore(backup(collections = listOf(inFile("more", 1))))
+        assertEquals("No free place", mapOf("a" to 100L, "b" to 101L, "early" to 5L), pins())
+    }
+
     private val sample = BookmarkEntity.fromBookmarkItem(BookmarkRepository.getInitialSampleBookmarks().single()).copy(createdAt = 700, updatedAt = 700)
     private fun alias(from: String, to: String) =
         json("fromKey" to from, "fromValue" to from, "fromPrivateOnly" to false, "toKey" to to, "toValue" to to, "createdAt" to 1L)

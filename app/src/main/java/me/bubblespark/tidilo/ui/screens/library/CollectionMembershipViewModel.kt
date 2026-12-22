@@ -9,7 +9,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import me.bubblespark.tidilo.config.AppConfig
+import me.bubblespark.tidilo.data.CollectionSort
 import me.bubblespark.tidilo.data.db.CollectionWithCount
+import me.bubblespark.tidilo.data.ordered
 
 data class CollectionMembershipState(
     val rows: List<CollectionWithCount> = emptyList(), val selectedIds: Set<String> = emptySet(),
@@ -21,6 +24,7 @@ data class CollectionMembershipState(
 
 /** The memberships of one or more fixed bookmarks; each write is one atomic add or remove of all of them. */
 internal interface MembershipStore {
+    /** Every collection, with the counts the Library shows, so both sort alike. */
     fun observeCollections(): Flow<List<CollectionWithCount>>
     /** Each collection that holds any of the bookmarks, and whether it holds all that still exist. */
     fun observeMemberships(): Flow<Map<String, Boolean>>
@@ -32,11 +36,14 @@ internal interface MembershipStore {
  * only ends the interaction. A failed change reverts to the stored membership and offers Retry.
  */
 class CollectionMembershipViewModel internal constructor(
-    private val store: MembershipStore
+    private val store: MembershipStore,
+    private val sort: CollectionSort = AppConfig.collectionSort.value
 ) : ViewModel() {
     private val mutable = MutableStateFlow(CollectionMembershipState())
     val state = mutable.asStateFlow()
     private var observation: Job? = null
+    /** Position of each collection; kept while the sheet is open, so toggles that change counts do not move rows. */
+    private var positions: Map<String, Int> = emptyMap()
     /** Collections that hold every bookmark, and those that hold only some. */
     private var stored: Set<String> = emptySet()
     private var storedPartial: Set<String> = emptySet()
@@ -65,7 +72,11 @@ class CollectionMembershipViewModel internal constructor(
         observation = viewModelScope.launch {
             try {
                 combine(store.observeCollections(), store.observeMemberships(), ::Pair)
-                    .collect { (rows, memberships) ->
+                    .collect { (current, memberships) ->
+                        if (current.any { it.collection.id !in positions }) {
+                            positions = current.ordered(sort).withIndex().associate { (index, row) -> row.collection.id to index }
+                        }
+                        val rows = current.sortedBy { positions[it.collection.id] }
                         val (all, some) = memberships.keys.partition(memberships::getValue)
                         stored = all.toSet()
                         storedPartial = some.toSet()

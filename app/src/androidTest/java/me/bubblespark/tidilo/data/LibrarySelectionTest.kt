@@ -233,7 +233,9 @@ class LibrarySelectionTest {
             val name = hasSetTextAction() and hasText(string(R.string.collection_name_label))
             composeRule.waitUntil(8_000) { composeRule.onAllNodes(name).fetchSemanticsNodes().isNotEmpty() }
             composeRule.onNode(name).performTextInput("New $round")
-            composeRule.onNode(hasText(string(R.string.collection_create_action))).performClick()
+            // A touch can miss: the keyboard may still be moving the sheet.
+            composeRule.onNode(hasText(string(R.string.collection_create_action))).assertIsEnabled()
+                .performSemanticsAction(SemanticsActions.OnClick)
             assertEquals(2 + round, members("b", 2 + round).size)
             closed()
         }

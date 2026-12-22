@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -313,11 +314,12 @@ private fun GalleryDeckCard(
                 Text(item.displayName, style = MaterialTheme.typography.titleMedium, color = colors.onSurface,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
                 deckSubtitle(item.displayName, item.domain)?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurface,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Spacer(Modifier.weight(1f))
-                Surface(shape = CircleShape, color = accent.copy(alpha = 0.2f), contentColor = colors.onSurface) {
+                Surface(shape = CircleShape, color = accent.copy(alpha = 0.2f).compositeOver(colors.surfaceContainerHigh),
+                    contentColor = colors.onSurface) {
                     Row(Modifier.padding(start = 6.dp, end = 10.dp, top = 3.dp, bottom = 3.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Icon(Icons.Default.Bookmark, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))

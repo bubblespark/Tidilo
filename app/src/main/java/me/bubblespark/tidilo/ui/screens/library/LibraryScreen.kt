@@ -417,7 +417,8 @@ fun LibraryScreen(
                     }
                     val subtitlePresentation = LibrarySubtitle(
                         headerSubtitle,
-                        selectedCollection?.accentColor ?: selectedFeedIcon?.color ?: selectedDomainColor ?: MaterialTheme.colorScheme.primary
+                        // Over the publisher light only onSurface stays readable for every publisher color.
+                        if (activeDrillDownColor != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary
                     )
                     AnimatedContent(
                         targetState = subtitlePresentation,
@@ -806,7 +807,7 @@ private fun LibraryPlates(
     }
 }
 
-/** Text and accent must remain paired while an outgoing subtitle fades away. */
+/** Text and color must remain paired while an outgoing subtitle fades away. */
 internal data class LibrarySubtitle(val text: String, val color: Color)
 
 @Composable

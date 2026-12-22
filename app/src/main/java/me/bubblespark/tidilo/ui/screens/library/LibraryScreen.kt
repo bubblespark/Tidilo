@@ -82,6 +82,8 @@ import me.bubblespark.tidilo.data.DomainPolicyManager
 import me.bubblespark.tidilo.ui.components.HeaderDefaults
 import me.bubblespark.tidilo.ui.components.LocalCacheVisualSource
 import me.bubblespark.tidilo.ui.components.AmbientLightingState
+import me.bubblespark.tidilo.ui.components.CenteredCardLight
+import me.bubblespark.tidilo.ui.components.centerCardKey
 import me.bubblespark.tidilo.ui.components.RememberAmbientLighting
 import me.bubblespark.tidilo.ui.components.TidiloHeaderRow
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
@@ -684,6 +686,12 @@ fun LibraryScreen(
                             }
                         }
                         is LibraryDisplayState.NewestFirst -> {
+                            CenteredCardLight(AmbientLightingState.LIBRARY_ROOT_OWNER, bookmarks,
+                                centerKey = {
+                                    if (viewMode == LibraryViewMode.LIST) newestFirstListState.centerCardKey { it != NewestFirstScopeKey }
+                                    else newestFirstGridState.centerCardKey { it != NewestFirstScopeKey }
+                                },
+                                keyOf = { it.id }, domainOf = { it.domain })
                             if (bookmarks.itemCount == 0) {
                                 LibraryEmptyState(LibraryEmpty.NEWEST, onAction = onOpenManualImport,
                                     contentPadding = statePadding, leadingContent = scopeRow)

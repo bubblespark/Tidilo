@@ -5,10 +5,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.Color
 
@@ -30,17 +27,10 @@ data class AmbientLightingRequest(
  *   from clobbering the active top-level screen's lighting.
  * - When returning from a detail screen, popping the detail owner automatically restores the
  *   underlying screen's ambient lighting without requiring re-triggering effects.
- * - Destination gating ([isDestinationAllowed]) allows immediate parallel fade-out when switching
- *   to destinations without ambient lighting (e.g. Search, Settings) at the start of navigation.
+ * - [TidiloBackground] shows each page only its own owner's light, fading with the page.
  */
 class AmbientLightingState(initialColor: Color? = null) {
     private val _requests = mutableStateListOf<AmbientLightingRequest>()
-
-    /**
-     * Whether the active navigation destination supports ambient lighting.
-     * When false (e.g. on Search tab), [effectiveActiveColor] resolves to null immediately.
-     */
-    var isDestinationAllowed: Boolean by mutableStateOf(true)
 
     init {
         if (initialColor != null && initialColor != Color.Transparent) {
@@ -53,12 +43,6 @@ class AmbientLightingState(initialColor: Color? = null) {
      */
     val activeColor: Color?
         get() = _requests.lastOrNull()?.color
-
-    /**
-     * The effective ambient lighting color after applying destination gating.
-     */
-    val effectiveActiveColor: Color?
-        get() = if (isDestinationAllowed) activeColor else null
 
     /**
      * Registers or updates an ambient lighting color for [ownerId].
@@ -113,6 +97,8 @@ class AmbientLightingState(initialColor: Color? = null) {
         const val DEFAULT_OWNER = "default"
         const val DISCOVER_OWNER = "discover"
         const val LIBRARY_DRILLDOWN_OWNER = "library_drilldown"
+        const val LIBRARY_ROOT_OWNER = "library_root"
+        const val SEARCH_OWNER = "search"
     }
 }
 
@@ -124,7 +110,7 @@ val LocalAmbientLighting = compositionLocalOf { AmbientLightingState() }
  *
  * With [keepOnDispose] the request outlives the composition, for a screen that stays on the back stack
  * under another page (Detail): when it comes back, the background already knows its light. Such an owner
- * must be shown only on its own destination (`TidiloBackground(ambientOwner)`), and clears its request by
+ * must be shown only on its own destination (`TidiloBackground(lightOwners)`), and clears its request by
  * publishing null or [Color.Transparent]. [Color.Unspecified] means "not known yet" (still loading) and
  * leaves the current request in place.
  */

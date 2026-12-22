@@ -1,5 +1,6 @@
 package me.bubblespark.tidilo.data
 
+import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -23,8 +24,11 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import me.bubblespark.tidilo.config.BackgroundMotion
 import me.bubblespark.tidilo.ui.components.AmbientLightingEffect
 import me.bubblespark.tidilo.ui.components.AmbientLightingState
+import me.bubblespark.tidilo.ui.components.BackgroundPage
+import me.bubblespark.tidilo.ui.components.BackgroundPlace
 import me.bubblespark.tidilo.ui.components.LocalAmbientLighting
 import me.bubblespark.tidilo.ui.components.TidiloBackground
 import me.bubblespark.tidilo.ui.navigation.PlateNavTransitions
@@ -45,7 +49,7 @@ class AmbientLightingFadeTest {
     )
     private lateinit var nav: NavHostController
 
-    private fun show() {
+    private fun show(motion: BackgroundMotion = BackgroundMotion.NONE) {
         val lighting = AmbientLightingState()
         composeRule.setContent {
             TidiloTheme(darkTheme = true, dynamicColor = false, blurEnabled = false) {
@@ -55,7 +59,8 @@ class AmbientLightingFadeTest {
                     // Like MainActivity: only the lit screen allows the root light, and only its own request.
                     val allowed = (entry?.destination?.route ?: LIT) == LIT
                     Box(Modifier.fillMaxSize().testTag("screen")) {
-                        TidiloBackground(Modifier.fillMaxSize(), isDestinationAllowed = allowed, ambientOwner = AmbientLightingState.DISCOVER_OWNER)
+                        TidiloBackground(Modifier.fillMaxSize(), lightOwners = mapOf(BackgroundPlace.DISCOVER to AmbientLightingState.DISCOVER_OWNER),
+                            motion = motion, place = if (allowed) BackgroundPlace.DISCOVER else null)
                         // The page transitions TidiloNavGraph uses between plate screens and Detail.
                         val plate = PlateNavTransitions(MaterialTheme.motionScheme.defaultEffectsSpec(), reducedMotion = false)
                         NavHost(nav, LIT, Modifier.fillMaxSize(),
@@ -65,11 +70,13 @@ class AmbientLightingFadeTest {
                             popExitTransition = { plate.popExit }
                         ) {
                             composable(LIT) {
+                                BackgroundPage(BackgroundPlace.DISCOVER)
                                 // Like Discover: the screen publishes its light while it is composed.
                                 AmbientLightingEffect(remember { mutableStateOf(LIGHT) }, AmbientLightingState.DISCOVER_OWNER, keepOnDispose = true)
                                 Box(Modifier.fillMaxSize())
                             }
                             // Detail paints its own light inside its page, so the light fades with the page.
+                            composable(DARK) { Box(Modifier.fillMaxSize()) }
                             composable(OWN_LIGHT) { Box(Modifier.fillMaxSize().background(LIGHT.copy(alpha = 0.4f))) }
                         }
                     }
@@ -126,6 +133,39 @@ class AmbientLightingFadeTest {
         assertSteadyLight("return") { nav.popBackStack() }
     }
 
+    @Test fun aMovingBackgroundCrossfadesWithAPagesOwnLight() {
+        show(BackgroundMotion.AURORA)
+        assertSteadyLight("open") { nav.navigate(OWN_LIGHT) }
+    }
+
+    @Test fun aHeldBackSwipeAlreadyShowsTheAmbientLight() = assertLitDuringBackSwipe(BackgroundMotion.NONE)
+
+    @Test fun aHeldBackSwipeAlreadyShowsTheMovingBackground() = assertLitDuringBackSwipe(BackgroundMotion.AURORA)
+
+    private fun assertLitDuringBackSwipe(motion: BackgroundMotion) {
+        show(motion)
+        val lit = lightBlue()
+        composeRule.runOnUiThread { nav.navigate(DARK) }
+        composeRule.waitForIdle()
+        val dark = lightBlue()
+        assertTrue("the light does not show ($lit, $dark)", lit > dark + TOLERANCE)
+
+        val dispatcher = composeRule.activity.onBackPressedDispatcher
+        fun swipe(progress: Float) = BackEventCompat(0f, 0f, progress, BackEventCompat.EDGE_LEFT)
+        composeRule.runOnUiThread {
+            dispatcher.dispatchOnBackStarted(swipe(0f))
+            dispatcher.dispatchOnBackProgressed(swipe(0.9f))
+        }
+        composeRule.waitForIdle()
+        assertEquals("the swipe is still held", DARK, nav.currentDestination?.route)
+        val held = lightBlue()
+        assertTrue("$motion is unlit while the swipe is held ($held, $dark)", held > dark + TOLERANCE)
+
+        composeRule.runOnUiThread { dispatcher.dispatchOnBackCancelled() }
+        composeRule.waitForIdle()
+        assertEquals(dark, lightBlue(), 0.01f)
+    }
+
     @Test fun anUnknownColorKeepsAKeptRequest() {
         // A screen whose color is still loading (a collection drill-down after Detail) passes Unspecified.
         val lighting = AmbientLightingState()
@@ -147,6 +187,7 @@ class AmbientLightingFadeTest {
     private companion object {
         const val LIT = "lit"
         const val OWN_LIGHT = "own_light"
+        const val DARK = "dark"
         val LIGHT = Color(0xFF2266FF)
         /** Alpha blending is not additive, so an even crossfade still dips about 9/255 below the ends. */
         const val TOLERANCE = 0.04f

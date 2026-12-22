@@ -21,6 +21,8 @@ import androidx.navigation.compose.composable
 import me.bubblespark.tidilo.ui.components.HeaderDefaults
 import me.bubblespark.tidilo.ui.screens.discover.DiscoverScreen
 import me.bubblespark.tidilo.ui.screens.discover.surfaceOf
+import me.bubblespark.tidilo.ui.components.BackgroundPage
+import me.bubblespark.tidilo.ui.components.BackgroundPlace
 import me.bubblespark.tidilo.ui.screens.discover.rememberReducedMotion
 import me.bubblespark.tidilo.data.engagement.EngagementSurface
 import me.bubblespark.tidilo.ui.screens.library.LibraryScreen
@@ -186,6 +188,7 @@ fun TidiloNavGraph(
             }
         ) {
             composable(Screen.Discover.route) {
+                BackgroundPage(BackgroundPlace.DISCOVER)
                 CompositionLocalProvider(LocalNavAnimatedScope provides this) {
                     DiscoverScreen(
                         onOpenNavigation = onOpenNavigation,
@@ -207,6 +210,7 @@ fun TidiloNavGraph(
                 }
             }
             composable(Screen.Library.route) {
+                BackgroundPage(BackgroundPlace.LIBRARY)
                 CompositionLocalProvider(LocalNavAnimatedScope provides this) {
                     LibraryScreen(
                         viewModel = libraryViewModel,
@@ -224,6 +228,7 @@ fun TidiloNavGraph(
                 }
             }
             composable(Screen.Search.route) { backStackEntry ->
+                BackgroundPage(BackgroundPlace.SEARCH)
                 SearchScreen(
                     viewModel = libraryViewModel,
                     onNavigateBack = { navController.popBackStackIfCurrent(backStackEntry) },
@@ -303,6 +308,7 @@ fun TidiloNavGraph(
                     onNavigateToPrivateContent = { navController.navigateIfCurrent(backStackEntry, Screen.PrivateContent.route) },
                     onNavigateToRss = { navController.navigateIfCurrent(backStackEntry, Screen.RssSettings.route) },
                     onNavigateToKeywords = { navController.navigateIfCurrent(backStackEntry, Screen.Keywords.route) },
+                    onNavigateToBackground = { navController.navigateIfCurrent(backStackEntry, Screen.BackgroundSettings.route) },
                     onNavigateToStorage = { navController.navigateIfCurrent(backStackEntry, Screen.Storage.route) },
                     onNavigateToBackup = { navController.navigateIfCurrent(backStackEntry, Screen.BackupRestore.route) },
                     onNavigateToDebug = { navController.navigateIfCurrent(backStackEntry, Screen.SettingsDebug.route) }
@@ -324,6 +330,11 @@ fun TidiloNavGraph(
             }
             composable(Screen.RssSettings.route) { backStackEntry ->
                 me.bubblespark.tidilo.ui.screens.settings.RssSettingsScreen(
+                    onNavigateBack = { navController.popBackStackIfCurrent(backStackEntry) }
+                )
+            }
+            composable(Screen.BackgroundSettings.route) { backStackEntry ->
+                me.bubblespark.tidilo.ui.screens.settings.BackgroundSettingsScreen(
                     onNavigateBack = { navController.popBackStackIfCurrent(backStackEntry) }
                 )
             }

@@ -33,6 +33,8 @@ object AppConfig {
     private const val PREFS_NAME = "tidilo_app_config_prefs"
     private const val KEY_LANGUAGE = "app_language"
     private const val KEY_APP_THEME = "app_theme"
+    private const val KEY_BACKGROUND_MOTION = "background_motion"
+    private const val KEY_BACKGROUND_PALETTE = "background_palette"
     private const val KEY_OVERLAY_BLUR_ENABLED = "overlay_blur_enabled"
     private const val KEY_PRIVATE_CONTENT_VISIBLE = "private_content_visible"
     private const val KEY_LEGACY_NSFW_CONTENT_VISIBLE = "nsfw_content_visible"
@@ -76,6 +78,27 @@ object AppConfig {
         val _ = runCatching {
             prefs.edit { putString(KEY_APP_THEME, theme.code) }
         }
+    }
+
+    // Moving background of Discover, Library, and Search (default: none, the theme's own background)
+    private val _backgroundMotion = MutableStateFlow(
+        BackgroundMotion.fromCode(runCatching { prefs.getString(KEY_BACKGROUND_MOTION, null) }.getOrNull())
+    )
+    val backgroundMotion: StateFlow<BackgroundMotion> = _backgroundMotion.asStateFlow()
+
+    fun setBackgroundMotion(motion: BackgroundMotion) {
+        _backgroundMotion.value = motion
+        val _ = runCatching { prefs.edit { putString(KEY_BACKGROUND_MOTION, motion.code) } }
+    }
+
+    private val _backgroundPalette = MutableStateFlow(
+        BackgroundPalette.fromCode(runCatching { prefs.getString(KEY_BACKGROUND_PALETTE, null) }.getOrNull())
+    )
+    val backgroundPalette: StateFlow<BackgroundPalette> = _backgroundPalette.asStateFlow()
+
+    fun setBackgroundPalette(palette: BackgroundPalette) {
+        _backgroundPalette.value = palette
+        val _ = runCatching { prefs.edit { putString(KEY_BACKGROUND_PALETTE, palette.code) } }
     }
 
     private val _overlayBlurEnabled = MutableStateFlow(

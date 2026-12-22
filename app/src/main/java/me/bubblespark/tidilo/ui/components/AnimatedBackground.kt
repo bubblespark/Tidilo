@@ -1,0 +1,128 @@
+package me.bubblespark.tidilo.ui.components
+
+import android.graphics.RuntimeShader
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.EaseInOutCubic
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.layer.CompositingStrategy
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.unit.IntSize
+import me.bubblespark.tidilo.config.BackgroundMotion
+import me.bubblespark.tidilo.config.BackgroundPalette
+import me.bubblespark.tidilo.ui.theme.BackgroundColors
+import me.bubblespark.tidilo.ui.theme.colors
+import me.bubblespark.tidilo.ui.theme.currentThemeSurfaces
+import me.bubblespark.tidilo.ui.theme.legibleStrength
+import kotlin.math.ceil
+
+/** The screens with a moving background: strongest on Discover, calmest on Search. */
+internal enum class BackgroundPlace { DISCOVER, LIBRARY, SEARCH }
+
+/** The strength the design asks for; [legibleStrength] lowers it where text would suffer. */
+private fun BackgroundMotion.requestedStrength(place: BackgroundPlace, isDark: Boolean): Float {
+    fun pick(discover: Float, library: Float, search: Float) = when (place) {
+        BackgroundPlace.DISCOVER -> discover
+        BackgroundPlace.LIBRARY -> library
+        BackgroundPlace.SEARCH -> search
+    }
+    return when (this) {
+        BackgroundMotion.NONE -> 0f
+        BackgroundMotion.AURORA -> if (isDark) pick(0.34f, 0.29f, 0.24f) else pick(0.50f, 0.42f, 0.34f)
+        BackgroundMotion.LIQUID -> if (isDark) pick(0.33f, 0.27f, 0.22f) else pick(0.46f, 0.38f, 0.32f)
+        BackgroundMotion.WATER -> if (isDark) pick(0.32f, 0.32f, 0.26f) else pick(0.40f, 0.33f, 0.28f)
+        BackgroundMotion.STARDUST -> if (isDark) pick(0.40f, 0.36f, 0.32f) else pick(0.46f, 0.40f, 0.34f)
+        BackgroundMotion.RAYS -> if (isDark) pick(0.34f, 0.29f, 0.25f) else pick(0.46f, 0.38f, 0.32f)
+    }
+}
+
+/** How many times smaller than the screen a motion is drawn. Stars are too small for a quarter-size picture. */
+private val BackgroundMotion.downscale: Float get() = if (this == BackgroundMotion.STARDUST) 2f else 4f
+
+/**
+ * The moving background, drawn over the canvas as far as [presence] says a page with it is shown. [place] is
+ * the current one, or null on other screens.
+ *
+ * [cardColor] is the theme-adjusted color of the card in view, used by the card palette. Colors, strength,
+ * and time are read while drawing, so a running background never recomposes.
+ */
+@Composable
+internal fun AnimatedBackground(
+    motion: BackgroundMotion,
+    palette: BackgroundPalette,
+    place: BackgroundPlace?,
+    cardColor: Color?,
+    clock: BackgroundMotionClock,
+    presence: BackgroundPresence,
+    modifier: Modifier = Modifier
+) {
+    val source = motion.shader ?: return
+    val surfaces = currentThemeSurfaces()
+    val canvas = surfaces.canvasColor
+    val isDark = surfaces.isDark
+    val scheme = MaterialTheme.colorScheme
+
+    // Other screens keep the colors last shown, for the fade there and back. A plain holder: it is only read here.
+    val shown = remember(palette, scheme) { arrayOfNulls<BackgroundColors>(1) }
+    val kept = shown[0]
+    val colors = if (place == null && kept != null) kept else remember(palette, cardColor, scheme) { palette.colors(cardColor, scheme.primary) }
+    SideEffect { shown[0] = colors }
+
+    val strengths = BackgroundPlace.entries.map { page ->
+        val target = remember(motion, page, colors, scheme, canvas, isDark) {
+            legibleStrength(colors, scheme, canvas, isDark, motion.requestedStrength(page, isDark))
+        }
+        animateFloatAsState(target, colorCrossfade(), label = "backgroundStrength")
+    }
+    val a = animateColorAsState(colors.a, colorCrossfade(), label = "backgroundColorA")
+    val b = animateColorAsState(colors.b, colorCrossfade(), label = "backgroundColorB")
+    val c = animateColorAsState(colors.c, colorCrossfade(), label = "backgroundColorC")
+
+    val downscale = motion.downscale
+    val shader = remember(source) { RuntimeShader(source) }
+    val brush = remember(shader) { ShaderBrush(shader) }
+    Box(
+        modifier.fillMaxSize().drawWithCache {
+            // Drawn small and scaled up: at full size the shader misses frames on a phone. As its own offscreen
+            // layer it is also reused while only the content above it moves.
+            val small = IntSize(ceil(size.width / downscale).toInt(), ceil(size.height / downscale).toInt())
+            val layer = obtainGraphicsLayer().apply { compositingStrategy = CompositingStrategy.Offscreen }
+            shader.setFloatUniform("resolution", size.width / downscale, size.height / downscale)
+            shader.setFloatUniform("light", if (isDark) 0f else 1f)
+            shader.setColor("canvas", canvas)
+            onDrawBehind {
+                // Two pages crossfading add up to one background.
+                var visible = 0f
+                for (page in BackgroundPlace.entries) {
+                    val shown = presence.of(page)
+                    if (shown > 0f) visible += shown * strengths[page.ordinal].value
+                }
+                if (visible < MIN_VISIBLE_STRENGTH) return@onDrawBehind
+                shader.setFloatUniform("strength", visible)
+                shader.setFloatUniform("time", clock.seconds.floatValue)
+                shader.setColor("colorA", a.value)
+                shader.setColor("colorB", b.value)
+                shader.setColor("colorC", c.value)
+                layer.record(size = small) { drawRect(brush) }
+                scale(downscale, pivot = Offset.Zero) { drawLayer(layer) }
+            }
+        }
+    )
+}
+
+private fun <T> colorCrossfade() = tween<T>(350, easing = EaseInOutCubic)
+private const val MIN_VISIBLE_STRENGTH = 0.002f
+
+private fun RuntimeShader.setColor(name: String, color: Color) = setFloatUniform(name, color.red, color.green, color.blue)

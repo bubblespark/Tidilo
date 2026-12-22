@@ -94,19 +94,6 @@ class AmbientLightingTest {
     }
 
     @Test
-    fun isEnabled_gateSuppressesActiveColorWhenFalse() {
-        val state = AmbientLightingState()
-        state.setAmbientColor("screenA", Color.Magenta)
-        assertEquals(Color.Magenta, state.activeColor)
-
-        state.isDestinationAllowed = false
-        assertNull(state.effectiveActiveColor)
-
-        state.isDestinationAllowed = true
-        assertEquals(Color.Magenta, state.effectiveActiveColor)
-    }
-
-    @Test
     fun clear_resetsAllRequests() {
         val state = AmbientLightingState()
         state.setAmbientColor("screenA", Color.Magenta)
@@ -121,14 +108,14 @@ class AmbientLightingTest {
         val state = AmbientLightingState()
         // Library drilldown registers purple
         state.setAmbientColor("library_drilldown", Color(0xFF8800FF))
-        assertEquals(Color(0xFF8800FF), state.effectiveActiveColor)
+        assertEquals(Color(0xFF8800FF), state.activeColor)
 
         // Detail screen registers gold on top
         state.setAmbientColor("bookmark_detail", Color(0xFFFFCC00))
-        assertEquals(Color(0xFFFFCC00), state.effectiveActiveColor)
+        assertEquals(Color(0xFFFFCC00), state.activeColor)
 
         // On exit, detail owner is removed immediately
         state.removeAmbientColor("bookmark_detail")
-        assertEquals(Color(0xFF8800FF), state.effectiveActiveColor)
+        assertEquals(Color(0xFF8800FF), state.activeColor)
     }
 }

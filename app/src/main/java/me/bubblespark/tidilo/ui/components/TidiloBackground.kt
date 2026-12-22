@@ -20,6 +20,8 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import me.bubblespark.tidilo.config.BackgroundMotion
+import me.bubblespark.tidilo.config.BackgroundPalette
 import me.bubblespark.tidilo.ui.theme.currentThemeSurfaces
 
 /**
@@ -27,34 +29,64 @@ import me.bubblespark.tidilo.ui.theme.currentThemeSurfaces
  *
  * Renders the active theme's background layer while remaining stationary during
  * screen-to-screen slide transitions. Dynamic ambient lighting is rendered centrally
- * here so it does not slide during navigation.
+ * here so it does not slide during navigation. See [BackgroundLight] for the parameters.
  */
 @Composable
-fun TidiloBackground(
+internal fun TidiloBackground(
     modifier: Modifier = Modifier,
-    isDestinationAllowed: Boolean = true,
-    ambientOwner: String? = null
+    lightOwners: Map<BackgroundPlace, String> = emptyMap(),
+    motion: BackgroundMotion = BackgroundMotion.NONE,
+    palette: BackgroundPalette = BackgroundPalette.CARDS,
+    place: BackgroundPlace? = null,
+    clock: BackgroundMotionClock = remember { BackgroundMotionClock() },
+    presence: BackgroundPresence = LocalBackgroundPresence.current
 ) {
-    val themeStyle = currentThemeSurfaces().preset
-    val lightingState = LocalAmbientLighting.current
-    var lastActiveColor by remember { mutableStateOf(Color.Transparent) }
-    // A destination shows only its own owner's light, so requests kept for back-stack screens never leak.
-    val rawColor = when {
-        !isDestinationAllowed -> null
-        ambientOwner != null -> lightingState.colorOf(ambientOwner)
-        else -> lightingState.effectiveActiveColor
+    Box(modifier.screenCanvasSource().fillMaxSize().background(currentThemeSurfaces().canvasColor)) {
+        BackgroundLight(lightOwners, motion, palette, place, clock, presence)
     }
-    val lit = rawColor != null && rawColor != Color.Transparent
+}
+
+/**
+ * The light on the canvas: the ambient light of the cards, or the moving background once a [motion] is selected.
+ *
+ * Each page is lit as far as [presence] says it is shown, only by its own owner in [lightOwners], so requests
+ * kept for back-stack screens never leak. [place] is the current page, or null on screens without this light.
+ */
+@Composable
+internal fun BackgroundLight(
+    lightOwners: Map<BackgroundPlace, String>,
+    motion: BackgroundMotion,
+    palette: BackgroundPalette,
+    place: BackgroundPlace?,
+    clock: BackgroundMotionClock,
+    presence: BackgroundPresence
+) {
+    val lightingState = LocalAmbientLighting.current
+    val themeStyle = currentThemeSurfaces().preset
+    val scheme = MaterialTheme.colorScheme
+    fun cardColor(page: BackgroundPlace?): Color? = lightOwners[page]?.let(lightingState::colorOf)
+        ?.takeIf { it != Color.Transparent }?.let { themeStyle.resolveAmbient(scheme, it) }
+    if (motion == BackgroundMotion.NONE) {
+        for (page in BackgroundPlace.entries) AmbientLight(cardColor(page)) { presence.of(page) }
+    } else {
+        AnimatedBackground(motion, palette, place, cardColor(place), clock, presence)
+    }
+}
+
+/** A beam and a corner glow in [color], as strong as [shown] (0 to 1); null fades the light out. */
+@Composable
+private fun AmbientLight(color: Color?, shown: () -> Float) {
+    var lastActiveColor by remember { mutableStateOf(Color.Transparent) }
+    val lit = color != null
     val targetColor = if (lit) {
-        val resolved = themeStyle.resolveAmbient(MaterialTheme.colorScheme, rawColor)
-        lastActiveColor = resolved
-        resolved
+        lastActiveColor = color
+        color
     } else {
         lastActiveColor.copy(alpha = 0f)
     }
-    // Turning the light on or off happens when the destination changes, so it follows the page fade
-    // (PlateNavTransitions): a page that paints its own light (Detail) fades it in exactly as this one
-    // fades out, and the screen is never lit twice. Color changes on a lit screen keep their slow crossfade.
+    // [shown] follows the page fade, so a page that paints its own light (Detail) and this one never light the
+    // screen twice. Turning the light on or off within a page (a Library drill-down) is as quick as that fade;
+    // color changes on a lit page keep their slow crossfade.
     // A plain holder: the committed value is only compared here, so recording it must not recompose.
     val shownLit = remember { booleanArrayOf(lit) }
     val switching = lit != shownLit[0]
@@ -65,12 +97,9 @@ fun TidiloBackground(
         label = "ambientLightingColor"
     )
 
-    val canvasColor = currentThemeSurfaces().canvasColor
-
     Box(
-        modifier = modifier.screenCanvasSource()
+        modifier = Modifier
             .fillMaxSize()
-            .background(canvasColor)
             .drawWithCache {
                 val ambientBeam = Brush.linearGradient(
                     colorStops = arrayOf(
@@ -98,7 +127,8 @@ fun TidiloBackground(
                 var lastTintedColor = Color.Unspecified
                 var cachedFilter: ColorFilter? = null
                 onDrawBehind {
-                    val currentColor = animatedColor.value
+                    val light = animatedColor.value
+                    val currentColor = light.copy(alpha = light.alpha * shown().coerceIn(0f, 1f))
                     if (currentColor.alpha > 0.001f) {
                         val filter = if (currentColor == lastTintedColor && cachedFilter != null) {
                             cachedFilter!!

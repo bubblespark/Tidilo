@@ -52,7 +52,7 @@ app/src/main/java/me/bubblespark/tidilo/
 └── ui/                                  # Presentation layer (100% Jetpack Compose)
     ├── components/                      # Shared scaffolds, surfaces, headers, chips, watermarks, blur & image state
     │   ├── TidiloScreenScaffold.kt / TidiloFrostedHeader.kt / FrostedHeaderContainer.kt / HeaderDefaults.kt
-    │   ├── TidiloSurface.kt / TidiloBackground.kt / ScreenBackdrop.kt / AmbientLighting.kt
+    │   ├── TidiloSurface.kt / TidiloBackground.kt / AnimatedBackground.kt / BackgroundShaders.kt / BackgroundMotionClock.kt / ScreenBackdrop.kt / AmbientLighting.kt
     │   ├── TidiloChip.kt / TidiloIconButton.kt / TidiloAlertDialog.kt / TidiloDropdownMenu.kt / TidiloModalBottomSheet.kt
     │   ├── TagProposal.kt                  # Keyword chips and classification rows of Tagging Sessions and Detail AI review
     │   ├── ChromeBlurBackground.kt / OverlayBlurBackground.kt / OverlayBlurHost.kt / OverlayLayerRegistry.kt / NativeOverlayModifier.kt / ScreenInsets.kt

@@ -130,6 +130,7 @@ class SettingsNavigationGuardTest {
         val rows = listOf(
             R.string.settings_ai_analysis_title to Screen.AiAnalysis.route,
             R.string.settings_private_title to Screen.PrivateContent.route,
+            R.string.background_title to Screen.BackgroundSettings.route,
             R.string.rss_title to Screen.RssSettings.route,
             R.string.settings_keywords_title to Screen.Keywords.route,
             R.string.summary_title to Screen.Storage.route,
@@ -175,6 +176,7 @@ class SettingsNavigationGuardTest {
             R.string.summary_title to Screen.Storage.route,
             R.string.backup_title to Screen.BackupRestore.route,
             R.string.settings_private_title to Screen.PrivateContent.route,
+            R.string.background_title to Screen.BackgroundSettings.route,
             R.string.settings_debug_title to Screen.SettingsDebug.route
         )
 

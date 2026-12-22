@@ -175,7 +175,9 @@ class CollectionEditorTest {
             repository.setPinned("b", true, 1)
             repository.setPinned("a", true, 2)
             vm.state.await { it.pinned }
-            delay(500)
+            // Rows arrive in order, so every earlier read has been shown once this one is.
+            repository.updateFields("a", CollectionDraft("Edited", "Last"), setOf(CollectionField.DESCRIPTION), 3)
+            vm.state.await { it.draft.description == "Last" }
             assertEquals("Edited", vm.state.value.draft.title)
             assertEquals(titles.toString(), listOf<Any?>("a", "Edited"), titles.distinct())
             assertEquals("The old title came back: $titles", titles.indexOfFirst { it == "Edited" } - 1, titles.lastIndexOf("a"))

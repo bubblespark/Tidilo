@@ -13,6 +13,8 @@ MAX_TAGS = 10           # EntityTagPolicy.MAX_ENTITIES
 VOCAB_SIZE = 64_000
 SPECIALS = ["<s>", "<pad>", "</s>", "<unk>"]
 O, B, I = 0, 1, 2
+JOIN = 0.2              # neighboring words at least this likely to be in a tag form one span
+KEEP = 0.7              # a span is a tag when its words are this likely on average
 
 # Mirrors EntityTagPolicy.isAutomaticNoise in the app.
 _NOISE = """latest 最新 最強 まとめ 入門 おすすめ guide news tech technology app apps blog blogs article articles post posts
@@ -104,11 +106,16 @@ def label(text, words, tags):
     return labels
 
 
-def decode(text, words, probabilities, threshold, title_length):
+def _same_katakana_run(text, left, right):
+    """True when ICU split one katakana word, as it does with names it does not know (フェラー|リ)."""
+    return left[1] == right[0] and all(re.match("[ァ-ヺー]", char) for char in (text[left[1] - 1], text[right[0]]))
+
+
+def decode(text, words, probabilities, title_length):
     """Tags from per-word [P(O), P(B), P(I)]: title tags first, then by score; policy noise dropped; at most MAX_TAGS."""
     spans, current = [], None
     for index, (p_o, p_b, p_i) in enumerate(probabilities):
-        if 1 - p_o < threshold:
+        if 1 - p_o < JOIN:
             current = None
         elif current is None or p_b > p_i:
             current = [index, index, [1 - p_o]]
@@ -118,13 +125,22 @@ def decode(text, words, probabilities, threshold, title_length):
             current[2].append(1 - p_o)
     found = {}
     for start, end, scores in spans:
+        score = sum(scores) / len(scores)
+        if score < KEEP:
+            continue
+        while start > 0 and _same_katakana_run(text, words[start - 1], words[start]):
+            start -= 1
+        while end + 1 < len(words) and _same_katakana_run(text, words[end], words[end + 1]):
+            end += 1
         while start < end and not key(text[slice(*words[end])]):
             end -= 1
+        while start < end and not any(char.isalnum() for char in text[slice(*words[start])]):
+            start += 1
         value = re.sub(r"\s+", " ", text[words[start][0]:words[end][1]]).strip()
-        if is_noise(value) or not any(char.isalnum() for char in value):
+        lone = len(value) == 1 and not value.isascii()  # one kana or kanji is a piece of a word
+        if lone or is_noise(value) or not any(char.isalnum() for char in value):
             continue
-        score = sum(scores) / len(scores)
         in_title = words[start][0] < title_length
         old = found.get(key(value))
-        found[key(value)] = (value if old is None else old[0], in_title or bool(old and old[1]), max(score, old[2] if old else 0))
+        found[key(value)] = (old[0] if old else value, in_title or bool(old and old[1]), max(score, old[2] if old else 0))
     return [value for value, _, _ in sorted(found.values(), key=lambda item: (not item[1], -item[2]))[:MAX_TAGS]]

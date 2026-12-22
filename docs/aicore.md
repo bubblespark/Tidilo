@@ -8,6 +8,8 @@ This document details optional on-device AI integration (AI Analysis can be disa
 
 Manual URL entry, sharing, and RSS acquisition save directly ([direct import & metadata preparation](bookmark_classification.md)). From Bookmark Detail, the user can trigger on-demand AI review (`BookmarkAiReviewScreen`) when AI Analysis is enabled and the model is ready. The generation service checks the saved mode and the model before fetching the page. It acquires the page through `WebArticleExtractor` over the same `DirectArticleNetwork` instance as manual imports, so HTTP status, size, content-type, challenge-page, and empty-content failures match Direct save and reach the review screen as `AiProposalPageException`. It closes the check client before page acquisition and opens a separate client after prompt preparation. It checks the mode and model again before inference and closes the inference client on exit. It checks the mode again after reserving usage, at the SDK call boundary. A blocked request releases its unused usage reservation. Closing review preserves the stored record.
 
+AICore refuses calls while the app is not in the foreground. A small bundled model for tagging in the background is specified, but not built into the app, in [Entity Tagger](entity_tagger.md).
+
 The review shares its prompt (§4) and response parsing (§7) with Tagging Sessions, and adds a summary. Every proposed entity is offered as a chip, and the ones found in the text the model read can start selected (page matching below). Every field can be without a proposal, and Apply keeps the stored value of such a field ([AI Proposal Review](ui_bookmark_detail.md)). A failed inference is never retried automatically, unlike in a session.
 
 ### Tagging Session

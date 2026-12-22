@@ -12,9 +12,7 @@ import random
 import time
 from pathlib import Path
 
-import numpy as np
 import onnx
-import onnxruntime as ort
 import torch
 from onnxruntime.quantization import QuantType, quantize_dynamic
 from onnxruntime.quantization.matmul_nbits_quantizer import MatMulNBitsQuantizer
@@ -22,11 +20,10 @@ from safetensors.torch import load_file
 from torch import nn
 from transformers import AutoConfig, BertModel
 
-from common import decode, encode, key, label, trim_tokenizer
-from evaluate import load_gold, show
+from common import trim_tokenizer
+from predict import example, load_pages, score_model, title_only
 
 logging.disable(logging.INFO)
-THRESHOLDS = [.2, .25, .3, .35, .4, .45, .5, .55, .6, .65, .7]
 
 
 class Tagger(nn.Module):
@@ -76,37 +73,6 @@ def collate(group):
     return ids, mask, target
 
 
-def example(tokenizer, page, words, tags=None):
-    ids, first, kept = encode(tokenizer, page["text"], words)
-    result = {"n": page["n"], "text": page["text"], "title": len(page["title"]), "ids": ids, "first": first, "words": kept}
-    if tags is not None:
-        result["labels"] = label(page["text"], kept, tags)
-    return result
-
-
-def title_only(page, words):
-    end = len(page["title"])
-    return {**page, "text": page["title"]}, [w for w in words if w[1] <= end]
-
-
-def softmax(logits):
-    e = np.exp(logits - logits.max(-1, keepdims=True))
-    return e / e.sum(-1, keepdims=True)
-
-
-def predict(run, examples, threshold):
-    return {e["n"]: decode(e["text"], e["words"], run(e)[e["first"]] if e["first"] else [], threshold, e["title"]) for e in examples}
-
-
-def agreement(predictions, labels):
-    """F1 against the teacher's tags; only used to choose the threshold."""
-    hit = predicted = expected = 0
-    for n, tags in predictions.items():
-        a, b = {key(t) for t in tags}, {key(t) for t in labels[n]}
-        hit, predicted, expected = hit + len(a & b), predicted + len(a), expected + len(b)
-    return 2 * hit / max(predicted + expected, 1)
-
-
 def export(model, directory):
     """fp32 ONNX, then int8 linear layers (per channel) and a 4-bit embedding table."""
     model.eval()
@@ -121,21 +87,6 @@ def export(model, directory):
     quantizer.model.save_model_to_file(str(final))
     int8.unlink()
     return fp32, final
-
-
-def onnx_runner(path):
-    options = ort.SessionOptions()
-    options.intra_op_num_threads = torch.get_num_threads()
-    session = ort.InferenceSession(str(path), options, providers=["CPUExecutionProvider"])
-
-    def run(e):
-        ids = np.array([e["ids"]])
-        return softmax(session.run(None, {"input_ids": ids, "attention_mask": np.ones_like(ids)})[0][0])
-    return run
-
-
-def write(path, predictions):
-    path.write_text("".join(json.dumps({"n": n, "tags": tags}, ensure_ascii=False) + "\n" for n, tags in predictions.items()), encoding="utf-8")
 
 
 def main():
@@ -156,10 +107,7 @@ def main():
     out = args.work / args.name
     out.mkdir(exist_ok=True)
 
-    pages = {p["n"]: p for p in json.loads((args.work / "pages.json").read_text(encoding="utf-8"))}
-    words = {int(n): w for n, w in json.loads((args.work / "segments.json").read_text(encoding="utf-8")).items()}
-    labels = {row["n"]: row["tags"] for row in map(json.loads, open(args.work / "labels.jsonl", encoding="utf-8"))}
-    gold = load_gold()
+    pages, words, labels = load_pages(args.work)
     corpus = [p["text"] for p in pages.values() if p["split"] == "train"] + (args.work / "vocabulary.txt").read_text(encoding="utf-8").split("\n")
     tokenizer, kept = trim_tokenizer(args.encoder / "tokenizer.json", corpus)
     tokenizer.save(str(out / "tokenizer.json"))
@@ -170,10 +118,7 @@ def main():
     train = [example(tokenizer, p, words[p["n"]], labels[p["n"]]) for p in train_pages]
     # Bookmarks saved earlier have no body, so half of the pages are also learned from the title alone.
     train += [example(tokenizer, *title_only(p, words[p["n"]]), labels[p["n"]]) for p in train_pages[::2] if p["text"] != p["title"]]
-    dev = [example(tokenizer, pages[n], words[n]) for n in sorted(labels) if pages[n]["split"] == "dev"]
-    test = [example(tokenizer, pages[n], words[n]) for n in sorted(gold)]
-    titles = [example(tokenizer, *title_only(pages[n], words[n])) for n in sorted(gold)]
-    print(f"train {len(train)} examples from {len(train_pages)} pages, dev {len(dev)}, test {len(test)}, vocabulary {len(kept)}", flush=True)
+    print(f"train {len(train)} examples from {len(train_pages)} pages, vocabulary {len(kept)}", flush=True)
 
     encoder, width = load_encoder(args.encoder, kept)
     model = Tagger(encoder, width)
@@ -202,18 +147,12 @@ def main():
         print(f"epoch {epoch + 1} loss {running / len(groups):.4f} {time.time() - started:.0f}s", flush=True)
 
     fp32, final = export(model, out)
-    run = onnx_runner(final)
-    dev_scores = [(agreement(predict(run, dev, t), labels), t) for t in THRESHOLDS]
-    threshold = max(dev_scores)[1]
-    print("dev agreement with the teacher:", " ".join(f"{t}:{s:.3f}" for s, t in dev_scores), "-> threshold", threshold)
-    (out / "config.json").write_text(json.dumps({"threshold": threshold, "args": {k: str(v) for k, v in vars(args).items()}}, indent=1))
-    print(f"{final.name}: {final.stat().st_size / 1e6:.1f} MB")
-    write(out / "test.jsonl", predict(run, test, threshold))
-    write(out / "test_titles.jsonl", predict(run, titles, threshold))
-    write(out / "test_fp32.jsonl", predict(onnx_runner(fp32), test, threshold))
+    (out / "config.json").write_text(json.dumps({k: str(v) for k, v in vars(args).items()}, indent=1))
+    print("before quantization")
+    score_model(args.work, out, fp32.name)
     fp32.unlink()
-    for name in ("test_fp32", "test", "test_titles"):
-        show(f"{args.name}/{name}", {r["n"]: r["tags"] for r in map(json.loads, open(out / f"{name}.jsonl", encoding="utf-8"))}, gold)
+    print(f"after quantization, {final.stat().st_size / 1e6:.1f} MB")
+    score_model(args.work, out, final.name)
 
 
 if __name__ == "__main__":

@@ -309,7 +309,8 @@ private fun GalleryDeckCard(
                 .background(wash)
                 .border(1.dp, accent.copy(alpha = 0.5f), shape)
         ) {
-            watermark(Modifier.align(Alignment.BottomEnd).offset(x = 16.dp, y = 16.dp))
+            // Low enough to clear the subtitle under a 2-line title: a white icon behind it would drop below 4.5:1.
+            watermark(Modifier.align(Alignment.BottomEnd).offset(x = 16.dp, y = 26.dp))
             Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(item.displayName, style = MaterialTheme.typography.titleMedium, color = colors.onSurface,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)

@@ -173,4 +173,5 @@ sequenceDiagram
   - `MIGRATION_25_26`: Creates the empty `entity_aliases` and `entity_merge_dismissals` tables and adds `discover_snapshot_meta.stale` (`0`). It changes no stored entity.
   - `MIGRATION_26_27`: Creates the empty `bookmark_enrichment_queue` table. It changes no stored entity.
   - `MIGRATION_27_28`: Adds `rss_feeds.acquisitionXmlFailures` (`0`). It changes no stored row.
+  - `MIGRATION_28_29`: Adds nullable `collections.pinnedAt`. Every existing collection stays unpinned.
   - `MIGRATION_17_18`: Maps legacy `READY`, `WAITING_AI`, `PROCESSING_AI`, and awaiting-acquisition `ERROR` tasks to `QUEUED` and resets modes to `DIRECT`.

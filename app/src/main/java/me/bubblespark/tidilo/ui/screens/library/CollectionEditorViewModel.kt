@@ -7,11 +7,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import me.bubblespark.tidilo.data.CollectionDraft
@@ -142,19 +143,27 @@ class CollectionEditorViewModel(
                     }
                     mutable.value = mutable.value.copy(loading = false)
                 } else {
-                    combine(repository.observeCollection(collectionId), repository.observePinnedIds(), ::Pair).collect { (row, pins) ->
-                        if (row == null) mutable.value = mutable.value.copy(loading = false, missing = true)
-                        else {
-                            stored = CollectionDraft(row.title, row.description, row.presetIconId, row.customSymbol, row.colorIndex)
-                            showStored()
-                            if (firstLoad) {
-                                firstLoad = false
-                                saved["loaded"] = true
-                                // Edits restored after rotation or process recreation are still owed.
-                                submitEdits()
+                    coroutineScope {
+                        // Apart from the row: combining them would pair new pins with the row from before an autosave.
+                        val pins = repository.observePinnedIds().stateIn(this)
+                        launch {
+                            pins.collect {
+                                mutable.value = mutable.value.copy(pinned = collectionId in it, pinLimitReached = it.size >= CollectionPolicy.MAX_PINNED)
                             }
-                            mutable.value = mutable.value.copy(loading = false, missing = false,
-                                pinned = collectionId in pins, pinLimitReached = pins.size >= CollectionPolicy.MAX_PINNED)
+                        }
+                        repository.observeCollection(collectionId).collect { row ->
+                            if (row == null) mutable.value = mutable.value.copy(loading = false, missing = true)
+                            else {
+                                stored = CollectionDraft(row.title, row.description, row.presetIconId, row.customSymbol, row.colorIndex)
+                                showStored()
+                                if (firstLoad) {
+                                    firstLoad = false
+                                    saved["loaded"] = true
+                                    // Edits restored after rotation or process recreation are still owed.
+                                    submitEdits()
+                                }
+                                mutable.value = mutable.value.copy(loading = false, missing = false)
+                            }
                         }
                     }
                 }

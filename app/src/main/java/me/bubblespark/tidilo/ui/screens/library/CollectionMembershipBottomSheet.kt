@@ -61,8 +61,8 @@ fun CollectionMembershipBottomSheet(
     val context = LocalContext.current
     val resolvedModel = model ?: run {
         val session = rememberSaveable(bookmarkId) { UUID.randomUUID().toString() }
-        collectionSheetModel("collection-membership-$session") { _ ->
-            CollectionMembershipViewModel(CollectionRepository(AppDatabase.getInstance(context)).asMembershipStore(bookmarkId))
+        collectionSheetModel("collection-membership-$session") { saved ->
+            CollectionMembershipViewModel(CollectionRepository(AppDatabase.getInstance(context)).asMembershipStore(bookmarkId), saved = saved)
         }
     }
     val state by resolvedModel.state.collectAsStateWithLifecycle()

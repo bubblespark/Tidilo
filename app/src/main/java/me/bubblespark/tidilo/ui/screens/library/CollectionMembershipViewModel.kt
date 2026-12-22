@@ -37,13 +37,14 @@ internal interface MembershipStore {
  */
 class CollectionMembershipViewModel internal constructor(
     private val store: MembershipStore,
-    private val sort: CollectionSort = AppConfig.collectionSort.value
+    private val sort: CollectionSort = AppConfig.collectionSort.value,
+    private val saved: MutableMap<String, Any?> = mutableMapOf()
 ) : ViewModel() {
     private val mutable = MutableStateFlow(CollectionMembershipState())
     val state = mutable.asStateFlow()
     private var observation: Job? = null
-    /** Position of each collection; kept while the sheet is open, so toggles that change counts do not move rows. */
-    private var positions: Map<String, Int> = emptyMap()
+    /** Collection IDs as listed; kept while the sheet is open, also across recreation, so no row moves. */
+    private var order: List<String> = (saved["order"] as? List<*>).orEmpty().filterIsInstance<String>()
     /** Collections that hold every bookmark, and those that hold only some. */
     private var stored: Set<String> = emptySet()
     private var storedPartial: Set<String> = emptySet()
@@ -73,9 +74,8 @@ class CollectionMembershipViewModel internal constructor(
             try {
                 combine(store.observeCollections(), store.observeMemberships(), ::Pair)
                     .collect { (current, memberships) ->
-                        if (current.any { it.collection.id !in positions }) {
-                            positions = current.ordered(sort).withIndex().associate { (index, row) -> row.collection.id to index }
-                        }
+                        place(current.ordered(sort).map { it.collection.id })
+                        val positions = order.withIndex().associate { (index, id) -> id to index }
                         val rows = current.sortedBy { positions[it.collection.id] }
                         val (all, some) = memberships.keys.partition(memberships::getValue)
                         stored = all.toSet()
@@ -90,6 +90,18 @@ class CollectionMembershipViewModel internal constructor(
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { mutable.value = state.value.copy(loading = false, error = "load") }
         }
+    }
+
+    /** Adds each new ID after the one it follows in [sorted]; the others stay where they are. */
+    private fun place(sorted: List<String>) {
+        val known = order.toHashSet()
+        if (known.containsAll(sorted)) return
+        val placed = order.toMutableList()
+        sorted.forEachIndexed { index, id ->
+            if (known.add(id)) placed.add(if (index == 0) 0 else placed.indexOf(sorted[index - 1]) + 1, id)
+        }
+        order = placed
+        saved["order"] = ArrayList(placed)
     }
 
     fun toggle(id: String) {

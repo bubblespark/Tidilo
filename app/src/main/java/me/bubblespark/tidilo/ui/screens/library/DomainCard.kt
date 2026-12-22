@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -68,6 +69,9 @@ internal fun deckSubtitle(title: String, subtitle: String): String? {
     val trimmed = subtitle.trim()
     return trimmed.takeUnless { it.isEmpty() || it.equals(title.trim(), ignoreCase = true) }
 }
+
+/** Opaque [accent]-tinted fill of a count pill, so its `onSurface` count does not depend on the wash behind it. */
+internal fun ColorScheme.countPill(accent: Color): Color = accent.copy(alpha = 0.2f).compositeOver(surfaceContainerHigh)
 
 /**
  * Domain-filtered card displayed in 2-column grid in LibraryScreen.
@@ -319,8 +323,7 @@ private fun GalleryDeckCard(
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Spacer(Modifier.weight(1f))
-                Surface(shape = CircleShape, color = accent.copy(alpha = 0.2f).compositeOver(colors.surfaceContainerHigh),
-                    contentColor = colors.onSurface) {
+                Surface(shape = CircleShape, color = colors.countPill(accent), contentColor = colors.onSurface) {
                     Row(Modifier.padding(start = 6.dp, end = 10.dp, top = 3.dp, bottom = 3.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Icon(Icons.Default.Bookmark, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))

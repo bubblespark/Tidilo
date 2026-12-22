@@ -591,6 +591,7 @@
     <string name="background_paused_battery_saver">Paused while Battery Saver is on</string>
     <string name="background_paused_animations">Paused because animations are off on this device</string>
     <string name="background_palette_cards">Card colors</string>
+    <string name="background_palette_random">Random shift</string>
     <string name="background_palette_sunset">Sunset</string>
     <string name="background_palette_deep_sea">Deep sea</string>
     <string name="background_palette_forest">Forest</string>

@@ -19,14 +19,19 @@ import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.IntSize
 import me.bubblespark.tidilo.config.BackgroundMotion
 import me.bubblespark.tidilo.config.BackgroundPalette
 import me.bubblespark.tidilo.ui.theme.BackgroundColors
+import me.bubblespark.tidilo.ui.theme.RandomBackgroundColors
 import me.bubblespark.tidilo.ui.theme.colors
 import me.bubblespark.tidilo.ui.theme.currentThemeSurfaces
 import me.bubblespark.tidilo.ui.theme.legibleStrength
+import me.bubblespark.tidilo.ui.theme.mixes
+import me.bubblespark.tidilo.ui.theme.randomMixes
 import kotlin.math.ceil
+import kotlin.random.Random
 
 /** The screens with a moving background: strongest on Discover, calmest on Search. */
 internal enum class BackgroundPlace { DISCOVER, LIBRARY, SEARCH }
@@ -83,14 +88,17 @@ internal fun AnimatedBackground(
     // On a list the whole screen changes color after a scroll, so it changes gently.
     val fade = if (place == BackgroundPlace.LIBRARY || place == BackgroundPlace.SEARCH) 900 else 350
     val strengths = BackgroundPlace.entries.map { page ->
-        val target = remember(motion, page, colors, scheme, canvas, isDark) {
-            legibleStrength(colors, scheme, canvas, isDark, motion.requestedStrength(page, isDark))
+        val target = remember(motion, palette, page, colors, scheme, canvas, isDark) {
+            val mixes = if (palette == BackgroundPalette.RANDOM) randomMixes(isDark) else colors.mixes()
+            legibleStrength(mixes, scheme, canvas, isDark, motion.requestedStrength(page, isDark))
         }
         animateFloatAsState(target, colorCrossfade(fade), label = "backgroundStrength")
     }
     val a = animateColorAsState(colors.a, colorCrossfade(fade), label = "backgroundColorA")
     val b = animateColorAsState(colors.b, colorCrossfade(fade), label = "backgroundColorB")
     val c = animateColorAsState(colors.c, colorCrossfade(fade), label = "backgroundColorC")
+    val random = remember { RandomBackgroundColors(Random.nextInt()) }
+    val randomShare = animateFloatAsState(if (palette == BackgroundPalette.RANDOM) 1f else 0f, colorCrossfade(fade), label = "backgroundRandom")
 
     val downscale = motion.downscale
     val shader = remember(source) { RuntimeShader(source) }
@@ -114,9 +122,11 @@ internal fun AnimatedBackground(
                 if (visible < MIN_VISIBLE_STRENGTH) return@onDrawBehind
                 shader.setFloatUniform("strength", visible)
                 shader.setFloatUniform("time", clock.seconds.floatValue)
-                shader.setColor("colorA", a.value)
-                shader.setColor("colorB", b.value)
-                shader.setColor("colorC", c.value)
+                val share = randomShare.value
+                val shifting = if (share > 0f) random.at(clock.seconds.floatValue) else null
+                shader.setColor("colorA", if (shifting == null) a.value else lerp(a.value, shifting.a, share))
+                shader.setColor("colorB", if (shifting == null) b.value else lerp(b.value, shifting.b, share))
+                shader.setColor("colorC", if (shifting == null) c.value else lerp(c.value, shifting.c, share))
                 layer.record(size = small) { drawRect(brush) }
                 scale(downscale, pivot = Offset.Zero) { drawLayer(layer) }
             }

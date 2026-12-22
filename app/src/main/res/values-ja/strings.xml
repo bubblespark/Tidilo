@@ -564,6 +564,7 @@
     <string name="background_paused_battery_saver">バッテリーセーバー中は静止します</string>
     <string name="background_paused_animations">端末のアニメーションがオフのため静止します</string>
     <string name="background_palette_cards">カードの色</string>
+    <string name="background_palette_random">ランダムに変化</string>
     <string name="background_palette_sunset">夕焼け</string>
     <string name="background_palette_deep_sea">深海</string>
     <string name="background_palette_forest">森</string>

@@ -8,7 +8,7 @@ class BackgroundStyleTest {
     @Test
     fun storedCodesStayTheSame() {
         assertEquals(listOf("none", "aurora", "liquid", "water", "stardust", "rays"), BackgroundMotion.entries.map { it.code })
-        assertEquals(listOf("cards", "sunset", "deep_sea", "forest", "polar"), BackgroundPalette.entries.map { it.code })
+        assertEquals(listOf("cards", "random", "sunset", "deep_sea", "forest", "polar"), BackgroundPalette.entries.map { it.code })
     }
 
     @Test

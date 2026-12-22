@@ -6,7 +6,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import me.bubblespark.tidilo.config.BackgroundPalette
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.sin
+import kotlin.random.Random
 
 /** The three colors a moving background mixes. */
 @Immutable
@@ -17,14 +19,76 @@ private val DeepSea = BackgroundColors(Color(0xFF1B6FE0), Color(0xFF18B5C4), Col
 private val Forest = BackgroundColors(Color(0xFF2FA866), Color(0xFF9CCB3B), Color(0xFF138A7D))
 private val Polar = BackgroundColors(Color(0xFF35D69B), Color(0xFF3FA7F0), Color(0xFF9A5BF0))
 
-/** The palette's colors. [card] is the color of the card in view; without one, [primary] stands in for it. */
-internal fun BackgroundPalette.colors(card: Color?, primary: Color): BackgroundColors = when (this) {
-    BackgroundPalette.CARDS ->
-        around(if (card == null || card == Color.Unspecified || card == Color.Transparent) primary else card)
-    BackgroundPalette.SUNSET -> Sunset
-    BackgroundPalette.DEEP_SEA -> DeepSea
-    BackgroundPalette.FOREST -> Forest
-    BackgroundPalette.POLAR -> Polar
+/** The colors of a palette that always looks the same, or null for one that changes. */
+internal val BackgroundPalette.fixedColors: BackgroundColors?
+    get() = when (this) {
+        BackgroundPalette.CARDS, BackgroundPalette.RANDOM -> null
+        BackgroundPalette.SUNSET -> Sunset
+        BackgroundPalette.DEEP_SEA -> DeepSea
+        BackgroundPalette.FOREST -> Forest
+        BackgroundPalette.POLAR -> Polar
+    }
+
+/**
+ * The palette's colors apart from [RandomBackgroundColors]. [card] is the color of the card in view; without
+ * one, [primary] stands in for it.
+ */
+internal fun BackgroundPalette.colors(card: Color?, primary: Color): BackgroundColors =
+    fixedColors ?: around(if (card == null || card == Color.Unspecified || card == Color.Transparent) primary else card)
+
+/**
+ * Colors that turn into three new random ones every [RANDOM_COLOR_SECONDS]. The same [seed] and time always give
+ * the same colors, so they rest and move on with the background's own clock.
+ */
+internal class RandomBackgroundColors(private val seed: Int) {
+    private class Tone(val hue: Float, val lightness: Float)
+
+    private var step = -1
+    private var from = emptyList<Tone>()
+    private var to = emptyList<Tone>()
+
+    private fun tones(step: Int): List<Tone> {
+        val random = Random(seed + step)
+        return List(3) {
+            Tone(random.nextFloat() * 360f, RANDOM_DARKEST + random.nextFloat() * (RANDOM_LIGHTEST - RANDOM_DARKEST))
+        }
+    }
+
+    fun at(seconds: Float): BackgroundColors {
+        val now = floor(seconds / RANDOM_COLOR_SECONDS).toInt()
+        if (now != step) {
+            step = now
+            from = tones(now)
+            to = tones(now + 1)
+        }
+        val progress = seconds / RANDOM_COLOR_SECONDS - now
+        val share = progress * progress * (3f - 2f * progress)
+        // The short way around the color wheel: a straight mix of opposite colors would pass through gray.
+        fun color(slot: Int): Color {
+            val turn = (to[slot].hue - from[slot].hue + 540f) % 360f - 180f
+            return randomColor(from[slot].hue + turn * share, from[slot].lightness + (to[slot].lightness - from[slot].lightness) * share)
+        }
+        return BackgroundColors(color(0), color(1), color(2))
+    }
+}
+
+internal const val RANDOM_COLOR_SECONDS = 7f
+private const val RANDOM_DARKEST = 0.6f
+private const val RANDOM_LIGHTEST = 0.78f
+private const val RANDOM_CHROMA = 0.16f
+
+private fun randomColor(hue: Float, lightness: Float): Color {
+    val turn = Math.toRadians(hue.toDouble())
+    return Color(lightness, (RANDOM_CHROMA * cos(turn)).toFloat(), (RANDOM_CHROMA * sin(turn)).toFloat(), 1f, ColorSpaces.Oklab)
+        .convert(ColorSpaces.Srgb)
+}
+
+/** The hardest backgrounds for text that random colors can mix: the lightest on dark, the darkest on light. */
+internal fun randomMixes(isDark: Boolean): List<Color> {
+    val hues = List(24) { randomColor(it * 15f, if (isDark) RANDOM_LIGHTEST else RANDOM_DARKEST) }
+    return hues.flatMapIndexed { i, a ->
+        hues.drop(i).map { b -> Color((a.red + b.red) / 2, (a.green + b.green) / 2, (a.blue + b.blue) / 2) }
+    }
 }
 
 /** [color] and the hues 45 degrees to each side. Near-black and near-white would not show, so they move inward. */
@@ -73,16 +137,15 @@ private const val STRENGTH_STEP = 0.01f
 
 /**
  * The largest strength up to [requested] at which supporting text keeps 4.5:1 and `primary` labels keep 3:1
- * on every color the background can reach.
+ * on every one of the [mixes] the background can reach.
  */
 internal fun legibleStrength(
-    colors: BackgroundColors,
+    mixes: List<Color>,
     scheme: ColorScheme,
     canvas: Color,
     isDark: Boolean,
     requested: Float
 ): Float {
-    val mixes = colors.mixes()
     var strength = requested
     while (strength > 0f) {
         val legible = mixes.all {

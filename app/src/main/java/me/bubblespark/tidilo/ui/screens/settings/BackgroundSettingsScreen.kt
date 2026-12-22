@@ -26,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -40,7 +39,6 @@ import me.bubblespark.tidilo.ui.components.BackgroundMotionClock
 import me.bubblespark.tidilo.ui.components.BackgroundMotionEffect
 import me.bubblespark.tidilo.ui.components.BackgroundPlace
 import me.bubblespark.tidilo.ui.components.BackgroundPresence
-import me.bubblespark.tidilo.ui.components.LocalAmbientLighting
 import me.bubblespark.tidilo.ui.components.TidiloPageHeader
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
 import me.bubblespark.tidilo.ui.components.rememberPowerSaveMode
@@ -48,12 +46,12 @@ import me.bubblespark.tidilo.ui.components.screenSystemInsets
 import me.bubblespark.tidilo.ui.components.wakesBackground
 import me.bubblespark.tidilo.ui.screens.discover.rememberReducedMotion
 import me.bubblespark.tidilo.ui.theme.BackgroundColors
-import me.bubblespark.tidilo.ui.theme.colors
+import me.bubblespark.tidilo.ui.theme.fixedColors
 import me.bubblespark.tidilo.ui.theme.currentThemeSurfaces
 
 private val PreviewHeight = 200.dp
 
-/** The card color the preview and the card palette's dots use: the one Discover showed last. */
+/** The card color the preview uses: the one Discover showed last. */
 private val PreviewLightOwners = mapOf(BackgroundPlace.DISCOVER to AmbientLightingState.DISCOVER_OWNER)
 
 /** Chooses the background of Discover, Library, and Search. Choices apply at once. */
@@ -98,17 +96,14 @@ fun BackgroundSettingsScreen(onNavigateBack: () -> Unit, modifier: Modifier = Mo
                     for (choice in BackgroundPalette.entries) {
                         SettingsRadioRow(stringResource(choice.labelRes), selected = choice == palette, enabled = moving,
                             onClick = { AppConfig.setBackgroundPalette(choice) },
-                            trailing = { PaletteDots(choice.colors(lastCardColor(), MaterialTheme.colorScheme.primary), moving) })
+                            // Only colors that stay the same are shown: dots on the others would promise a look.
+                            trailing = { choice.fixedColors?.let { PaletteDots(it, moving) } })
                     }
                 }
             }
         }
     }
 }
-
-@Composable
-private fun lastCardColor(): Color? = LocalAmbientLighting.current.colorOf(AmbientLightingState.DISCOVER_OWNER)
-    ?.let { currentThemeSurfaces().preset.resolveAmbient(MaterialTheme.colorScheme, it) }
 
 /** The background as Discover shows it. */
 @Composable

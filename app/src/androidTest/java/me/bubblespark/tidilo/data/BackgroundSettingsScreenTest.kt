@@ -51,6 +51,9 @@ class BackgroundSettingsScreenTest {
 
             choose(R.string.background_palette_forest)
             assertEquals(BackgroundPalette.FOREST, AppConfig.backgroundPalette.value)
+
+            choose(R.string.background_palette_random)
+            assertEquals(BackgroundPalette.RANDOM, AppConfig.backgroundPalette.value)
         } finally {
             AppConfig.setBackgroundMotion(motion)
             AppConfig.setBackgroundPalette(palette)

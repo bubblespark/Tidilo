@@ -42,6 +42,7 @@ class AnimatedBackgroundTest {
     private val clock = BackgroundMotionClock()
     private var place by mutableStateOf<BackgroundPlace?>(BackgroundPlace.DISCOVER)
     private var motion by mutableStateOf(BackgroundMotion.AURORA)
+    private var palette by mutableStateOf(BackgroundPalette.POLAR)
     private var canvas = Color.Unspecified
 
     private fun show(enabled: Boolean) {
@@ -53,7 +54,7 @@ class AnimatedBackgroundTest {
                 TidiloBackground(
                     Modifier.size(120.dp).testTag("background"),
                     motion = motion,
-                    palette = BackgroundPalette.POLAR,
+                    palette = palette,
                     place = place,
                     clock = clock
                 )
@@ -86,6 +87,17 @@ class AnimatedBackgroundTest {
         clock.wake()
         composeRule.mainClock.advanceTimeBy(1_000)
         assertFalse("the background does not wake", rested.contentEquals(pixels()))
+    }
+
+    @Test fun randomColorsReplaceAPalette() {
+        show(enabled = false)
+        val polar = pixels()
+        palette = BackgroundPalette.RANDOM
+        composeRule.mainClock.advanceTimeBy(1_000)
+        val random = pixels()
+        assertFalse("the colors stay the same", polar.contentEquals(random))
+        composeRule.mainClock.advanceTimeBy(1_000)
+        assertArrayEquals("the colors change while motion is off", random, pixels())
     }
 
     @Test fun staysAStillPictureWhenMotionIsOff() {

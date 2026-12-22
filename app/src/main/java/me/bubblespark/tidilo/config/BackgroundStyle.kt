@@ -21,6 +21,7 @@ enum class BackgroundMotion(val code: String, @StringRes val labelRes: Int) {
 /** The colors of the moving background. Codes are stored, so they never change. */
 enum class BackgroundPalette(val code: String, @StringRes val labelRes: Int) {
     CARDS("cards", R.string.background_palette_cards),
+    RANDOM("random", R.string.background_palette_random),
     SUNSET("sunset", R.string.background_palette_sunset),
     DEEP_SEA("deep_sea", R.string.background_palette_deep_sea),
     FOREST("forest", R.string.background_palette_forest),

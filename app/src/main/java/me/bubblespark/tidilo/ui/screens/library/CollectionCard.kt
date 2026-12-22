@@ -52,7 +52,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -265,7 +264,7 @@ private fun CollectionCardVisual(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Surface(
                             shape = themeCorner(ThemeCorner.CONTROL),
-                            color = dominantColor.copy(alpha = 0.20f).compositeOver(MaterialTheme.colorScheme.surfaceContainerHigh),
+                            color = MaterialTheme.colorScheme.countPill(dominantColor),
                             contentColor = MaterialTheme.colorScheme.onSurface
                         ) {
                             Row(

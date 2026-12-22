@@ -25,7 +25,7 @@ from transformers import AutoConfig, BertModel
 from common import decode, encode, key, label, trim_tokenizer
 from evaluate import load_gold, show
 
-logging.getLogger("onnxruntime.quantization.matmul_nbits_quantizer").setLevel(logging.WARNING)
+logging.disable(logging.INFO)
 THRESHOLDS = [.2, .25, .3, .35, .4, .45, .5, .55, .6, .65, .7]
 
 
@@ -64,7 +64,8 @@ def batches(examples, size, shuffle):
 
 
 def collate(group):
-    width = max(len(e["ids"]) for e in group)
+    # Few distinct lengths keep the CPU kernels' shape caches, and so the memory use, small.
+    width = min(-(-max(len(e["ids"]) for e in group) // 32) * 32, 512)
     ids, mask = torch.ones(len(group), width, dtype=torch.long), torch.zeros(len(group), width, dtype=torch.long)
     target = torch.full_like(ids, -100)
     for row, e in enumerate(group):
@@ -144,7 +145,7 @@ def main():
     parser.add_argument("--name", default="model")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--lr", type=float, default=1e-4)
-    parser.add_argument("--epochs", type=int, default=6)
+    parser.add_argument("--epochs", type=int, default=5)
     parser.add_argument("--batch", type=int, default=16)
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--limit", type=int, default=0, help="use only this many training pages")

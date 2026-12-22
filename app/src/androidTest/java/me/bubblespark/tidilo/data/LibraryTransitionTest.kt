@@ -76,7 +76,7 @@ class LibraryTransitionTest {
             awaitText(feed.title)
             composeRule.runOnIdle { vm.selectRssFeedFilter(feed) }
             awaitText(rss.title)
-            assertOutgoingStillDrawn(rss.title, accentText = "2 bookmarks", forbiddenText = empty) { vm.selectRssFeedFilter(null) }
+            assertOutgoingStillDrawn(rss.title, subtitle = "2 bookmarks", forbiddenText = empty) { vm.selectRssFeedFilter(null) }
             awaitAbsent(rss.title)
 
             // Domain list → domain.
@@ -109,17 +109,17 @@ class LibraryTransitionTest {
 
     /**
      * Captures the settled frame, applies [change] on the paused clock, steps [EXIT_SAMPLE_MS] into the exit,
-     * and asserts that [title] (and the accent of [accentText]) are still drawn and [forbiddenText] is absent.
+     * and asserts that [title] (and [subtitle], in its own color) are still drawn and [forbiddenText] is absent.
      */
     private fun assertOutgoingStillDrawn(
         title: String,
-        accentText: String? = null,
+        subtitle: String? = null,
         forbiddenText: String? = null,
         change: () -> Unit
     ) {
         composeRule.waitForIdle()
         val titleBounds = pixelBounds(title)
-        val accentBounds = accentText?.let(::pixelBounds)
+        val subtitleBounds = subtitle?.let(::pixelBounds)
         val before = capture()
         var during: Bitmap? = null
         try {
@@ -129,7 +129,7 @@ class LibraryTransitionTest {
             composeRule.mainClock.advanceTimeBy(EXIT_SAMPLE_MS)
             during = capture()
             assertTextStillDrawn(before, during, titleBounds)
-            accentBounds?.let { assertAccentStillDrawn(before, during, it, context.resources.displayMetrics.density) }
+            subtitleBounds?.let { assertNeutralSubtitleStillDrawn(before, during, it, context.resources.displayMetrics.density) }
             if (forbiddenText != null) {
                 assertTrue("Exit must not introduce a transient '$forbiddenText'", nodes(hasText(forbiddenText)).isEmpty())
             }

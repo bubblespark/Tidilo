@@ -29,19 +29,23 @@ internal fun assertTextStillDrawn(before: Bitmap, during: Bitmap, bounds: Rect) 
 }
 
 /**
- * Asserts that the accent-colored glyphs inside [bounds] of [before] survive in [during] with their hue,
+ * Asserts that the neutral glyphs inside [bounds] of [before] survive in [during] without taking on a color,
  * after locating ONE translation by glyph shape (navigation shrinks horizontally and the centered title
  * block can move vertically). [density] is pixels per dp.
  */
-internal fun assertAccentStillDrawn(before: Bitmap, during: Bitmap, bounds: Rect, density: Float) {
-    data class Ink(val x: Int, val y: Int, val hue: Float)
-    val mask = mutableListOf<Ink>()
-    val oldHsv = FloatArray(3)
-    for (y in bounds.top until bounds.bottom) for (x in bounds.left until bounds.right) {
-        Color.colorToHSV(before.getPixel(x, y), oldHsv)
-        if (oldHsv[1] > 0.35f) mask += Ink(x, y, oldHsv[0])
+internal fun assertNeutralSubtitleStillDrawn(before: Bitmap, during: Bitmap, bounds: Rect, density: Float) {
+    data class Ink(val x: Int, val y: Int)
+    fun luminance(pixel: Int) = (0.2126f * Color.red(pixel) + 0.7152f * Color.green(pixel) + 0.0722f * Color.blue(pixel)) / 255f
+    fun neutral(pixel: Int): Boolean {
+        val channels = intArrayOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel))
+        return channels.max() - channels.min() < 30
     }
-    assertTrue("Fixture must contain accent-colored subtitle pixels", mask.size > 30)
+    val mask = mutableListOf<Ink>()
+    for (y in bounds.top until bounds.bottom) for (x in bounds.left until bounds.right) {
+        val pixel = before.getPixel(x, y)
+        if (neutral(pixel) && luminance(pixel) < 0.4f) mask += Ink(x, y)
+    }
+    assertTrue("Fixture must contain dark neutral subtitle pixels", mask.size > 30)
 
     val maxX = (52 * density).toInt()
     val maxY = (24 * density).toInt()
@@ -51,19 +55,9 @@ internal fun assertAccentStillDrawn(before: Bitmap, during: Bitmap, bounds: Rect
     val pixels = IntArray(width * area.height())
     during.getPixels(pixels, 0, width, area.left, area.top, width, area.height())
     val ink = BooleanArray(pixels.size)
-    val colored = BooleanArray(pixels.size)
-    val hues = FloatArray(pixels.size)
-    val luminances = pixels.map { pixel ->
-        (0.2126f * Color.red(pixel) + 0.7152f * Color.green(pixel) + 0.0722f * Color.blue(pixel)) / 255f
-    }
+    val luminances = pixels.map(::luminance)
     val background = luminances.sorted()[luminances.size / 2]
-    val hsv = FloatArray(3)
-    pixels.forEachIndexed { index, pixel ->
-        Color.colorToHSV(pixel, hsv)
-        colored[index] = hsv[1] > 0.15f
-        ink[index] = colored[index] || abs(luminances[index] - background) > 0.15f
-        hues[index] = hsv[0]
-    }
+    pixels.indices.forEach { ink[it] = abs(luminances[it] - background) > 0.15f }
     val stride = width + 1
     val sums = IntArray(stride * (area.height() + 1))
     for (y in 0 until area.height()) for (x in 0 until width) {
@@ -93,21 +87,20 @@ internal fun assertAccentStillDrawn(before: Bitmap, during: Bitmap, bounds: Rect
     assertTrue("Outgoing subtitle glyph shape must survive motion: $bestScore", bestScore > 0.65f)
     val retained = mask.count {
         val index = (it.y + bestY - area.top) * width + it.x + bestX - area.left
-        val distance = abs(it.hue - hues[index])
-        colored[index] && minOf(distance, 360f - distance) < 20f
+        ink[index] && neutral(pixels[index])
     }
-    assertTrue("Outgoing subtitle must retain its accent at translation ($bestX,$bestY): $retained / ${mask.size}", retained > mask.size * 0.35)
+    assertTrue("Outgoing subtitle must keep its color at translation ($bestX,$bestY): $retained / ${mask.size}", retained > mask.size * 0.35)
 }
 
 /** Self-test of the exit-frame pixel assertions on synthetic glyphs. */
 class TransitionPixelAssertionTest {
-    @Test fun accentAssertionTracksOneTranslationAndRejectsWrongColor() {
+    @Test fun subtitleAssertionTracksOneTranslationAndRejectsWrongColor() {
         val density = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
             .targetContext.resources.displayMetrics.density
         val before = Bitmap.createBitmap(180, 100, Bitmap.Config.ARGB_8888)
         val during = before.copy(Bitmap.Config.ARGB_8888, true)
         val wrong = before.copy(Bitmap.Config.ARGB_8888, true)
-        val paint = Paint().apply { color = Color.MAGENTA; textSize = 18f; isAntiAlias = true }
+        val paint = Paint().apply { color = Color.BLACK; textSize = 18f; isAntiAlias = true }
         try {
             before.eraseColor(Color.WHITE)
             during.eraseColor(Color.WHITE)
@@ -115,15 +108,15 @@ class TransitionPixelAssertionTest {
             Canvas(before).drawText("1 bookmark", 8f, 24f, paint)
             Canvas(during).drawText("1 bookmark", 30f, 42f, paint)
             val bounds = Rect(4, 6, 116, 28)
-            assertAccentStillDrawn(before, during, bounds, density)
-            for (color in listOf(Color.BLUE, Color.GRAY, Color.WHITE)) {
+            assertNeutralSubtitleStillDrawn(before, during, bounds, density)
+            for (color in listOf(Color.rgb(0, 104, 116), Color.rgb(225, 225, 225), Color.WHITE)) {
                 wrong.eraseColor(Color.WHITE)
                 paint.color = color
                 Canvas(wrong).drawText("1 bookmark", 30f, 42f, paint)
-                paint.color = Color.MAGENTA
-                // Wrong hue, lost saturation, and missing text must not match a nearby label.
+                paint.color = Color.BLACK
+                // A tab-root color, faded text, and missing text must not match a nearby label.
                 Canvas(wrong).drawText("99 feeds", 8f, 65f, paint)
-                assertThrows(AssertionError::class.java) { assertAccentStillDrawn(before, wrong, bounds, density) }
+                assertThrows(AssertionError::class.java) { assertNeutralSubtitleStillDrawn(before, wrong, bounds, density) }
             }
         } finally {
             before.recycle()

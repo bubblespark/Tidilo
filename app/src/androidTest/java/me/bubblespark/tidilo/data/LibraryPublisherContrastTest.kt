@@ -45,6 +45,7 @@ import me.bubblespark.tidilo.ui.components.TidiloHeaderRow
 import me.bubblespark.tidilo.ui.screens.library.DomainGroupItem
 import me.bubblespark.tidilo.ui.screens.library.LibraryDeckCard
 import me.bubblespark.tidilo.ui.screens.library.LibraryFilterMode
+import me.bubblespark.tidilo.ui.screens.library.LibraryNavigationButton
 import me.bubblespark.tidilo.ui.screens.library.LibraryScreen
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
 import me.bubblespark.tidilo.ui.theme.contrastRatio
@@ -140,10 +141,14 @@ class LibraryPublisherContrastTest {
                     RememberAmbientLighting(case.accent, ownerId = AmbientLightingState.LIBRARY_DRILLDOWN_OWNER)
                     Box(Modifier.fillMaxSize()) {
                         TidiloBackground(ambientOwner = AmbientLightingState.LIBRARY_DRILLDOWN_OWNER)
-                        TidiloHeaderRow(title = {
-                            Text("Publisher", style = MaterialTheme.typography.headlineMedium)
-                            Text(SUBTITLE, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
-                        })
+                        TidiloHeaderRow(
+                            title = {
+                                Text("Publisher", style = MaterialTheme.typography.headlineMedium)
+                                Text(SUBTITLE, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
+                            },
+                            // Puts the subtitle where a drill-down draws it; the light is stronger there than at the edge.
+                            navigationIcon = { LibraryNavigationButton(isDrillDown = true, "Back", {}, {}) }
+                        )
                     }
                 }
             }

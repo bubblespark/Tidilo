@@ -1,6 +1,6 @@
 # Data Models, State Flows, & Persistence Interfaces
 
-This document specifies Tidilo's core domain models, entity-tag normalization, import state machine, taxonomy, domain policies, reactive streams, and Room (`AppDatabase` v28) persistence contracts.
+This document specifies Tidilo's core domain models, entity-tag normalization, import state machine, taxonomy, domain policies, reactive streams, and Room (`AppDatabase` v29) persistence contracts.
 
 ## Related Specifications
 | Domain / Feature | Specification |
@@ -151,12 +151,12 @@ sequenceDiagram
 
 ---
 
-## 6. Persistence & Room Schema (`AppDatabase` v28)
+## 6. Persistence & Room Schema (`AppDatabase` v29)
 
-- **Room Tables (23 entities in `AppDatabase` v28)**:
+- **Room Tables (23 entities in `AppDatabase` v29)**:
   - Core & derived: `bookmarks`, `bookmark_entities` (`bookmarkId, position, value, searchValue, skeletonKey`), `entity_candidates` (`bookmarkId, position` key; `value`, `skeletonKey`; foreign key to `bookmarks(id)` `ON DELETE CASCADE`, so Trash, purge, and RSS expiry remove candidates and restore does not recreate them), `trashed_bookmarks`, `domain_policies` (`domain, isPrivate, displayName`), `import_tasks` (including `pageTags`, default `[]`), `entity_aliases` (`fromKey` key; `fromValue`, `fromPrivateOnly`, `toKey` (indexed), `toValue`, `createdAt`; every row points at a final target), `entity_merge_dismissals` (`firstKey, secondKey` key, sorted so either direction is one pair; `reason` `USER`, or `AI` in rows from versions that dismissed on AI's answer, `createdAt`; skeleton keys only).
   - Page details queue: `bookmark_enrichment_queue` (`bookmarkId` key with a foreign key to `bookmarks(id)` `ON DELETE CASCADE`; `attempts`, `retryAt` (epoch ms, `0` = now), `state` `WAITING` or `FAILED`). Adding browser bookmarks writes one `WAITING` row per added bookmark in its transaction, so a kill loses nothing. A fill deletes the row; a transient failure keeps it `WAITING` with `attempts` and a later `retryAt`; the third transient or any permanent failure makes it `FAILED`; once none is `WAITING`, the `FAILED` rows are replaced by one Notification history row ([backup_restore.md](backup_restore.md) §9). Not `import_tasks`, whose rows are URLs that are not bookmarks yet and whose failures appear in Needs attention.
-  - Collections & RSS: `collections`, `bookmark_collection_cross_ref`, `rss_feeds` (including `iconUrl`, `siteUrl`, and `acquisitionXmlFailures`, the transient XML failure count of the current acquisition), `rss_seen_items`, `rss_image_cleanup`.
+  - Collections & RSS: `collections` (including nullable `pinnedAt`), `bookmark_collection_cross_ref`, `rss_feeds` (including `iconUrl`, `siteUrl`, and `acquisitionXmlFailures`, the transient XML failure count of the current acquisition), `rss_seen_items`, `rss_image_cleanup`.
   - Engagement: `engagement_events` (autoincrement `id`, `bookmarkId`, `type`, `surface`, `at`; indexed by `bookmarkId` and `at`).
   - Discover: `discover_snapshot` (`day, shelf, position` key; `bookmarkId`, `reasonCode`, `reasonArg`, `topicKey`), `discover_map` (`week, position` key; `skeletonKey`, `value`, `weight`), `discover_snapshot_meta` (`scope, day` key; `dealCount`, `privateVisible`, `computedAt`, `stale`), `rediscovery_suppressions` (`bookmarkId` key; `until`, `permanent`), `rediscovery_topic_mutes` (`axis, key`). None has a foreign key; see [rediscovery.md](rediscovery.md).
   - Notifications: `import_notifications` (`50`-row history limit, indexed `createdAt DESC`), `rss_notification_runs`, `rss_notification_items`. The Notification screen projects `import_notifications` + `ERROR` `import_tasks` + errored `rss_feeds` with prefixed stable UI keys (`createdAt` / `lastAttemptAt`).
@@ -173,4 +173,5 @@ sequenceDiagram
   - `MIGRATION_25_26`: Creates the empty `entity_aliases` and `entity_merge_dismissals` tables and adds `discover_snapshot_meta.stale` (`0`). It changes no stored entity.
   - `MIGRATION_26_27`: Creates the empty `bookmark_enrichment_queue` table. It changes no stored entity.
   - `MIGRATION_27_28`: Adds `rss_feeds.acquisitionXmlFailures` (`0`). It changes no stored row.
+  - `MIGRATION_28_29`: Adds nullable `collections.pinnedAt`. Every existing collection stays unpinned.
   - `MIGRATION_17_18`: Maps legacy `READY`, `WAITING_AI`, `PROCESSING_AI`, and awaiting-acquisition `ERROR` tasks to `QUEUED` and resets modes to `DIRECT`.

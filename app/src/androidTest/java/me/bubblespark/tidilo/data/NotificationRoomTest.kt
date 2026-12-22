@@ -69,7 +69,7 @@ class NotificationRoomTest {
             }
             db = openMigratedDatabase(context, name)
             assertEquals("Description", db.bookmarkDao().getBookmarkById("kept")!!.description)
-            assertEquals(28, db.openHelper.readableDatabase.version)
+            assertEquals(29, db.openHelper.readableDatabase.version)
             db.rssNotificationDao().putRun(RssNotificationRunEntity("run", "work", 100, true))
             assertEquals("run", db.rssNotificationDao().unfinishedRun("work")?.id)
         } finally { db.close(); context.deleteDatabase(name) }

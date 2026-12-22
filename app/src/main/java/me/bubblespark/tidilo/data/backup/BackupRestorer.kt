@@ -8,6 +8,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import me.bubblespark.tidilo.data.BookmarkRepository
+import me.bubblespark.tidilo.data.CollectionPolicy
 import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.db.BookmarkCollectionCrossRef
 import me.bubblespark.tidilo.data.db.BookmarkEntity
@@ -270,8 +271,13 @@ internal class BackupRestorer(
         }
 
         private suspend fun writeCollections(): Set<String> {
-            val here = dao.collections().mapTo(HashSet()) { it.id }
-            val missing = contents.collections.filter { it.id !in here }.distinctBy { it.id }
+            val current = dao.collections()
+            val here = current.mapTo(HashSet()) { it.id }
+            val added = contents.collections.filter { it.id !in here }.distinctBy { it.id }
+            // Pins here stay; the file's earliest pins take the free places.
+            val freePlaces = (CollectionPolicy.MAX_PINNED - current.count { it.pinnedAt != null }).coerceAtLeast(0)
+            val pinned = added.filter { it.pinnedAt != null }.sortedBy { it.pinnedAt }.take(freePlaces).mapTo(HashSet()) { it.id }
+            val missing = added.map { if (it.id in pinned) it else it.copy(pinnedAt = null) }
             if (missing.isNotEmpty()) database.collectionDao().insertAll(missing)
             val created = missing.mapTo(HashSet()) { it.id }
             collectionIds = here + created

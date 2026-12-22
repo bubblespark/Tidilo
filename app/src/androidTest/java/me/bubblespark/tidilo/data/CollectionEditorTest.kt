@@ -121,6 +121,72 @@ class CollectionEditorTest {
             assertTrue(db.collectionDao().observeMembershipIds("one").first().isEmpty())
         } finally { host.runOnMainSync { store.clear() }; db.close() }
     }
+    @Test fun pinFollowsTheStoredRowAndKeepsPendingEdits(): Unit = runBlocking {
+        val host = InstrumentationRegistry.getInstrumentation()
+        val db = Room.inMemoryDatabaseBuilder(host.targetContext, AppDatabase::class.java).build()
+        val store = ViewModelStore()
+        lateinit var vm: CollectionEditorViewModel
+        try {
+            val repository = CollectionRepository(db)
+            db.collectionDao().insertAll(listOf("a", "b", "c", "d").map { CollectionEntity(it, it, "", "folder", null, 0, 1, 1) })
+            listOf("b", "c", "d").forEachIndexed { index, id -> repository.setPinned(id, true, 1L + index) }
+            host.runOnMainSync {
+                vm = ViewModelProvider(store, viewModelFactory { initializer { CollectionEditorViewModel(mutableMapOf(), repository, "a") } })[CollectionEditorViewModel::class.java]
+            }
+            vm.state.await { !it.loading && it.pinLimitReached && !it.pinned }
+            repository.setPinned("b", false, 0)
+            vm.state.await { !it.pinLimitReached }
+            host.runOnMainSync { vm.edit(vm.state.value.draft.copy(title = "Edited")); vm.setPinned(true) }
+            vm.state.await { it.pinned && it.pinLimitReached && it.draft.title == "Edited" }
+            assertNotNull(db.awaitCollection("a") { it?.title == "Edited" }?.pinnedAt)
+            host.runOnMainSync { vm.setPinned(false) }
+            vm.state.await { !it.pinned }
+            assertEquals("Edited", vm.state.value.draft.title)
+        } finally { host.runOnMainSync { store.clear() }; db.close() }
+    }
+    @Test fun autosaveNeverShowsAnOlderValueWhenThePinsArriveFirst(): Unit = runBlocking {
+        val host = InstrumentationRegistry.getInstrumentation()
+        val name = "editor-${java.util.UUID.randomUUID()}.db"
+        val slowRow = java.util.concurrent.atomic.AtomicBoolean(false)
+        // A file database reads both queries at once; the row then arrives after the pins every time.
+        val db = Room.databaseBuilder(host.targetContext, AppDatabase::class.java, name)
+            .setQueryCallback({ sql, _ -> if (slowRow.get() && sql == "SELECT * FROM collections WHERE id = ?") Thread.sleep(200) }, Runnable::run)
+            .build()
+        val store = ViewModelStore()
+        val titles = java.util.concurrent.CopyOnWriteArrayList<Any?>()
+        val saved = object : HashMap<String, Any?>() {
+            override fun put(key: String, value: Any?): Any? {
+                if (key == "title") titles += value
+                return super.put(key, value)
+            }
+        }
+        lateinit var vm: CollectionEditorViewModel
+        try {
+            val repository = CollectionRepository(db)
+            db.collectionDao().insertAll(listOf("a", "b").map { CollectionEntity(it, it, "", "folder", null, 0, 1, 1) })
+            host.runOnMainSync {
+                vm = ViewModelProvider(store, viewModelFactory { initializer { CollectionEditorViewModel(saved, repository, "a") } })[CollectionEditorViewModel::class.java]
+            }
+            vm.state.await { !it.loading }
+            slowRow.set(true)
+            host.runOnMainSync { vm.edit(vm.state.value.draft.copy(title = "Edited")) }
+            db.awaitCollection("a") { it?.title == "Edited" }
+            // Another collection's pin still arrives, after everything the autosave triggered.
+            repository.setPinned("b", true, 1)
+            repository.setPinned("a", true, 2)
+            vm.state.await { it.pinned }
+            // Rows arrive in order, so every earlier read has been shown once this one is.
+            repository.updateFields("a", CollectionDraft("Edited", "Last"), setOf(CollectionField.DESCRIPTION), 3)
+            vm.state.await { it.draft.description == "Last" }
+            assertEquals("Edited", vm.state.value.draft.title)
+            assertEquals(titles.toString(), listOf<Any?>("a", "Edited"), titles.distinct())
+            assertEquals("The old title came back: $titles", titles.indexOfFirst { it == "Edited" } - 1, titles.lastIndexOf("a"))
+        } finally {
+            host.runOnMainSync { store.clear() }
+            db.close()
+            host.targetContext.deleteDatabase(name)
+        }
+    }
     @Test fun draftsSurviveRecreationAndRepeatedCreateSavesOnlyOnce(): Unit = runBlocking {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val db = Room.inMemoryDatabaseBuilder(instrumentation.targetContext, AppDatabase::class.java).build()

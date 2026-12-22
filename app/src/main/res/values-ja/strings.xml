@@ -376,6 +376,13 @@
     <string name="collection_delete_title">コレクションを削除しますか？</string>
     <string name="collection_delete_message">「%1$s」を削除しますか？ブックマークは保持されます。</string>
     <string name="collection_color_option">カラー %1$d</string>
+    <string name="collection_pin_title">一番上に固定</string>
+    <string name="collection_pin_summary">%1$d件まで固定できます。</string>
+    <string name="collection_pin_limit">すでに%1$d件固定されています。固定するには、ほかの固定を1つ外してください。</string>
+    <string name="collection_pinned">固定中</string>
+    <string name="collection_sort_newest">新しい順</string>
+    <string name="collection_sort_name">名前順</string>
+    <string name="collection_sort_count">ブックマークの多い順</string>
     <string name="collection_icon_folder">フォルダ</string>
     <string name="collection_icon_schedule">スケジュール</string>
     <string name="collection_icon_star">スター</string>

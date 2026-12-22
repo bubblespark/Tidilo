@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Work
@@ -95,7 +96,8 @@ data class CollectionGroupItem(
     val presetIconId: String? = CollectionPresetIcon.FOLDER.id,
     val customSymbol: String? = null, // 1 Emoji or 1 character (takes precedence when non-blank)
     val colorIndex: Int = 0,
-    val count: Int = 0
+    val count: Int = 0,
+    val pinned: Boolean = false
 ) {
     val accentColor: Color
         get() = CollectionColorPalette.getOrElse(colorIndex) { CollectionColorPalette.first() }
@@ -259,28 +261,36 @@ private fun CollectionCardVisual(
                         )
                     }
 
-                    // Bottom-left: Bookmark count pill badge
-                    Surface(
-                        shape = themeCorner(ThemeCorner.CONTROL),
-                        color = dominantColor.copy(alpha = 0.20f).compositeOver(MaterialTheme.colorScheme.surfaceContainerHigh),
-                        contentColor = MaterialTheme.colorScheme.onSurface
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    // Bottom-left: Bookmark count pill badge, then the pin mark
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Surface(
+                            shape = themeCorner(ThemeCorner.CONTROL),
+                            color = dominantColor.copy(alpha = 0.20f).compositeOver(MaterialTheme.colorScheme.surfaceContainerHigh),
+                            contentColor = MaterialTheme.colorScheme.onSurface
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Bookmark,
-                                contentDescription = null,
-                                modifier = Modifier.size(11.dp)
-                            )
-                            Text(
-                                text = pluralStringResource(R.plurals.collection_card_item_count, item.count, item.count),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Bookmark,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(11.dp)
+                                )
+                                Text(
+                                    text = pluralStringResource(R.plurals.collection_card_item_count, item.count, item.count),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
+                        if (item.pinned) Icon(
+                            imageVector = Icons.Default.PushPin,
+                            contentDescription = stringResource(R.string.collection_pinned),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                 }
             }
@@ -345,7 +355,7 @@ fun AddCollectionDummyCard(
 
 
 internal fun CollectionWithCount.cardItem() = CollectionGroupItem(collection.id, collection.title,
-    collection.description, collection.presetIconId, collection.customSymbol, collection.colorIndex, count)
+    collection.description, collection.presetIconId, collection.customSymbol, collection.colorIndex, count, pinned = collection.pinnedAt != null)
 
 @Composable
 fun CollectionCard(

@@ -1,6 +1,7 @@
 package me.bubblespark.tidilo.ui.screens.library
 
 import kotlinx.coroutines.flow.Flow
+import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.data.BookmarkListFilter
 import me.bubblespark.tidilo.data.BookmarkRepository
 import me.bubblespark.tidilo.data.CollectionDraft
@@ -40,7 +41,7 @@ internal class RepositorySelectionStore(
     override suspend fun setPrivate(ids: Collection<String>, isPrivate: Boolean) = bookmarks.setPrivate(ids, isPrivate)
     override suspend fun moveAllToTrash(ids: Set<String>) = bookmarks.moveAllToTrash(ids)
     override suspend fun deletePermanently(ids: Set<String>) = bookmarks.deletePermanently(ids)
-    override fun observeCollections() = collections.observeCollections(true)
+    override fun observeCollections() = collections.observeCollections(AppConfig.isPrivateContentVisible.value)
     override fun observeMemberships(ids: Set<String>) = collections.observeMemberships(ids)
     override suspend fun setMembership(ids: Set<String>, collectionId: String, member: Boolean) =
         collections.setMembership(ids, collectionId, member, surface)

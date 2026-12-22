@@ -29,6 +29,8 @@ import me.bubblespark.tidilo.data.engagement.EngagementSurface
 import me.bubblespark.tidilo.data.BookmarkSource
 import me.bubblespark.tidilo.data.RelatedBookmark
 import me.bubblespark.tidilo.data.RelatedReason
+import me.bubblespark.tidilo.data.CollectionSort
+import me.bubblespark.tidilo.data.db.CollectionEntity
 import me.bubblespark.tidilo.data.db.CollectionWithCount
 import me.bubblespark.tidilo.data.db.RssFeedEntity
 import me.bubblespark.tidilo.data.db.RssFeedGroup
@@ -138,7 +140,8 @@ class LibraryViewModelTest {
         val model: LibraryViewModel,
         val store: FakeLibraryStore,
         val visible: MutableStateFlow<Boolean>,
-        val events: MutableList<LibraryEvent>
+        val events: MutableList<LibraryEvent>,
+        val sort: MutableStateFlow<CollectionSort>
     )
 
     private suspend fun TestScope.fixture(
@@ -148,12 +151,13 @@ class LibraryViewModelTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val modelScope = CoroutineScope(SupervisorJob() + dispatcher)
         val visible = MutableStateFlow(true)
-        val model = LibraryViewModel(store, SavedStateHandle(), visible, modelScope, dispatcher)
+        val sort = MutableStateFlow(CollectionSort.NEWEST)
+        val model = LibraryViewModel(store, SavedStateHandle(), visible, modelScope, dispatcher, sort)
         val events = mutableListOf<LibraryEvent>()
         backgroundScope.launch(dispatcher) { model.events.collect { events += it } }
         runCurrent()
         try {
-            block(Fixture(model, store, visible, events))
+            block(Fixture(model, store, visible, events, sort))
         } finally {
             modelScope.cancel()
         }
@@ -353,6 +357,24 @@ class LibraryViewModelTest {
             }
             runCurrent()
             assertEquals(listOf("b.com", "a.com", "あ.jp"), f.model.domainGroups.value.map { it.domain })
+        }
+    }
+
+    @Test fun changingTheSortReordersCollectionsWithoutReloading() = runTest {
+        fixture { f ->
+            val states = mutableListOf<CollectionLibraryState>()
+            fun row(id: String, count: Int) = CollectionWithCount(CollectionEntity(id, id, "", null, null, 0, 1, 1), count)
+            f.store.collectionRows.value = listOf(row("few", 1), row("many", 5))
+            backgroundScope.launch { f.model.collectionState.collect { states += it } }
+            runCurrent()
+            assertEquals(listOf("few", "many"), states.last().rows.map { it.collection.id })
+            states.clear()
+            f.sort.value = CollectionSort.COUNT
+            runCurrent()
+            val state = states.single()
+            assertEquals(listOf("many", "few"), state.rows.map { it.collection.id })
+            assertEquals(CollectionSort.COUNT, state.sort)
+            assertFalse(state.loading)
         }
     }
 

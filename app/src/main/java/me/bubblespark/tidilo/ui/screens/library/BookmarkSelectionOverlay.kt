@@ -365,7 +365,9 @@ private fun DeleteSelectionDialog(request: SelectionOverlay.ConfirmDelete, onCon
 
 @Composable
 private fun SelectionCollectionsSheet(model: BookmarkSelectionModel, ids: Set<String>) {
-    val sheet = collectionSheetModel("selection-collections") { CollectionMembershipViewModel(model.membershipStore(ids)) }
+    val sheet = collectionSheetModel("selection-collections") { saved ->
+        CollectionMembershipViewModel(model.membershipStore(ids), saved = saved)
+    }
     val state by sheet.state.collectAsStateWithLifecycle()
     CollectionMembershipSheet(
         saveKey = "selection-collections", state = state, onToggle = sheet::toggle, onRetry = sheet::retry,

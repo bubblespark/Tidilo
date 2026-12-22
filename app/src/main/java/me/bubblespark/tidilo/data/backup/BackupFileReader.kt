@@ -292,7 +292,8 @@ private class ItemReader(private val exportedAt: Long?, private val includesPriv
             customSymbol = item.string("customSymbol")?.ifBlank { null },
             colorIndex = item.int("colorIndex")?.takeIf { it in 0..7 } ?: 0,
             createdAt = createdAt,
-            updatedAt = item.long("updatedAt") ?: createdAt
+            updatedAt = item.long("updatedAt") ?: createdAt,
+            pinnedAt = item.long("pinnedAt")
         )
     }
 

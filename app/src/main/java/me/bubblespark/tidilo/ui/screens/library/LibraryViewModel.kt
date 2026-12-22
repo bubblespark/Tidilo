@@ -17,6 +17,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import me.bubblespark.tidilo.config.AppConfig
+import me.bubblespark.tidilo.data.db.RssFeedGroup
 import me.bubblespark.tidilo.data.db.TagKind
 import me.bubblespark.tidilo.data.engagement.EngagementSurface
 import androidx.lifecycle.SavedStateHandle
@@ -40,9 +41,10 @@ import kotlinx.coroutines.flow.stateIn
 import me.bubblespark.tidilo.data.BookmarkListFilter
 import me.bubblespark.tidilo.data.BookmarkSource
 import me.bubblespark.tidilo.data.BookmarkSearchResult
+import me.bubblespark.tidilo.data.CollectionSort
+import me.bubblespark.tidilo.data.libraryNameComparator
+import me.bubblespark.tidilo.data.ordered
 import me.bubblespark.tidilo.data.RelatedBookmark
-import java.text.Collator
-import java.util.Locale
 
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -122,7 +124,8 @@ class LibraryViewModel internal constructor(
     private val savedState: SavedStateHandle,
     private val privateVisible: StateFlow<Boolean>,
     coroutineScope: CoroutineScope? = null,
-    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default
+    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    collectionSort: StateFlow<CollectionSort> = AppConfig.collectionSort
 ) : ViewModel() {
 
     /** Reflection-based factories (`viewModel()`, `ViewModelProvider`) use this constructor. */
@@ -189,7 +192,9 @@ class LibraryViewModel internal constructor(
             .map { CollectionLibraryState(rows = it, loading = false) }
             .onStart { emit(CollectionLibraryState()) }
             .catch { failure -> emit(CollectionLibraryState(loading = false, error = failure)) }
-        }.stateIn(scope, SharingStarted.WhileSubscribed(5000), CollectionLibraryState())
+        }.combine(collectionSort) { state, sort -> state.copy(rows = state.rows.ordered(sort), sort = sort) }
+        .flowOn(computeDispatcher)
+        .stateIn(scope, SharingStarted.WhileSubscribed(5000), CollectionLibraryState(sort = collectionSort.value))
 
     private val _selectedDomainFilter = MutableStateFlow<String?>(null)
     val selectedDomainFilter: StateFlow<String?> = _selectedDomainFilter.asStateFlow()
@@ -244,16 +249,7 @@ class LibraryViewModel internal constructor(
     val rssFeedGroups = privateVisible.flatMapLatest { visible ->
         store.observeRssFeedGroups(visible).onStart { _rssFeedGroupsLoading.value = true }
     }.map { groups ->
-        val collator = Collator.getInstance(Locale.JAPANESE)
-        val sorted = groups.sortedWith { a, b ->
-            val asciiA = a.feed.title.firstOrNull()?.code?.let { it < 128 } == true
-            val asciiB = b.feed.title.firstOrNull()?.code?.let { it < 128 } == true
-            when {
-                asciiA != asciiB -> if (asciiA) -1 else 1
-                else -> collator.compare(a.feed.title, b.feed.title).takeIf { it != 0 }
-                    ?: a.feed.id.compareTo(b.feed.id)
-            }
-        }
+        val sorted = groups.sortedWith(compareBy<RssFeedGroup, String>(libraryNameComparator()) { it.feed.title }.thenBy { it.feed.id })
         _rssFeedGroupsLoading.value = false
         sorted
     }.flowOn(computeDispatcher).stateIn(scope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -267,18 +263,7 @@ class LibraryViewModel internal constructor(
             store.observeDomainGroups(visible).onStart { _domainGroupsLoading.value = true }
         }.map { groups ->
             _domainGroupsLoading.value = false
-            val collator = Collator.getInstance(Locale.JAPANESE)
-            groups.sortedWith { a, b ->
-                val isAsciiA = a.displayName.isNotEmpty() && a.displayName[0].code < 128
-                val isAsciiB = b.displayName.isNotEmpty() && b.displayName[0].code < 128
-                if (isAsciiA && !isAsciiB) {
-                    -1
-                } else if (!isAsciiA && isAsciiB) {
-                    1
-                } else {
-                    collator.compare(a.displayName, b.displayName)
-                }
-            }
+            groups.sortedWith(compareBy(libraryNameComparator()) { it.displayName })
         }
         .flowOn(computeDispatcher)
         .stateIn(
@@ -648,7 +633,11 @@ data class EntityLibraryState(
     val error: Throwable? = null
 )
 
-data class CollectionLibraryState(val rows: List<me.bubblespark.tidilo.data.db.CollectionWithCount> = emptyList(), val loading: Boolean = true, val error: Throwable? = null)
+data class CollectionLibraryState(
+    val rows: List<me.bubblespark.tidilo.data.db.CollectionWithCount> = emptyList(), val loading: Boolean = true, val error: Throwable? = null,
+    /** The order [rows] are in. */
+    val sort: CollectionSort = CollectionSort.NEWEST
+)
 
 /** Progress of a tag-dialog commit for one bookmark. */
 internal enum class TagSaveStatus { Saving, Saved, Failed }

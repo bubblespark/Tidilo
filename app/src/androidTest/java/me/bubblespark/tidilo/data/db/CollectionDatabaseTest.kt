@@ -5,6 +5,9 @@ import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import me.bubblespark.tidilo.data.CollectionDraft
+import me.bubblespark.tidilo.data.CollectionField
+import me.bubblespark.tidilo.data.CollectionRepository
 import org.junit.Assert.*
 import org.junit.Test
 import java.util.UUID
@@ -60,6 +63,42 @@ class CollectionDatabaseTest {
         } finally { db.close() }
     }
 
+    @Test fun pinningStopsAtTheLimitAndFreesPlaces() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+        try {
+            val repository = CollectionRepository(db)
+            suspend fun pins() = listOf("a", "b", "c", "d", "e").associateWith { db.collectionDao().getById(it)?.pinnedAt }.filterValues { it != null }
+            db.collectionDao().insertAll(listOf("a", "b", "c", "d", "e").map(::collection))
+            listOf("a", "b", "c", "d").forEachIndexed { index, id -> repository.setPinned(id, true, 10L + index) }
+            assertEquals(mapOf("a" to 10L, "b" to 11L, "c" to 12L), pins())
+            repository.setPinned("a", true, 99)
+            assertEquals("Pinning again keeps its place", 10L, pins()["a"])
+            repository.setPinned("b", false, 20)
+            repository.setPinned("d", true, 21)
+            assertEquals(mapOf("a" to 10L, "c" to 12L, "d" to 21L), pins())
+            repository.delete("a")
+            repository.setPinned("e", true, 22)
+            assertEquals(mapOf("c" to 12L, "d" to 21L, "e" to 22L), pins())
+        } finally { db.close() }
+    }
+
+    @Test fun otherWritesKeepThePin() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+        try {
+            val repository = CollectionRepository(db)
+            val id = UUID.randomUUID().toString()
+            db.bookmarkDao().insertOrUpdate(bookmark("one"))
+            db.collectionDao().insert(collection(id))
+            repository.setPinned(id, true, 50)
+            assertEquals("Pinning changes nothing else", collection(id).copy(pinnedAt = 50), db.collectionDao().getById(id))
+            repository.update(id, CollectionDraft("Renamed"), 60)
+            repository.updateFields(id, CollectionDraft("Again"), setOf(CollectionField.TITLE), 61)
+            assertEquals("Again" to 50L, db.collectionDao().getById(id)!!.let { it.title to it.pinnedAt })
+            repository.createAndAssign(id, CollectionDraft("Retried"), listOf("one"), 62)
+            assertEquals("Retried" to 50L, db.collectionDao().getById(id)!!.let { it.title to it.pinnedAt })
+        } finally { db.close() }
+    }
+
     @Test fun migration15To16PreservesExistingTables() = runBlocking {
         val name = "collection-migration-${UUID.randomUUID()}.db"
         try {
@@ -72,11 +111,11 @@ class CollectionDatabaseTest {
                     buildList { while (c.moveToNext()) add(c.getString(0)) }
                 }
                 counts = tables.associateWith { table -> sql.query("SELECT COUNT(*) FROM `$table`").use { it.moveToFirst(); it.getInt(0) } }
-                sql.execSQL("DROP TABLE bookmark_collection_cross_ref")
-                sql.execSQL("DROP TABLE collections")
                 removeStandardClassificationColumns(sql::execSQL)
                 restoreLegacyAiSkippedColumns(sql::execSQL)
                 rewindPrivateColumnsToLegacyNsfw(sql::execSQL, includeDomainPolicies = false)
+                sql.execSQL("DROP TABLE bookmark_collection_cross_ref")
+                sql.execSQL("DROP TABLE collections")
                 sql.version = 15
             } finally {
                 before.close()

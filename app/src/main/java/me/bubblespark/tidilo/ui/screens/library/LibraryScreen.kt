@@ -158,6 +158,16 @@ fun LibraryScreen(
     val rssDetailListState = rememberLazyListState()
     val rssDetailGridState = rememberLazyGridState()
     val collectionListState = rememberLazyListState()
+    // Runs before layout: the list follows its first visible card, which would hide a card pinned above it
+    // and leave a new sort in the middle of the list.
+    val shownCollections = remember { arrayOf(collectionState) }
+    SideEffect {
+        val before = shownCollections[0]
+        shownCollections[0] = collectionState
+        val atTop = collectionListState.firstVisibleItemIndex == 0 && collectionListState.firstVisibleItemScrollOffset == 0
+        val moved = before.rows.firstOrNull()?.collection?.id != collectionRows.firstOrNull()?.collection?.id
+        if (before.sort != collectionState.sort || (atTop && moved)) collectionListState.requestScrollToItem(0)
+    }
     val collectionDetailListState = rememberLazyListState()
     val collectionDetailGridState = rememberLazyGridState()
 
@@ -459,6 +469,8 @@ fun LibraryScreen(
                             )
                         }
                     }
+                } else if (displayState == LibraryDisplayState.CollectionList && collectionRows.isNotEmpty() && initializationFailure == null) {
+                    { CollectionSortMenu(collectionState.sort, AppConfig::setCollectionSort) }
                 } else null
             )
         }
@@ -575,15 +587,15 @@ fun LibraryScreen(
                                 verticalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
                                 items(
-                                    items = collectionGroups,
-                                    key = { it.id },
+                                    items = collectionRows,
+                                    key = { it.collection.id },
                                     contentType = { "collection_card" }
-                                ) { group ->
+                                ) { row ->
                                     CollectionCard(
-                                        item = collectionRows.first { it.collection.id == group.id },
-                                        onClick = { viewModel.selectCollectionFilter(group.id) },
+                                        item = row,
+                                        onClick = { viewModel.selectCollectionFilter(row.collection.id) },
                                         onLongClick = {
-                                            editingCollectionId = group.id
+                                            editingCollectionId = row.collection.id
                                             showCollectionEditorSheet = true
                                         }
                                     )

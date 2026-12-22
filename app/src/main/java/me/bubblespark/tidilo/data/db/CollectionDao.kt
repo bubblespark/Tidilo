@@ -31,6 +31,17 @@ interface CollectionDao {
     @Query("DELETE FROM collections WHERE id = :id")
     suspend fun delete(id: String): Int
 
+    /** Changes nothing when [limit] collections are pinned already; one statement, so the count cannot go stale. */
+    @Query("""UPDATE collections SET pinnedAt = :now WHERE id = :id AND pinnedAt IS NULL
+        AND (SELECT COUNT(*) FROM collections WHERE pinnedAt IS NOT NULL) < :limit""")
+    suspend fun pin(id: String, now: Long, limit: Int): Int
+
+    @Query("UPDATE collections SET pinnedAt = NULL WHERE id = :id")
+    suspend fun unpin(id: String): Int
+
+    @Query("SELECT id FROM collections WHERE pinnedAt IS NOT NULL")
+    fun observePinnedIds(): Flow<List<String>>
+
     @Query("""SELECT b.* FROM bookmarks b JOIN bookmark_collection_cross_ref r ON b.id = r.bookmarkId
         WHERE r.collectionId = :collectionId AND (:showPrivate OR NOT b.isPrivate)
         ORDER BY b.createdAt DESC, b.id DESC""")

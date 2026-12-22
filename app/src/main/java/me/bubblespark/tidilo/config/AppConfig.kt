@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import me.bubblespark.tidilo.TidiloApplication
+import me.bubblespark.tidilo.data.CollectionSort
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,6 +38,7 @@ object AppConfig {
     private const val KEY_LEGACY_NSFW_CONTENT_VISIBLE = "nsfw_content_visible"
     private const val KEY_PRIVATE_CONTENT_BOOKMARKABLE = "private_content_bookmarkable"
     private const val KEY_LEGACY_NSFW_CONTENT_BOOKMARKABLE = "nsfw_content_bookmarkable"
+    private const val KEY_COLLECTION_SORT = "collection_sort"
     private const val KEY_AI_ANALYSIS_MODE = "ai_analysis_mode"
 
     private val prefs by lazy {
@@ -146,6 +148,17 @@ object AppConfig {
         val _ = runCatching {
             prefs.edit { putBoolean(KEY_PRIVATE_CONTENT_BOOKMARKABLE, bookmarkable) }
         }
+    }
+
+    // Order of the Library's collections and of the sheets that assign them (default: newest first).
+    private val _collectionSort = MutableStateFlow(
+        runCatching { CollectionSort.valueOf(prefs.getString(KEY_COLLECTION_SORT, null).orEmpty()) }.getOrDefault(CollectionSort.NEWEST)
+    )
+    val collectionSort: StateFlow<CollectionSort> = _collectionSort.asStateFlow()
+
+    fun setCollectionSort(sort: CollectionSort) {
+        _collectionSort.value = sort
+        val _ = runCatching { prefs.edit { putString(KEY_COLLECTION_SORT, sort.name) } }
     }
 
     private val aiAnalysisPreference = AiAnalysisPreference(

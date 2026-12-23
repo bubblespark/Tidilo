@@ -48,6 +48,12 @@ This document defines the strict engineering standards, naming conventions, Comp
 ### 2.5 Responsive Chip Rows & Large-Font Tolerance
 - **Wrap Multi-Badge & Localized Tag Rows with `FlowRow`**: Never lay out variable-length classification tags, localized category labels, and icon-prefixed status badges (such as `BookmarkTagSection`) inside a single-line `Row` without wrapping. Always use `FlowRow` with `itemVerticalAlignment = Alignment.CenterVertically` so badges stay single-line on standard screens while wrapping cleanly on narrow grid cards or `2f` system font scaling without right-edge clipping.
 
+### 2.6 Localization
+- **Both Languages Together**: Add or revise the English default (`values`) and Japanese (`values-ja`) text in the same change, and remove unused strings from both.
+- **Matching Arguments & Plurals**: Keep format arguments the same in both languages, and use `plurals` for counts.
+- **Natural Japanese**: Match the terms already used on nearby screens. When Japanese keeps an English name on purpose, use the same name everywhere it appears.
+- **Changelog**: Record changes users can notice in both languages. See [Changelog](changelog.md).
+
 ---
 
 ## 3. Coroutines, Threading, Flow Sharing, & Database Practices

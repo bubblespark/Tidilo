@@ -62,7 +62,7 @@ Most bookmarks are saved once and never seen again. Tidilo opens on **Discover**
 
 ### Follow your feeds
 - **RSS and Atom.** Subscribe to sites and get new articles in your library.
-- **On your schedule.** Fetch automatically every 1 to 24 hours, over Wi-Fi only if you like, or tap Fetch now.
+- **On your schedule.** Fetch automatically every 1, 3, 6, 12, or 24 hours, over Wi-Fi only if you like, or turn it off and tap Fetch now.
 - **Self-cleaning.** Articles leave after 10 days unread, or 30 days after you read them. Like an article or add it to a collection to keep it.
 
 ### Find and organize

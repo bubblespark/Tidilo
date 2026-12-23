@@ -30,7 +30,7 @@ Route: `how_to`. Back returns to the page it was opened from.
 
 ## 3. Layout
 
-- 16dp margins and gaps. Save and Meet it again fill a phone's width; the others stand in two columns. Cards in a row share the height of the tallest.
+- 16dp margins and gaps. Save, Meet it again, and Summarize with AI fill a phone's width; the others stand in two columns. Cards in a row share the height of the tallest.
 - Wide windows get three or four columns, up to 840dp. With four, the two main cards share the first row.
 - One column below 308dp of content or from font scale 1.5, then at most 480dp wide.
 - The steps, and the buttons of the empty Discover, stand below each other when their text needs the room.

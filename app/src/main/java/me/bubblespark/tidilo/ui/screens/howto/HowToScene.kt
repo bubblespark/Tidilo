@@ -1,18 +1,25 @@
 package me.bubblespark.tidilo.ui.screens.howto
 
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.StartOffset
+import androidx.compose.animation.core.StartOffsetType
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -33,8 +40,10 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.layout.onVisibilityChanged
 import kotlin.math.PI
 import kotlin.math.sin
+import kotlinx.coroutines.flow.collectLatest
 import me.bubblespark.tidilo.ui.screens.discover.rememberReducedMotion
 import me.bubblespark.tidilo.ui.theme.OnTidiloOrange
 import me.bubblespark.tidilo.ui.theme.TidiloCream
@@ -60,22 +69,38 @@ internal class Scene(
     val draw: DrawScope.(t: Float, c: SceneColors) -> Unit
 )
 
-/** Progress of [scene]. Read it only while drawing, or through `derivedStateOf`. */
+/** Progress of a scene. Read [value] only while drawing, or through `derivedStateOf`. */
+@Stable
+internal class SceneProgress(initial: Float) : State<Float> {
+    override var value by mutableFloatStateOf(initial)
+    var pictureInSight by mutableStateOf(false)
+    var stepsInSight by mutableStateOf(false)
+}
+
+/** Runs while the picture or the steps of [scene] are in sight. A list item can stay on screen without them. */
 @Composable
-internal fun rememberSceneProgress(scene: Scene): State<Float> {
-    if (rememberReducedMotion()) return remember(scene) { mutableFloatStateOf(scene.poster) }
-    return rememberInfiniteTransition(label = "howToScene").animateFloat(
-        initialValue = 0f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(scene.durationMillis, easing = LinearEasing)), label = "howToProgress"
-    )
+internal fun rememberSceneProgress(scene: Scene): SceneProgress {
+    val still = rememberReducedMotion()
+    val progress = remember(scene, still) { SceneProgress(if (still) scene.poster else 0f) }
+    if (!still) LaunchedEffect(progress) {
+        snapshotFlow { progress.pictureInSight || progress.stepsInSight }.collectLatest { inSight ->
+            if (inSight) {
+                val done = StartOffset((progress.value * scene.durationMillis).toInt(), StartOffsetType.FastForward)
+                animate(0f, 1f, animationSpec = infiniteRepeatable(tween(scene.durationMillis, easing = LinearEasing),
+                    initialStartOffset = done)) { value, _ -> progress.value = value }
+            }
+        }
+    }
+    return progress
 }
 
 /** Draws [scene] at its aspect ratio. It has no semantics: the text next to it says the same. */
 @Composable
-internal fun HowToScene(scene: Scene, modifier: Modifier = Modifier, progress: State<Float> = rememberSceneProgress(scene)) {
+internal fun HowToScene(scene: Scene, modifier: Modifier = Modifier, progress: SceneProgress = rememberSceneProgress(scene)) {
     val scheme = MaterialTheme.colorScheme
     val colors = remember(scheme) { SceneColors(scheme) }
-    Spacer(modifier.aspectRatio(scene.viewBox.width / scene.viewBox.height).drawBehind {
+    val seen = Modifier.onVisibilityChanged(minFractionVisible = 0f) { progress.pictureInSight = it }
+    Spacer(modifier.then(seen).aspectRatio(scene.viewBox.width / scene.viewBox.height).drawBehind {
         val unit = size.width / scene.viewBox.width
         // Phones reach below the picture.
         withTransform({

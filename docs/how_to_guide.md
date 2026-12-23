@@ -38,11 +38,12 @@ Route: `how_to`. Back returns to the page it was opened from.
 ## 4. Pictures
 
 - A `Scene` draws in its own units with Compose and gets the progress, 0..1, of its loop: 7 s for the two main scenes, 5.6 s for AI, 4.6 s for the small ones. There are no image, GIF, or video files.
-- The progress is read only while drawing, so a running scene recomposes nothing. The steps read it through `derivedStateOf`. Paths and strokes are built once. Rows are lazy, so scenes out of sight stop.
+- The progress is read only while drawing, so a running scene recomposes nothing. The steps read it through `derivedStateOf`. Paths and strokes are built once.
+- A scene runs while its picture is in sight, and the save scene also while its steps are. Otherwise it stops, even when its list item is still partly on screen, and later goes on from the same moment.
 - With animations removed (`rememberReducedMotion`), each scene shows its poster: the one moment that explains it best.
 - Colors come from the theme, so they follow light, dark, and Material You. Only the launcher icon colors (`TidiloOrange`, `OnTidiloOrange`, `TidiloCream`) are fixed. Orange marks the saved page and the thing to press or notice.
 - Pictures hold no text except the name Tidilo, and have no semantics: the text of the card says the same.
 
 ## 5. Verification
 
-`HowToSceneTimingTest` (JVM): steps and timing helpers. `HowToScreenTest`: targets, main cards, AI card, narrow window with large text. `HowToNavigationTest`: rail, double tap, Back, and leaving for Library.
+`HowToSceneTimingTest` (JVM): steps and timing helpers. `HowToSceneVisibilityTest`: scenes stop out of sight. `HowToScreenTest`: targets, main cards, AI card, narrow window with large text. `HowToNavigationTest`: rail, double tap, Back, and leaving for Library.

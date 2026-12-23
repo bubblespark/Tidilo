@@ -12,7 +12,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -26,6 +25,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -63,11 +63,12 @@ internal fun rememberSaveScene(): Scene {
 
 /** The three steps under the save scene, at [progress]. They stand below each other when [width] is too small for their text. */
 @Composable
-internal fun SaveSteps(progress: State<Float>, width: Dp, modifier: Modifier = Modifier) {
+internal fun SaveSteps(progress: SceneProgress, width: Dp, modifier: Modifier = Modifier) {
+    val seen = modifier.onVisibilityChanged(minFractionVisible = 0f) { progress.stepsInSight = it }
     val step by remember(progress) { derivedStateOf { saveStep(progress.value) } }
     val labels = listOf(R.string.how_to_save_step_share, R.string.how_to_save_step_choose, R.string.how_to_save_step_saved)
     if (width / LocalDensity.current.fontScale < 280.dp) {
-        Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(seen, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             labels.forEachIndexed { index, label ->
                 Row(Modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                     StepNumber(index, index == step)
@@ -76,7 +77,7 @@ internal fun SaveSteps(progress: State<Float>, width: Dp, modifier: Modifier = M
             }
         }
     } else {
-        Row(modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+        Row(seen.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
             labels.forEachIndexed { index, label ->
                 Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
                     StepNumber(index, index == step)

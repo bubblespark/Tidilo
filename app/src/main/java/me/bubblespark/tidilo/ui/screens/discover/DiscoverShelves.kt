@@ -38,6 +38,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.TextButton
 import me.bubblespark.tidilo.ui.screens.howto.HowToScene
 import me.bubblespark.tidilo.ui.screens.howto.SaveSteps
+import me.bubblespark.tidilo.ui.screens.howto.SceneProgress
 import me.bubblespark.tidilo.ui.screens.howto.rememberSaveScene
 import me.bubblespark.tidilo.ui.screens.howto.rememberSceneProgress
 import androidx.compose.foundation.border
@@ -75,7 +76,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -1060,7 +1060,7 @@ internal fun EmptyWall(actions: DiscoverActions, rowWidth: Dp, modifier: Modifie
 }
 
 @Composable
-private fun EmptyWallActions(actions: DiscoverActions, progress: State<Float>, width: Dp) {
+private fun EmptyWallActions(actions: DiscoverActions, progress: SceneProgress, width: Dp) {
     Text(stringResource(R.string.discover_empty_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
     SaveSteps(progress, width, Modifier.padding(top = 16.dp, bottom = 20.dp))

@@ -54,7 +54,8 @@ cd Tidilo
 
 | Document | Contents |
 | :--- | :--- |
-| [coding_conventions.md](coding_conventions.md) | Naming, Compose performance, coroutines, error handling. |
+| [coding_conventions.md](coding_conventions.md) | Naming, Compose performance, localization, coroutines, error handling. |
+| [changelog.md](changelog.md) | What to record in `CHANGELOG.md` and `CHANGELOG.ja.md`, entry format, and release steps. |
 | [testing_conventions.md](testing_conventions.md) | Test tier placement, JVM standards, Room testing, instrumentation render/host/sync budgets, fixture isolation, order/shard/environment independence, test seams, and warnings. |
 | [ui_design.md](ui_design.md) | Material 3 Expressive foundation: color, typography, shape, motion, insets, chrome, theme surfaces. |
 | [theme_development.md](theme_development.md) | Multi-theme surface tokens, preset authoring, and Haze backdrop blur integration. |
@@ -79,6 +80,7 @@ cd Tidilo
 | AI Analysis | `aicore.md` |
 | Database changes | `data_models.md` |
 | Writing, refactoring, or reviewing tests | `testing_conventions.md` |
+| Any change users can notice, or a release | `changelog.md` |
 
 ---
 

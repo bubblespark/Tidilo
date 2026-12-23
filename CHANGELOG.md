@@ -1,0 +1,59 @@
+# Changelog
+
+What changes for users in each version of Tidilo. Earlier versions are on the [Releases](https://github.com/bubblespark/Tidilo/releases) page. See [docs/changelog.md](docs/changelog.md) for how to write entries.
+
+## [Unreleased]
+
+### New features
+
+- **Moving backgrounds**: Settings > Background now offers five moving backgrounds (Aurora, Liquid, Water, Stardust and Light rays) for Discover, Library and Search, with a choice of colors. The default is None, which looks as before.
+- **Pinned collections**: Pin up to three collections to the top of the Collection tab, and sort the others by newest first, name or most bookmarks. The lists for choosing collections use the same order.
+- **Automatic fetch interval for RSS**: RSS Settings now has one Automatic fetch setting: Off, or every 1, 3, 6, 12 or 24 hours. It replaces the daily trigger times and starts as Off after the update, so choose an interval to keep fetching automatically.
+
+### Bug fixes
+
+- **RSS fetching**: One feed that keeps failing no longer stops fetching for all the other feeds.
+- **Text over site colors**: Counts and subtitles in Library stay readable over the colors of sites and collections.
+- **Background during a back swipe**: When you hold a back swipe on a bookmark's detail screen, the page behind it now keeps its background light instead of showing a plain background.
+- **Shuffle deck postmark**: The postmark on Shuffle deck cards is no longer cut off when the title is in Japanese.
+
+### Other changes
+
+- **RSS results and notifications**: The result of Fetch now appears under its button instead of in a notification. After an automatic fetch, the completion notification appears only when new articles were saved. Error notifications are unchanged.
+- **Selection panel**: The selection panel in Library, Search and Keywords is back to the neutral toolbar color and keeps its outline.
+
+## [0.6.4] - 2026-12-20
+
+### New features
+
+- **Related bookmarks**: A bookmark's detail screen now shows related bookmarks under the note, picked by shared keywords and from the same site, with a short reason on each card. Tap a card to open its details, or long-press it to peek. Moving between details animates each card into the next page, and a Close all details button at the top right takes you back to your list once two or more details are open.
+- **Select several bookmarks**: Library and Search now have a Select button, also offered in Peek. Select bookmarks one by one or with Select all, then like or unlike them, make them private or not, add them to collections, remove them from the current collection, or delete them, with Undo after each action. Up to 100 bookmarks go to Trash; more are deleted permanently after a stronger confirmation.
+- **Notice for an interrupted backup or restore**: If the app was closed during a backup, a restore or adding browser bookmarks, it now tells you when you next open it, with a button to open Backup & restore.
+- **Discover rows fit the screen**: Cards in On this day, Just saved and Rising now size to the screen width, with page dots when a row scrolls. Tapping a card that is cut off at the edge scrolls the row instead of opening it.
+
+### Bug fixes
+
+- **Selection count**: The selection count in the Keywords selection panel no longer wraps one character per line at large font sizes.
+
+### Other changes
+
+- **Selection panel**: The selection panel in Library, Search and Keywords now has its own color and outline, so it stands apart from the cards behind it.
+
+## [0.6.3] - 2026-12-18
+
+### New features
+
+- **Backup and restore**: Settings > Data Management > Backup & restore can now save your whole library to one JSON file and restore it later. Before a restore changes anything, it checks the file and shows what it will add, then adds only what is missing from your library.
+- **Add browser bookmarks**: You can now add bookmarks from an HTML bookmark export file from Chrome, Edge, Firefox and other browsers. Folders become collections, and the notes and dates in the file are kept.
+- **Page details for added browser bookmarks**: After you add browser bookmarks, Tidilo fetches each page's description, image and tags in the background, following the Wi-Fi only setting in RSS Settings. Bookmarks whose details could not be fetched are listed in Notification history.
+- **OPML for RSS feeds**: RSS Settings can now add feeds from an OPML file and save your feeds as an OPML file. You choose which feeds to add, and Private feeds are left out of a saved file unless you include them.
+
+### Bug fixes
+
+- **Shuffle deck**: The Shuffle deck in Discover now deals a new deck when its cards are removed from the library, for example by a restore, instead of staying on "That's the whole deck".
+- **Placeholder keywords**: Placeholder keywords such as "None", "null", "undefined", "nil" and "N/A" in a page's metadata no longer become tags or tag suggestions. Tags that are already saved are not changed.
+- **Bot check pages**: Pages that show a "Client Challenge" bot check are now recognized as blocked, so the check's text is no longer saved as the bookmark's description.
+
+### Other changes
+
+- **Database upgrade**: The app's database is upgraded to version 27 automatically to support adding browser bookmarks.

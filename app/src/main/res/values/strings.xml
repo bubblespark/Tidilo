@@ -28,8 +28,16 @@
     <string name="bookmark_unlike">Unlike</string>
     <string name="bookmark_liked">Liked</string>
     <string name="bookmark_not_liked">Not liked</string>
+    <string name="share_saved">Saved to Tidilo</string>
+    <string name="share_already_saved">Already in Tidilo</string>
+    <string name="share_still_saving">Still saving this page</string>
+    <string name="share_failed">Couldn’t save this page</string>
+    <string name="share_no_link">No link to save</string>
+    <string name="settings_share_animation">Sharing animation</string>
+    <string name="settings_share_animation_description">Shows saving and the result</string>
+    <string name="settings_notification_open_system">Open system notification settings</string>
     <string name="settings_notification_title">Notification</string>
-    <string name="settings_notification_description">Manage notifications in system settings</string>
+    <string name="settings_notification_description">Sharing animation, system settings</string>
     <plurals name="notification_rss_complete_body">
         <item quantity="one">RSS import completed.\nSaved directly: %1$d item.</item>
         <item quantity="other">RSS import completed.\nSaved directly: %1$d items.</item>

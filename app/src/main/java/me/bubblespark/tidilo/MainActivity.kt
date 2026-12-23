@@ -46,6 +46,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.config.BackgroundMotion
+import me.bubblespark.tidilo.config.withAppLanguage
 import me.bubblespark.tidilo.data.ImportOutcome
 import me.bubblespark.tidilo.ui.components.AmbientLightingState
 import me.bubblespark.tidilo.ui.components.BackgroundMotionClock
@@ -86,7 +87,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalContext
 import java.util.Locale
-import me.bubblespark.tidilo.config.AppLanguage
 
 class MainActivity : ComponentActivity() {
     private val notificationDestination = mutableStateOf<String?>(null)
@@ -101,17 +101,7 @@ class MainActivity : ComponentActivity() {
     private fun notificationRoute(intent: Intent?): String? =
         normalizeNotificationDestination(intent?.getStringExtra(NotificationCoordinator.EXTRA_DESTINATION))
 
-    override fun attachBaseContext(newBase: android.content.Context) {
-        val prefs = newBase.getSharedPreferences("tidilo_app_config_prefs", android.content.Context.MODE_PRIVATE)
-        val langCode = prefs.getString("app_language", AppLanguage.ENGLISH.code) ?: AppLanguage.ENGLISH.code
-        val locale = Locale.forLanguageTag(langCode)
-        val config = Configuration(newBase.resources.configuration).apply {
-            setLocale(locale)
-            setLayoutDirection(locale)
-        }
-        val localizedContext = newBase.createConfigurationContext(config)
-        super.attachBaseContext(localizedContext)
-    }
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(newBase.withAppLanguage())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Enable Edge-to-Edge display recommended for Android 15+

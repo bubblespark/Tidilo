@@ -294,6 +294,33 @@ class ImportRepositoryTest {
         } finally { job.cancelAndJoin() }
     }
 
+    @Test fun waitedForDuplicatesPostNoOsError() = runBlocking {
+        val job = SupervisorJob()
+        val reported = java.util.concurrent.CopyOnWriteArrayList<Throwable>()
+        val tasks = FakeImportTaskDao()
+        val url = "https://manual.example/article"
+        try {
+            val repository = ImportRepository(taskDao = tasks, bookmarkDao = FakeBookmarkDao(),
+                repositoryScope = CoroutineScope(coroutineContext + job), reportImportError = { reported.add(it) },
+                articleAcquirer = { if ("offline" in it) throw java.io.IOException("offline") else directFixture(it) })
+            withTimeout(3000) {
+                assertTrue(repository.importManually(url) is ImportOutcome.BookmarkSaved)
+                assertTrue(repository.importManually(url) is ImportOutcome.SavedDuplicate)
+                val queued = waitingEntity("queued").also { tasks.insertOrUpdate(it) }.url
+                assertEquals(ImportOutcome.AlreadySaving(queued), repository.importManually(queued))
+                assertEquals(emptyList<Throwable>(), reported)
+
+                // Nobody waits for this one, so the notification stays its only sign.
+                val answered = CompletableDeferred<Unit>()
+                repository.importUrl(url) { answered.complete(Unit) }
+                answered.await()
+                assertEquals(listOf(ImportNotificationMessages.DUPLICATE_IN_LIBRARY), reported.map { it.message })
+                assertTrue(repository.importManually("https://manual.example/offline") is ImportOutcome.Failed)
+                assertEquals(2, reported.size)
+            }
+        } finally { job.cancelAndJoin() }
+    }
+
     @Test fun disabledRssSkipDeletesTaskWithoutErrorAndContinuesBatch() = runBlocking {
         val job = SupervisorJob()
         val dao = FakeImportTaskDao()

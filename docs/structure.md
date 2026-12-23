@@ -7,11 +7,12 @@ This document defines the physical directory layout of the Tidilo codebase, pack
 ```
 app/src/main/java/me/bubblespark/tidilo/
 ├── MainActivity.kt                      # Main host Activity, Edge-to-Edge setup, TidiloBackground & scrim
-├── ShareReceiverActivity.kt             # Transparent receiver for Android system share intents (ACTION_SEND)
+├── ShareReceiverActivity.kt             # Saves pages shared from other apps (ACTION_SEND) and shows the result over them
 ├── TidiloApplication.kt                 # Application singleton instance provider
 │
 ├── config/                              # Global preferences, theme & AI mode settings
 │   ├── AiAnalysisMode.kt / AiAnalysisPreference.kt
+│   ├── AppLanguageContext.kt            # Context.withAppLanguage(): resources in the language chosen in the app
 │   └── AppConfig.kt / AppTheme.kt / BackgroundStyle.kt
 │
 ├── data/                                # Data layer, repositories & local persistence
@@ -74,7 +75,8 @@ app/src/main/java/me/bubblespark/tidilo/
     │   ├── importscreen/                # ImportUrlDialog.kt, ImportViewModel.kt
     │   ├── library/                     # LibraryScreen, LibraryViewModel, SearchScreen, BookmarkDetailScreen, RelatedBookmarksSection, BookmarkAiReviewScreen, BookmarkCard, BookmarkItem, BookmarkTagEditDialog, EntityTagPickerBottomSheet, CollectionCard, CollectionEditorBottomSheet, CollectionMembershipBottomSheet, DomainCard, LibraryPlateCards, RssFeedCard, TagSelectionScreen, PagingFeedback
     │   ├── notifications/               # NotificationListItem.kt, NotificationScreen.kt
-    │   ├── settings/                    # SettingsScreen, AiAnalysisScreen, BackgroundSettingsScreen, PrivateSettingsScreen, RssSettingsScreen, RssOpmlCard, StorageScreen, BackupRestoreScreen, RestoreDialogs, KeywordsScreen, GenerateContentRequestScreen, SettingsDebugScreen, SettingsComponents, ThemeBlurSetting
+    │   ├── settings/                    # SettingsScreen, AiAnalysisScreen, BackgroundSettingsScreen, PrivateSettingsScreen, RssSettingsScreen, RssOpmlCard, StorageScreen, BackupRestoreScreen, RestoreDialogs, KeywordsScreen, GenerateContentRequestScreen, SettingsDebugScreen, SettingsComponents, NotificationSettingsDialog, ThemeBlurSetting
+    │   ├── share/                       # SavedCard.kt, ShareSaveViewModel.kt (window over the app a page is shared from)
     │   ├── tagging/                     # TaggingSessionScreen.kt, TaggingSessionViewModel.kt (foreground Tagging Session)
     │   └── trash/                       # TrashScreen.kt, TrashUiState.kt, TrashViewModel.kt
     │

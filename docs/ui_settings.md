@@ -7,13 +7,14 @@
 ## 1. Settings Root (`SettingsScreen.kt`)
 
 - **Groups**:
-  - **General**: Language, Theme, **Background** (§1.1), Notification (opens OS system notification settings directly), AI Analysis, Private Content.
+  - **General**: Language, Theme, **Background** (§1.1), Notification (opens a dialog), AI Analysis, Private Content.
   - **Data Management**: Storage, **Backup & restore** ([backup_restore.md](backup_restore.md)), RSS, **Keywords** (§6), and **Reset rediscovery history**. Reset asks for confirmation (Cancel / Reset in the error color), then clears engagement events, hidden cards, muted topics, and Discover snapshots (`DiscoverRepository.resetHistory`) and recomputes today's shelves. Bookmarks, notes, and collections are unchanged. A toast confirms success. The clears run in one transaction, so a failure there leaves the history unchanged; if recomputing today's shelves fails after the clears committed, the history stays cleared and Discover recomputes on its next open. Either failure shows no toast.
   - **About Tidilo**: **Changelog**, with the installed version as its subtitle. Opens the list of past versions ([changelog.md](changelog.md#5-in-the-app)).
   - **Debug**: Web Parser, Prompt Test, etc.
 - **Layout**: The scrolling list stays full window inside the scaffold's system/cutout padding; its groups are capped at `840.dp` and centered on wider windows, keeping compact margins unchanged. Foldable hinge avoidance is not applied yet.
 - **Section Titles**: `SettingsSectionTitle` renders an emphasized `labelLarge` `primary` label exposed as a heading (`semantics { heading() }`); row titles keep `titleMedium`. AI Analysis shares the same section title.
 - **Language & Theme Dialogs**: Both call sites pass the `SurfaceRole.DIALOG` shape and container color to `TidiloAlertDialog`, whose own `shape` default stays `AlertDialogDefaults.shape`. Each body scrolls vertically between the title and the fixed Close action, so every option and the Theme dialog's Blur effects switch stay reachable at large font scales and in short windows. Selecting a language or theme applies it and dismisses the dialog; Blur effects persists and keeps Theme open.
+- **Notification Dialog (`NotificationSettingsDialog.kt`)**: a **Sharing animation** switch row (`AppConfig.shareAnimationEnabled`, default on, applied at once with the dialog kept open; see [Library Navigation](library_navigation.md)) and a full-width tonal button to the app's system notification settings. It has the surface and the scrolling body of the Theme dialog.
 - **Card & Row Styling**: `TidiloSurface(SurfaceRole.SETTINGS_GROUP)` cards, `20.dp` row padding, `40.dp` `TidiloSurface(SurfaceRole.ICON_PLATE)` icon plates, and inset `outlineVariant` dividers (`0.25` alpha). Navigation rows expose a single `Button` target with text wrapping inside a weighted column. Manual domain icon re-fetch is omitted; Cache clearing on Storage handles automatic recovery.
 
 ### 1.1 Background (`BackgroundSettingsScreen.kt`)

@@ -57,7 +57,7 @@ Most bookmarks are saved once and never seen again. Tidilo opens on **Discover**
 ## Features
 
 ### Save in one tap
-- **Share from any app.** Send a link to Tidilo from the Android share sheet. It saves in the background.
+- **Share from any app.** Send a link to Tidilo from the Android share sheet. A small card shows when it is saved.
 - **Rich page details.** Tidilo picks up the title, description, preview image, and site icon, and opens each save in a full-bleed detail page.
 
 ### Follow your feeds

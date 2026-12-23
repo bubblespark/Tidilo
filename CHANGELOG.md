@@ -7,10 +7,12 @@ What changes for users in each version of Tidilo. Earlier versions are on the [R
 ### New features
 
 - **How to use Tidilo**: An illustrated guide shows how to save, find and organize pages, and explains Library, RSS, backup and other features step by step. Open it from the menu, or from Discover while your library is small.
+- **Confirmation after sharing**: When you share a page to Tidilo, an indicator shows while the page is being saved, then turns into a check mark. It also tells you when the page was already saved or could not be saved. You can turn this off in Settings > Notification.
 
 ### Other changes
 
 - **Empty start**: A new library no longer starts with a sample bookmark. A sample already in your library stays after the update, but restoring a backup can remove one you never edited.
+- **Fewer error notifications**: Sharing or adding a page that is already saved no longer sends an Import Errors notification while the result is shown on screen.
 
 ## [0.6.5] - 2026-12-23
 

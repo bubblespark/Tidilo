@@ -432,7 +432,9 @@ class ImportRepository internal constructor(
             val error = result.exceptionOrNull()
             foreground?.complete(result.getOrNull() ?: (error as? DuplicateUrlException)?.outcome
                 ?: ImportOutcome.Failed(rawUrl, retryTaskId))
-            result.exceptionOrNull()?.let(reportImportError)
+            // Whoever waits for the import sees a harmless duplicate there; only a failure also needs a notification.
+            val isSeen = foreground != null && error is DuplicateUrlException && error.outcome !is ImportOutcome.Failed
+            if (error != null && !isSeen) reportImportError(error)
             onImported?.invoke(result)
         }
         val trimmed = rawUrl.trim()

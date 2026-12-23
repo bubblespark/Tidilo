@@ -16,7 +16,8 @@ import me.bubblespark.tidilo.data.notifications.NotificationCoordinator
 
 class TidiloApplication : Application() {
 
-    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    /** For work that must outlive the Activity that started it. */
+    internal val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     var isAppInForeground: Boolean = false
         private set

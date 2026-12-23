@@ -14,7 +14,9 @@ class ChangelogFilesTest {
         "CHANGELOG.ja.md" to listOf("新機能", "修正", "その他の変更")
     )
     private val version = Regex("""## \[\d+\.\d+\.\d+] - (\d{4}-\d{2}-\d{2})""")
-    private val entry = Regex("""- \*\*[^*]+\*\*: \S.*""")
+    private val entry = Regex("""- \*\*[^*]+\*\*: [^*\s][^*]*""")
+    /** Links, images, and code spans; the app shows entries as plain text. */
+    private val markup = Regex("""]\(|://|`""")
 
     private fun read(name: String) = listOf(File("../$name"), File(name)).first(File::exists).readText()
 
@@ -26,7 +28,7 @@ class ChangelogFilesTest {
         for ((name, sections) in headings) {
             for ((index, line) in body(name)) {
                 val valid = line == "## [Unreleased]" || line.removePrefix("### ") in sections && line.startsWith("### ") ||
-                    entry.matches(line) || version.matchEntire(line)?.let { LocalDate.parse(it.groupValues[1]) } != null
+                    entry.matches(line) && !markup.containsMatchIn(line) || version.matchEntire(line)?.let { LocalDate.parse(it.groupValues[1]) } != null
                 assertTrue("$name:${index + 1}: $line", valid)
             }
         }

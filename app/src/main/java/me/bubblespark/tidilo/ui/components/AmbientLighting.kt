@@ -155,22 +155,3 @@ fun AmbientLightingEffect(
     }
 }
 
-/**
- * Backward compatibility alias for [AmbientLightingEffect].
- */
-@Composable
-fun RememberAmbientLighting(
-    color: Color?,
-    ownerId: String = AmbientLightingState.DEFAULT_OWNER,
-    keepOnDispose: Boolean = false
-) = AmbientLightingEffect(color, ownerId, keepOnDispose)
-
-/**
- * Backward compatibility alias for [AmbientLightingEffect].
- */
-@Composable
-fun RememberAmbientLighting(
-    colorState: State<Color>,
-    ownerId: String = AmbientLightingState.DEFAULT_OWNER
-) = AmbientLightingEffect(colorState, ownerId)
-

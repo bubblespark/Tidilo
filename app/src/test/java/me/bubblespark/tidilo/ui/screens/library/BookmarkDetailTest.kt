@@ -1,5 +1,6 @@
 package me.bubblespark.tidilo.ui.screens.library
 
+import me.bubblespark.tidilo.data.cache.MediaColorPalette
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
@@ -146,7 +147,7 @@ class BookmarkDetailTest {
         assertNull("Failed fetch should produce null bitmap", state.bitmap)
         assertTrue("State must be resolved after failure to prevent hiding watermark", state.resolved)
         assertTrue("Fallback must be active after fetch failure", state.shouldShowFallback)
-        assertTrue("Watermark fallback must be active", state.shouldShowDomainWatermarkFallback)
+        assertTrue("Watermark fallback must be active", state.shouldShowFallback)
     }
 
     @Test
@@ -159,7 +160,7 @@ class BookmarkDetailTest {
         assertEquals(dummy, state.bitmap)
         assertTrue("State must be marked resolved", state.resolved)
         assertFalse("Fallback must not be active when image is present", state.shouldShowFallback)
-        assertFalse("Watermark fallback must not be active when image is present", state.shouldShowDomainWatermarkFallback)
+        assertFalse("Watermark fallback must not be active when image is present", state.shouldShowFallback)
     }
 
     @Test
@@ -170,7 +171,7 @@ class BookmarkDetailTest {
         assertNull("No bitmap yet while pending", state.bitmap)
         assertFalse("Pending state must not be resolved yet", state.resolved)
         assertFalse("Watermark fallback must not appear while fetch is in progress", state.shouldShowFallback)
-        assertFalse("DomainWatermark must be hidden while fetch is pending", state.shouldShowDomainWatermarkFallback)
+        assertFalse("DomainWatermark must be hidden while fetch is pending", state.shouldShowFallback)
     }
 
     @Test
@@ -181,7 +182,7 @@ class BookmarkDetailTest {
         assertNull("No bitmap available", state.bitmap)
         assertTrue("State must be immediately resolved when no OG file exists", state.resolved)
         assertTrue("Fallback must be shown immediately", state.shouldShowFallback)
-        assertTrue("DomainWatermark must be shown immediately", state.shouldShowDomainWatermarkFallback)
+        assertTrue("DomainWatermark must be shown immediately", state.shouldShowFallback)
     }
 
     @Test
@@ -194,7 +195,7 @@ class BookmarkDetailTest {
         assertEquals(dummy, state.bitmap)
         assertTrue("State must be immediately resolved when cache hit occurs", state.resolved)
         assertFalse("Fallback must not be shown on cache hit", state.shouldShowFallback)
-        assertFalse("DomainWatermark must not be shown on cache hit", state.shouldShowDomainWatermarkFallback)
+        assertFalse("DomainWatermark must not be shown on cache hit", state.shouldShowFallback)
     }
 
     @Test
@@ -211,7 +212,7 @@ class BookmarkDetailTest {
             }
         }
 
-        val palette = extractDetailHeroPaletteFromPixels(pixels, width, height, "example.com")
+        val palette = MediaColorPalette.extractDetailHeroPaletteFromPixels(pixels, width, height, "example.com")
 
         assertTrue("Top edge color should be warm amber (red > blue)", palette.topEdgeColor.red > palette.topEdgeColor.blue + 0.3f)
         assertTrue("Bottom edge color should be cool cyan (blue > red)", palette.bottomEdgeColor.blue > palette.bottomEdgeColor.red + 0.3f)
@@ -232,7 +233,7 @@ class BookmarkDetailTest {
             }
         }
 
-        val rawPalette = extractDetailHeroPaletteFromPixels(pixels, width, height, "example.com")
+        val rawPalette = MediaColorPalette.extractDetailHeroPaletteFromPixels(pixels, width, height, "example.com")
         val darkTop = calibrateDetailEdgeColor(rawPalette.topEdgeColor, isDark = true, isTopEdge = true)
         val darkBottom = calibrateDetailEdgeColor(rawPalette.bottomEdgeColor, isDark = true, isTopEdge = false)
         val lightBottom = calibrateDetailEdgeColor(rawPalette.bottomEdgeColor, isDark = false, isTopEdge = false)

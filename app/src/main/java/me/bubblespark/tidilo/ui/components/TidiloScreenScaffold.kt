@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.onConsumedWindowInsetsChanged
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -110,7 +110,7 @@ private fun BoxScope.ScaffoldHeaderLayer(
     val density = LocalDensity.current
     val scrimThresholdPx = with(density) { HeaderDefaults.ScrimThreshold.toPx() }
     val scrolledPastScrim by remember(headerScrollState, scrimThresholdPx) {
-        derivedStateOf {
+        computedStateOf {
             currentScrollActive.value() && headerScrollState.isScrolledPast(scrimThresholdPx)
         }
     }

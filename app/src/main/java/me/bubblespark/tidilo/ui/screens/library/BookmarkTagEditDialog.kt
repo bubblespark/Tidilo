@@ -9,13 +9,13 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,10 +36,10 @@ import androidx.compose.material.icons.filled.Tag
 import me.bubblespark.tidilo.ui.components.TidiloAlertDialog
 import me.bubblespark.tidilo.ui.components.TidiloDropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.nonInteractiveScrollbar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -58,16 +58,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import me.bubblespark.tidilo.data.entitySkeletonKey
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.ui.theme.ThemeSurfaceState
@@ -80,7 +75,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun BookmarkTagEditDialog(
     selectedCategory: String?,
@@ -573,7 +567,6 @@ fun BookmarkTagEditDialog(
 /**
  * Child dialog for manually entering a new entity tag name.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AddEntityDialog(
     onDismiss: () -> Unit,
@@ -720,57 +713,17 @@ fun AddEntityDialog(
     )
 }
 
-/**
- * Renders a subtle vertical scrollbar on the right side of a scrollable container.
- * Only draws the track and thumb when [scrollState.maxValue] > 0 (i.e. content exceeds container bounds).
- */
-private fun Modifier.verticalScrollbar(
-    scrollState: ScrollState,
-    color: Color,
-    width: Dp = 4.dp,
-    paddingEnd: Dp = 6.dp,
-    paddingVertical: Dp = 12.dp,
-    minThumbHeight: Dp = 24.dp
-): Modifier = this.drawWithContent {
-    drawContent()
-
-    val totalHeight = size.height
-    val totalScrollable = scrollState.maxValue
-    if (totalScrollable > 0 && totalHeight > 0) {
-        val padVertPx = paddingVertical.toPx()
-        val usableTrackHeight = totalHeight - 2 * padVertPx
-        if (usableTrackHeight > 0) {
-            val widthPx = width.toPx()
-            val padEndPx = paddingEnd.toPx()
-            val thumbOffsetX = size.width - padEndPx - widthPx
-
-            // 1. Subtle track
-            drawRoundRect(
-                color = color.copy(alpha = 0.15f),
-                topLeft = Offset(thumbOffsetX, padVertPx),
-                size = Size(widthPx, usableTrackHeight),
-                cornerRadius = CornerRadius(widthPx / 2, widthPx / 2)
-            )
-
-            // 2. Dynamic thumb
-            val contentHeight = totalScrollable + totalHeight
-            val viewRatio = totalHeight / contentHeight.coerceAtLeast(1f)
-            val minThumbHeightPx = minThumbHeight.toPx()
-            val thumbHeightPx = (usableTrackHeight * viewRatio).coerceIn(minThumbHeightPx, usableTrackHeight)
-
-            val scrollFraction = (scrollState.value.toFloat() / totalScrollable.toFloat()).coerceIn(0f, 1f)
-            val maxThumbOffset = usableTrackHeight - thumbHeightPx
-            val thumbOffsetY = padVertPx + maxThumbOffset * scrollFraction
-
-            drawRoundRect(
-                color = color,
-                topLeft = Offset(thumbOffsetX, thumbOffsetY),
-                size = Size(widthPx, thumbHeightPx),
-                cornerRadius = CornerRadius(widthPx / 2, widthPx / 2)
-            )
-        }
-    }
-}
+/** The dialog's always-visible scrollbar. */
+@Composable
+private fun Modifier.verticalScrollbar(scrollState: ScrollState, color: Color): Modifier = nonInteractiveScrollbar(
+    state = checkNotNull(scrollState.scrollIndicatorState),
+    orientation = Orientation.Vertical,
+    thumbColor = color,
+    trackColor = color.copy(alpha = 0.15f),
+    isFadeEnabled = false,
+    mainAxisTrackInset = 12.dp,
+    crossAxisTrackInset = 6.dp
+)
 
 /**
  * Replacement choices stay in the parent tag-dialog draft; they are persisted, together with the rest

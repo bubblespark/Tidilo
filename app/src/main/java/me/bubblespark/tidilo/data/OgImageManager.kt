@@ -1,7 +1,6 @@
 package me.bubblespark.tidilo.data
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.annotation.VisibleForTesting
 import androidx.compose.ui.graphics.Color
@@ -13,13 +12,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import me.bubblespark.tidilo.data.cache.AndroidOgImageCodec
 import me.bubblespark.tidilo.data.cache.CompressedOgImage
+import me.bubblespark.tidilo.data.cache.DetailHeroPalette
 import me.bubblespark.tidilo.data.cache.MediaCacheLayout
 import me.bubblespark.tidilo.data.cache.MediaCacheRevisionBus
 import me.bubblespark.tidilo.data.cache.MediaCacheStore
-import me.bubblespark.tidilo.data.cache.MediaColorPalette
 import me.bubblespark.tidilo.data.cache.OgImageStore
 import me.bubblespark.tidilo.parser.ArticleNetwork
-import java.io.File
 
 /**
  * Compatibility facade delegating OG image caching, palette extraction, and invalidation
@@ -116,15 +114,6 @@ object OgImageManager {
     fun getCachedOgImageBitmap(domain: String, imageKey: String? = null): ImageBitmap? =
         MediaCacheStore.shared.ogImages.getCachedOgImageBitmap(domain, imageKey)
 
-    fun getOgImageDir(context: Context): File =
-        MediaCacheStore.getInstance(context).layout.ogImagesDir()
-
-    fun getOgImageFile(context: Context, imageKey: String): File =
-        MediaCacheStore.getInstance(context).layout.ogImageFile(imageKey)
-
-    fun getDomainLatestImageFile(context: Context, domain: String): File =
-        MediaCacheStore.getInstance(context).layout.domainLatestOgImageFile(domain)
-
     suspend fun loadOgImage(
         context: Context,
         domain: String,
@@ -180,16 +169,3 @@ object OgImageManager {
         MediaCacheStore.getInstance(context).ogImages.processAndSaveOgImage(pageUrl, ogImageUrl, network)
     }
 }
-
-typealias DetailHeroPalette = me.bubblespark.tidilo.data.cache.DetailHeroPalette
-
-internal fun extractDetailHeroPalette(bitmap: Bitmap, domain: String): DetailHeroPalette =
-    AndroidOgImageCodec.extractDetailHeroPalette(bitmap, domain)
-
-fun extractDetailHeroPaletteFromPixels(
-    pixels: IntArray,
-    width: Int,
-    height: Int,
-    domain: String
-): DetailHeroPalette =
-    MediaColorPalette.extractDetailHeroPaletteFromPixels(pixels, width, height, domain)

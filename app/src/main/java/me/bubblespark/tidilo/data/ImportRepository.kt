@@ -839,20 +839,6 @@ class ImportRepository internal constructor(
     }
 
     /**
-     * Removes the specified Error task, returning the removed task and its original index (for Undo).
-     */
-    fun removeErrorTask(taskId: String): Pair<ImportTask, Int>? {
-        val current = _errorTasks.value
-        val index = current.indexOfFirst { it.id == taskId }
-        if (index == -1) return null
-        val target = current[index]
-        repositoryScope.launch {
-            taskDao.deleteById(taskId)
-        }
-        return target to index
-    }
-
-    /**
      * Restores a previously removed Error task.
      */
     fun restoreErrorTask(task: ImportTask, index: Int = 0) {

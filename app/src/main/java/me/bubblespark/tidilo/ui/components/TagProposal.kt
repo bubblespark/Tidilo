@@ -1,7 +1,6 @@
 package me.bubblespark.tidilo.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -49,7 +48,6 @@ internal fun List<TagChip>.toggled(value: String): List<TagChip> {
     return map { chip -> if (chip.value != value || (full && !chip.selected)) chip else chip.copy(selected = !chip.selected) }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun KeywordChips(chips: List<TagChip>, enabled: Boolean, onToggle: (String) -> Unit) {
     val fromPage = stringResource(R.string.tagging_from_page)
@@ -73,7 +71,6 @@ internal fun KeywordChips(chips: List<TagChip>, enabled: Boolean, onToggle: (Str
 
 /** One classification axis: the stored value, then the proposal the user can take, if [axis] holds one. */
 @Composable
-@OptIn(ExperimentalLayoutApi::class)
 internal fun AxisRow(label: String, stored: String?, axis: AxisChoice?, labelOf: (String) -> Int?, enabled: Boolean, onToggle: () -> Unit) {
     val resources = LocalResources.current
     fun display(value: String) = labelOf(value)?.let(resources::getString) ?: value

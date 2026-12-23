@@ -145,10 +145,3 @@ internal fun rememberFeedVisual(
         }
     }
 }
-
-/** Compatibility alias for [rememberFeedVisual]. */
-@Composable
-internal fun rememberFeedIcon(
-    feed: RssFeedEntity,
-    context: Context = LocalContext.current
-): State<FeedIconVisual> = rememberFeedVisual(feed, context)

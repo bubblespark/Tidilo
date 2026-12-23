@@ -14,7 +14,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.isImeVisible
@@ -66,7 +65,6 @@ import me.bubblespark.tidilo.ui.navigation.normalizeNotificationDestination
 import me.bubblespark.tidilo.ui.navigation.topLevelDestinationOf
 import me.bubblespark.tidilo.ui.screens.discover.rememberReducedMotion
 import me.bubblespark.tidilo.ui.screens.importscreen.ImportUrlDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.WideNavigationRailValue
 import androidx.compose.material3.rememberWideNavigationRailState
 import androidx.compose.runtime.rememberCoroutineScope
@@ -114,7 +112,6 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Enable Edge-to-Edge display recommended for Android 15+
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         notificationDestination.value = notificationRoute(intent)
@@ -230,7 +227,6 @@ internal fun whatsNewGate(
     else -> WhatsNewGate.WAIT
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TidiloApp(
     modifier: Modifier = Modifier,

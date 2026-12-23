@@ -128,6 +128,8 @@ internal class SceneColors(scheme: ColorScheme) {
     val accent = scheme.primary
     val onAccent = scheme.onPrimary
     val scrim = scheme.scrim
+    /** Near white in every theme, for details on the colored parts. */
+    val light = if (dark) scheme.onSurface else scheme.surfaceContainerLowest
     val blue = tint(scheme.primaryContainer, scheme.primary)
     val green = tint(scheme.secondaryContainer, scheme.secondary)
     val violet = tint(scheme.tertiaryContainer, scheme.tertiary)
@@ -210,9 +212,9 @@ internal class Photo(private val x: Float, private val y: Float, private val w: 
         op(outline, SceneShapes.rounded(x, y, w, h, r), PathOperation.Intersect)
     }
 
-    fun draw(scope: DrawScope, tint: Tint) = with(scope) {
+    fun draw(scope: DrawScope, c: SceneColors, tint: Tint) = with(scope) {
         box(tint.light, x, y, w, h, r)
-        drawCircle(Color.White, h * 0.13f, Offset(x + w * 0.72f, y + h * 0.32f), alpha = 0.8f)
+        drawCircle(c.light, h * 0.13f, Offset(x + w * 0.72f, y + h * 0.32f), alpha = 0.8f)
         drawPath(hills, tint.deep)
     }
 }
@@ -223,7 +225,7 @@ internal class PageCard(private val w: Float, private val h: Float) {
 
     fun draw(scope: DrawScope, c: SceneColors, tint: Tint, ribbon: Boolean = false) = with(scope) {
         box(c.screen, -w / 2, -h / 2, w, h, 8f)
-        photo.draw(this, tint)
+        photo.draw(this, c, tint)
         words(c.mute, -w / 2 + 6, h * 0.12f, w - 14, 4f)
         words(c.mute, -w / 2 + 6, h * 0.12f + 9, w - 24, 4f)
         if (ribbon) ribbon(w / 2 - 17, -h / 2, 0.5f)

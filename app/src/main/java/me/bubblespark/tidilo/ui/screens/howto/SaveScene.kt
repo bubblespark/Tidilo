@@ -134,7 +134,7 @@ private fun DrawScope.drawSave(t: Float, c: SceneColors, name: TextLayoutResult)
             drawCircle(c.accent, 16f, Offset.Zero)
             shareGlyph(c.onAccent)
         }
-        SaveShapes.pagePhoto.draw(this, c.blue)
+        SaveShapes.pagePhoto.draw(this, c, c.blue)
         words(c.mute, 95f, 192f, 170f, 9f)
         words(c.mute, 95f, 210f, 126f, 9f)
         for (i in 0..3) words(c.line, 95f, 234f + i * 13, if (i == 3) 120f else if (i == 1) 180f else 190f, 5f)
@@ -169,7 +169,7 @@ private fun DrawScope.shareGlyph(color: Color) = part(0f, 0f, 1.1f) {
 private fun DrawScope.shareSheet(t: Float, c: SceneColors, name: TextLayoutResult) {
     box(c.sheet, 83f, 0f, 214f, 200f, 24f)
     words(c.mute, 176f, 9f, 28f, 4f)
-    SaveShapes.sheetPhoto.draw(this, c.blue)
+    SaveShapes.sheetPhoto.draw(this, c, c.blue)
     words(c.mute, 153f, 30f, 112f, 6f)
     words(c.mute, 153f, 43f, 76f, 6f)
     drawLine(c.line, Offset(99f, 66f), Offset(281f, 66f), 1.5f)
@@ -187,7 +187,7 @@ private fun DrawScope.shareSheet(t: Float, c: SceneColors, name: TextLayoutResul
 private fun DrawScope.otherApp(x: Float, color: Color, glyph: Path, c: SceneColors) {
     part(x, 98f) {
         drawCircle(color, 19f, Offset.Zero)
-        drawPath(glyph, Color.White, style = SceneShapes.line)
+        drawPath(glyph, c.light, style = SceneShapes.line)
     }
     words(c.mute, x - 11, 126f, 22f, 5f)
 }

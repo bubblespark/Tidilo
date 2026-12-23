@@ -12,6 +12,7 @@ import kotlin.math.PI
 import kotlin.math.sin
 import me.bubblespark.tidilo.ui.screens.howto.SceneShapes.rounded
 import me.bubblespark.tidilo.ui.screens.howto.SceneShapes.svg
+import me.bubblespark.tidilo.ui.theme.OnTidiloOrange
 import me.bubblespark.tidilo.ui.theme.TidiloOrange
 
 private val SmallScene = Size(182f, 124f)
@@ -21,7 +22,6 @@ private const val SMALL_SCENE_MS = 4600
 private fun arc(progress: Float) = sin(PI.toFloat() * progress)
 
 private val meetCard = PageCard(62f, 78f)
-private val sunYellow = Color(0xFFF0BD55)
 private val moon = svg("M5-12A13 13 0 1 0 12 5A10.5 10.5 0 0 1 5-12Z")
 
 /** A day and a night pass, the saved pages fade, and one comes back large. */
@@ -29,9 +29,9 @@ internal val MeetScene = Scene(Size(380f, 200f), 7000, 0.74f) { t, c ->
     val night = 0.2f * ease(t, 0.24f, 0.3f) * (1 - ease(t, 0.46f, 0.52f))
     if (night > 0f) drawRect(c.scrim, Offset.Zero, Size(380f, 200f), alpha = night)
     val day = ramp(t, 0.04f, 0.26f)
-    drawCircle(sunYellow, 13f, Offset(lerp(30f, 350f, day), 62 - 38 * arc(day)), alpha = bump(t, 0.03f, 0.27f))
+    drawCircle(TidiloOrange, 13f, Offset(lerp(30f, 350f, day), 62 - 38 * arc(day)), alpha = 0.6f * bump(t, 0.03f, 0.27f))
     val dark = ramp(t, 0.26f, 0.48f)
-    part(lerp(30f, 350f, dark), 62 - 38 * arc(dark)) { drawPath(moon, Color.White, alpha = bump(t, 0.25f, 0.49f)) }
+    part(lerp(30f, 350f, dark), 62 - 38 * arc(dark)) { drawPath(moon, c.light, alpha = bump(t, 0.25f, 0.49f)) }
 
     val forgotten = 0.68f * ease(t, 0.05f, 0.42f)
     val others = 1 - forgotten * (1 - ease(t, 0.93f, 1f))
@@ -90,7 +90,7 @@ internal val GroupScene = Scene(SmallScene, SMALL_SCENE_MS, 0.28f) { t, c ->
     }
     part(133f, 103f, 1 + 0.05f * bump(t, 0.58f, 0.7f)) {
         box(c.blue.light, -35f, -46f, 70f, 46f, 8f)
-        words(Color.White, -24f, -20f, 30f, 6f, alpha = 0.8f)
+        words(c.light, -24f, -20f, 30f, 6f, alpha = 0.8f)
     }
     part(46f, 72f, lerp(0.5f, 1.15f, ramp(t, 0.14f, 0.36f)), ramp(t, 0.13f, 0.17f) * (1 - ramp(t, 0.36f, 0.42f)), reach = 26f) {
         drawCircle(TidiloOrange, 22f, Offset.Zero, style = SceneShapes.thickLine)
@@ -131,7 +131,7 @@ internal val RssScene = Scene(SmallScene, SMALL_SCENE_MS, 0.5f) { t, c ->
 
 private fun DrawScope.article(c: SceneColors, tint: Tint) {
     box(c.bar, -28f, -11f, 56f, 22f, 5f)
-    rowPhoto.draw(this, tint)
+    rowPhoto.draw(this, c, tint)
     words(c.mute, 0f, -5f, 23f, 4f)
     words(c.mute, 0f, 3f, 15f, 4f)
 }
@@ -142,7 +142,7 @@ private fun DrawScope.site(w: Float, h: Float, c: SceneColors) {
     box(c.screen, -w / 2, -h / 2 + 14, w, h - 14, 8f)
     // Square upper corners under the title bar.
     drawRect(c.screen, Offset(-w / 2, -h / 2 + 14), Size(w, 14f))
-    for (i in 0..2) drawCircle(Color.White, 2f, Offset(-w / 2 + 9 + i * 7, -h / 2 + 7))
+    for (i in 0..2) drawCircle(c.light, 2f, Offset(-w / 2 + 9 + i * 7, -h / 2 + 7))
 }
 
 private val hideCard = PageCard(48f, 70f)
@@ -161,8 +161,8 @@ internal val HideScene = Scene(SmallScene, SMALL_SCENE_MS, 0.36f) { t, c ->
     part(91f, 62f, lerp(1f, 0.94f, gone), 1 - gone * (1 - ease(t, 0.94f, 1f)), reach = 36f) { hideCard.draw(this, c, c.blue) }
     part(91f, 62f, lerp(0.5f, 1f, ease(t, 0.16f, 0.25f)), ease(t, 0.16f, 0.22f) * (1 - ease(t, 0.6f, 0.67f)), reach = 18f) {
         badge(c, 15f) {
-            drawPath(shackle, Color.White, style = SceneShapes.line)
-            box(Color.White, -6f, -1.5f, 12f, 8.5f, 2f)
+            drawPath(shackle, OnTidiloOrange, style = SceneShapes.line)
+            box(OnTidiloOrange, -6f, -1.5f, 12f, 8.5f, 2f)
         }
     }
 }
@@ -177,11 +177,11 @@ internal val BackupScene = Scene(SmallScene, SMALL_SCENE_MS, 0.46f) { t, c ->
     val shown = 1 - ramp(t, 0.95f, 1f)
     drawPath(backupRoute, c.mute, style = SceneShapes.dots)
     part(32f, 70f) { phone(42f, 76f, c.mute, c) }
-    part(32f, 56f) { oldPhonePhoto.draw(this, c.blue) }
-    part(32f, 84f) { oldPhonePhoto.draw(this, c.green) }
+    part(32f, 56f) { oldPhonePhoto.draw(this, c, c.blue) }
+    part(32f, 84f) { oldPhonePhoto.draw(this, c, c.green) }
     part(150f, 70f) { phone(46f, 84f, c.phone, c) }
-    part(150f, 54f, lerp(0.6f, 1f, ease(t, 0.62f, 0.7f)), ease(t, 0.62f, 0.68f) * shown, reach = 16f) { backupPhoto.draw(this, c.blue) }
-    part(150f, 84f, lerp(0.6f, 1f, ease(t, 0.67f, 0.75f)), ease(t, 0.67f, 0.73f) * shown, reach = 16f) { backupPhoto.draw(this, c.green) }
+    part(150f, 54f, lerp(0.6f, 1f, ease(t, 0.62f, 0.7f)), ease(t, 0.62f, 0.68f) * shown, reach = 16f) { backupPhoto.draw(this, c, c.blue) }
+    part(150f, 84f, lerp(0.6f, 1f, ease(t, 0.67f, 0.75f)), ease(t, 0.67f, 0.73f) * shown, reach = 16f) { backupPhoto.draw(this, c, c.green) }
 
     val sent = ease(t, 0.2f, 0.58f)
     part(lerp(32f, 150f, sent), 70 - 150 * sent * (1 - sent),
@@ -202,7 +202,7 @@ private fun DrawScope.phone(w: Float, h: Float, frame: Color, c: SceneColors) {
 
 /** The check that ends a scene. */
 private fun DrawScope.done(x: Float, y: Float, grown: Float, alpha: Float, c: SceneColors) =
-    part(x, y, lerp(0.5f, 1f, grown), alpha, reach = 16f) { badge(c, 12f) { check(Color.White) } }
+    part(x, y, lerp(0.5f, 1f, grown), alpha, reach = 16f) { badge(c, 12f) { check(OnTidiloOrange) } }
 
 /** The stars of a browser fly into Tidilo. */
 internal val BrowserScene = Scene(SmallScene, SMALL_SCENE_MS, 0.4f) { t, c ->

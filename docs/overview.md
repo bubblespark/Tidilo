@@ -7,9 +7,8 @@ When a user shares a URL from a web browser, imports a link within the app, or r
 
 When AI Analysis is enabled on a supported device, users can optionally trigger **Gemini Nano** on-device inference (via Android **AICore**) from Bookmark Detail (`BookmarkAiReviewScreen`) to propose:
 1. An objective, one- or two-sentence summary.
-2. One of **7 Top-Level Categories** (Article, Media, Tool, Commerce, Community, Official, Reference).
-3. One of **11 Subcategories** (Tech, Business, Society, Life, Food, Travel, Game, Entertainment, Hobby, Adult, Education).
-4. 2 to 10 canonical **Entity Keywords** (tools, brand names, technologies, creative works), strictly filtering noise like years, buzzwords, or generic modifiers.
+2. One of **7 Top-Level Categories** and one of **11 Subcategories** (canonical IDs in [Data Models §2](data_models.md#2-taxonomy-system-datataxonomykt)).
+3. 2 to 10 canonical **Entity Keywords** (tools, brand names, technologies, creative works), strictly filtering noise like years, buzzwords, or generic modifiers.
 
 Applying a proposal updates the saved bookmark; dismissing review preserves the stored record.
 
@@ -26,14 +25,14 @@ flowchart TD
     subgraph UI_Layer ["Presentation Layer (Jetpack Compose)"]
         Activity["MainActivity / ShareReceiverActivity"]
         NavGraph["TidiloNavGraph (Navigation Compose)"]
-        Screens["Screens: LibraryScreen, SearchScreen, BookmarkDetailScreen, SettingsScreen, etc."]
-        ViewModels["ViewModels: LibraryViewModel, ImportViewModel, etc."]
+        Screens["Screens: DiscoverScreen, LibraryScreen, SearchScreen, BookmarkDetailScreen, SettingsScreen, etc."]
+        ViewModels["ViewModels: DiscoverViewModel, LibraryViewModel, ImportViewModel, etc."]
     end
 
     subgraph Service_Layer ["Domain / Processing Pipeline"]
         Scraper["WebArticleExtractor over ArticleNetwork (Jsoup + Readability4J)"]
         Classifier["StandardBookmarkClassifier (JSON-LD / Open Graph)"]
-        AICoreService["GeminiTaggingService (ML Kit GenAI Prompt SDK)"]
+        AICoreService["GeminiTaggingService / TaggingSessionModel / EntityMergeChoice (ML Kit GenAI Prompt SDK)"]
         TaxonomyEngine["Taxonomy Validation & Normalization"]
     end
 
@@ -74,7 +73,7 @@ flowchart TD
 - Optional: all other features work with AI Analysis disabled. A future cloud AI option, if added, must be opt-in with a user-provided API key.
 - Powered by `com.google.mlkit:genai-prompt:1.0.0-beta5`.
 - Direct communication with the Android OS AICore system service without cloud round-trips, ensuring zero bandwidth consumption, ultra-low latency, and total user privacy.
-- Strict token budgeting: requests configure `maxOutputTokens = 256` to ensure optimal throughput and instant inference.
+- Strict token budgeting: tagging requests configure `maxOutputTokens = 256` (Detail review & Tagging Sessions) and `16` for merge closed-choice disambiguation (`EntityMergeChoice`).
 
 ---
 

@@ -12,33 +12,35 @@ app/src/main/java/me/bubblespark/tidilo/
 │
 ├── config/                              # Global preferences, theme & AI mode settings
 │   ├── AiAnalysisMode.kt / AiAnalysisPreference.kt
-│   └── AppConfig.kt / AppTheme.kt
+│   └── AppConfig.kt / AppTheme.kt / BackgroundStyle.kt
 │
 ├── data/                                # Data layer, repositories & local persistence
-│   ├── AiCoreAvailability.kt / AiCoreUsageRepository.kt
-│   ├── BookmarkRepository.kt            # Bookmark CRUD, query recovery, detail persistence, Trash lifecycle
-│   ├── BookmarkSource.kt / CollectionCounts.kt / CollectionPolicy.kt / CollectionRepository.kt
+│   ├── AiCoreAvailability.kt / AiCoreStatusStore.kt / AiCoreUsageRepository.kt
+│   ├── BodyLead.kt / BookmarkListFilter.kt / BookmarkRepository.kt  # Bookmark CRUD, query recovery, detail persistence, Trash lifecycle
+│   ├── BookmarkSource.kt / CollectionCounts.kt / CollectionPolicy.kt / CollectionRepository.kt / CollectionSort.kt
 │   ├── CacheStorageRepository.kt        # Physical cache measurement and binary-unit formatting
 │   ├── DomainIconManager.kt / DomainIconResolver.kt / OgImageManager.kt / OgImageFetchCoordinator.kt
 │   ├── DomainPolicyManager.kt / DomainPolicyStore.kt
-│   ├── ImportOutcome.kt / ImportRepository.kt / ImportTask.kt
-│   ├── EntityCandidateExtractor.kt / EntitySkeletonKey.kt / EntityTagPolicy.kt
+│   ├── ImportOutcome.kt / ImportRepository.kt / ImportTask.kt / ImportNotificationMessages.kt / ImportTaskErrorMessages.kt
+│   ├── EntityCandidateExtractor.kt / EntityCandidateStore.kt / EntityMergeRepository.kt / EntityMergeSuggestions.kt / EntitySkeletonKey.kt / EntityTagPolicy.kt / PageTags.kt / VocabularyHealth.kt
 │   ├── RelatedScoring.kt                # Keyword weights and card selection for related bookmarks
 │   ├── TaggingSessionRepository.kt / SessionVocabulary.kt / TaggingSkipStore.kt  # Tagging Session eligibility, page-matched vocabulary, skips, and Accept
 │   ├── Taxonomy.kt / TextSegmenter.kt
-│   ├── backup/                          # BackupRepository (run states), BackupSnapshotWriter (file content), BackupFileReader (file checks), BackupRestorer (restore), AndroidBackupStorage
+│   ├── backup/                          # BackupRepository (run states), BackupSnapshotWriter (file content), BackupFileReader (file checks), BackupRestorer (restore), AndroidBackupStorage, BrowserBookmarkTransfer
 │   ├── browserimport/                   # BrowserBookmarkParser (browser export files), BrowserBookmarkRules (collection names, dates), BrowserBookmarkAdder (adding to the library), BookmarkEnricher/Worker/Scheduler (filling in page details)
 │   ├── cache/                           # MediaCacheStore, OgImageStore, DomainIconStore, MediaColorPalette
 │   ├── changelog/                       # Changelog (bundled changelog parsing), WhatsNewNotice (whether an update still has to be shown)
-│   ├── db/                              # AppDatabase, DAOs (Backup/Bookmark/Collection/DomainPolicy/Import*/RelatedBookmark/Rss*/TaggingSession/Trash), Entities, BookmarkQueries, Migrations
+│   ├── db/                              # AppDatabase, DAOs (Backup/Bookmark/BookmarkSelection/Collection/Discover/DomainPolicy/Engagement/EntityCandidate/EntityMerge/Import*/RelatedBookmark/Rss*/TaggingSession/Trash), Entities, BookmarkQueries, Migrations
 │   ├── debug/                           # CrashLogManager
+│   ├── discover/                        # DiscoverCodes, DiscoverRepository, engine/ (DiscoverEngine, DiscoverInput, InterestScoring, ShelfRules)
+│   ├── engagement/                      # EngagementCodes
 │   ├── maintenance/                     # RetentionPolicy, LibraryMaintenanceRepository, Scheduler, Worker
 │   ├── notifications/                   # NotificationCoordinator, NotificationErrorDetail, NotificationPermissionPolicy, RssNotificationRunPolicy
-│   └── rss/                             # RssRepository, RssIngestionStore, RssFeedFetcher, RssFetchWorker, RssHttpClient, RssPolicy, RssPreferences, RssScheduler
+│   └── rss/                             # RssRepository, RssIngestionStore, RssFeedFetcher, RssFetchWorker, RssHttpClient, RssPolicy, RssPreferences, RssScheduler, OpmlRepository, OpmlWriter
 │
 ├── parser/                              # HTML/RSS extraction & standard metadata classification
-│   ├── ArticleNetwork.kt                # Request-scoped HTML transport port, HTTP failure, shared charset regex
-│   ├── RssFeedParser.kt                 # RSS2/Atom/RDF XML parsing
+│   ├── ArticleNetwork.kt / DirectArticleNetwork.kt  # Request-scoped HTML transport port & Android HttpEngine client
+│   ├── RssFeedParser.kt / OpmlParser.kt # RSS2/Atom/RDF & OPML XML parsing
 │   ├── StandardBookmarkClassifier.kt    # Schema.org JSON-LD / Open Graph taxonomy classification
 │   ├── PageMetadata.kt                  # Shared non-destructive page reads and parsed JSON-LD blocks
 │   ├── WebArticleExtractor.kt           # Single-pass acquisition, preparation, classification, page tags
@@ -46,36 +48,38 @@ app/src/main/java/me/bubblespark/tidilo/
 │   └── WebPageData.kt / WebPageParser.kt
 │
 ├── service/                             # Foundation model integration & AI pipelines
+│   ├── EntityMergeChoice.kt             # Closed-choice AI prompt for entity merge suggestions
 │   ├── GeminiTaggingService.kt          # Detail AI review: page, inference, proposal
 │   ├── TaggingSessionModel.kt           # Tagging Session client, retries, error outcomes
 │   └── TaggingSessionPrompt.kt          # Prompt and response parsing shared by both
 │
 └── ui/                                  # Presentation layer (100% Jetpack Compose)
     ├── components/                      # Shared scaffolds, surfaces, headers, chips, watermarks, blur & image state
-    │   ├── TidiloScreenScaffold.kt / TidiloFrostedHeader.kt / FrostedHeaderContainer.kt / HeaderDefaults.kt
-    │   ├── TidiloSurface.kt / TidiloBackground.kt / AnimatedBackground.kt / BackgroundShaders.kt / BackgroundMotionClock.kt / ScreenBackdrop.kt / AmbientLighting.kt
-    │   ├── TidiloChip.kt / TidiloIconButton.kt / TidiloAlertDialog.kt / TidiloDropdownMenu.kt / TidiloModalBottomSheet.kt / ClosingSheetController.kt
-    │   ├── TagProposal.kt                  # Keyword chips and classification rows of Tagging Sessions and Detail AI review
+    │   ├── TidiloScreenScaffold.kt / TidiloFrostedHeader.kt / FrostedHeaderContainer.kt / HeaderDefaults.kt / StatusBarScrim.kt
+    │   ├── TidiloSurface.kt / TidiloBackground.kt / AnimatedBackground.kt / BackgroundShaders.kt / BackgroundMotionClock.kt / BackgroundPresence.kt / CenteredCardLight.kt / ScreenBackdrop.kt / AmbientLighting.kt
+    │   ├── TidiloChip.kt / TidiloIconButton.kt / TidiloAlertDialog.kt / TidiloDropdownMenu.kt / TidiloModalBottomSheet.kt / ClosingSheetController.kt / SelectionPanel.kt
+    │   ├── AiCoreStatusText.kt / TagProposal.kt  # AICore status text; keyword chips and classification rows of Tagging Sessions and Detail AI review
     │   ├── ChromeBlurBackground.kt / OverlayBlurBackground.kt / OverlayBlurHost.kt / OverlayLayerRegistry.kt / NativeOverlayModifier.kt / ScreenInsets.kt
     │   ├── PlateCarousel.kt                # Plate card row with width fit, end-edge depth, and page dots
     │   └── CacheVisualSource.kt / DomainWatermark.kt / DomainIconState.kt / FeedIconState.kt / OgImageState.kt
     │
-    ├── navigation/                      # Root navigation graph & Library rail shell
-    │   ├── LibraryNavigationRail.kt / Screen.kt / TidiloNavGraph.kt
+    ├── navigation/                      # Root navigation graph, floating toolbar, hero transitions & Library rail shell
+    │   ├── LibraryNavigationRail.kt / PlateTransition.kt / Screen.kt / TidiloFloatingNavigation.kt / TidiloNavGraph.kt / TopLevelDestination.kt
     │
     ├── screens/                         # Feature screens and ViewModels
     │   ├── changelog/                   # WhatsNewSheet.kt, ChangelogScreen.kt (past versions), ChangelogSections.kt
-    │   ├── howto/                       # HowToScreen.kt (guide), HowToScene.kt (scene host), SaveScene.kt, HowToScenes.kt
     │   ├── debug/                       # DebugPromptTester.kt, WebParserTestSection.kt
+    │   ├── discover/                    # DiscoverScreen, DiscoverViewModel, DiscoverShelves, DiscoverCards, DiscoverPlate, DiscoverPeekSheet, DiscoverMotion, DiscoverText, PlateGeometry
+    │   ├── howto/                       # HowToScreen.kt (guide), HowToScene.kt (scene host), SaveScene.kt, HowToScenes.kt
     │   ├── importscreen/                # ImportUrlDialog.kt, ImportViewModel.kt
-    │   ├── library/                     # LibraryScreen, LibraryViewModel, SearchScreen, BookmarkDetailScreen, RelatedBookmarksSection, BookmarkAiReviewScreen, BookmarkCard, BookmarkItem, BookmarkTagEditDialog, EntityTagPickerBottomSheet, CollectionCard, CollectionEditorBottomSheet, CollectionMembershipBottomSheet, DomainCard, RssFeedCard, TagSelectionScreen, PagingFeedback
+    │   ├── library/                     # LibraryScreen, LibraryViewModel, SearchScreen, BookmarkDetailScreen, RelatedBookmarksSection, BookmarkAiReviewScreen, BookmarkCard, BookmarkItem, BookmarkTagEditDialog, EntityTagPickerBottomSheet, CollectionCard, CollectionEditorBottomSheet, CollectionMembershipBottomSheet, DomainCard, LibraryPlateCards, RssFeedCard, TagSelectionScreen, PagingFeedback
     │   ├── notifications/               # NotificationListItem.kt, NotificationScreen.kt
-    │   ├── settings/                    # SettingsScreen, AiAnalysisScreen, PrivateSettingsScreen, RssSettingsScreen, StorageScreen, BackupRestoreScreen, RestoreDialogs, KeywordsScreen, GenerateContentRequestScreen, SettingsDebugScreen, SettingsComponents, ThemeBlurSetting
+    │   ├── settings/                    # SettingsScreen, AiAnalysisScreen, BackgroundSettingsScreen, PrivateSettingsScreen, RssSettingsScreen, RssOpmlCard, StorageScreen, BackupRestoreScreen, RestoreDialogs, KeywordsScreen, GenerateContentRequestScreen, SettingsDebugScreen, SettingsComponents, ThemeBlurSetting
     │   ├── tagging/                     # TaggingSessionScreen.kt, TaggingSessionViewModel.kt (foreground Tagging Session)
     │   └── trash/                       # TrashScreen.kt, TrashUiState.kt, TrashViewModel.kt
     │
     ├── theme/                           # M3 Expressive tokens, surface roles, shapes & blur policy
-    │   ├── AppThemeStyle.kt / CollectionColors.kt / Color.kt / ModernColors.kt / OverlayBlurPolicy.kt
+    │   ├── AppThemeStyle.kt / BackgroundColors.kt / CollectionColors.kt / Color.kt / ColorContrast.kt / ModernColors.kt / OverlayBlurPolicy.kt
     │   └── Shape.kt / Theme.kt / ThemeModifiers.kt / ThemeShapeScale.kt / ThemeSurfaces.kt / ThemeTextDepth.kt / Type.kt
     │
     └── util/                            # TimeFormatter.kt
@@ -91,7 +95,8 @@ app/src/main/java/me/bubblespark/tidilo/
 - `BookmarkRepository` owns active library queries, detail persistence, and Trash lifecycle; live row projections and DAO queries live in `data/db/Trash*`. See [Trash](trash.md).
 - `ImportRepository` owns direct URL import, duplicate resolution, and Room-backed task persistence/error recovery.
 - `CollectionPolicy` and `CollectionRepository` (with `data/db/Collection*` & `BookmarkCollectionCrossRef`) own manual collection validation and transactions. See [Manual Collections](collections.md).
-- `rss/` handles feed fetching (`RssFeedFetcher`, `RssFetchWorker`), transactional staging/completion receipts (`RssIngestionStore`), and bounded acquisition/retention (`RssRepository`). See [RSS](rss.md).
+- `discover/` and `engagement/` own the Discover rediscovery engine, daily snapshot, suppressions/mutes, and append-only engagement event codes. See [Rediscovery](rediscovery.md).
+- `rss/` handles feed fetching (`RssFeedFetcher`, `RssFetchWorker`), OPML import/export (`OpmlRepository`, `OpmlWriter`), transactional staging/completion receipts (`RssIngestionStore`), and bounded acquisition/retention (`RssRepository`). See [RSS](rss.md).
 - `maintenance/` (`RetentionPolicy`, `LibraryMaintenanceRepository`, `LibraryMaintenanceScheduler`, `LibraryMaintenanceWorker`) schedules and executes network-independent daily RSS expiration and orphan file cleanup via `MediaCacheStore` / `MediaCacheLayout`. See [Daily Library Maintenance](library_maintenance.md).
 - `cache/` (`MediaCacheStore`, `OgImageStore`, `DomainIconStore`, `MediaColorPalette`) owns unified file-rooted media caching, color extraction, and domain/feed artwork surfaced through `OgImageManager` / `DomainIconManager`.
 - `TextSegmenter.kt` and `EntityCandidateExtractor.kt` extract candidate skeleton keys and 1-token word suggestions.
@@ -101,12 +106,12 @@ app/src/main/java/me/bubblespark/tidilo/
 - Pure I/O and text processing isolated from UI and AI inference: `WebArticleExtractor` (single-pass acquisition and extraction over `ArticleNetwork`), `StandardBookmarkClassifier` (Schema.org/OG classification), `WebPageParser` (shared HTML helpers), `WebPageInspector` (debug-only page inspection), and `RssFeedParser`.
 
 ### `me.bubblespark.tidilo.service`
-- Encapsulates ML Kit GenAI Prompt API / AICore calls in `GeminiTaggingService` (Detail AI review) and `TaggingSessionModel` (Tagging Sessions), which share the prompt and response parsing in `TaggingSessionPrompt.kt`.
+- Encapsulates ML Kit GenAI Prompt API / AICore calls in `GeminiTaggingService` (Detail AI review), `TaggingSessionModel` (Tagging Sessions), and `EntityMergeChoice` (closed-choice entity merge suggestions); Detail review and Tagging Sessions share the prompt and response parsing in `TaggingSessionPrompt.kt`.
 
 ### `me.bubblespark.tidilo.ui`
 - Responsible for all user-facing UI and interaction:
   - `components/` & `navigation/`: Shared scaffolds (`TidiloScreenScaffold`), headers (`TidiloFrostedHeader`), surfaces (`TidiloSurface`, `TidiloChip`, `TidiloIconButton`), backdrop blur layers, feed/domain artwork observers (`FeedIconState`, `DomainIconState`), `TidiloNavGraph`, the floating toolbar (`TidiloFloatingNavigation`), the plate shared-element transition, and the modal navigation rail.
-  - `screens/`: Feature modules (`library/` owns bookmark/domain/collection/RSS views, `RssFeedGroup` + `RssDao` feed presentation via `LibraryViewModel` and `RssFeedCard` ➔ `LibraryDeckCard` in `DomainCard.kt`, detail/AI review, and collection sheets; `trash/` owns the Trash list with no Trash Detail route; `importscreen/`, `notifications/`, `settings/`, `debug/`).
+  - `screens/`: Feature modules (`discover/` owns the Discover home shelves, deck, peek sheet, and ViewModel; `library/` owns bookmark/domain/collection/RSS views, selection, detail/AI review, and collection sheets; `tagging/` owns foreground Tagging Sessions; `changelog/` owns What's New & Changelog; `howto/` owns the illustrated guide; `trash/` owns the Trash list with no Trash Detail route; `importscreen/`, `notifications/`, `settings/`, `debug/`).
   - `theme/`: `ThemeSurfaces`, `ThemeShapeScale`, `AppThemeStyle`, and `Theme` coordinate Material and extended surface tokens (`BookmarkCardStyle.kt` holds only scoped accent input). Theme rendering and consumer checks live in Android test sources; see [UI design](ui_design.md#73-resolved-theme-and-shared-surface-contract) and [Developing app themes](theme_development.md).
 
 ## 3. Component Creation Rules

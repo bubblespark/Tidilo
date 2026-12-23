@@ -1,6 +1,6 @@
 # Standards-based bookmark classification
 
-Tidilo can assign a page-kind category and a topic subcategory when saving a bookmark without AI. This applies to manual and shared Direct imports, RSS Direct imports, and saves that skip AI or use the configured AI fallback. Classification runs on the device and reuses the HTML acquired by the import. It requires no additional request, saved history, or user setup.
+Tidilo can assign a page-kind category and a topic subcategory when saving a bookmark without AI. This applies to manual and shared Direct imports, RSS imports, and background page-detail enrichment for added browser bookmarks (`BookmarkEnricher`). Classification runs on the device and reuses the HTML acquired by the fetch. It requires no additional request, saved history, or user setup.
 
 ## Evidence and precedence
 
@@ -49,6 +49,6 @@ Publisher keywords never become entities directly. They seed **entity candidates
 
 ## Body lead for pages without a description
 
-When a Direct save finds no page description, it stores a body lead as the description: whole sentences from the start of the filtered body (`java.text.BreakIterator` sentence instance), at most two, while they fit in 200 characters. Before extracting the article body, `WebArticleExtractor` removes ad blocks and, on MediaWiki pages (`#mw-content-text`, `.mw-parser-output`, or `meta[name=generator]` starting with `MediaWiki`), MediaWiki site-line, hatnote, and maintenance box elements (`#siteSub`, `.shortdescription`, `.hatnote`, `.ambox`, `.mbox-*`) so both the stored body lead and on-device AI input start with the article text. A first sentence longer than 200 characters is cut at a word boundary and ends with `…`. The lead is computed only when the save is persisted, so AI review prompts never send the same text twice. RSS articles keep their feed description.
+When a Direct save finds no page description, it stores a body lead as the description: whole sentences from the start of the filtered body (`java.text.BreakIterator` sentence instance), at most two, while they fit in 200 characters. Before extracting the article body, `WebArticleExtractor` removes ad and MediaWiki boilerplate blocks (see [AICore §3](aicore.md#3-web-content-preprocessing-pipeline)) so both the stored body lead and on-device AI input start with the article text. A first sentence longer than 200 characters is cut at a word boundary and ends with `…`. The lead is computed only when the save is persisted, so AI review prompts never send the same text twice. RSS articles keep their feed description.
 
-See also [Import task and Room models](data_models.md), [RSS imports](rss.md), and [AICore fallback](aicore.md).
+See also [Import task and Room models](data_models.md), [RSS imports](rss.md), and [AICore](aicore.md).

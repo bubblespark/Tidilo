@@ -1,6 +1,6 @@
 # Trash
 
-Trash is a secondary destination opened from the Library navigation rail immediately below Search and before Filters. It has Back navigation and no Library rail or floating Search action.
+Trash is a secondary destination opened from the Library navigation rail (the top navigation item, above How to use Tidilo and Settings). It has Back navigation and no Library rail or floating navigation bar.
 
 ## List and actions
 
@@ -16,7 +16,7 @@ A small Already in Library label marks URLs present in the active bookmarks tabl
 
 Restoring a [library backup](backup_restore.md#6-restoring) can bring a trashed bookmark back into the Library. Its Trash row stays, shows Already in Library, and can only be deleted. Moving the bookmark to Trash again replaces that row. A bookmark from the backup whose ID a Trash row uses for another URL gets a new ID, so it never replaces that row.
 
-Trash continues to use `trashed_bookmarks`. Its existing startup purge keeps records for 30 days, and moving items to Trash enforces the existing 100-item limit. This feature adds queries and transactions without a schema migration.
+Trash uses `trashed_bookmarks`. Startup purge keeps records for 30 days, and moving items to Trash enforces the 100-item limit.
 
 Restore re-reads the selected row and checks active URL and ID ownership in the same Room transaction. It refuses newly conflicting records without modifying either version. A matching QUEUED, PROCESSING or ERROR import also prevents restoration with actionable feedback; completed import history does not. Import conflicts are not labeled as active Library duplicates.
 
@@ -30,6 +30,6 @@ Permanent deletion removes only the selected Trash row and does not delete share
 
 Live Room queries update duplicate labels when either table changes. A screen-scoped ViewModel saves confirmation target ID/action, guards double submission, revalidates current rows and delegates final conflict safety to the storage transaction. Recreation restores the confirmation without automatically submitting it. Read failures expose Retry and block writes against stale rows; cancelling a confirmation preserves the read error so Retry remains available. Write failures retain the confirmation and target for another attempt. Missing or newly conflicting targets produce feedback without replacement.
 
-The existing Library Detail is unchanged; Trash has no separate Detail renderer, mode or route. No dependency, version, Gradle configuration, serialization/reflection or release-only behavior is added; no R8/Release-specific risk is identified.
+Trash has no separate Detail renderer, mode, or route.
 
 Retry awaits completion of the previous startup attempt and the requested initialization retry before subscribing again. This prevents a stale startup error from immediately ending the new observation. Repeated Retry actions are ignored while loading; a new failure remains recoverable through the same error state.

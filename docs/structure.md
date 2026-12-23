@@ -70,7 +70,7 @@ app/src/main/java/me/bubblespark/tidilo/
     │   ├── changelog/                   # WhatsNewSheet.kt, ChangelogScreen.kt (past versions), ChangelogSections.kt
     │   ├── debug/                       # DebugPromptTester.kt, WebParserTestSection.kt
     │   ├── discover/                    # DiscoverScreen, DiscoverViewModel, DiscoverShelves, DiscoverCards, DiscoverPlate, DiscoverPeekSheet, DiscoverMotion, DiscoverText, PlateGeometry
-    │   ├── howto/                       # HowToScreen.kt (guide), HowToScene.kt (scene host), SaveScene.kt, HowToScenes.kt
+    │   ├── howto/                       # HowToScreen.kt (guide), HowToPage.kt and HowToPageScreen.kt (explanation pages), HowToScene.kt (scene host), SaveScene.kt, HowToScenes.kt, HowToPageScenes.kt
     │   ├── importscreen/                # ImportUrlDialog.kt, ImportViewModel.kt
     │   ├── library/                     # LibraryScreen, LibraryViewModel, SearchScreen, BookmarkDetailScreen, RelatedBookmarksSection, BookmarkAiReviewScreen, BookmarkCard, BookmarkItem, BookmarkTagEditDialog, EntityTagPickerBottomSheet, CollectionCard, CollectionEditorBottomSheet, CollectionMembershipBottomSheet, DomainCard, LibraryPlateCards, RssFeedCard, TagSelectionScreen, PagingFeedback
     │   ├── notifications/               # NotificationListItem.kt, NotificationScreen.kt

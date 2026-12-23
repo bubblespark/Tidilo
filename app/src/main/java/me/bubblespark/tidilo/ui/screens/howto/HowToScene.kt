@@ -69,7 +69,7 @@ internal class Scene(
     val draw: DrawScope.(t: Float, c: SceneColors) -> Unit
 )
 
-/** Progress of a scene. Read [value] only while drawing, or through `derivedStateOf`. */
+/** Progress of a scene. Read [value] only while drawing, or through `computedStateOf`. */
 @Stable
 internal class SceneProgress(initial: Float) : State<Float> {
     override var value by mutableFloatStateOf(initial)

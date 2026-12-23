@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -17,16 +18,16 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.google.mlkit.genai.common.FeatureStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import me.bubblespark.tidilo.R
+import me.bubblespark.tidilo.ui.screens.howto.HowToPage
 import me.bubblespark.tidilo.ui.screens.howto.HowToScreen
-import me.bubblespark.tidilo.ui.screens.howto.HowToTarget
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -36,16 +37,17 @@ import org.junit.Test
 class HowToScreenTest {
     @get:Rule val composeRule = createAndroidComposeRule<ComponentActivity>()
 
-    private val opened = mutableListOf<HowToTarget>()
+    private val opened = mutableListOf<HowToPage>()
     private val aiStatus = MutableStateFlow<Int?>(null)
-    private val targets = listOf(
-        R.string.how_to_find_title to HowToTarget.SEARCH,
-        R.string.how_to_group_title to HowToTarget.LIBRARY,
-        R.string.how_to_rss_title to HowToTarget.RSS,
-        R.string.how_to_hide_title to HowToTarget.PRIVATE,
-        R.string.how_to_backup_title to HowToTarget.BACKUP,
-        R.string.how_to_browser_title to HowToTarget.BACKUP,
-        R.string.how_to_ai_title to HowToTarget.AI
+    private val pages = listOf(
+        R.string.how_to_meet_title to HowToPage.MEET,
+        R.string.how_to_library_title to HowToPage.LIBRARY,
+        R.string.how_to_find_title to HowToPage.FIND,
+        R.string.how_to_rss_title to HowToPage.RSS,
+        R.string.how_to_hide_title to HowToPage.HIDE,
+        R.string.how_to_backup_title to HowToPage.BACKUP,
+        R.string.how_to_browser_title to HowToPage.BROWSER,
+        R.string.how_to_ai_title to HowToPage.AI
     )
 
     private fun string(id: Int) = composeRule.activity.getString(id)
@@ -59,24 +61,23 @@ class HowToScreenTest {
         }
     }
 
-    @Test fun eachFeatureCardOpensItsScreen() {
+    @Test fun eachFeatureCardOpensItsPage() {
         show()
-        for ((title, target) in targets) {
+        for ((title, page) in pages) {
             val card = hasText(string(title)) and hasClickAction()
             list.performScrollToNode(card)
-            composeRule.onNode(card).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).performClick()
-            assertEquals(target, composeRule.runOnIdle { opened.removeAt(0) })
+            // Not a touch: the list may have scrolled the card below the pinned header.
+            composeRule.onNode(card).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+                .performSemanticsAction(SemanticsActions.OnClick)
+            assertEquals(page, composeRule.runOnIdle { opened.removeAt(0) })
             assertTrue(opened.isEmpty())
         }
     }
 
-    @Test fun mainStoryCardsOnlyExplain() {
+    @Test fun saveCardOnlyExplains() {
         show()
-        for (title in listOf(R.string.how_to_save_title, R.string.how_to_meet_title)) {
-            list.performScrollToNode(hasText(string(title)))
-            composeRule.onNode(hasText(string(title))).assertHasNoClickAction()
-                .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
-        }
+        composeRule.onNode(hasText(string(R.string.how_to_save_title))).assertHasNoClickAction()
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
     }
 
     @Test fun aiCardFollowsDeviceSupport() {
@@ -92,7 +93,7 @@ class HowToScreenTest {
     @Test fun narrowScreenWithLargeTextKeepsEveryCardInside() {
         show(DpSize(320.dp, 640.dp), fontScale = 2f)
         val host = composeRule.onNode(hasTestTag("host")).getUnclippedBoundsInRoot()
-        for ((title, _) in targets) {
+        for ((title, _) in pages) {
             val card = hasText(string(title)) and hasClickAction()
             list.performScrollToNode(card)
             val bounds = composeRule.onNode(card).getUnclippedBoundsInRoot()

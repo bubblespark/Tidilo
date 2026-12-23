@@ -20,6 +20,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import me.bubblespark.tidilo.ui.components.HeaderDefaults
 import me.bubblespark.tidilo.ui.screens.changelog.ChangelogScreen
+import me.bubblespark.tidilo.ui.screens.howto.HowToPage
+import me.bubblespark.tidilo.ui.screens.howto.HowToPageScreen
 import me.bubblespark.tidilo.ui.screens.howto.HowToScreen
 import me.bubblespark.tidilo.ui.screens.howto.HowToTarget
 import me.bubblespark.tidilo.ui.screens.discover.DiscoverScreen
@@ -69,10 +71,14 @@ private fun NavHostController.popBackStackIfCurrent(entry: NavBackStackEntry) {
     }
 }
 
-/** Closes the page of [entry] first. Otherwise it would come back with the saved Discover stack. */
-private fun NavHostController.leaveForTopLevel(entry: NavBackStackEntry, destination: TopLevelDestination) {
+/**
+ * Closes the guide and its page [entry] first. Otherwise they would come back with the saved Discover stack.
+ * [prepare] runs only when the guide is really left, not on a second tap.
+ */
+private fun NavHostController.leaveGuide(entry: NavBackStackEntry, destination: TopLevelDestination, prepare: () -> Unit = {}) {
     if (currentBackStackEntry == entry) {
-        popBackStack()
+        prepare()
+        popBackStack(Screen.HowTo.route, inclusive = true)
         navigateTopLevel(destination)
     }
 }
@@ -377,13 +383,29 @@ fun TidiloNavGraph(
             composable(Screen.HowTo.route) { backStackEntry ->
                 HowToScreen(
                     onNavigateBack = { navController.popBackStackIfCurrent(backStackEntry) },
+                    onOpen = { page -> navController.navigateIfCurrent(backStackEntry, Screen.HowToFeature.createRoute(page)) }
+                )
+            }
+            composable(
+                Screen.HowToFeature.route,
+                arguments = listOf(navArgument("page") { type = NavType.StringType })
+            ) { backStackEntry ->
+                val name = backStackEntry.arguments?.getString("page")
+                val page = HowToPage.entries.firstOrNull { it.name == name }
+                if (page == null) {
+                    // A restored stack can name a page that this version no longer has.
+                    LaunchedEffect(backStackEntry) { navController.popBackStackIfCurrent(backStackEntry) }
+                    return@composable
+                }
+                HowToPageScreen(
+                    page = page,
+                    onNavigateBack = { navController.popBackStackIfCurrent(backStackEntry) },
                     onOpen = { target ->
                         when (target) {
-                            HowToTarget.SEARCH -> {
-                                libraryViewModel.triggerSearchFocus()
-                                navController.leaveForTopLevel(backStackEntry, TopLevelDestination.SEARCH)
-                            }
-                            HowToTarget.LIBRARY -> navController.leaveForTopLevel(backStackEntry, TopLevelDestination.LIBRARY)
+                            HowToTarget.DISCOVER -> navController.leaveGuide(backStackEntry, TopLevelDestination.DISCOVER)
+                            HowToTarget.SEARCH ->
+                                navController.leaveGuide(backStackEntry, TopLevelDestination.SEARCH, libraryViewModel::triggerSearchFocus)
+                            HowToTarget.LIBRARY -> navController.leaveGuide(backStackEntry, TopLevelDestination.LIBRARY)
                             HowToTarget.RSS -> navController.navigateIfCurrent(backStackEntry, Screen.RssSettings.route)
                             HowToTarget.PRIVATE -> navController.navigateIfCurrent(backStackEntry, Screen.PrivateContent.route)
                             HowToTarget.BACKUP -> navController.navigateIfCurrent(backStackEntry, Screen.BackupRestore.route)

@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 
 import androidx.annotation.StringRes
 import me.bubblespark.tidilo.R
+import me.bubblespark.tidilo.ui.screens.howto.HowToPage
 
 sealed class Screen(
     val route: String,
@@ -88,6 +89,13 @@ sealed class Screen(
         route = "how_to", titleRes = R.string.how_to_title,
         selectedIcon = Icons.Filled.CollectionsBookmark, unselectedIcon = Icons.Outlined.CollectionsBookmark
     )
+
+    data object HowToFeature : Screen(
+        route = "how_to/{page}", titleRes = R.string.how_to_title,
+        selectedIcon = Icons.Filled.CollectionsBookmark, unselectedIcon = Icons.Outlined.CollectionsBookmark
+    ) {
+        fun createRoute(page: HowToPage): String = "how_to/${page.name}"
+    }
 
     data object SettingsDebug : Screen(
         route = "settings_debug",

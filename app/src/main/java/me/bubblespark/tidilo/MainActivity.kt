@@ -73,7 +73,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import me.bubblespark.tidilo.data.backup.BackupRepository
 import me.bubblespark.tidilo.data.backup.BackupState
+import me.bubblespark.tidilo.data.changelog.WhatsNewNotice
 import me.bubblespark.tidilo.ui.navigation.TidiloNavGraph
+import me.bubblespark.tidilo.ui.screens.changelog.WhatsNewSheet
 import me.bubblespark.tidilo.ui.screens.library.LibraryViewModel
 import me.bubblespark.tidilo.ui.screens.importscreen.ImportViewModel
 import me.bubblespark.tidilo.ui.screens.settings.InterruptedBackupDialog
@@ -181,14 +183,52 @@ internal fun shouldShowInterruptedBackupNotice(
     manualImportOpen: Boolean,
     navigationRailOpen: Boolean
 ): Boolean =
-    state is BackupState.Interrupted &&
-        currentRoute != null &&
+    state is BackupState.Interrupted && isStartupNoticeAllowed(
+        INTERRUPTED_NOTICE_ROUTES, currentRoute, settledRoute, notificationRoute,
+        pendingSharedUrl, manualImportOpen, navigationRailOpen
+    )
+
+/** The app rests on one of [routes] and no other startup UI competes for the screen. */
+private fun isStartupNoticeAllowed(
+    routes: Set<String>,
+    currentRoute: String?,
+    settledRoute: String?,
+    notificationRoute: String?,
+    pendingSharedUrl: Boolean,
+    manualImportOpen: Boolean,
+    navigationRailOpen: Boolean
+): Boolean =
+    currentRoute != null &&
         currentRoute == settledRoute &&
-        currentRoute in INTERRUPTED_NOTICE_ROUTES &&
+        currentRoute in routes &&
         notificationRoute == null &&
         !pendingSharedUrl &&
         !manualImportOpen &&
         !navigationRailOpen
+
+private val WHATS_NEW_ROUTES = setOf(Screen.Discover.route, Screen.Library.route)
+private val ERROR_NOTIFICATION_ROUTES = setOf(Screen.Notifications.route, Screen.RssSettings.route)
+
+/** [SKIP] leaves What's New for a later launch, so it never interrupts a user who is dealing with an error. */
+internal enum class WhatsNewGate { WAIT, SHOW, SKIP }
+
+internal fun whatsNewGate(
+    backupState: BackupState,
+    currentRoute: String?,
+    settledRoute: String?,
+    notificationRoute: String?,
+    pendingSharedUrl: Boolean,
+    manualImportOpen: Boolean,
+    navigationRailOpen: Boolean
+): WhatsNewGate = when {
+    backupState is BackupState.Interrupted ||
+        normalizeNotificationDestination(notificationRoute) in ERROR_NOTIFICATION_ROUTES -> WhatsNewGate.SKIP
+    backupState == BackupState.Idle && isStartupNoticeAllowed(
+        WHATS_NEW_ROUTES, currentRoute, settledRoute, notificationRoute,
+        pendingSharedUrl, manualImportOpen, navigationRailOpen
+    ) -> WhatsNewGate.SHOW
+    else -> WhatsNewGate.WAIT
+}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -199,7 +239,8 @@ fun TidiloApp(
     libraryViewModel: LibraryViewModel = viewModel(),
     notificationRoute: String? = null,
     onNotificationConsumed: () -> Unit = {},
-    backupRepository: BackupRepository = BackupRepository.getInstance(LocalContext.current)
+    backupRepository: BackupRepository = BackupRepository.getInstance(LocalContext.current),
+    whatsNew: WhatsNewNotice = WhatsNewNotice.getInstance(LocalContext.current)
 ) {
     val navController = rememberNavController()
     val railState = rememberWideNavigationRailState()
@@ -503,6 +544,29 @@ fun TidiloApp(
                     }
                 }
             )
+        }
+
+        val whatsNewRelease by whatsNew.release.collectAsStateWithLifecycle()
+        val whatsNewGate = whatsNewGate(
+            backupState = backupState,
+            currentRoute = currentRoute,
+            settledRoute = navController.currentDestination?.route,
+            notificationRoute = notificationRoute,
+            pendingSharedUrl = pendingSharedUrl,
+            manualImportOpen = manualImportOpen,
+            navigationRailOpen = navigationRailOpen
+        )
+        LaunchedEffect(whatsNew, whatsNewGate) {
+            if (whatsNewGate == WhatsNewGate.SKIP) whatsNew.skipThisLaunch()
+        }
+        LaunchedEffect(whatsNew, backupRepository, currentLanguage) {
+            // The interrupted notice comes first, and its marker is read in the background.
+            backupRepository.awaitStartupCheck()
+            if (backupRepository.state.value is BackupState.Interrupted) whatsNew.skipThisLaunch()
+            else whatsNew.load(currentLanguage)
+        }
+        whatsNewRelease?.takeIf { whatsNewGate == WhatsNewGate.SHOW }?.let {
+            WhatsNewSheet(release = it, onClosed = whatsNew::markSeen)
         }
 
     }

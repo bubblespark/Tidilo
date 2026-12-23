@@ -29,6 +29,7 @@ app/src/main/java/me/bubblespark/tidilo/
 │   ├── backup/                          # BackupRepository (run states), BackupSnapshotWriter (file content), BackupFileReader (file checks), BackupRestorer (restore), AndroidBackupStorage
 │   ├── browserimport/                   # BrowserBookmarkParser (browser export files), BrowserBookmarkRules (collection names, dates), BrowserBookmarkAdder (adding to the library), BookmarkEnricher/Worker/Scheduler (filling in page details)
 │   ├── cache/                           # MediaCacheStore, OgImageStore, DomainIconStore, MediaColorPalette
+│   ├── changelog/                       # Changelog (bundled changelog parsing), WhatsNewNotice (whether an update still has to be shown)
 │   ├── db/                              # AppDatabase, DAOs (Backup/Bookmark/Collection/DomainPolicy/Import*/RelatedBookmark/Rss*/TaggingSession/Trash), Entities, BookmarkQueries, Migrations
 │   ├── debug/                           # CrashLogManager
 │   ├── maintenance/                     # RetentionPolicy, LibraryMaintenanceRepository, Scheduler, Worker
@@ -63,6 +64,7 @@ app/src/main/java/me/bubblespark/tidilo/
     │   ├── LibraryNavigationRail.kt / Screen.kt / TidiloNavGraph.kt
     │
     ├── screens/                         # Feature screens and ViewModels
+    │   ├── changelog/                   # WhatsNewSheet.kt, ChangelogSections.kt
     │   ├── debug/                       # DebugPromptTester.kt, WebParserTestSection.kt
     │   ├── importscreen/                # ImportUrlDialog.kt, ImportViewModel.kt
     │   ├── library/                     # LibraryScreen, LibraryViewModel, SearchScreen, BookmarkDetailScreen, RelatedBookmarksSection, BookmarkAiReviewScreen, BookmarkCard, BookmarkItem, BookmarkTagEditDialog, EntityTagPickerBottomSheet, CollectionCard, CollectionEditorBottomSheet, CollectionMembershipBottomSheet, DomainCard, RssFeedCard, TagSelectionScreen, PagingFeedback

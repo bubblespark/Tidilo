@@ -1008,4 +1008,8 @@
     </plurals>
     <string name="selection_selected">Selected</string>
     <string name="selection_not_selected">Not selected</string>
+
+    <!-- What's New sheet after an update -->
+    <string name="whats_new_title">What’s new</string>
+    <string name="whats_new_version">Version %1$s</string>
 </resources>

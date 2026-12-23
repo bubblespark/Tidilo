@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.Immutable
 import java.io.IOException
 import java.time.LocalDate
+import java.time.format.DateTimeParseException
 import me.bubblespark.tidilo.config.AppLanguage
 
 /** One released version. Section titles are as written, in the language of the file. */
@@ -36,8 +37,9 @@ internal fun parseChangelog(text: String): List<ChangelogRelease> {
             line.startsWith("## ") -> {
                 entries = null
                 sections = RELEASE_HEADING.matchEntire(line)?.let { heading ->
-                    val (version, date) = heading.destructured
-                    mutableListOf<ChangelogSection>().also { releases += ChangelogRelease(version, LocalDate.parse(date), it) }
+                    val (version, dateText) = heading.destructured
+                    val date = parseDate(dateText) ?: return@let null
+                    mutableListOf<ChangelogSection>().also { releases += ChangelogRelease(version, date, it) }
                 }
             }
             line.startsWith("### ") -> entries = sections?.let { current ->
@@ -47,4 +49,10 @@ internal fun parseChangelog(text: String): List<ChangelogRelease> {
         }
     }
     return releases
+}
+
+private fun parseDate(text: String): LocalDate? = try {
+    LocalDate.parse(text)
+} catch (_: DateTimeParseException) {
+    null
 }

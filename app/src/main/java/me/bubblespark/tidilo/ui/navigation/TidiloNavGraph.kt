@@ -19,6 +19,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import me.bubblespark.tidilo.ui.components.HeaderDefaults
+import me.bubblespark.tidilo.ui.screens.changelog.ChangelogScreen
 import me.bubblespark.tidilo.ui.screens.discover.DiscoverScreen
 import me.bubblespark.tidilo.ui.screens.discover.surfaceOf
 import me.bubblespark.tidilo.ui.components.BackgroundPage
@@ -311,6 +312,7 @@ fun TidiloNavGraph(
                     onNavigateToBackground = { navController.navigateIfCurrent(backStackEntry, Screen.BackgroundSettings.route) },
                     onNavigateToStorage = { navController.navigateIfCurrent(backStackEntry, Screen.Storage.route) },
                     onNavigateToBackup = { navController.navigateIfCurrent(backStackEntry, Screen.BackupRestore.route) },
+                    onNavigateToChangelog = { navController.navigateIfCurrent(backStackEntry, Screen.Changelog.route) },
                     onNavigateToDebug = { navController.navigateIfCurrent(backStackEntry, Screen.SettingsDebug.route) }
                 )
             }
@@ -356,6 +358,9 @@ fun TidiloNavGraph(
                     onOpenRssSettings = { navController.navigateIfCurrent(backStackEntry, Screen.RssSettings.route) },
                     repository = backupRepository
                 )
+            }
+            composable(Screen.Changelog.route) { backStackEntry ->
+                ChangelogScreen(onNavigateBack = { navController.popBackStackIfCurrent(backStackEntry) })
             }
             composable(Screen.PrivateContent.route) { backStackEntry ->
                 me.bubblespark.tidilo.ui.screens.settings.PrivateSettingsScreen(

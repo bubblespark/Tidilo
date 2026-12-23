@@ -274,6 +274,7 @@
     <string name="settings_private_subtitle">Visibility &amp; Domain Policies</string>
     <string name="settings_section_data">Data Management</string>
     <string name="settings_clear_image_cache_done">Image cache cleared</string>
+    <string name="settings_section_about">About Tidilo</string>
     <string name="settings_section_debug">Debug</string>
     <string name="settings_debug_title">Debug</string>
     <string name="settings_debug_subtitle">System &amp; AI Diagnostics</string>
@@ -1012,4 +1013,6 @@
     <!-- What's New sheet after an update -->
     <string name="whats_new_title">What’s new</string>
     <string name="whats_new_version">Version %1$s</string>
+    <string name="whats_new_history">See past changes</string>
+    <string name="changelog_title">Changelog</string>
 </resources>

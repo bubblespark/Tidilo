@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performSemanticsAction
+import me.bubblespark.tidilo.BuildConfig
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.TidiloApp
 import me.bubblespark.tidilo.data.backup.BackupMarker
@@ -73,6 +74,19 @@ class WhatsNewLaunchTest {
         assertEquals("1.0.0", seen)
         click(hasText(string(R.string.common_close)))
         composeRule.waitUntil(5_000) { seen == "1.1.0" }
+        await(hasTestTag("discover_header"))
+        composeRule.onNode(sheet).assertDoesNotExist()
+    }
+
+    @Test fun historyButtonMarksSeenAndBackReturnsWithoutTheSheet() = launchApp {
+        await(sheet)
+        click(hasText(string(R.string.whats_new_history)))
+        await(hasText(string(R.string.changelog_title)))
+        // The list reads the changelog bundled in the APK, unlike the sheet of this test.
+        await(hasText(composeRule.activity.getString(R.string.whats_new_version, BuildConfig.VERSION_NAME)))
+        assertEquals("1.1.0", seen)
+        composeRule.onNode(sheet).assertDoesNotExist()
+        click(hasContentDescription(string(R.string.common_back)))
         await(hasTestTag("discover_header"))
         composeRule.onNode(sheet).assertDoesNotExist()
     }

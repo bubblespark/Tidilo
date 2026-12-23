@@ -269,6 +269,7 @@
     <string name="settings_private_subtitle">表示設定とドメイン管理</string>
     <string name="settings_section_data">データ管理</string>
     <string name="settings_clear_image_cache_done">画像キャッシュを削除しました</string>
+    <string name="settings_section_about">Tidiloについて</string>
     <string name="settings_section_debug">Debug</string>
     <string name="settings_debug_title">Debug</string>
     <string name="settings_debug_subtitle">システム情報 &amp; AI診断</string>
@@ -950,4 +951,6 @@
     <!-- What's New sheet after an update -->
     <string name="whats_new_title">更新のお知らせ</string>
     <string name="whats_new_version">バージョン %1$s</string>
+    <string name="whats_new_history">過去の更新履歴を見る</string>
+    <string name="changelog_title">更新履歴</string>
 </resources>

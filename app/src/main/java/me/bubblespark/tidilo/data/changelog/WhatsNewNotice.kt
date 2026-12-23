@@ -90,10 +90,7 @@ class WhatsNewNotice internal constructor(
                         info.firstInstallTime to info.lastUpdateTime
                     }
                 },
-                readChangelog = { language ->
-                    val name = if (language.isJapanese) "CHANGELOG.ja.md" else "CHANGELOG.md"
-                    app.assets.open(name).bufferedReader().use { it.readText() }
-                }
+                readChangelog = { readChangelog(app, it) }
             )
         }
     }

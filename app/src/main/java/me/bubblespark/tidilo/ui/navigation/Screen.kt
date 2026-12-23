@@ -79,6 +79,11 @@ sealed class Screen(
         selectedIcon = Icons.Filled.CollectionsBookmark, unselectedIcon = Icons.Outlined.CollectionsBookmark
     )
 
+    data object Changelog : Screen(
+        route = "settings_changelog", titleRes = R.string.changelog_title,
+        selectedIcon = Icons.Filled.CollectionsBookmark, unselectedIcon = Icons.Outlined.CollectionsBookmark
+    )
+
     data object SettingsDebug : Screen(
         route = "settings_debug",
         titleRes = R.string.nav_debug,

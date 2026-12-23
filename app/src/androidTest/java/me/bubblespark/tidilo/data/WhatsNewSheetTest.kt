@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
+import java.time.LocalDate
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.changelog.ChangelogEntry
 import me.bubblespark.tidilo.data.changelog.ChangelogRelease
@@ -43,6 +44,8 @@ class WhatsNewSheetTest {
     private val sections = listOf(ChangelogSection("New features", List(12) {
         ChangelogEntry("Title ${it + 1}", "A description that is long enough to wrap onto more than one line. ".repeat(2))
     }))
+
+    private val release = ChangelogRelease("1.1.0", LocalDate.of(2026, 2, 3), sections)
 
     @Test fun titleAndCloseStayWhileEntriesScroll() {
         composeRule.setContent {
@@ -84,12 +87,13 @@ class WhatsNewSheetTest {
         var closed = 0
         composeRule.setContent {
             TidiloTheme(blurEnabled = false, dynamicColor = false) {
-                if (shown) WhatsNewSheet(ChangelogRelease("1.1.0", sections), onClosed = { closed++; shown = false })
+                if (shown) WhatsNewSheet(release, onClosed = { closed++; shown = false })
             }
         }
         val title = hasText(composeRule.activity.getString(R.string.whats_new_title))
         composeRule.onNode(title).assertIsDisplayed()
-        composeRule.onNode(hasText(composeRule.activity.getString(R.string.common_close)) and hasClickAction()).performClick()
+        composeRule.onNode(historyButton).assertDoesNotExist()
+        composeRule.onNode(closeButton).performClick()
         composeRule.waitUntil(5_000) { !shown }
         composeRule.onNode(title).assertDoesNotExist()
         composeRule.runOnIdle { assertEquals(1, closed) }
@@ -99,6 +103,41 @@ class WhatsNewSheetTest {
         check(InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
         composeRule.waitUntil(5_000) { !shown }
         composeRule.runOnIdle { assertEquals(2, closed) }
+    }
+
+    @Test fun historyButtonClosesTheSheetBeforeOpeningTheHistory() {
+        val events = showWithHistory()
+        val closeTop = composeRule.onNode(closeButton).getUnclippedBoundsInRoot().top
+        val history = composeRule.onNode(historyButton).performScrollTo().assertIsDisplayed()
+        assertTrue(history.getUnclippedBoundsInRoot().bottom <= closeTop)
+
+        history.performClick()
+        composeRule.waitUntil(5_000) { events.size >= 2 }
+        composeRule.runOnIdle { assertEquals(listOf("closed", "history"), events) }
+    }
+
+    @Test fun closingWithoutTheHistoryButtonDoesNotOpenTheHistory() {
+        val events = showWithHistory()
+        composeRule.onNode(closeButton).performClick()
+        composeRule.waitUntil(5_000) { events.isNotEmpty() }
+        composeRule.runOnIdle { assertEquals(listOf("closed"), events) }
+    }
+
+    private val closeButton get() = hasText(composeRule.activity.getString(R.string.common_close)) and hasClickAction()
+    private val historyButton get() = hasText(composeRule.activity.getString(R.string.whats_new_history)) and hasClickAction()
+
+    /** Shows the sheet as after an update and returns its callbacks in the order they ran. */
+    private fun showWithHistory(): List<String> {
+        val events = mutableListOf<String>()
+        var shown by mutableStateOf(true)
+        composeRule.setContent {
+            TidiloTheme(blurEnabled = false, dynamicColor = false) {
+                if (shown) {
+                    WhatsNewSheet(release, onClosed = { events += "closed"; shown = false }, onOpenHistory = { events += "history" })
+                }
+            }
+        }
+        return events
     }
 
     @Composable

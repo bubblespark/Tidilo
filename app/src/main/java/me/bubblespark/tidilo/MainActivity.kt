@@ -566,7 +566,11 @@ fun TidiloApp(
             else whatsNew.load(currentLanguage)
         }
         whatsNewRelease?.takeIf { gate == WhatsNewGate.SHOW }?.let {
-            WhatsNewSheet(release = it, onClosed = whatsNew::markSeen)
+            WhatsNewSheet(
+                release = it,
+                onClosed = whatsNew::markSeen,
+                onOpenHistory = { navController.navigate(Screen.Changelog.route) { launchSingleTop = true } }
+            )
         }
 
     }

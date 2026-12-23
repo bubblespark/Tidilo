@@ -4,6 +4,42 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+/** Copies the root changelogs into the assets, so the app shows the same files as the repository. */
+abstract class CopyChangelogs : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val changelogs: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @get:Inject
+    abstract val fileSystem: FileSystemOperations
+
+    @TaskAction
+    fun copy() {
+        fileSystem.sync {
+            from(changelogs)
+            into(outputDir)
+        }
+    }
+}
+
+val changelogFiles = rootProject.files("CHANGELOG.md", "CHANGELOG.ja.md")
+
+androidComponents {
+    onVariants { variant ->
+        val name = variant.name.replaceFirstChar(Char::uppercase)
+        val copy = tasks.register<CopyChangelogs>("copy${name}Changelogs") { changelogs.from(changelogFiles) }
+        variant.sources.assets?.addGeneratedSourceDirectory(copy, CopyChangelogs::outputDir)
+    }
+}
+
+// ChangelogFilesTest reads the files, so editing only a changelog must run the tests again.
+tasks.withType<Test>().configureEach {
+    inputs.files(changelogFiles).withPathSensitivity(PathSensitivity.NAME_ONLY)
+}
+
 android {
     namespace = "me.bubblespark.tidilo"
     compileSdk {

@@ -1,6 +1,6 @@
 # Changelog
 
-[`CHANGELOG.md`](../CHANGELOG.md) (English) and [`CHANGELOG.ja.md`](../CHANGELOG.ja.md) (Japanese) record what users notice in each version.
+[`CHANGELOG.md`](../CHANGELOG.md) (English) and [`CHANGELOG.ja.md`](../CHANGELOG.ja.md) (Japanese) record what users notice in each version. The app bundles both files and [shows them after an update](#5-in-the-app), so entries appear in the app exactly as written.
 
 ---
 
@@ -46,3 +46,21 @@ Keep the same versions, headings, entries, and order in both files. Write natura
 1. Compare `Unreleased` with every PR merged since the last release tag, and add missing entries.
 2. In both files, move the entries under `## [x.y.z] - YYYY-MM-DD` and leave an empty `## [Unreleased]` above it.
 3. Update `versionCode` and `versionName` in the same PR.
+
+`ChangelogFilesTest` checks the format, that both languages match, and that the current `versionName` has a section.
+
+## 5. In the App
+
+After an update, the What's New sheet (`WhatsNewSheet`) shows the section of the installed version once, in the app language. The build copies both files into the assets, so this works offline.
+
+**Which launch shows it** (`WhatsNewNotice`, `whatsNewGate` in `MainActivity.kt`)
+
+- Closing the sheet in any way marks the version as seen. Sections of skipped versions are not shown.
+- A new installation, or a version without a section, counts as seen.
+- The sheet appears on a settled Discover or Library screen. It waits while a shared URL, notification navigation, the manual URL dialog, the navigation rail, or a backup is in progress. An RSS update notification therefore opens Library first and the sheet next.
+- An error notification (`Notifications` or RSS settings) or the [interrupted run notice](backup_restore.md) ends it for that launch. The version stays unseen, and a later app process shows it.
+
+**Layout**
+
+- A full-screen bottom sheet with the `SHEET` surface. The title, version, and full-width **Close** button stay in place while the entries scroll. When the sheet's content is lower than 480dp, the title and version scroll too.
+- Each section is a heading over a group of connected entries: `SETTINGS_GROUP` color, 3dp apart, with `ThemeCorner.SHEET` outer and `ThemeCorner.SMALL` inner corners. Descriptions are never shortened.

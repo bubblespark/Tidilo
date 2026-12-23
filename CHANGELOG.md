@@ -9,6 +9,7 @@ What changes for users in each version of Tidilo. Earlier versions are on the [R
 - **Moving backgrounds**: Settings > Background now offers five moving backgrounds (Aurora, Liquid, Water, Stardust and Light rays) for Discover, Library and Search, with a choice of colors. The default is None, which looks as before.
 - **Pinned collections**: Pin up to three collections to the top of the Collection tab, and sort the others by newest first, name or most bookmarks. The lists for choosing collections use the same order.
 - **Automatic fetch interval for RSS**: RSS Settings now has one Automatic fetch setting: Off, or every 1, 3, 6, 12 or 24 hours. It replaces the daily trigger times and starts as Off after the update, so choose an interval to keep fetching automatically.
+- **What’s new after an update**: The first time you open Tidilo after an update, a sheet shows what changed in the new version.
 
 ### Bug fixes
 

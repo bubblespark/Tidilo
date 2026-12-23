@@ -195,6 +195,9 @@ class BackupRepository internal constructor(
         }
     }
 
+    /** Returns once [state] tells whether an ended process left an unfinished run. */
+    suspend fun awaitStartupCheck() = startup.join()
+
     /** Starts a backup to [target]. Returns false, changing nothing, unless the state is [BackupState.Idle]. */
     fun start(target: String, includePrivate: Boolean): Boolean =
         launchRun(target, BackupPhase.COLLECTING) { run -> backUp(run, includePrivate) }

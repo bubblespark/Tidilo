@@ -29,6 +29,7 @@ app/src/main/java/me/bubblespark/tidilo/
 │   ├── backup/                          # BackupRepository (run states), BackupSnapshotWriter (file content), BackupFileReader (file checks), BackupRestorer (restore), AndroidBackupStorage
 │   ├── browserimport/                   # BrowserBookmarkParser (browser export files), BrowserBookmarkRules (collection names, dates), BrowserBookmarkAdder (adding to the library), BookmarkEnricher/Worker/Scheduler (filling in page details)
 │   ├── cache/                           # MediaCacheStore, OgImageStore, DomainIconStore, MediaColorPalette
+│   ├── changelog/                       # Changelog (bundled changelog parsing), WhatsNewNotice (whether an update still has to be shown)
 │   ├── db/                              # AppDatabase, DAOs (Backup/Bookmark/Collection/DomainPolicy/Import*/RelatedBookmark/Rss*/TaggingSession/Trash), Entities, BookmarkQueries, Migrations
 │   ├── debug/                           # CrashLogManager
 │   ├── maintenance/                     # RetentionPolicy, LibraryMaintenanceRepository, Scheduler, Worker
@@ -53,7 +54,7 @@ app/src/main/java/me/bubblespark/tidilo/
     ├── components/                      # Shared scaffolds, surfaces, headers, chips, watermarks, blur & image state
     │   ├── TidiloScreenScaffold.kt / TidiloFrostedHeader.kt / FrostedHeaderContainer.kt / HeaderDefaults.kt
     │   ├── TidiloSurface.kt / TidiloBackground.kt / AnimatedBackground.kt / BackgroundShaders.kt / BackgroundMotionClock.kt / ScreenBackdrop.kt / AmbientLighting.kt
-    │   ├── TidiloChip.kt / TidiloIconButton.kt / TidiloAlertDialog.kt / TidiloDropdownMenu.kt / TidiloModalBottomSheet.kt
+    │   ├── TidiloChip.kt / TidiloIconButton.kt / TidiloAlertDialog.kt / TidiloDropdownMenu.kt / TidiloModalBottomSheet.kt / ClosingSheetController.kt
     │   ├── TagProposal.kt                  # Keyword chips and classification rows of Tagging Sessions and Detail AI review
     │   ├── ChromeBlurBackground.kt / OverlayBlurBackground.kt / OverlayBlurHost.kt / OverlayLayerRegistry.kt / NativeOverlayModifier.kt / ScreenInsets.kt
     │   ├── PlateCarousel.kt                # Plate card row with width fit, end-edge depth, and page dots
@@ -63,6 +64,7 @@ app/src/main/java/me/bubblespark/tidilo/
     │   ├── LibraryNavigationRail.kt / Screen.kt / TidiloNavGraph.kt
     │
     ├── screens/                         # Feature screens and ViewModels
+    │   ├── changelog/                   # WhatsNewSheet.kt, ChangelogSections.kt
     │   ├── debug/                       # DebugPromptTester.kt, WebParserTestSection.kt
     │   ├── importscreen/                # ImportUrlDialog.kt, ImportViewModel.kt
     │   ├── library/                     # LibraryScreen, LibraryViewModel, SearchScreen, BookmarkDetailScreen, RelatedBookmarksSection, BookmarkAiReviewScreen, BookmarkCard, BookmarkItem, BookmarkTagEditDialog, EntityTagPickerBottomSheet, CollectionCard, CollectionEditorBottomSheet, CollectionMembershipBottomSheet, DomainCard, RssFeedCard, TagSelectionScreen, PagingFeedback

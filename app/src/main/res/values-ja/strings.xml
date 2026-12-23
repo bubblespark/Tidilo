@@ -948,6 +948,6 @@
     <string name="selection_not_selected">未選択</string>
 
     <!-- What's New sheet after an update -->
-    <string name="whats_new_title">新機能のお知らせ</string>
+    <string name="whats_new_title">更新のお知らせ</string>
     <string name="whats_new_version">バージョン %1$s</string>
 </resources>

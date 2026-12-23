@@ -90,6 +90,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -661,6 +662,12 @@ private fun postcardColor() =
     if (MaterialTheme.colorScheme.surface.luminanceIsLight()) MaterialTheme.colorScheme.surfaceContainerLowest
     else MaterialTheme.colorScheme.surfaceContainerHigh
 
+/** Untrimmed lines keep [PostcardSizer] as tall as the real title, whose fallback font may be taller than Latin. */
+@Composable
+private fun postcardTitleStyle() = MaterialTheme.typography.titleMedium.copy(
+    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
+)
+
 private fun Color.luminanceIsLight() = (0.2126f * red + 0.7152f * green + 0.0722f * blue) > 0.5f
 
 private fun Modifier.deckScrim(scrimAlpha: (Float) -> Float): Modifier = drawWithContent {
@@ -710,7 +717,7 @@ private fun PostcardSizer(modifier: Modifier = Modifier) {
             title = {
                 Text(
                     text = "\n",
-                    style = MaterialTheme.typography.titleMedium,
+                    style = postcardTitleStyle(),
                     minLines = 2,
                     maxLines = 2,
                     modifier = Modifier.padding(horizontal = 4.dp)
@@ -810,7 +817,7 @@ private fun Postcard(
                 title = {
                     Text(
                         item.title,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = postcardTitleStyle(),
                         minLines = 2,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,

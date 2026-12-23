@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
@@ -24,6 +27,9 @@ class HowToSceneVisibilityTest {
 
     private val list = LazyListState()
     private lateinit var progress: SceneProgress
+    // Not the setting of the device, which test devices often turn off.
+    private var reducedMotion by mutableStateOf(false)
+    private var poster = 0f
 
     private fun show() {
         composeRule.mainClock.autoAdvance = false
@@ -32,7 +38,8 @@ class HowToSceneVisibilityTest {
                 LazyColumn(Modifier.fillMaxSize(), list) {
                     item {
                         val scene = rememberSaveScene()
-                        progress = rememberSceneProgress(scene)
+                        poster = scene.poster
+                        progress = rememberSceneProgress(scene, reducedMotion)
                         Column {
                             HowToScene(scene, Modifier.width(300.dp), progress)
                             Spacer(Modifier.height(200.dp))
@@ -70,6 +77,19 @@ class HowToSceneVisibilityTest {
         val (resumed, after) = run()
         assertEquals("Goes on where it stopped", stopped, resumed, 0.05f)
         assertNotEquals("Runs again", resumed, after)
+    }
+
+    @Test fun sceneRunsAgainWhenAnimationsAreRestored() {
+        show()
+        composeRule.runOnUiThread { reducedMotion = true }
+        composeRule.mainClock.advanceTimeBy(100)
+        run().let { (before, after) ->
+            assertEquals("Shows the poster", poster, before, 0f)
+            assertEquals("Stands still", before, after)
+        }
+        composeRule.runOnUiThread { reducedMotion = false }
+        composeRule.mainClock.advanceTimeBy(100)
+        run().let { (before, after) -> assertNotEquals("Runs without scrolling", before, after) }
     }
 
     @Test fun stepsInSightKeepTheirHiddenSceneRunning() {

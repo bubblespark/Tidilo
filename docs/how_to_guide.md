@@ -46,4 +46,4 @@ Route: `how_to`. Back returns to the page it was opened from.
 
 ## 5. Verification
 
-`HowToSceneTimingTest` (JVM): steps and timing helpers. `HowToSceneVisibilityTest`: scenes stop out of sight. `HowToScreenTest`: targets, main cards, AI card, narrow window with large text. `HowToNavigationTest`: rail, double tap, Back, and leaving for Library.
+`HowToSceneTimingTest` (JVM): steps and timing helpers. `HowToSceneVisibilityTest`: scenes stop out of sight, and run again when animations are restored. `HowToScreenTest`: targets, main cards, AI card, narrow window with large text. `HowToNavigationTest`: rail, double tap, Back, and leaving for Library.

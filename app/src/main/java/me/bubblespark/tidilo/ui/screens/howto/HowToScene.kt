@@ -79,10 +79,14 @@ internal class SceneProgress(initial: Float) : State<Float> {
 
 /** Runs while the picture or the steps of [scene] are in sight. A list item can stay on screen without them. */
 @Composable
-internal fun rememberSceneProgress(scene: Scene): SceneProgress {
-    val still = rememberReducedMotion()
-    val progress = remember(scene, still) { SceneProgress(if (still) scene.poster else 0f) }
-    if (!still) LaunchedEffect(progress) {
+internal fun rememberSceneProgress(scene: Scene, reducedMotion: Boolean = rememberReducedMotion()): SceneProgress {
+    // Kept when an input changes: what is in sight is reported only when it changes.
+    val progress = remember { SceneProgress(if (reducedMotion) scene.poster else 0f) }
+    LaunchedEffect(scene, reducedMotion) {
+        if (reducedMotion) {
+            progress.value = scene.poster
+            return@LaunchedEffect
+        }
         snapshotFlow { progress.pictureInSight || progress.stepsInSight }.collectLatest { inSight ->
             if (inSight) {
                 val done = StartOffset((progress.value * scene.durationMillis).toInt(), StartOffsetType.FastForward)

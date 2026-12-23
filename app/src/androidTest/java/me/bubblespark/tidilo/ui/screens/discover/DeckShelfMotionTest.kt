@@ -23,6 +23,9 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -316,6 +319,23 @@ class DeckShelfMotionTest {
             .fetchSemanticsNode().boundsInRoot.height
         assertEquals(deckHeight0, deckHeight2, 1f)
         assertTrue(composeRule.onAllNodes(hasText("That’s the whole deck"), useUnmergedTree = false).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test
+    fun postmarkKeepsItsHeightUnderJapaneseTitle() {
+        // Japanese glyphs come from a taller fallback font than the Latin title.
+        val latin = item("d0", title = "Short")
+        val japanese = item("d1", title = "日本語の長いタイトルがカードの中で二行に折り返されて表示されることを確認するためのブックマーク")
+        mount(Harness(DeckState(listOf(latin, japanese)), initialReducedMotion = true))
+        composeRule.waitForIdle()
+
+        val month = Instant.ofEpochMilli(latin.createdAt).atZone(ZoneId.systemDefault())
+            .format(DateTimeFormatter.ofPattern("yyyy.MM"))
+        fun postmarkHeights(text: String) = composeRule.onAllNodes(hasText(text), useUnmergedTree = true)
+            .fetchSemanticsNodes().map { it.size.height }
+        // The invisible sizer's postmark is never squeezed, so it is the full height.
+        val full = postmarkHeights("2026.01").single()
+        assertEquals(listOf(full, full), postmarkHeights(month))
     }
 
     @Test

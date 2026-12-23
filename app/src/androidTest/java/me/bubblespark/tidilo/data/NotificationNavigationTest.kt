@@ -10,6 +10,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import me.bubblespark.tidilo.MainActivity
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.config.AppConfig
@@ -62,9 +63,7 @@ class NotificationNavigationTest {
             coordinator.buildNotification(NotificationCategory.RSS_ERROR, "Disabled").contentIntent.sendLikeSystemUi()
             awaitText(context.getString(R.string.rss_schedule))
             coordinator.buildNotification(NotificationCategory.RSS_UPDATES, "Completed").contentIntent.sendLikeSystemUi()
-            withTimeout(8000) {
-                while (find { it.contentDescription?.toString() == context.getString(R.string.navigation_open) } == null) delay(100)
-            }
+            await("Library") { it.contentDescription?.toString() == context.getString(R.string.navigation_open) }
             withTimeout(5000) {
                 while (find { it.text?.toString() == context.getString(R.string.rss_schedule) } != null) delay(100)
             }
@@ -120,8 +119,19 @@ class NotificationNavigationTest {
         }
     }
 
-    private suspend fun awaitText(text: String) = withTimeout(8000) {
-        while (find { it.text?.toString() == text } == null) delay(100)
+    private suspend fun awaitText(text: String) = await("\"$text\"") { it.text?.toString() == text }
+
+    /** On a timeout, tells an app that never got there from a screen the accessibility node cache still hides. */
+    private suspend fun await(what: String, predicate: (AccessibilityNodeInfo) -> Boolean) {
+        withTimeoutOrNull(8000) { while (find(predicate) == null) delay(100) } ?: run {
+            val cached = visibleText()
+            instrumentation.uiAutomation.clearCache()
+            throw AssertionError("$what not shown within 8 s. Seen: $cached. After clearing the node cache: ${visibleText()}")
+        }
+    }
+
+    private fun visibleText(): List<String> = mutableListOf<String>().also { texts ->
+        find { node -> (node.text ?: node.contentDescription)?.let { texts += it.toString() }; false }
     }
 
     private fun find(predicate: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {

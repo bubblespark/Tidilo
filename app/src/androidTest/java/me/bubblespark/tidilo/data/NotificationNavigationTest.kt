@@ -121,25 +121,23 @@ class NotificationNavigationTest {
 
     private suspend fun awaitText(text: String) = await("\"$text\"") { it.text?.toString() == text }
 
-    /** On a timeout, tells an app that never got there from a screen the accessibility node cache still hides. */
     private suspend fun await(what: String, predicate: (AccessibilityNodeInfo) -> Boolean) {
-        withTimeoutOrNull(8000) { while (find(predicate) == null) delay(100) } ?: run {
-            val cached = visibleText()
-            instrumentation.uiAutomation.clearCache()
-            throw AssertionError("$what not shown within 8 s. Seen: $cached. After clearing the node cache: ${visibleText()}")
-        }
+        withTimeoutOrNull(8000) { while (find(predicate) == null) delay(100) }
+            ?: throw AssertionError("$what not shown within 8 s. Seen: ${visibleText()}")
     }
 
     private fun visibleText(): List<String> = mutableListOf<String>().also { texts ->
         find { node -> (node.text ?: node.contentDescription)?.let { texts += it.toString() }; false }
     }
 
+    /** Reads the live tree: on API 34 the node cache can keep a screen's first, empty tree until the next UI change. */
     private fun find(predicate: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
         fun visit(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
             if (predicate(node)) return node
             for (index in 0 until node.childCount) node.getChild(index)?.let { visit(it)?.let { found -> return found } }
             return null
         }
+        instrumentation.uiAutomation.clearCache()
         return instrumentation.uiAutomation.rootInActiveWindow?.let(::visit)
     }
 }

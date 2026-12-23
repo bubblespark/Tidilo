@@ -7,13 +7,14 @@ What changes for users in each version of Tidilo. Earlier versions are on the [R
 ### New features
 
 - **Moving backgrounds**: Settings > Background now offers five moving backgrounds (Aurora, Liquid, Water, Stardust and Light rays) for Discover, Library and Search, with a choice of colors. The default is None, which looks as before.
-- **Pinned collections**: Pin up to three collections to the top of the Collection tab, and sort the others by newest first, name or most bookmarks.
+- **Pinned collections**: Pin up to three collections to the top of the Collection tab, and sort the others by newest first, name or most bookmarks. The lists for choosing collections use the same order.
 - **Automatic fetch interval for RSS**: RSS Settings now has one Automatic fetch setting: Off, or every 1, 3, 6, 12 or 24 hours. It replaces the daily trigger times and starts as Off after the update, so choose an interval to keep fetching automatically.
 
 ### Bug fixes
 
 - **RSS fetching**: One feed that keeps failing no longer stops fetching for all the other feeds.
 - **Text over site colors**: Counts and subtitles in Library stay readable over the colors of sites and collections.
+- **Background during a back swipe**: When you hold a back swipe on a bookmark's detail screen, the page behind it now keeps its background light instead of showing a plain background.
 - **Shuffle deck postmark**: The postmark on Shuffle deck cards is no longer cut off when the title is in Japanese.
 
 ### Other changes

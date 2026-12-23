@@ -126,7 +126,7 @@ private fun Rows(part: HowToPart, progress: SceneProgress) {
                 )
             ) {
                 Row(Modifier.heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 12.dp).semantics(mergeDescendants = true) {},
-                    Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+                    Arrangement.spacedBy(if (LocalDensity.current.fontScale < LARGE_TEXT) 16.dp else 12.dp), Alignment.CenterVertically) {
                     Marker(row, index, index == active)
                     StepLabel(stringResource(row.text), index == active, MaterialTheme.typography.bodyLarge.byPhrase())
                 }
@@ -139,8 +139,8 @@ private fun Rows(part: HowToPart, progress: SceneProgress) {
 private fun Marker(row: HowToRow, index: Int, active: Boolean) {
     val colors = MaterialTheme.colorScheme
     val content = if (active) colors.onPrimary else colors.onPrimaryContainer
-    // The number grows with the font size, and its circle with it.
-    val size = 40.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+    // Grows with its number, but leaves large text the room for a long Japanese word.
+    val size = 40.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.2f)
     Box(Modifier.size(size).background(if (active) colors.primary else colors.primaryContainer, CircleShape), Alignment.Center) {
         if (row.icon != null) Icon(row.icon, contentDescription = null, tint = content)
         else Text("${index + 1}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = content)

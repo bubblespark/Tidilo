@@ -994,7 +994,7 @@
     <string name="how_to_meet_open">発見を開く</string>
     <string name="how_to_find_step_open">下のバーから検索を開く</string>
     <string name="how_to_find_step_words">言葉を入れる</string>
-    <string name="how_to_find_step_tag">#タグ でもさがせる</string>
+    <string name="how_to_find_step_tag">#タグ も使える</string>
     <string name="how_to_find_hint">タイトル、要約、URLからも見つかります。</string>
     <string name="how_to_find_open">Searchを開く</string>
     <string name="how_to_rss_step_add">「フィードを追加」をタップ</string>

@@ -53,6 +53,7 @@ class HowToRouteTest {
 
     @Test fun findOpensSearchOnceWithoutTheGuide() {
         navigate(Screen.HowToFeature.createRoute(HowToPage.FIND))
+        assertEquals("The guide lies below its page", Screen.HowTo.route to Screen.HowToFeature.route, routes())
         val button = hasText(composeRule.activity.getString(R.string.how_to_find_open)) and hasClickAction()
         val click = composeRule.onNode(button).fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
         val requests = composeRule.runOnUiThread {
@@ -63,5 +64,10 @@ class HowToRouteTest {
         assertEquals("Focus requests of a double tap", 1L, requests)
         composeRule.waitForIdle()
         assertEquals(Screen.Discover.route to Screen.Search.route, routes())
+
+        // A guide that was only covered would come back with the saved Discover stack.
+        composeRule.runOnUiThread { nav.navigateTopLevel(TopLevelDestination.DISCOVER) }
+        composeRule.waitForIdle()
+        assertEquals(null to Screen.Discover.route, routes())
     }
 }

@@ -35,8 +35,8 @@ Header (`TidiloHeaderRow`, aligned optically with Library and Search): the date 
 
 ## 3. Cold start
 
-- **0 items**: an empty wall under a soft spotlight, with an explanation and Save URL (opens Manual Import).
-- **1–49 items**: Just saved, the deck, and a "How to save" card, plus any shelf whose rule already matched. Today's pick needs 50 items and Your map needs 30 (engine thresholds).
+- **0 items**: the [save scene](how_to_guide.md#4-pictures) of the guide with its three steps, then Save URL (opens Manual Import), Move from a browser (opens Backup & restore), and See how to use Tidilo. From 600dp the picture stands next to the text. A new library starts empty, without sample bookmarks.
+- **1–49 items**: Just saved, the deck, and a "How to save" card (Save URL, and See how to use Tidilo), plus any shelf whose rule already matched. Today's pick needs 50 items and Your map needs 30 (engine thresholds).
 - **First appearance**: the first time a shelf (other than Just saved and the deck) appears after Discover recorded its baseline, its header (for Today's pick, the caption mat) shows "New shelf: …" once. One caption shows per visit; other new shelves keep theirs for a later visit. The shelves already seen are stored in `tidilo_library_prefs` (`discover_seen_shelves`). The very first visit only records the baseline, so an existing library shows no captions.
 
 ## 4. Engagement

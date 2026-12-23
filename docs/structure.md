@@ -65,6 +65,7 @@ app/src/main/java/me/bubblespark/tidilo/
     │
     ├── screens/                         # Feature screens and ViewModels
     │   ├── changelog/                   # WhatsNewSheet.kt, ChangelogScreen.kt (past versions), ChangelogSections.kt
+    │   ├── howto/                       # HowToScreen.kt (guide), HowToScene.kt (scene host), SaveScene.kt, HowToScenes.kt
     │   ├── debug/                       # DebugPromptTester.kt, WebParserTestSection.kt
     │   ├── importscreen/                # ImportUrlDialog.kt, ImportViewModel.kt
     │   ├── library/                     # LibraryScreen, LibraryViewModel, SearchScreen, BookmarkDetailScreen, RelatedBookmarksSection, BookmarkAiReviewScreen, BookmarkCard, BookmarkItem, BookmarkTagEditDialog, EntityTagPickerBottomSheet, CollectionCard, CollectionEditorBottomSheet, CollectionMembershipBottomSheet, DomainCard, RssFeedCard, TagSelectionScreen, PagingFeedback

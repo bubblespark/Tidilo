@@ -84,6 +84,11 @@ sealed class Screen(
         selectedIcon = Icons.Filled.CollectionsBookmark, unselectedIcon = Icons.Outlined.CollectionsBookmark
     )
 
+    data object HowTo : Screen(
+        route = "how_to", titleRes = R.string.how_to_title,
+        selectedIcon = Icons.Filled.CollectionsBookmark, unselectedIcon = Icons.Outlined.CollectionsBookmark
+    )
+
     data object SettingsDebug : Screen(
         route = "settings_debug",
         titleRes = R.string.nav_debug,

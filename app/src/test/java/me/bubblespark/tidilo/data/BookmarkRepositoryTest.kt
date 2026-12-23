@@ -145,6 +145,37 @@ class BookmarkRepositoryTest {
     }
 
     @Test
+    fun emptyLibraryStaysEmptyAtStartup() = runBlocking {
+        for (json in listOf(null, "", "[]", "not json")) {
+            assertEquals("Legacy list: $json", emptySet<String>(), idsAfterStartup(json))
+        }
+    }
+
+    @Test
+    fun legacyLibraryIsStillImported() = runBlocking {
+        val json = """[{"id":"old","title":"Old page","url":"https://example.com/old","description":"","tag":{}}]"""
+        assertEquals(setOf("old"), idsAfterStartup(json))
+    }
+
+    private suspend fun idsAfterStartup(legacyBookmarks: String?): Set<String> {
+        val bookmarkDao = InMemoryBookmarkDao()
+        val scope = CoroutineScope(SupervisorJob())
+        try {
+            val repository = testRepository(bookmarkDao, InMemoryTrashDao(), scope, legacyAdapter = object : LegacyBookmarkAdapter {
+                override fun readLegacyBookmarksJson(): String? = legacyBookmarks
+                override fun readLegacyTrashJson(): String? = null
+                override fun preloadDomainIcons(domains: List<String>) = Unit
+            })
+            repository.retryInitializationAndAwait()
+            assertNull(repository.initializationFailure.value)
+            assertTrue(repository.isInitialized.value)
+            return bookmarkDao.rows.keys.toSet()
+        } finally {
+            scope.coroutineContext[Job]?.cancelAndJoin()
+        }
+    }
+
+    @Test
     fun testBookmarkItemIsPrivateDeserialization() {
         val json = org.json.JSONObject(
             """
@@ -331,10 +362,12 @@ class BookmarkRepositoryTest {
         domainPolicyStore: DomainPolicyStore? = null,
         engagementDao: InMemoryEngagementDao = InMemoryEngagementDao(),
         clock: () -> Long = System::currentTimeMillis,
-        candidateDao: InMemoryEntityCandidateDao = InMemoryEntityCandidateDao()
+        candidateDao: InMemoryEntityCandidateDao = InMemoryEntityCandidateDao(),
+        legacyAdapter: LegacyBookmarkAdapter? = null
     ): BookmarkRepository = BookmarkRepository(
         database = fakeAppDatabase(bookmarkDao = bookmarkDao, trashDao = trashDao, engagementDao = engagementDao,
             entityCandidateDao = candidateDao),
+        legacyAdapter = legacyAdapter,
         clock = clock,
         transactionRunner = transactionRunner,
         repositoryScope = scope,

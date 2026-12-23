@@ -67,3 +67,8 @@ object WarningColor {
         @Composable
         get() = if (isSystemInDarkTheme()) WarningDark else WarningLight
 }
+
+// Launcher icon colors, for pictures of the app. They stay the same in every theme.
+val TidiloOrange = Color(0xFFEE8C3A)
+val OnTidiloOrange = Color(0xFF251C18)
+val TidiloCream = Color(0xFFEFE7DC)

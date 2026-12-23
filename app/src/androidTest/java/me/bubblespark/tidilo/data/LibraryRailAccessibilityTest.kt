@@ -9,6 +9,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -55,6 +56,9 @@ class LibraryRailAccessibilityTest {
         composeRule.onNodeWithText(settingsLabel, useUnmergedTree = true).performScrollTo()
         composeRule.waitForIdle()
 
+        composeRule.onNodeWithText(context.getString(R.string.how_to_title), useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(settingsLabel, useUnmergedTree = true).performScrollTo()
+        composeRule.waitForIdle()
         val settings = composeRule.onNodeWithText(settingsLabel, useUnmergedTree = true).fetchSemanticsNode()
         val after = composeRule.onNodeWithText(appName, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val railBounds = composeRule.onNodeWithTag("rail_host", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot

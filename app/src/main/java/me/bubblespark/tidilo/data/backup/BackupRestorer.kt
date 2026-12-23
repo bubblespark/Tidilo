@@ -7,7 +7,6 @@ import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import me.bubblespark.tidilo.data.BookmarkRepository
 import me.bubblespark.tidilo.data.CollectionPolicy
 import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.db.BookmarkCollectionCrossRef
@@ -86,7 +85,6 @@ internal class BackupRestorer(
     private val reader = BackupFileReader(clock)
     private val dao = database.backupDao()
     private val bookmarkDao = database.bookmarkDao()
-    private val sample = BookmarkRepository.getInitialSampleBookmarks().single()
 
     override suspend fun inspect(file: File): InspectedBackup {
         awaitLibrary()
@@ -101,7 +99,7 @@ internal class BackupRestorer(
             for (bookmark in page) {
                 val entity = bookmark.entity
                 total++
-                if (entity.url == sample.url) sampleDates += entity.createdAt
+                if (entity.url == SAMPLE_URL) sampleDates += entity.createdAt
                 if (entity.rssFeedId != null) rss += bookmark.position to entity.createdAt
                 val id = ids[entity.url]
                 if (!seenUrls.add(entity.url) || id != null) existing++
@@ -179,12 +177,12 @@ internal class BackupRestorer(
         dao.identitiesByUrl(page.map { it.entity.url }.distinct()).associate { it.url to it.id }
 
     /**
-     * The sample the app added, if the user never edited it. One with the creation time of the file's copy came from
-     * this file: it stays, so that a second restore adds nothing.
+     * The sample bookmark that versions up to 0.6.5 added to an empty library, if the user never edited it. One with
+     * the creation time of the file's copy came from this file: it stays, so that a second restore adds nothing.
      */
     private suspend fun untouchedSample(sampleDates: Set<Long>): BookmarkEntity? =
-        bookmarkDao.getBookmarkById(sample.id)?.takeIf {
-            it.url == sample.url && it.updatedAt == it.createdAt && !it.isLiked && it.createdAt !in sampleDates &&
+        bookmarkDao.getBookmarkById(SAMPLE_ID)?.takeIf {
+            it.url == SAMPLE_URL && it.updatedAt == it.createdAt && !it.isLiked && it.createdAt !in sampleDates &&
                 dao.memberships(listOf(it.id)).isEmpty()
         }
 
@@ -422,6 +420,8 @@ internal class BackupRestorer(
     private companion object {
         /** Also the most values one query takes. */
         const val PAGE_SIZE = 500
+        const val SAMPLE_ID = "b1"
+        const val SAMPLE_URL = "https://github.com/bubblespark/Tidilo"
     }
 }
 

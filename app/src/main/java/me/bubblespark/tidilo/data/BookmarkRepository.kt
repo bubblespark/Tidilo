@@ -120,14 +120,12 @@ class BookmarkRepository internal constructor(
                     if (adapter != null) {
                         domainPolicyStore?.awaitReady()
                         val legacyJson = adapter.readLegacyBookmarksJson()
-                        val initialList = if (!legacyJson.isNullOrBlank()) {
-                            val parsed = parseBookmarks(legacyJson, isPrivateDomain = privateLookup)
-                            if (parsed.isNotEmpty()) parsed else getInitialSampleBookmarks()
-                        } else {
-                            getInitialSampleBookmarks()
+                        val legacyList = if (legacyJson.isNullOrBlank()) emptyList()
+                            else parseBookmarks(legacyJson, isPrivateDomain = privateLookup)
+                        if (legacyList.isNotEmpty()) {
+                            bookmarkDao.insertAll(legacyList.map { BookmarkEntity.fromBookmarkItem(it) })
+                            warmUpDomainIconsAsync(legacyList)
                         }
-                        bookmarkDao.insertAll(initialList.map { BookmarkEntity.fromBookmarkItem(it) })
-                        warmUpDomainIconsAsync(initialList)
                     }
                 } else {
                     warmUpDomainIconsAsync()
@@ -754,22 +752,6 @@ class BookmarkRepository internal constructor(
                 }
                 list
             }.getOrDefault(emptyList())
-        }
-
-        fun getInitialSampleBookmarks(): List<BookmarkItem> {
-            return listOf(
-                BookmarkItem(
-                    id = "b1",
-                    title = "bubblespark/Tidilo: On-Device AI Bookmark & Knowledge Manager for Android",
-                    url = "https://github.com/bubblespark/Tidilo",
-                    description = "An intelligent, privacy-first personal bookmark and knowledge manager for Android that uses local Gemini Nano via AICore to automatically summarize, categorize, and extract entity keywords without cloud APIs.",
-                    tag = Tag.create(
-                        category = "Tool",
-                        subcategory = "Tech",
-                        entities = listOf("Android", "Gemini Nano", "AICore", "Jetpack Compose", "GitHub")
-                    )
-                )
-            )
         }
     }
 }

@@ -117,6 +117,8 @@ fun DiscoverScreen(
     modifier: Modifier = Modifier,
     scrollToTopTrigger: Int = 0,
     onStartTagging: () -> Unit = {},
+    onOpenHowTo: () -> Unit = {},
+    onMoveFromBrowser: () -> Unit = {},
     viewModel: DiscoverViewModel = viewModel(),
     // The system animator scale by default; tests pass it so the device setting does not decide the outcome.
     reducedMotion: Boolean = rememberReducedMotion()
@@ -145,7 +147,8 @@ fun DiscoverScreen(
     var creatorFor by rememberSaveable { mutableStateOf<String?>(null) }
     // Resolved once here; cards read it from the actions instead of a CompositionLocal per item.
     val plateTransition = rememberPlateTransition()
-    val actions = remember(viewModel, onOpenBookmark, onOpenEntity, onSaveUrl, onRetryImport, onStartTagging, plateTransition) {
+    val actions = remember(viewModel, onOpenBookmark, onOpenEntity, onSaveUrl, onRetryImport, onStartTagging, onOpenHowTo, onMoveFromBrowser,
+        plateTransition) {
         DiscoverActions(
             onOpen = { id, shelf ->
                 viewModel.holdOpened(id, shelf)
@@ -166,6 +169,8 @@ fun DiscoverScreen(
             },
             onMute = viewModel::muteTopic,
             onStartTagging = onStartTagging,
+            onOpenHowTo = onOpenHowTo,
+            onMoveFromBrowser = onMoveFromBrowser,
             plateTransition = plateTransition
         )
     }
@@ -364,11 +369,13 @@ fun DiscoverScreen(
                         }
                     }
                 } else {
-                    item(key = "discover_header", contentType = "header") { header(Modifier) }
-                }
-                if (!state.loading && state.libraryCount == 0 && state.justSaved.isEmpty()) {
-                    item(key = "discover_empty", contentType = "empty") {
-                        EmptyWall(actions, Modifier.padding(start = startInset, end = endInset))
+                    val empty = !state.loading && state.libraryCount == 0 && state.justSaved.isEmpty()
+                    item(key = "discover_header", contentType = "header") {
+                        Column {
+                            header(Modifier)
+                            // Belongs to the header item, so no shelf spacing comes between them.
+                            if (empty) EmptyWall(actions, rowWidth, Modifier.padding(start = startInset, end = endInset))
+                        }
                     }
                 }
                 for ((order, shelf) in state.presentShelves.withIndex()) {

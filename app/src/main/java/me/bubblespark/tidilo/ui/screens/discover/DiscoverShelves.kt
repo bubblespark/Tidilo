@@ -33,6 +33,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.TextButton
+import me.bubblespark.tidilo.ui.screens.howto.HowToScene
+import me.bubblespark.tidilo.ui.screens.howto.SaveSteps
+import me.bubblespark.tidilo.ui.screens.howto.SceneProgress
+import me.bubblespark.tidilo.ui.screens.howto.rememberSaveScene
+import me.bubblespark.tidilo.ui.screens.howto.rememberSceneProgress
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -89,6 +97,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -987,7 +996,10 @@ internal fun HowToSaveCard(actions: DiscoverActions, modifier: Modifier = Modifi
             }
             Text(stringResource(R.string.discover_how_to_save_body), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FilledTonalButton(onClick = actions.onSaveUrl) { Text(stringResource(R.string.discover_save_url)) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                FilledTonalButton(onClick = actions.onSaveUrl) { Text(stringResource(R.string.discover_save_url)) }
+                TextButton(onClick = actions.onOpenHowTo) { Text(stringResource(R.string.how_to_open)) }
+            }
         }
     }
 }
@@ -1013,26 +1025,75 @@ internal fun TaggingSessionCard(count: Int, actions: DiscoverActions, modifier: 
     }
 }
 
-/** 0 items (§4.6): an empty wall under a spotlight with the explanation and Save URL. */
+private val EmptyWallMaxWidth = 400.dp
+
+/** From this width the picture stands next to the text, so that a landscape phone shows both. */
+private val EmptyWallTwoPaneWidth = 600.dp
+
+/** 0 items (§4.6): how to save, in a moving picture, and the ways to start. [rowWidth] is the width inside the insets. */
 @Composable
-internal fun EmptyWall(actions: DiscoverActions, modifier: Modifier = Modifier) {
-    val spot = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
-    Box(modifier.fillMaxWidth().heightIn(min = 420.dp).testTag("discover_empty")
-        .drawWithCache {
-            // A soft spotlight that fades out well inside the wall, so no edge shows.
-            val radius = size.minDimension * 0.48f
-            val middle = Offset(size.width / 2, size.height / 2)
-            val brush = Brush.radialGradient(listOf(spot, Color.Transparent), center = middle, radius = radius)
-            onDrawBehind { drawCircle(brush, radius = radius, center = middle) }
-        }, contentAlignment = Alignment.Center) {
-        Column(Modifier.padding(32.dp).width(320.dp), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.discover_empty_title), style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
-            Text(stringResource(R.string.discover_empty_body), style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-            Button(onClick = actions.onSaveUrl) { Text(stringResource(R.string.discover_save_url)) }
+internal fun EmptyWall(actions: DiscoverActions, rowWidth: Dp, modifier: Modifier = Modifier) {
+    val scene = rememberSaveScene()
+    val progress = rememberSceneProgress(scene)
+    val picture = Modifier.clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.primaryContainer)
+    val content = rowWidth - ShelfMargin * 2
+    if (rowWidth >= EmptyWallTwoPaneWidth) {
+        val gap = 24.dp
+        val pictureWidth = ((content - gap) / 2).coerceAtMost(320.dp)
+        Row(modifier.fillMaxWidth().testTag("discover_empty"), Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
+            Alignment.CenterVertically) {
+            HowToScene(scene, picture.width(pictureWidth), progress)
+            val width = (content - gap - pictureWidth).coerceAtMost(EmptyWallMaxWidth)
+            Column(Modifier.width(width), horizontalAlignment = Alignment.CenterHorizontally) {
+                EmptyWallActions(actions, progress, width)
+            }
         }
+    } else {
+        val width = content.coerceAtMost(EmptyWallMaxWidth)
+        Column(modifier.fillMaxWidth().testTag("discover_empty"), horizontalAlignment = Alignment.CenterHorizontally) {
+            HowToScene(scene, picture.width(width), progress)
+            Column(Modifier.width(width).padding(top = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                EmptyWallActions(actions, progress, width)
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyWallActions(actions: DiscoverActions, progress: SceneProgress, width: Dp) {
+    Text(stringResource(R.string.discover_empty_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+    SaveSteps(progress, width, Modifier.padding(top = 16.dp, bottom = 20.dp))
+    val save = stringResource(R.string.discover_save_url)
+    val move = stringResource(R.string.how_to_browser_title)
+    val style = MaterialTheme.typography.titleMedium
+    val measurer = rememberTextMeasurer()
+    // Apart, not a connected group: joined, a filled and a tonal button read as a switch.
+    val gap = 8.dp
+    val labelWidth = with(LocalDensity.current) { ((width - gap) / 2 - StartButtonPadding * 2).toPx() }
+    if (listOf(save, move).any { measurer.measure(it, style, maxLines = 1).size.width > labelWidth }) {
+        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+            StartButton(save, actions.onSaveUrl, Modifier.fillMaxWidth())
+            StartButton(move, actions.onMoveFromBrowser, Modifier.fillMaxWidth(), tonal = true)
+        }
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+            StartButton(save, actions.onSaveUrl, Modifier.weight(1f))
+            StartButton(move, actions.onMoveFromBrowser, Modifier.weight(1f), tonal = true)
+        }
+    }
+    TextButton(onClick = actions.onOpenHowTo, modifier = Modifier.padding(top = 8.dp).heightIn(min = 56.dp)) {
+        Text(stringResource(R.string.how_to_open), style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+private val StartButtonPadding = 12.dp
+
+@Composable
+private fun StartButton(label: String, onClick: () -> Unit, modifier: Modifier, tonal: Boolean = false) {
+    Button(onClick, modifier.heightIn(min = 56.dp),
+        colors = if (tonal) ButtonDefaults.filledTonalButtonColors() else ButtonDefaults.buttonColors(),
+        contentPadding = PaddingValues(horizontal = StartButtonPadding, vertical = 8.dp)) {
+        Text(label, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
     }
 }

@@ -67,12 +67,13 @@ internal fun SaveSteps(progress: SceneProgress, width: Dp, modifier: Modifier = 
     val seen = modifier.onVisibilityChanged(minFractionVisible = 0f) { progress.stepsInSight = it }
     val step by remember(progress) { derivedStateOf { saveStep(progress.value) } }
     val labels = listOf(R.string.how_to_save_step_share, R.string.how_to_save_step_choose, R.string.how_to_save_step_saved)
+    val style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 18.sp)
     if (width / LocalDensity.current.fontScale < 280.dp) {
         Column(seen, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             labels.forEachIndexed { index, label ->
                 Row(Modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                     StepNumber(index, index == step)
-                    StepLabel(stringResource(label), index == step, TextAlign.Start)
+                    StepLabel(stringResource(label), index == step, style)
                 }
             }
         }
@@ -81,7 +82,7 @@ internal fun SaveSteps(progress: SceneProgress, width: Dp, modifier: Modifier = 
             labels.forEachIndexed { index, label ->
                 Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
                     StepNumber(index, index == step)
-                    StepLabel(stringResource(label), index == step, TextAlign.Center)
+                    StepLabel(stringResource(label), index == step, style.copy(textAlign = TextAlign.Center))
                 }
             }
         }
@@ -99,11 +100,11 @@ private fun StepNumber(index: Int, active: Boolean) {
     }
 }
 
+/** The text of a step, bold while it is [active]. */
 @Composable
-private fun StepLabel(text: String, active: Boolean, align: TextAlign) {
-    val style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 18.sp, textAlign = align)
+internal fun StepLabel(text: String, active: Boolean, style: TextStyle) {
     val bold = style.copy(fontWeight = FontWeight.Bold)
-    Box(contentAlignment = Alignment.Center) {
+    Box(contentAlignment = if (style.textAlign == TextAlign.Center) Alignment.Center else Alignment.CenterStart) {
         // Holds the room of the bold text, so the page does not move when the step changes.
         if (!active) Text(text, Modifier.alpha(0f).clearAndSetSemantics {}, style = bold)
         Text(text, style = if (active) bold else style,

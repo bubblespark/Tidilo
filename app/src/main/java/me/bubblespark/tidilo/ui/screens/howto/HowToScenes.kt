@@ -19,7 +19,7 @@ private val SmallScene = Size(182f, 124f)
 private const val SMALL_SCENE_MS = 4600
 
 /** Height of a jump at [progress] of the way. */
-private fun arc(progress: Float) = sin(PI.toFloat() * progress)
+internal fun arc(progress: Float) = sin(PI.toFloat() * progress)
 
 private val meetCard = PageCard(62f, 78f)
 private val moon = svg("M5-12A13 13 0 1 0 12 5A10.5 10.5 0 0 1 5-12Z")
@@ -53,7 +53,7 @@ private fun DrawScope.meetPage(x: Float, alpha: Float, c: SceneColors, tint: Tin
     part(x, 136f, alpha = alpha, reach = 42f) { meetCard.draw(this, c, tint) }
 
 private val smallCard = PageCard(46f, 60f)
-private val hash = svg("M-2-6L-4 6M4-6L2 6M-6-2H6M-7 2.5H5")
+internal val hash = svg("M-2-6L-4 6M4-6L2 6M-6-2H6M-7 2.5H5")
 
 /** A search leaves only the matching page. */
 internal val FindScene = Scene(SmallScene, SMALL_SCENE_MS, 0.62f) { t, c ->
@@ -98,8 +98,8 @@ internal val GroupScene = Scene(SmallScene, SMALL_SCENE_MS, 0.28f) { t, c ->
     part(46f, 72f, 1 - 0.18f * ramp(t, 0.12f, 0.16f), ramp(t, 0.06f, 0.11f) * (1 - ramp(t, 0.38f, 0.43f)), reach = 18f) { touch() }
 }
 
-private val feedWaves = svg("M-12 8a15 15 0 0 1 15 15M-12-2a25 25 0 0 1 25 25")
-private val feedStroke = Stroke(4f, cap = StrokeCap.Round)
+internal val feedWaves = svg("M-12 8a15 15 0 0 1 15 15M-12-2a25 25 0 0 1 25 25")
+internal val feedStroke = Stroke(4f, cap = StrokeCap.Round)
 private val feedScreen = rounded(98f, 18.5f, 66f, 130f, 9f)
 private val rowPhoto = Photo(-25f, -8f, 20f, 16f, 3f)
 
@@ -129,7 +129,7 @@ internal val RssScene = Scene(SmallScene, SMALL_SCENE_MS, 0.5f) { t, c ->
     }
 }
 
-private fun DrawScope.article(c: SceneColors, tint: Tint) {
+internal fun DrawScope.article(c: SceneColors, tint: Tint) {
     box(c.bar, -28f, -11f, 56f, 22f, 5f)
     rowPhoto.draw(this, c, tint)
     words(c.mute, 0f, -5f, 23f, 4f)
@@ -137,7 +137,7 @@ private fun DrawScope.article(c: SceneColors, tint: Tint) {
 }
 
 /** A browser window around 0, 0. */
-private fun DrawScope.site(w: Float, h: Float, c: SceneColors) {
+internal fun DrawScope.site(w: Float, h: Float, c: SceneColors) {
     box(c.blue.deep, -w / 2, -h / 2, w, 28f, 8f)
     box(c.screen, -w / 2, -h / 2 + 14, w, h - 14, 8f)
     // Square upper corners under the title bar.
@@ -146,9 +146,10 @@ private fun DrawScope.site(w: Float, h: Float, c: SceneColors) {
 }
 
 private val hideCard = PageCard(48f, 70f)
-private val shackle = svg("M-4-1V-4a4 4 0 0 1 8 0V-1")
+/** An eye crossed out: hidden, not locked. */
+internal val eyeOff = svg("M-10 0Q0-10 10 0Q0 10-10 0ZM2.5 0A2.5 2.5 0 1 1-2.5 0A2.5 2.5 0 1 1 2.5 0ZM-8-8L8 8")
 
-/** A locked page leaves the list. */
+/** A page to hide leaves the list. */
 internal val HideScene = Scene(SmallScene, SMALL_SCENE_MS, 0.36f) { t, c ->
     val again = 1 - ease(t, 0.93f, 1f)
     val closed = 27 * ease(t, 0.66f, 0.78f) * again
@@ -161,14 +162,13 @@ internal val HideScene = Scene(SmallScene, SMALL_SCENE_MS, 0.36f) { t, c ->
     part(91f, 62f, lerp(1f, 0.94f, gone), 1 - gone * (1 - ease(t, 0.94f, 1f)), reach = 36f) { hideCard.draw(this, c, c.blue) }
     part(91f, 62f, lerp(0.5f, 1f, ease(t, 0.16f, 0.25f)), ease(t, 0.16f, 0.22f) * (1 - ease(t, 0.6f, 0.67f)), reach = 18f) {
         badge(c, 15f) {
-            drawPath(shackle, OnTidiloOrange, style = SceneShapes.line)
-            box(OnTidiloOrange, -6f, -1.5f, 12f, 8.5f, 2f)
+            part(0f, 0f, 0.8f) { drawPath(eyeOff, OnTidiloOrange, style = SceneShapes.line) }
         }
     }
 }
 
 private val backupRoute = svg("M52 44Q91 6 130 44")
-private val page = svg("M-14-18H5L14-9V18H-14Z")
+internal val filePage = svg("M-14-18H5L14-9V18H-14Z")
 private val backupPhoto = Photo(-14f, -11f, 28f, 22f, 4f)
 private val oldPhonePhoto = Photo(-13f, -10f, 26f, 20f, 4f)
 
@@ -187,15 +187,15 @@ internal val BackupScene = Scene(SmallScene, SMALL_SCENE_MS, 0.46f) { t, c ->
     part(lerp(32f, 150f, sent), 70 - 150 * sent * (1 - sent),
         lerp(lerp(0.3f, 1.05f, ease(t, 0.1f, 0.26f)), 0.4f, ease(t, 0.52f, 0.62f)),
         ramp(t, 0.1f, 0.16f) * (1 - ramp(t, 0.58f, 0.63f)), reach = 22f) {
-        drawPath(page, c.screen)
-        drawPath(page, c.mute, style = SceneShapes.line)
+        drawPath(filePage, c.screen)
+        drawPath(filePage, c.mute, style = SceneShapes.line)
         ribbon(-10f, -18f, 0.5f)
         words(c.mute, -9f, 8f, 18f, 4f)
     }
     done(168f, 32f, ease(t, 0.75f, 0.82f), ease(t, 0.75f, 0.79f) * shown, c)
 }
 
-private fun DrawScope.phone(w: Float, h: Float, frame: Color, c: SceneColors) {
+internal fun DrawScope.phone(w: Float, h: Float, frame: Color, c: SceneColors) {
     box(frame, -w / 2, -h / 2, w, h, 9f)
     box(c.screen, -w / 2 + 3.5f, -h / 2 + 4, w - 7, h - 8, 6f)
 }
@@ -225,7 +225,7 @@ internal val BrowserScene = Scene(SmallScene, SMALL_SCENE_MS, 0.4f) { t, c ->
     done(164f, 36f, ease(t, 0.62f, 0.7f), ease(t, 0.62f, 0.67f) * (1 - ramp(t, 0.94f, 0.99f)), c)
 }
 
-private val sparkles = svg("M0-15Q2.5-2.5 15 0Q2.5 2.5 0 15Q-2.5 2.5-15 0Q-2.5-2.5 0-15Z " +
+internal val sparkles = svg("M0-15Q2.5-2.5 15 0Q2.5 2.5 0 15Q-2.5 2.5-15 0Q-2.5-2.5 0-15Z " +
     "M15-17Q16-12 21-11Q16-10 15-5Q14-10 9-11Q14-12 15-17Z")
 private val longText = floatArrayOf(68f, 60f, 68f, 52f, 68f, 64f, 40f)
 

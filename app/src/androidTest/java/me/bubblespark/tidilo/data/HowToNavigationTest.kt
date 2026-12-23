@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -19,11 +20,12 @@ import me.bubblespark.tidilo.config.AppTheme
 import org.junit.Rule
 import org.junit.Test
 
-/** Real `MainActivity` routes into the guide and from it to the features. */
+/** Real `MainActivity` routes into the guide, to its pages, and from them to the features. */
 class HowToNavigationTest {
     @get:Rule val composeRule = createEmptyComposeRule()
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
     private val guide = hasTestTag("how_to_list")
+    private val page = hasTestTag("how_to_page")
 
     private fun withGuide(block: (ActivityScenario<MainActivity>, string: (Int) -> String) -> Unit) {
         val oldBlur = AppConfig.overlayBlurEnabled.value
@@ -63,30 +65,48 @@ class HowToNavigationTest {
 
     private fun ActivityScenario<MainActivity>.back() = onActivity { it.onBackPressedDispatcher.onBackPressed() }
 
-    @Test fun settingsCardOpensOnceAndBackReturnsThroughTheGuide() = withGuide { scenario, string ->
-        val open = card(string(R.string.how_to_rss_title)).config[SemanticsActions.OnClick].action!!
-        composeRule.runOnUiThread {
-            repeat(2) { check(open()) }
-        }
+    /** The button of the open explanation page. */
+    private fun button(label: String): SemanticsNode {
+        val matcher = hasText(label) and hasClickAction()
+        composeRule.awaitNode(page)
+        composeRule.onNode(matcher).performScrollTo()
+        return composeRule.onNode(matcher).fetchSemanticsNode()
+    }
+
+    private fun SemanticsNode.clickTwice() {
+        val click = config[SemanticsActions.OnClick].action!!
+        composeRule.runOnUiThread { repeat(2) { check(click()) } }
+    }
+
+    @Test fun pageAndFeatureOpenOnceAndBackReturnsThroughThem() = withGuide { scenario, string ->
+        card(string(R.string.how_to_rss_title)).clickTwice()
+        composeRule.awaitNode(page)
+        awaitGone(guide)
+        button(string(R.string.how_to_rss_open)).clickTwice()
         val rssSettings = hasText(string(R.string.rss_schedule))
         composeRule.awaitNode(rssSettings)
-        awaitGone(guide)
+        awaitGone(page)
+        scenario.back()
+        composeRule.awaitNode(page)
+        awaitGone(rssSettings)
         scenario.back()
         composeRule.awaitNode(guide)
-        awaitGone(rssSettings)
+        awaitGone(page)
         scenario.back()
         awaitGone(guide)
         composeRule.awaitNode(hasContentDescription(string(R.string.navigation_open)))
     }
 
-    @Test fun libraryCardLeavesTheGuideForGood() = withGuide { _, string ->
-        composeRule.clickNode(card(string(R.string.how_to_group_title)))
-        awaitGone(guide)
+    @Test fun openingLibraryClosesThePageAndTheGuide() = withGuide { _, string ->
+        composeRule.clickNode(card(string(R.string.how_to_library_title)))
+        composeRule.clickNode(button(string(R.string.how_to_library_open)))
+        awaitGone(page)
         composeRule.awaitNode(hasContentDescription(string(R.string.navigation_open)))
         // Discover comes back as its own page, not with the guide on top.
         composeRule.clickNode(composeRule.awaitNode(hasContentDescription(string(R.string.nav_discover)) or
             hasText(string(R.string.nav_discover))))
         composeRule.awaitNode(hasTestTag("discover_list"))
         composeRule.onNode(guide).assertDoesNotExist()
+        composeRule.onNode(page).assertDoesNotExist()
     }
 }

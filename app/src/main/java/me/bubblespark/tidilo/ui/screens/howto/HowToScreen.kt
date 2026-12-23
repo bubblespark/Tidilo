@@ -47,40 +47,56 @@ import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
 import me.bubblespark.tidilo.ui.screens.library.isDetailAiActionVisible
 
-/** The screen a card of the guide opens. */
-enum class HowToTarget { SEARCH, LIBRARY, RSS, PRIVATE, BACKUP, AI }
-
 private val Gap = 16.dp
 private val MaxWidth = 840.dp
 private val MaxWidthLargeText = 480.dp
 private const val MAX_COLUMNS = 4
+
+/** From this font scale the guide stays in one column. */
+internal const val LARGE_TEXT = 1.5f
+
+/** The space around the content of a guide page, below the header and inside the insets. */
+@Composable
+internal fun guidePadding(scaffold: PaddingValues, margin: Dp): PaddingValues {
+    val direction = LocalLayoutDirection.current
+    return PaddingValues(
+        start = scaffold.calculateStartPadding(direction) - HeaderDefaults.HorizontalPadding + margin,
+        top = scaffold.calculateTopPadding(),
+        end = scaffold.calculateEndPadding(direction) - HeaderDefaults.HorizontalPadding + margin,
+        bottom = scaffold.calculateBottomPadding() + margin
+    )
+}
+
+@Composable
+internal fun PaddingValues.horizontal(): Dp =
+    calculateStartPadding(LocalLayoutDirection.current) + calculateEndPadding(LocalLayoutDirection.current)
 
 /** [wide] cards fill a phone's width. The save card has no [body] and [scene]: it shows steps with their own scene. */
 private class HowToCard(
     @StringRes val title: Int,
     @StringRes val body: Int?,
     val scene: Scene?,
-    val target: HowToTarget? = null,
+    val page: HowToPage? = null,
     val wide: Boolean = false
 )
 
 private val cards = listOf(
     HowToCard(R.string.how_to_save_title, null, null, wide = true),
     HowToCard(R.string.how_to_meet_title, R.string.how_to_meet_body, MeetScene, wide = true),
-    HowToCard(R.string.how_to_find_title, R.string.how_to_find_body, FindScene, HowToTarget.SEARCH),
-    HowToCard(R.string.how_to_group_title, R.string.how_to_group_body, GroupScene, HowToTarget.LIBRARY),
-    HowToCard(R.string.how_to_rss_title, R.string.how_to_rss_body, RssScene, HowToTarget.RSS),
-    HowToCard(R.string.how_to_hide_title, R.string.how_to_hide_body, HideScene, HowToTarget.PRIVATE),
-    HowToCard(R.string.how_to_backup_title, R.string.how_to_backup_body, BackupScene, HowToTarget.BACKUP),
-    HowToCard(R.string.how_to_browser_title, R.string.how_to_browser_body, BrowserScene, HowToTarget.BACKUP),
-    HowToCard(R.string.how_to_ai_title, R.string.how_to_ai_body, AiScene, HowToTarget.AI, wide = true)
+    HowToCard(R.string.how_to_library_title, R.string.how_to_library_body, GroupScene, HowToPage.LIBRARY),
+    HowToCard(R.string.how_to_find_title, R.string.how_to_find_body, FindScene, HowToPage.FIND),
+    HowToCard(R.string.how_to_rss_title, R.string.how_to_rss_body, RssScene, HowToPage.RSS),
+    HowToCard(R.string.how_to_hide_title, R.string.how_to_hide_body, HideScene, HowToPage.HIDE),
+    HowToCard(R.string.how_to_backup_title, R.string.how_to_backup_body, BackupScene, HowToPage.BACKUP),
+    HowToCard(R.string.how_to_browser_title, R.string.how_to_browser_body, BrowserScene, HowToPage.BROWSER),
+    HowToCard(R.string.how_to_ai_title, R.string.how_to_ai_body, AiScene, HowToPage.AI, wide = true)
 )
 
 /** What Tidilo does and how, in moving pictures (docs/how_to_guide.md). */
 @Composable
 fun HowToScreen(
     onNavigateBack: () -> Unit,
-    onOpen: (HowToTarget) -> Unit,
+    onOpen: (HowToPage) -> Unit,
     aiCoreStatus: StateFlow<Int?> = AiCoreStatusStore.shared.status
 ) {
     val aiStatus by aiCoreStatus.collectAsStateWithLifecycle()
@@ -88,21 +104,18 @@ fun HowToScreen(
     TidiloScreenScaffold(contentWindowInsets = screenSystemInsets(), header = {
         TidiloPageHeader(title = stringResource(R.string.how_to_title), onNavigateBack = onNavigateBack)
     }) { padding ->
-        val direction = LocalLayoutDirection.current
-        val start = padding.calculateStartPadding(direction) - HeaderDefaults.HorizontalPadding + Gap
-        val end = padding.calculateEndPadding(direction) - HeaderDefaults.HorizontalPadding + Gap
+        val margins = guidePadding(padding, Gap)
         // Measured once around the list: the rows are lazy items.
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val largeText = LocalDensity.current.fontScale >= 1.5f
-            val width = (maxWidth - start - end).coerceAtMost(if (largeText) MaxWidthLargeText else MaxWidth)
+            val largeText = LocalDensity.current.fontScale >= LARGE_TEXT
+            val width = (maxWidth - margins.horizontal()).coerceAtMost(if (largeText) MaxWidthLargeText else MaxWidth)
             val columns = if (largeText || width < 308.dp) 1
                 else ((width + Gap) / (150.dp + Gap)).toInt().coerceIn(2, MAX_COLUMNS)
             val cell = (width - Gap * (columns - 1)) / columns
-            val rows = remember(columns, showAi) { rows(cards.filter { showAi || it.target != HowToTarget.AI }, columns) }
+            val rows = remember(columns, showAi) { rows(cards.filter { showAi || it.page != HowToPage.AI }, columns) }
             LazyColumn(
                 Modifier.fillMaxSize().testTag("how_to_list"),
-                contentPadding = PaddingValues(start = start, top = padding.calculateTopPadding(), end = end,
-                    bottom = padding.calculateBottomPadding() + Gap),
+                contentPadding = margins,
                 verticalArrangement = Arrangement.spacedBy(Gap),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -138,16 +151,16 @@ private fun rows(cards: List<HowToCard>, columns: Int): List<List<HowToCard>> {
 }
 
 @Composable
-private fun GuideCard(card: HowToCard, width: Dp, onOpen: (HowToTarget) -> Unit) {
+private fun GuideCard(card: HowToCard, width: Dp, onOpen: (HowToPage) -> Unit) {
     val color = MaterialTheme.colorScheme.surfaceContainerHigh
     val shape = MaterialTheme.shapes.medium
     val modifier = Modifier.width(width).fillMaxHeight()
     val scene = card.scene
-    val target = card.target
+    val page = card.page
     when {
         scene == null -> Surface(modifier, MaterialTheme.shapes.large, color) { SaveContent(width) }
-        target == null -> Surface(modifier, shape, color) { CardContent(card, scene) }
-        else -> Surface({ onOpen(target) }, modifier.semantics { role = Role.Button }, shape = shape, color = color) {
+        page == null -> Surface(modifier, shape, color) { CardContent(card, scene) }
+        else -> Surface({ onOpen(page) }, modifier.semantics { role = Role.Button }, shape = shape, color = color) {
             CardContent(card, scene)
         }
     }
@@ -162,7 +175,7 @@ private fun CardContent(card: HowToCard, scene: Scene) {
             verticalArrangement = Arrangement.spacedBy(if (card.wide) 4.dp else 2.dp)) {
             Text(stringResource(card.title), style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
-                modifier = if (card.target == null) Modifier.semantics { heading() } else Modifier)
+                modifier = if (card.page == null) Modifier.semantics { heading() } else Modifier)
             card.body?.let {
                 Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

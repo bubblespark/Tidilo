@@ -54,7 +54,7 @@ app/src/main/java/me/bubblespark/tidilo/
     ├── components/                      # Shared scaffolds, surfaces, headers, chips, watermarks, blur & image state
     │   ├── TidiloScreenScaffold.kt / TidiloFrostedHeader.kt / FrostedHeaderContainer.kt / HeaderDefaults.kt
     │   ├── TidiloSurface.kt / TidiloBackground.kt / AnimatedBackground.kt / BackgroundShaders.kt / BackgroundMotionClock.kt / ScreenBackdrop.kt / AmbientLighting.kt
-    │   ├── TidiloChip.kt / TidiloIconButton.kt / TidiloAlertDialog.kt / TidiloDropdownMenu.kt / TidiloModalBottomSheet.kt
+    │   ├── TidiloChip.kt / TidiloIconButton.kt / TidiloAlertDialog.kt / TidiloDropdownMenu.kt / TidiloModalBottomSheet.kt / ClosingSheetController.kt
     │   ├── TagProposal.kt                  # Keyword chips and classification rows of Tagging Sessions and Detail AI review
     │   ├── ChromeBlurBackground.kt / OverlayBlurBackground.kt / OverlayBlurHost.kt / OverlayLayerRegistry.kt / NativeOverlayModifier.kt / ScreenInsets.kt
     │   ├── PlateCarousel.kt                # Plate card row with width fit, end-edge depth, and page dots

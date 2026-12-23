@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.dp
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.changelog.ChangelogRelease
 import me.bubblespark.tidilo.ui.components.TidiloModalBottomSheet
-import me.bubblespark.tidilo.ui.screens.library.rememberClosingSheetController
+import me.bubblespark.tidilo.ui.components.rememberClosingSheetController
 import me.bubblespark.tidilo.ui.theme.SurfaceRole
 import me.bubblespark.tidilo.ui.theme.currentThemeSurfaces
 import me.bubblespark.tidilo.ui.theme.modernRaisedTextStyle

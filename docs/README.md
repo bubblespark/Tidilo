@@ -49,6 +49,8 @@ cd Tidilo
 | [domain_icon_cache.md](domain_icon_cache.md) | Domain icon recovery and caching. |
 | [application_summary.md](application_summary.md) | Storage dashboard and cache management. |
 | [backup_restore.md](backup_restore.md) | Library backup and restore: file format, Private rules, restore rules, run states, and compatibility. |
+| [rediscovery.md](rediscovery.md) | Discover rediscovery engine: interest scoring, shelf rules, reason codes, daily snapshot, suppressions, and topic mutes. |
+| [how_to_guide.md](how_to_guide.md) | Illustrated "How to use Tidilo" guide, looping Compose scenes, and empty-library onboarding. |
 
 ### Conventions & Design
 
@@ -61,6 +63,7 @@ cd Tidilo
 | [theme_development.md](theme_development.md) | Multi-theme surface tokens, preset authoring, and Haze backdrop blur integration. |
 | [chrome_blur_performance.md](chrome_blur_performance.md) | Backdrop blur frame timings and GPU performance metrics. |
 | [ui_library.md](ui_library.md) | Library/Search cards, deck grids, domain watermarks, view modes, and paging UI rules. |
+| [ui_discover.md](ui_discover.md) | Discover home UI: 1.91:1 plates and posters, shelf layouts, cold start, peek sheet, and impressions. |
 | [ui_bookmark_detail.md](ui_bookmark_detail.md) | Bookmark Detail layout, hero banner/palette, tag edit dialog, and entity picker sheet. |
 | [ui_settings.md](ui_settings.md) | Settings cards, Private Content settings, AI Analysis toggles, and Debug Web Parser UI. |
 
@@ -71,6 +74,7 @@ cd Tidilo
 | A new screen or component | `structure.md`, `ui_design.md` |
 | Themes, surfaces, or backdrop blur | `theme_development.md`, `ui_design.md` |
 | Library, Search, or bookmark cards | `ui_library.md`, `ui_design.md` |
+| Discover home or rediscovery engine | `ui_discover.md`, `rediscovery.md`, `ui_design.md` |
 | Bookmark Detail or tag editing | `ui_bookmark_detail.md`, `ui_design.md` |
 | Settings or Debug screens | `ui_settings.md`, `ui_design.md` |
 | Saving, direct import, or parsing | `overview.md`, `data_models.md`, `bookmark_classification.md` |

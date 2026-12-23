@@ -46,7 +46,7 @@ Room 20 changes the image-cleanup outbox key to `(imageUrl, articleUrl)`. The no
 
 Article deletion and its image-cleanup outbox entry commit together. After commit, maintenance immediately removes the associated image if no active bookmark, Trash record, or unfinished task references it; this removal does not wait seven days. Shared images remain subject to the normal image-age rule. Matching domain fallback copies are removed only when no domain references remain.
 
-RSS expiration runs in bounded transactions of at most 100 rows. Cache scanning takes narrow reference projections in batches of at most 64 candidate files. Each reference check and removal shares a Room write transaction with engagement, promotion, and Collection edits. OgImageManager serializes file removal with downloads/cache clearing, checks the selected file timestamp again, invalidates memory/color caches, and prevents old in-flight work from republishing removed images.
+RSS expiration runs in bounded transactions of at most 100 rows. Cache scanning takes narrow reference projections in batches of at most 64 candidate files. Each reference check and removal shares a Room write transaction with engagement, promotion, and Collection edits. `OgImageStore` (`MediaCacheStore.ogImages`) serializes file removal with downloads/cache clearing, checks the selected file timestamp again, invalidates memory/color caches, and prevents old in-flight work from republishing removed images.
 
 Cancellation propagates. File removal failures remain recoverable through the durable outbox or a later age scan, and the worker retries without postponing its pending daily boundary. Attempts are idempotent; a retry is not a second scheduled daily cycle. Cleanup itself does not make network requests.
 

@@ -6,9 +6,10 @@ Tidilo adheres to Google's **Material 3 Expressive** specification—organic spr
 | Area | Specification |
 | :--- | :--- |
 | **Library, Search, Cards & Paging** | [ui_library.md](ui_library.md) |
+| **Discover Home UI** | [ui_discover.md](ui_discover.md), [rediscovery.md](rediscovery.md) |
 | **Detail & Tag Editor** | [ui_bookmark_detail.md](ui_bookmark_detail.md) |
 | **Settings, Private & Debug UI** | [ui_settings.md](ui_settings.md) |
-| **Feature-Specific UI** | [library_navigation.md](library_navigation.md), [collections.md](collections.md), [trash.md](trash.md), [rss.md](rss.md), [application_summary.md](application_summary.md), [notifications.md](notifications.md) |
+| **Feature-Specific UI** | [library_navigation.md](library_navigation.md), [collections.md](collections.md), [trash.md](trash.md), [rss.md](rss.md), [application_summary.md](application_summary.md), [notifications.md](notifications.md), [backup_restore.md](backup_restore.md), [changelog.md](changelog.md), [how_to_guide.md](how_to_guide.md) |
 | **Theme Authoring & Blur Mechanics** | [theme_development.md](theme_development.md), [chrome_blur_performance.md](chrome_blur_performance.md) |
 
 ---
@@ -37,9 +38,9 @@ Supports **Material You Dynamic Color** (Android 12+) with fallback M3 Expressiv
 | **titleMedium** | 16sp / 24sp | Medium / SemiBold | Card titles, group headers, card labels |
 | **bodyLarge** | 16sp / 24sp | Normal | Long descriptions, web article snippets |
 | **bodyMedium** | 14sp / 20sp | Normal | Card descriptions, note body, history rows |
-| **bodySmall** | 12sp / 16sp | Normal | URLs, secondary captions, timestamps |
-| **labelLarge** | 14sp / 20sp | SemiBold / Bold | Pill buttons (Save, OK, Import, Clear) |
-| **labelMedium** | 12sp / 16sp | Medium | Counters, status pills, Detail breadcrumbs |
+| **bodySmall** *(M3 default)* | 12sp / 16sp | Normal | URLs, secondary captions, timestamps |
+| **labelLarge** | 14sp / 20sp | SemiBold | Pill buttons (Save, OK, Import, Clear) |
+| **labelMedium** *(M3 default)* | 12sp / 16sp | Medium | Counters, status pills, Detail breadcrumbs |
 | **labelSmall** | 11sp / 16sp | Medium | Badges, tag chips, metadata footers |
 
 ---
@@ -49,7 +50,7 @@ Supports **Material You Dynamic Color** (Android 12+) with fallback M3 Expressiv
 - **ExtraSmall (`8dp`)**: Tooltips, micro badges.
 - **Small (`12dp`)**: `CompactTagBadge`, text fields, icon boxes.
 - **Medium (`20dp`)**: Primary buttons, settings cards, deck cards.
-- **Large (`24dp`–`28dp`)**: `BookmarkItemCard`, dialogs, parameter cards.
+- **Large (`28dp` in `Shape.kt`; `24dp` via `ThemeCorner.PROMINENT_CARD`)**: `BookmarkItemCard`, sheets, dialogs, parameter cards.
 - **ExtraLarge / Pill (`CircleShape` / `36dp`)**: FAB-style pills and primary action buttons.
 
 ---
@@ -80,7 +81,7 @@ Supports **Material You Dynamic Color** (Android 12+) with fallback M3 Expressiv
 - **Form Error Feedback.** Associate validation errors with their fields. Show submission errors and any Retry action where users can find them immediately after submitting, including with the keyboard open. For dynamic announcements, update an already mounted polite live region and give each error one announcement source. Verify the transition into the error state and preserve the existing field spacing when the error is absent.
 - **Floating Toolbar Hiding (`onPostScroll`)**: Hides `TidiloFloatingNavigation` only on actual scroll consumption (`consumed.y < -30f`); shows on upward scroll (`consumed.y > +20f`) or top overscroll (`available.y > +20f`). Status-bar legibility behind scrolled content is protected by `StatusBarScrim` (4-stop gradient: `0.85f, 0.50f, 0.15f, Transparent`), owned by `DiscoverScreen` and scroll-away `TidiloScreenScaffold` (`> 8.dp` scroll).
 - **Floating Action Clearances (`screenActionInsets`)**: Discover, Library, Search, and Detail reserve `HeaderDefaults.FloatingNavigationClearance` (`64dp + 16dp + 16dp`, floating toolbar); AI Review Success reserves `86dp + 16dp + 16dp`; RSS reserves `56dp + 16dp + 16dp`. Loading/error views without FABs reserve zero action space.
-- **Expanding Sub-Menu FABs (`86dp` toggle)**: Child pills use `CircleShape` (`horizontal = 24.dp, vertical = 16.dp`), `28.dp` icons, `titleMedium` labels, `Alignment.End` alignment, `14.dp` item gaps, and `16.dp` toggle gap.
+- **Primary Apply FAB (`HeaderDefaults.AiReviewActionSize = 86.dp`)**: `BookmarkAiReviewScreen` uses a single `86.dp` `CircleShape` primary-container Apply button (`40.dp` Check icon).
 
 ---
 
@@ -91,7 +92,7 @@ Supports **Material You Dynamic Color** (Android 12+) with fallback M3 Expressiv
 - **Title Bar Standardization (`TidiloHeaderRow`, `TidiloFrostedHeader`, `TidiloPageHeader`)**:
   - `TidiloHeaderRow` is the single geometry source of truth: `48.dp` interactive navigation/action slots sit at `8.dp` optical edge padding (`HeaderDefaults.ActionEdgePadding`) so 24dp glyphs align with the `20.dp` body margin (`4.dp` trailing spacing -> `60.dp` title start when leading button exists, `20.dp` when absent; `8.dp` end padding with trailing actions, `20.dp` when absent); `headlineMedium` Bold (`onBackground`); `Icons.AutoMirrored.Filled.ArrowBack`.
   - Optional `onTitleClick` (`TextHandleMove` haptic, no ripple) on the weighted title column; Library scrolls the active list/grid to `0` and cancels pending scrolls on state changes.
-  - Secondary screens (`Notification`, `BookmarkDetailScreen`, `TagSelectionScreen`, `TrashScreen`, `SettingsScreen`, `AiAnalysisScreen`, `PrivateSettingsScreen`, `SettingsDebugScreen`, `GenerateContentRequestScreen`, `StorageScreen`, `BackupRestoreScreen`, `RssSettingsScreen`, `BackgroundSettingsScreen`, `KeywordsScreen`, `ChangelogScreen`, `HowToScreen`, `HowToPageScreen`, `BookmarkAiReviewScreen`) keep pinned `TidiloFrostedHeader` / `TidiloPageHeader` inside `FrostedHeaderContainer` (`headerScrollState = null`, reserving `FadeHeight` in top clearance).
+  - Secondary screens (`Notification`, `BookmarkDetailScreen`, `TagSelectionScreen`, `TrashScreen`, `SettingsScreen`, `AiAnalysisScreen`, `PrivateSettingsScreen`, `SettingsDebugScreen`, `GenerateContentRequestScreen`, `StorageScreen`, `BackupRestoreScreen`, `RssSettingsScreen`, `BackgroundSettingsScreen`, `KeywordsScreen`, `ChangelogScreen`, `HowToScreen`, `HowToPageScreen`, `BookmarkAiReviewScreen`, `TaggingSessionScreen`) keep pinned `TidiloFrostedHeader` / `TidiloPageHeader` inside `FrostedHeaderContainer` (`headerScrollState = null`, reserving `FadeHeight` in top clearance).
 - **Visibility & Draw Order**: Draw content first, header second, overlays last. Top-level Library and Search pass `headerScrollState` to `TidiloScreenScaffold` so `TidiloHeaderRow` translates 1:1 upward in the layout phase without `FadeHeight` clearance and draws `StatusBarScrim` above the header; header scroll-away never collapses body top clearance.
 
 ---
@@ -127,7 +128,7 @@ Settings > Background offers None (default, the light above) and five motions: A
 | Consumer family | Theme connection | Behavior retained |
 | :--- | :--- | :--- |
 | Bookmark list/grid | `BOOKMARK_CARD`, compact grid variant | Scoped accent rim/wash/shadow, image crop, click/long press, paging keys |
-| RSS Settings feed deck (Library decks use tonal layers) | `DECK_FRONT` and `DECK_BACK` | Front/back corner diffs, stack offsets, watermark, contextual wash |
+| Stacked deck (`LibraryDeckCard(gallery = false)`; Library decks use tonal layers and RSS Settings uses flat `Card`s) | `DECK_FRONT` and `DECK_BACK` | Front/back corner diffs, stack offsets, watermark, contextual wash |
 | Classification/entity badges | Shared badge resolution and Surface | Category hierarchy, Private badge tones, search-match colors |
 | Entity editor/toggle chips | `ENTITY_CHIP` / `FILTER_CHIP` compact native | Flat styling, selection/removal, animated colors, limit state |
 | Navigation, toolbar & actions | `FLOATING_BAR`, `TOOLBAR`, `PRIMARY_ACTION` | Visibility animations, ripple, input semantics |
@@ -145,5 +146,5 @@ Native Material consumers inherit palette and shape defaults without supporting 
 ### 7.5 Gallery & Modern Presets, Haze Backdrop Blur & Verification
 - **Gallery (`default`)**: Dynamic Color with near-neutral walls: the wall roles keep 20% of their Oklab chroma (`wallChroma = 0.2`) at unchanged lightness, while `primary` and the other accents stay wallpaper-derived for the FAB, selection, and focus.
 - **Modern Fixed Palettes**: Dark (`#1D1F20` canvas, `#2B2C2D` containers, `#D4B06B` accent); Light (`#F5F1E9` canvas, `#FFFAF2` containers, `#886225` accent). Retains `3.dp` tactile depth, `26.dp` card / `12.dp` badge corners, and optional `1.dp` downward shadow on selected nav/screen/primary labels. Ambient light is blended 30% toward `primary` (gold) for warm lighting (`ambientAccentBlend = 0.3`).
-- **Backdrop Blur (Haze 2.1.0)**: Defaults ON with theme-policy override without mutating saved preference. Two isolated graphs avoid feedback: an app-wide modal source (`TidiloAlertDialog`, `TidiloModalBottomSheet`, `TidiloDropdownMenu`, `LibraryNavigationRail`) and per-screen chrome sources (`FrostedHeaderContainer`, Detail toolbar/browser jump). Each consumer uses its ordinary background when blur is OFF or unsupported.
+- **Backdrop Blur (Haze 2.2.0)**: Defaults ON with theme-policy override without mutating saved preference. Two isolated graphs avoid feedback: an app-wide modal source (`TidiloAlertDialog`, `TidiloModalBottomSheet`, `TidiloDropdownMenu`, `LibraryNavigationRail`) and per-screen chrome sources (`FrostedHeaderContainer`, Detail toolbar/browser jump). Each consumer uses its ordinary background when blur is OFF or unsupported.
 

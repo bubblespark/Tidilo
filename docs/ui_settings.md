@@ -14,7 +14,7 @@
 - **Layout**: The scrolling list stays full window inside the scaffold's system/cutout padding; its groups are capped at `840.dp` and centered on wider windows, keeping compact margins unchanged. Foldable hinge avoidance is not applied yet.
 - **Section Titles**: `SettingsSectionTitle` renders an emphasized `labelLarge` `primary` label exposed as a heading (`semantics { heading() }`); row titles keep `titleMedium`. AI Analysis shares the same section title.
 - **Language & Theme Dialogs**: Both call sites pass the `SurfaceRole.DIALOG` shape and container color to `TidiloAlertDialog`, whose own `shape` default stays `AlertDialogDefaults.shape`. Each body scrolls vertically between the title and the fixed Close action, so every option and the Theme dialog's Blur effects switch stay reachable at large font scales and in short windows. Selecting a language or theme applies it and dismisses the dialog; Blur effects persists and keeps Theme open.
-- **Card & Row Styling**: `20.dp` rounded `surfaceContainerHigh` cards, `20.dp` row padding, `40.dp` circular `primaryContainer` / `onPrimaryContainer` icons, and inset `outlineVariant` dividers (`0.25` alpha). Navigation rows expose a single `Button` target with text wrapping inside a weighted column. Manual domain icon re-fetch is omitted; Cache clearing on Storage handles automatic recovery.
+- **Card & Row Styling**: `TidiloSurface(SurfaceRole.SETTINGS_GROUP)` cards, `20.dp` row padding, `40.dp` `TidiloSurface(SurfaceRole.ICON_PLATE)` icon plates, and inset `outlineVariant` dividers (`0.25` alpha). Navigation rows expose a single `Button` target with text wrapping inside a weighted column. Manual domain icon re-fetch is omitted; Cache clearing on Storage handles automatic recovery.
 
 ### 1.1 Background (`BackgroundSettingsScreen.kt`)
 
@@ -29,12 +29,12 @@
 ## 2. Private Content Settings (`PrivateSettingsScreen.kt`)
 
 - **Navigation**: `Settings -> General -> Private Content` (`Icons.Default.Lock`), fixed header with `Icons.AutoMirrored.Filled.ArrowBack`.
-- **Switch Cards (`20.dp` `surfaceContainerHigh`)**:
+- **Switch Cards (`themeCorner(ThemeCorner.CARD)`, `surfaceVariant.copy(alpha = 0.5f)`)**:
   - Flattened `Row` (`Surface(40.dp Icon)` + `Spacer(12.dp)` + `Column(Modifier.weight(1f))` + `Spacer(12.dp)` + `Switch`) with `padding(horizontal = 16.dp, vertical = 14.dp)` to maximize text width and avoid mid-character wrapping before the switch.
   - Attach `Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = ...)` to the enclosing `Row` and set `Switch(..., onCheckedChange = null)` for full-row touch and TalkBack label association.
   - **Show Private Content**: `AppConfig.isPrivateContentVisible` (default ON).
   - **Bookmark Private Content**: `AppConfig.isPrivateContentBookmarkable` (default ON).
-- **Domain Management List**: Lists registered domains with a leading `Checkbox` and domain name (+ cached icon/watermark); tapping the row toggles Private domain status via `DomainPolicyManager`.
+- **Domain Management List**: Lists registered domains with a leading `Checkbox`, `24.dp` circular domain icon, and domain name; tapping the row toggles Private domain status via `DomainPolicyStore.setDomainPrivateAndAwait`.
 
 ---
 

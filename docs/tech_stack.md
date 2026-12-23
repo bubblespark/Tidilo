@@ -12,7 +12,7 @@ This document provides the canonical catalog of all programming languages, SDKs,
 | **Gradle Wrapper** | `9.9.3` | `gradle/wrapper/gradle-wrapper.properties` | Modern build automation tool. |
 | **Kotlin** | `2.5.0` | `gradle/libs.versions.toml` | Core application language (AGP built-in). |
 | **Kotlin Compose Compiler Plugin** | `2.5.0` | `gradle/libs.versions.toml` | Integrated Compose compiler plugin. |
-| **KSP** | `2.3.15` | `gradle/libs.versions.toml` | Kotlin Symbol Processing for Room code generation. |
+| **KSP** | `2.3.15` | `gradle/libs.versions.toml` | Kotlin Symbol Processing for Room and ML Kit GenAI `@Generable` schema code generation. |
 | **Java / JVM Target** | `21` | `app/build.gradle.kts` | Modern Java runtime bytecode target. |
 | **compileSdk** | `37.1` | `app/build.gradle.kts` | API 37.1 platform headers. |
 | **minSdk** | `34` | `app/build.gradle.kts` | Android 14 baseline for AICore support. |
@@ -38,7 +38,7 @@ This document provides the canonical catalog of all programming languages, SDKs,
 | **Room** | `2.8.5` | `androidx-room-runtime`, `androidx-room-ktx`, `androidx-room-compiler` | SQLite persistence, reactive DAOs, and flow queries. |
 | **Room Paging** | `2.8.5` | `androidx-room-paging` | Room `PagingSource` adapter matching Room runtime/compiler. |
 | **Paging Runtime & Compose** | `3.5.3` | `androidx-paging-runtime`, `androidx-paging-compose` | Incremental database-backed Library and Search pagination. |
-| **WorkManager** | `2.12.0` | `androidx-work-runtime-ktx` | RSS daily/manual acquisition, transport-aware network constraints, persisted retries. |
+| **WorkManager** | `2.12.0` | `androidx-work-runtime-ktx` | Interval/manual RSS acquisition, daily library maintenance, browser-bookmark enrichment, transport-aware network constraints, and persisted retries. |
 | **Core KTX** | `1.19.1` | `androidx-core-ktx` | Kotlin extensions for core Android platform APIs. |
 
 Overlay backdrop blur uses `dev.chrisbanes.haze:haze-blur:2.2.0` with explicit sources for cross-window rendering; experimental Glass, native backdrops, and input sharing remain disabled. See [Developing app themes](theme_development.md#add-a-blur-enabled-overlay).
@@ -64,3 +64,6 @@ Overlay backdrop blur uses `dev.chrisbanes.haze:haze-blur:2.2.0` with explicit s
 | **org.json** | `20260814` | Mock JSON implementations for pure JVM unit tests without Android runtime stubs. |
 | **AndroidX Test Runner** | `1.7.0` | Instrumentation runner (`androidx.test:runner`) for connected Android SQLite and UI tests. |
 | **AndroidX JUnit Extension** | `1.3.0` | JUnit 4 Android test rules and assertions (`androidx.test.ext:junit`). |
+| **Kotlinx Coroutines Test** | `1.11.0` | Deterministic coroutine dispatchers and `runTest` for JVM unit tests (`kotlinx-coroutines-test`). |
+| **WorkManager Testing** | `2.12.0` | `WorkManagerTestInitHelper` and worker test harnesses (`androidx-work-testing`). |
+| **Compose UI Test & Manifest** | BOM managed | Compose UI test rules/assertions (`androidx-ui-test-junit4`) and debug test host (`androidx-ui-test-manifest`). |

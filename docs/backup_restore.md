@@ -12,7 +12,7 @@ The UI never calls this Import or Export: Import means saving a URL.
 | Reading and checking a file | `data/backup/BackupFileReader.kt` |
 | Comparing with the library and writing it | `data/backup/BackupRestorer.kt` |
 | Storage app and marker access | `data/backup/AndroidBackupStorage.kt` |
-| Browser bookmark files: reading, naming, writing | `data/browserimport/BrowserBookmarkParser.kt`, `BrowserBookmarkRules.kt`, `BrowserBookmarkAdder.kt` |
+| Browser bookmark files: reading, naming, writing, enrichment | `data/backup/BrowserBookmarkTransfer.kt`, `data/browserimport/BrowserBookmarkParser.kt`, `BrowserBookmarkRules.kt`, `BrowserBookmarkAdder.kt`, `BookmarkEnricher.kt`, `BookmarkEnrichmentScheduler.kt`, `BookmarkEnrichmentWorker.kt` |
 
 ---
 

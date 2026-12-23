@@ -1,18 +1,14 @@
 # Library Navigation
 
-Status: Implemented.
-
 ## Intent and scope
 
 The app has three top-level layers, Discover (home), Library (archive), and Search, switched by a floating toolbar with a Save FAB. Secondary destinations live in a completely dismissible Material 3 Expressive modal rail. Keep existing bookmark storage, filters, search, direct ingestion, manual AI review, RSS behavior, themes, and localization.
 
 Preserve the current theme foundation, including the fixed Modern palettes and raised Library/Search title styles. Removed navigation and Import overview components do not need their former text decoration restored.
 
-## Approaches
+## Navigation rail choice
 
-- Selected: `ModalWideNavigationRail` with `hideOnCollapse = true`. It preserves the full Library width while closed and overlays content while open.
-- Considered: `ModalNavigationDrawer`, which provides the desired interaction but is superseded by the expanded rail in Expressive guidance.
-- Rejected for this phone layout: a persistent collapsed rail. Its icon column reduces the width available to the existing two-column bookmark grid.
+Uses `ModalWideNavigationRail(hideOnCollapse = true)` so closed state preserves full phone width (rejecting a persistent collapsed rail column that narrows the two-column grid).
 
 ## Top-level layers and floating toolbar
 

@@ -238,4 +238,4 @@ python tools/verify_mlkit_release.py
 
 ## 10. Local Inference Usage Accounting
 
-`GeminiTaggingService.runNanoInference` and `DebugPromptTester` SDK calls are wrapped by `AiCoreUsageRepository` at the SDK attempt boundary (including retries; setup, parsing, and persistence excluded). Results and cancellation retain original behavior if stats persistence fails. `AiCoreUsageRepository` tracks daily outcomes and the first quota-27 benchmark per start date. See [Application Summary](application_summary.md).
+All four Prompt API SDK call sites—`GeminiTaggingService.runNanoInference` (Detail AI review), `GeminiSessionModel.infer` (Tagging Session), `GeminiMergeChoiceModel.choose` (Merge closed choice), and `ui/screens/debug/DebugPromptTester.kt` (`DEBUG`)—are wrapped by `AiCoreUsageRepository` at the SDK attempt boundary (including retries; setup, parsing, and persistence excluded). Results and cancellation retain original behavior if stats persistence fails. `AiCoreUsageRepository` tracks daily outcomes and the first quota-27 benchmark per start date. See [Storage Dashboard](application_summary.md).

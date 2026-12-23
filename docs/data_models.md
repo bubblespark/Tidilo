@@ -54,8 +54,6 @@ data class Tag(
         fun create(category: String?, subcategory: String?, entities: List<String> = emptyList()): Tag
         fun fromDisplayValues(category: String?, subcategory: String?, entities: List<String> = emptyList()): Tag
         fun createEmpty(): Tag = Tag(category = null, subcategory = null, entities = emptyList())
-        fun addEntity(current: List<String>, newEntity: String): List<String>
-        fun toggleEntity(current: List<String>, entity: String): List<String>
     }
 }
 ```
@@ -147,7 +145,7 @@ sequenceDiagram
     DB-->>UI: Invalidation refreshes affected queries
 ```
 - **Paging & Read Guarantees**: `BookmarkRepository` exposes no eager full-library collection; Paging uses `pageSize = 30`, `initialLoadSize = 60`, `prefetchDistance = 10`, `maxSize = 150`, placeholders disabled, ordered `createdAt DESC, id DESC`, switching generations via `flatMapLatest` before `cachedIn`. Aggregate/trash reads await initialization and surface explicit retry on failure.
-- **`AppTheme` (`config/AppTheme.kt`)**: `DEFAULT("default", R.string.settings_theme_default)` (shown as Gallery) and `MODERN("modern", R.string.settings_theme_modern)`, persisted via `AppConfig.KEY_APP_THEME`, parsed case-insensitively with `DEFAULT` fallback, exposed as `AppConfig.currentTheme: StateFlow<AppTheme>`.
+- **`AppTheme` (`config/AppTheme.kt`)**: `DEFAULT("default", R.string.settings_theme_default)` (shown as Gallery) and `MODERN("modern", R.string.settings_theme_modern)`, persisted under key `"app_theme"` in `AppConfig`, parsed case-insensitively with `DEFAULT` fallback, exposed as `AppConfig.currentTheme: StateFlow<AppTheme>`.
 
 ---
 
@@ -161,7 +159,7 @@ sequenceDiagram
   - Discover: `discover_snapshot` (`day, shelf, position` key; `bookmarkId`, `reasonCode`, `reasonArg`, `topicKey`), `discover_map` (`week, position` key; `skeletonKey`, `value`, `weight`), `discover_snapshot_meta` (`scope, day` key; `dealCount`, `privateVisible`, `computedAt`, `stale`), `rediscovery_suppressions` (`bookmarkId` key; `until`, `permanent`), `rediscovery_topic_mutes` (`axis, key`). None has a foreign key; see [rediscovery.md](rediscovery.md).
   - Notifications: `import_notifications` (`50`-row history limit, indexed `createdAt DESC`), `rss_notification_runs`, `rss_notification_items`. The Notification screen projects `import_notifications` + `ERROR` `import_tasks` + errored `rss_feeds` with prefixed stable UI keys (`createdAt` / `lastAttemptAt`).
 - **Transaction & Query Scope**: `ImportRepository` commits direct saves (bookmark, entity occurrences, RSS receipts/notifications, task deletion) in one flat `TransactionRunner` transaction without nested transactions. `BookmarkEntity` (`bookmarks`) persists derived `domain` and `BookmarkSearchKey` columns (`searchTitle`, `searchDescription`, `searchUrl`, `searchCategory`, `searchSubcategory`), while `BookmarkEntityOccurrence` (`bookmark_entities`) stores `searchValue` and `skeletonKey`, all maintained by DAO transactions. Library source filters use `BookmarkSource` (`MANUAL` / `RSS`); Newest first uses `MANUAL`, or `ALL` when Include RSS is selected. Search, tag selection, and storage counts use `ALL`.
-- **SharedPreferences**: `tidilo_library_prefs` (`search_history` up to 10 queries, `library_filter_mode`, `library_newest_include_rss`), `tidilo_app_config_prefs` (language, Private flags with one-way legacy key fallback, theme, AI config), `tidilo_ai_usage` (see [application_summary.md](application_summary.md)), `tidilo_rss` (see [rss.md](rss.md)).
+- **SharedPreferences**: `tidilo_library_prefs` (`search_history` up to 10 queries, `library_filter_mode`, `library_view_mode`, `library_newest_include_rss`, `discover_entrance_day`), `tidilo_app_config_prefs` (language, Private flags with one-way legacy key fallback, theme, blur, background motion/palette, collection sort, AI config, `WhatsNewNotice` seen version), `tidilo_ai_usage` (see [application_summary.md](application_summary.md)), `tidilo_rss` (see [rss.md](rss.md)), `tidilo_backup`, `tidilo_generate_content_request_prefs`, `tidilo_ai_core_status_prefs`, `tidilo_tagging_session_prefs`, `tidilo_notifications` (RSS notification permission state), plus legacy migration stores (`tidilo_bookmark_prefs`, `tidilo_queue_prefs`, `domain_policy_store_prefs`).
 - **Non-Obvious Migration & Repair Invariants (`AppDatabase.kt`)**:
   - `DERIVED_DATA_CALLBACK` (`onOpen`): Checks `PRAGMA application_id` (`BOOKMARK_DERIVED_FORMAT`) to rebuild derived search/entity columns once for prerelease v7 databases before publishing queries.
   - `MIGRATION_9_10`: Leaves legacy RSS XML snippets as `articlePrepared = 0` and routes RSS `ERROR` rows to `acquisitionRetryAt = Long.MAX_VALUE`.

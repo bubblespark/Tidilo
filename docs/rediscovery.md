@@ -1,6 +1,6 @@
 # Rediscovery Engine (Discover data)
 
-This document specifies how Tidilo picks bookmarks for the Discover home: the interest model, shelf rules, reason labels, daily snapshot, and the signals that steer it. It covers the data layer only. The Discover UI ships behind a debug flag in later phases. Everything is computed on the device from Room; nothing leaves the device and no AI model is called.
+This document specifies how Tidilo picks bookmarks for the Discover home: the interest model, shelf rules, reason labels, daily snapshot, and the signals that steer it. It covers the data layer only (see [Discover Home UI](ui_discover.md) for the UI). Everything is computed on the device from Room; nothing leaves the device and no AI model is called.
 
 Code: `data/discover/` (`DiscoverCodes.kt`, `DiscoverRepository.kt`) and `data/discover/engine/` (pure Kotlin, JVM-tested).
 

@@ -547,7 +547,7 @@ fun TidiloApp(
         }
 
         val whatsNewRelease by whatsNew.release.collectAsStateWithLifecycle()
-        val whatsNewGate = whatsNewGate(
+        val gate = whatsNewGate(
             backupState = backupState,
             currentRoute = currentRoute,
             settledRoute = navController.currentDestination?.route,
@@ -556,8 +556,8 @@ fun TidiloApp(
             manualImportOpen = manualImportOpen,
             navigationRailOpen = navigationRailOpen
         )
-        LaunchedEffect(whatsNew, whatsNewGate) {
-            if (whatsNewGate == WhatsNewGate.SKIP) whatsNew.skipThisLaunch()
+        LaunchedEffect(whatsNew, gate) {
+            if (gate == WhatsNewGate.SKIP) whatsNew.skipThisLaunch()
         }
         LaunchedEffect(whatsNew, backupRepository, currentLanguage) {
             // The interrupted notice comes first, and its marker is read in the background.
@@ -565,7 +565,7 @@ fun TidiloApp(
             if (backupRepository.state.value is BackupState.Interrupted) whatsNew.skipThisLaunch()
             else whatsNew.load(currentLanguage)
         }
-        whatsNewRelease?.takeIf { whatsNewGate == WhatsNewGate.SHOW }?.let {
+        whatsNewRelease?.takeIf { gate == WhatsNewGate.SHOW }?.let {
             WhatsNewSheet(release = it, onClosed = whatsNew::markSeen)
         }
 

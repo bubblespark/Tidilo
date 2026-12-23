@@ -331,9 +331,11 @@ class DeckShelfMotionTest {
 
         val month = Instant.ofEpochMilli(latin.createdAt).atZone(ZoneId.systemDefault())
             .format(DateTimeFormatter.ofPattern("yyyy.MM"))
-        val (first, second) = composeRule.onAllNodes(hasText(month), useUnmergedTree = true)
+        fun postmarkHeights(text: String) = composeRule.onAllNodes(hasText(text), useUnmergedTree = true)
             .fetchSemanticsNodes().map { it.size.height }
-        assertEquals(first, second)
+        // The invisible sizer's postmark is never squeezed, so it is the full height.
+        val full = postmarkHeights("2026.01").single()
+        assertEquals(listOf(full, full), postmarkHeights(month))
     }
 
     @Test

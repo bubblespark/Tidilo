@@ -22,7 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -35,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import me.bubblespark.tidilo.ui.components.TidiloPageHeader
@@ -103,7 +104,7 @@ private fun Picture(part: HowToPart, progress: SceneProgress, modifier: Modifier
 /** The lines of [part]. The one that the picture shows stands out. */
 @Composable
 private fun Rows(part: HowToPart, progress: SceneProgress) {
-    val active by remember(part, progress) { derivedStateOf { part.row(progress.value) } }
+    val active by remember(part, progress) { computedStateOf { part.row(progress.value) } }
     val outer = MaterialTheme.shapes.extraLarge
     val inner = CornerSize(8.dp)
     Column(Modifier.onVisibilityChanged(minFractionVisible = 0f) { progress.stepsInSight = it }, Arrangement.spacedBy(3.dp)) {
@@ -141,7 +142,9 @@ private fun Marker(row: HowToRow, index: Int, active: Boolean) {
 
 @Composable
 private fun Ending(page: HowToPage, onOpen: (HowToTarget) -> Unit) {
-    Text(stringResource(page.hint), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyMedium,
+    // A Japanese line would otherwise end in the middle of a word or of the name of a control.
+    val style = MaterialTheme.typography.bodyMedium.copy(lineBreak = LineBreak.Paragraph.copy(wordBreak = LineBreak.WordBreak.Phrase))
+    Text(stringResource(page.hint), Modifier.padding(horizontal = 16.dp), style = style,
         color = MaterialTheme.colorScheme.onSurfaceVariant)
     Button({ onOpen(page.target) }, Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
         Text(stringResource(page.button), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)

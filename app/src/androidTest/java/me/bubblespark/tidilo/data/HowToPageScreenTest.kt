@@ -39,6 +39,7 @@ class HowToPageScreenTest {
     private val opened = mutableListOf<HowToTarget>()
     private var page by mutableStateOf(HowToPage.LIBRARY)
     private val buttons = listOf(
+        Triple(HowToPage.MEET, R.string.how_to_meet_open, HowToTarget.DISCOVER),
         Triple(HowToPage.LIBRARY, R.string.how_to_library_open, HowToTarget.LIBRARY),
         Triple(HowToPage.FIND, R.string.how_to_find_open, HowToTarget.SEARCH),
         Triple(HowToPage.RSS, R.string.how_to_rss_open, HowToTarget.RSS),

@@ -5,6 +5,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.DrawStyle
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
@@ -87,6 +89,55 @@ private inline fun DrawScope.folder(c: SceneColors, tint: Tint, inside: DrawScop
 }
 
 private val gridCard = PageCard(90f, 96f)
+
+private val meetPhoto = Photo(95f, 44f, 190f, 104f, 12f)
+private val platePhoto = Photo(-95f, -50f, 190f, 100f, 12f)
+private val collectionStar = svg("M0-10L3-3.4L10.2-2.6L4.8 2.2L6.4 9.2L0 5.5L-6.4 9.2L-4.8 2.2L-10.2-2.6L-3-3.4Z")
+
+/** A like and a collection on the page of a bookmark, then Discover fills with pages like it. */
+internal val MeetPageScene = Scene(PageScene, PAGE_SCENE_MS, 0.92f) { t, c ->
+    val discover = ease(t, 0.64f, 0.7f) * staying(t)
+    bigPhone(c) {
+        fading(1 - discover) {
+            meetPhoto.draw(this, c, c.blue)
+            words(c.ink, 97f, 164f, 150f, 8f)
+            words(c.mute, 97f, 181f, 96f, 6f)
+            action(142f, chosen(t, 0.18f, 0.22f), c) { color, style -> drawPath(heart, color, style = style) }
+            action(238f, chosen(t, 0.46f, 0.5f), c) { color, style -> part(0f, 0f, 0.85f) { drawPath(collectionStar, color, style = style) } }
+            for (i in 0..3) words(c.mute, 97f, 272f + i * 15, if (i == 3) 110f else 186f, 6f)
+        }
+        fading(discover) {
+            words(c.ink, 97f, 46f, 84f, 9f)
+            taking(190f, 122f, ease(t, 0.73f, 0.79f)) { liked -> platePhoto.draw(this, c, if (liked) c.blue else c.green) }
+            part(190f, 122f, alpha = ease(t, 0.77f, 0.82f), reach = 104f) { outline(TidiloOrange, -98f, -53f, 196f, 106f, 14f) }
+            taking(141f, 236f, ease(t, 0.78f, 0.84f)) { liked -> gridCard.draw(this, c, if (liked) c.blue else c.violet) }
+            taking(239f, 236f, ease(t, 0.83f, 0.89f)) { liked -> gridCard.draw(this, c, if (liked) c.blue else c.green) }
+        }
+    }
+    tap(t, 0.18f, 142f, 226f)
+    tap(t, 0.46f, 238f, 226f)
+    val put = ease(t, 0.5f, 0.6f)
+    part(341f, 190f, 0.95f + 0.06f * bump(t, 0.58f, 0.64f), ease(t, 0.36f, 0.41f) * (1 - ease(t, 0.64f, 0.68f)), reach = 60f) {
+        folder(c, c.violet) {
+            part(0f, lerp(-66f, -6f, put), 0.42f, ramp(t, 0.49f, 0.53f), reach = 52f) { gridCard.draw(this, c, c.blue) }
+        }
+    }
+}
+
+/** A round button of the page at [x]. Its [glyph] fills with orange once it is [pressed]. */
+private inline fun DrawScope.action(x: Float, pressed: Float, c: SceneColors, glyph: DrawScope.(Color, DrawStyle) -> Unit) {
+    words(c.bar, x - 40, 204f, 80f, 44f)
+    part(x, 226f, 1.25f) {
+        glyph(c.mute, SceneShapes.line)
+        if (pressed > 0f) part(0f, 0f, lerp(0.5f, 1.1f, pressed), pressed, reach = 14f) { glyph(TidiloOrange, Fill) }
+    }
+}
+
+/** A shelf place where one page gives way to another, for which [page] gets true. */
+private inline fun DrawScope.taking(x: Float, y: Float, taken: Float, page: DrawScope.(Boolean) -> Unit) {
+    if (taken < 1f) part(x, y, alpha = 1 - taken, reach = 100f) { page(false) }
+    if (taken > 0f) part(x, y + 14 * (1 - taken), alpha = taken, reach = 100f) { page(true) }
+}
 
 /** A search page: open it from the bottom bar, type a word, narrow it with a tag. */
 internal val FindPageScene = Scene(PageScene, PAGE_SCENE_MS, 0.9f) { t, c ->

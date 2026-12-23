@@ -10,7 +10,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import me.bubblespark.tidilo.R
 
 /** The screen the button of an explanation page opens. */
-enum class HowToTarget { SEARCH, LIBRARY, RSS, PRIVATE, BACKUP, AI }
+enum class HowToTarget { DISCOVER, SEARCH, LIBRARY, RSS, PRIVATE, BACKUP, AI }
 
 /** A line under a picture. Without an [icon] it shows its number. */
 internal class HowToRow(@StringRes val text: Int, val icon: ImageVector? = null)
@@ -31,6 +31,10 @@ enum class HowToPage(
     val target: HowToTarget,
     internal vararg val parts: HowToPart
 ) {
+    MEET(
+        R.string.how_to_meet_title, R.string.how_to_meet_hint, R.string.how_to_meet_open, HowToTarget.DISCOVER,
+        steps(MeetPageScene, R.string.how_to_meet_step_like, R.string.how_to_meet_step_collect, R.string.how_to_meet_step_closer)
+    ),
     LIBRARY(
         R.string.how_to_library_title, R.string.how_to_library_hint, R.string.how_to_library_open, HowToTarget.LIBRARY,
         HowToPart(LibraryTabsScene, listOf(

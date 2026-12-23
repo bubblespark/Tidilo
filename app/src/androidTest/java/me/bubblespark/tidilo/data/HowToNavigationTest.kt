@@ -97,6 +97,14 @@ class HowToNavigationTest {
         composeRule.awaitNode(hasContentDescription(string(R.string.navigation_open)))
     }
 
+    @Test fun openingDiscoverClosesThePageAndTheGuide() = withGuide { _, string ->
+        composeRule.clickNode(card(string(R.string.how_to_meet_title)))
+        composeRule.clickNode(button(string(R.string.how_to_meet_open)))
+        composeRule.awaitNode(hasTestTag("discover_list"))
+        awaitGone(page)
+        composeRule.onNode(guide).assertDoesNotExist()
+    }
+
     @Test fun openingLibraryClosesThePageAndTheGuide() = withGuide { _, string ->
         composeRule.clickNode(card(string(R.string.how_to_library_title)))
         composeRule.clickNode(button(string(R.string.how_to_library_open)))

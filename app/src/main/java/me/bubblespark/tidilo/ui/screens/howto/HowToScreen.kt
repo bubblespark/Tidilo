@@ -71,7 +71,7 @@ internal fun guidePadding(scaffold: PaddingValues, margin: Dp): PaddingValues {
 internal fun PaddingValues.horizontal(): Dp =
     calculateStartPadding(LocalLayoutDirection.current) + calculateEndPadding(LocalLayoutDirection.current)
 
-/** [wide] cards fill a phone's width. The save card has no [body] and [scene]: it shows steps with their own scene. */
+/** [wide] cards fill a phone's width. The save card has no [body], [scene], and [page]: it shows steps with their own scene. */
 private class HowToCard(
     @StringRes val title: Int,
     @StringRes val body: Int?,
@@ -82,7 +82,7 @@ private class HowToCard(
 
 private val cards = listOf(
     HowToCard(R.string.how_to_save_title, null, null, wide = true),
-    HowToCard(R.string.how_to_meet_title, R.string.how_to_meet_body, MeetScene, wide = true),
+    HowToCard(R.string.how_to_meet_title, R.string.how_to_meet_body, MeetScene, HowToPage.MEET, wide = true),
     HowToCard(R.string.how_to_library_title, R.string.how_to_library_body, GroupScene, HowToPage.LIBRARY),
     HowToCard(R.string.how_to_find_title, R.string.how_to_find_body, FindScene, HowToPage.FIND),
     HowToCard(R.string.how_to_rss_title, R.string.how_to_rss_body, RssScene, HowToPage.RSS),
@@ -153,16 +153,12 @@ private fun rows(cards: List<HowToCard>, columns: Int): List<List<HowToCard>> {
 @Composable
 private fun GuideCard(card: HowToCard, width: Dp, onOpen: (HowToPage) -> Unit) {
     val color = MaterialTheme.colorScheme.surfaceContainerHigh
-    val shape = MaterialTheme.shapes.medium
     val modifier = Modifier.width(width).fillMaxHeight()
     val scene = card.scene
     val page = card.page
-    when {
-        scene == null -> Surface(modifier, MaterialTheme.shapes.large, color) { SaveContent(width) }
-        page == null -> Surface(modifier, shape, color) { CardContent(card, scene) }
-        else -> Surface({ onOpen(page) }, modifier.semantics { role = Role.Button }, shape = shape, color = color) {
-            CardContent(card, scene)
-        }
+    if (scene == null || page == null) Surface(modifier, MaterialTheme.shapes.large, color) { SaveContent(width) }
+    else Surface({ onOpen(page) }, modifier.semantics { role = Role.Button }, shape = MaterialTheme.shapes.medium, color = color) {
+        CardContent(card, scene)
     }
 }
 
@@ -174,8 +170,7 @@ private fun CardContent(card: HowToCard, scene: Scene) {
         Column(Modifier.padding(start = side, top = 12.dp, end = side, bottom = if (card.wide) 20.dp else 14.dp),
             verticalArrangement = Arrangement.spacedBy(if (card.wide) 4.dp else 2.dp)) {
             Text(stringResource(card.title), style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = if (card.page == null) Modifier.semantics { heading() } else Modifier)
+                color = MaterialTheme.colorScheme.onSurface)
             card.body?.let {
                 Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

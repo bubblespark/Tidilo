@@ -987,6 +987,11 @@
     <string name="how_to_library_step_check">入れたいものにチェック</string>
     <string name="how_to_library_hint">1ページを複数のコレクションに入れられます。</string>
     <string name="how_to_library_open">Libraryを開く</string>
+    <string name="how_to_meet_step_like">気に入ったら、いいね</string>
+    <string name="how_to_meet_step_collect">コレクションに入れる</string>
+    <string name="how_to_meet_step_closer">「発見」が好みに近づく</string>
+    <string name="how_to_meet_hint">よく開くページも、好みに反映されます。\n好みは、設定の「再発見の履歴をリセット」で消せます。ブックマークは残ります。</string>
+    <string name="how_to_meet_open">発見を開く</string>
     <string name="how_to_find_step_open">下のバーから検索を開く</string>
     <string name="how_to_find_step_words">言葉を入れる</string>
     <string name="how_to_find_step_tag">#タグ でもさがせる</string>
@@ -1000,7 +1005,7 @@
     <string name="how_to_hide_step_check">隠すサイトにチェック</string>
     <string name="how_to_hide_step_switch">表示のスイッチをオフ</string>
     <string name="how_to_hide_step_gone">一覧と検索から消える</string>
-    <string name="how_to_hide_hint">見えなくするだけで、鍵はかかりません。</string>
+    <string name="how_to_hide_hint">1件だけ隠すには、Libraryのカードを長押しして「選択」→「Private」をタップ。\n見えなくするだけで、鍵はかかりません。</string>
     <string name="how_to_hide_open">Private Contentを開く</string>
     <string name="how_to_backup_step_start">「バックアップ」をタップ</string>
     <string name="how_to_backup_step_place">ファイルの保存先を選ぶ</string>

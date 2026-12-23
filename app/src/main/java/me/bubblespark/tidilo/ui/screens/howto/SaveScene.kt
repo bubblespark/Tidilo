@@ -12,7 +12,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -65,7 +65,7 @@ internal fun rememberSaveScene(): Scene {
 @Composable
 internal fun SaveSteps(progress: SceneProgress, width: Dp, modifier: Modifier = Modifier) {
     val seen = modifier.onVisibilityChanged(minFractionVisible = 0f) { progress.stepsInSight = it }
-    val step by remember(progress) { derivedStateOf { saveStep(progress.value) } }
+    val step by remember(progress) { computedStateOf { saveStep(progress.value) } }
     val labels = listOf(R.string.how_to_save_step_share, R.string.how_to_save_step_choose, R.string.how_to_save_step_saved)
     val style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 18.sp)
     if (width / LocalDensity.current.fontScale < 280.dp) {

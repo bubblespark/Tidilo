@@ -39,6 +39,7 @@ class HowToScreenTest {
     private val opened = mutableListOf<HowToPage>()
     private val aiStatus = MutableStateFlow<Int?>(null)
     private val pages = listOf(
+        R.string.how_to_meet_title to HowToPage.MEET,
         R.string.how_to_library_title to HowToPage.LIBRARY,
         R.string.how_to_find_title to HowToPage.FIND,
         R.string.how_to_rss_title to HowToPage.RSS,
@@ -70,13 +71,10 @@ class HowToScreenTest {
         }
     }
 
-    @Test fun mainStoryCardsOnlyExplain() {
+    @Test fun saveCardOnlyExplains() {
         show()
-        for (title in listOf(R.string.how_to_save_title, R.string.how_to_meet_title)) {
-            list.performScrollToNode(hasText(string(title)))
-            composeRule.onNode(hasText(string(title))).assertHasNoClickAction()
-                .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
-        }
+        composeRule.onNode(hasText(string(R.string.how_to_save_title))).assertHasNoClickAction()
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
     }
 
     @Test fun aiCardFollowsDeviceSupport() {

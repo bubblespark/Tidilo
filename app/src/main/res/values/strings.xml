@@ -1049,6 +1049,11 @@
     <string name="how_to_library_step_check">Check the ones you want</string>
     <string name="how_to_library_hint">A page can be in several collections.</string>
     <string name="how_to_library_open">Open Library</string>
+    <string name="how_to_meet_step_like">Like what you enjoy</string>
+    <string name="how_to_meet_step_collect">Put it into a collection</string>
+    <string name="how_to_meet_step_closer">Discover gets closer to your taste</string>
+    <string name="how_to_meet_hint">Pages you open often count too.\nTo clear what Discover learned, use Reset rediscovery history in Settings. Your bookmarks stay.</string>
+    <string name="how_to_meet_open">Open Discover</string>
     <string name="how_to_find_step_open">Open Search from the bottom bar</string>
     <string name="how_to_find_step_words">Type words</string>
     <string name="how_to_find_step_tag">Or type a #tag</string>
@@ -1062,7 +1067,7 @@
     <string name="how_to_hide_step_check">Check the sites to hide</string>
     <string name="how_to_hide_step_switch">Turn off Show Private Content</string>
     <string name="how_to_hide_step_gone">They leave the lists and search</string>
-    <string name="how_to_hide_hint">This only hides them. There is no lock.</string>
+    <string name="how_to_hide_hint">To hide a single bookmark, long-press its card in Library, then tap Select and Private.\nPrivate content is only hidden, not locked.</string>
     <string name="how_to_hide_open">Open Private Content</string>
     <string name="how_to_backup_step_start">Tap Back up</string>
     <string name="how_to_backup_step_place">Choose where to save the file</string>

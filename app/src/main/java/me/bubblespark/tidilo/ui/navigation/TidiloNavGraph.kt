@@ -391,6 +391,7 @@ fun TidiloNavGraph(
                     onNavigateBack = { navController.popBackStackIfCurrent(backStackEntry) },
                     onOpen = { target ->
                         when (target) {
+                            HowToTarget.DISCOVER -> navController.leaveGuide(backStackEntry, TopLevelDestination.DISCOVER)
                             HowToTarget.SEARCH -> {
                                 libraryViewModel.triggerSearchFocus()
                                 navController.leaveGuide(backStackEntry, TopLevelDestination.SEARCH)

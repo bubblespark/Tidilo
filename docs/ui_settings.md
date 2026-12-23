@@ -22,7 +22,7 @@
 - **Preview**: a `200.dp` card at the top shows the choice as Discover does, with the color Discover showed last for Card colors. It moves after a choice or a touch and settles like the real background.
 - **Motion** and **Color**: radio rows (`SettingsRadioRow`) that apply at once and persist (`AppConfig.backgroundMotion`, `backgroundPalette`; stable codes, unknown codes fall back to None and Card colors). Sunset, Deep sea, Forest, and Polar lights show their three colors; Card colors and Random shift show none, because their colors change. Color rows are disabled while the motion is None.
 - **Paused note**: one line under the preview says when Battery Saver or removed animations hold the background still.
-- See [UI Design §7.2](ui_design.md#72-ambient-lighting-localambientlighting-rememberambientlighting) for the background itself.
+- See [UI Design §7.2](ui_design.md#72-ambient-lighting-localambientlighting-ambientlightingeffect) for the background itself.
 
 ---
 

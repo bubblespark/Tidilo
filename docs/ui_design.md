@@ -23,7 +23,6 @@ Supports **Material You Dynamic Color** (Android 12+) with fallback M3 Expressiv
 - **Background / Surface (`0xFFF8FAF9` Light / `0xFF0E1415` Dark)**: Base canvas.
 - **Surface Containers**: `surfaceContainerHighest` (floating pills), `surfaceContainerHigh` (cards), `surfaceVariant` (unfocused inputs, subtle washes).
 - **Accent Tag Tokens**: Derived dynamically from `MaterialTheme.colorScheme` via `resolveChipColors` (`ThemeModifiers.kt`, `ThemeSurfaces.kt`).
-- **Warning Colors (Semantic Amber/Gold)**: `WarningLight` (`0xFFB87700`), `WarningDark` (`0xFFFFBA28`), and `WarningColor.textOrIcon` (resolves via `isSystemInDarkTheme()`).
 
 ---
 
@@ -102,7 +101,7 @@ Supports **Material You Dynamic Color** (Android 12+) with fallback M3 Expressiv
 ### 7.1 Centralized Stationary Background (`TidiloBackground.kt`)
 Anchored beneath `TidiloNavGraph` in `MainActivity.kt` so route transitions slide only foreground chrome/content.
 
-### 7.2 Ambient Lighting (`LocalAmbientLighting`, `RememberAmbientLighting`)
+### 7.2 Ambient Lighting (`LocalAmbientLighting`, `AmbientLightingEffect`)
 - **Owners**: Discover (`discover`) and the Library drill-downs (`library_drilldown`) publish a color through `AmbientLightingEffect`. `MainActivity` maps each page to the owner it may show (`TidiloBackground(lightOwners)`), so a request kept for a page on the back stack never lights another one.
 - **Fade with the page**: Discover, Library, and Search report how far their own navigation transition has shown them (`BackgroundPage` in `TidiloNavGraph`, `BackgroundPresence`), and the light is as strong as that. It follows a held back swipe, which changes no route until it is released, and crossfades with the light Detail paints inside its page. Color changes on a lit page crossfade in 350 ms (`EaseInOutCubic`).
 

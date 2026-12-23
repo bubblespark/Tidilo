@@ -623,13 +623,12 @@
     <string name="discover_shelf_map">Your map</string>
     <string name="discover_greeting_pick">Start with this one</string>
     <string name="discover_how_to_save_title">How to save</string>
-    <string name="discover_how_to_save_body">Share a page to Tidilo from any app, or tap Save below.</string>
+    <string name="discover_how_to_save_body">Just choose Tidilo in the share menu</string>
     <string name="discover_new_shelf">New shelf: %1$s</string>
     <string name="discover_saving">Saving…</string>
     <string name="discover_save_failed">Couldn’t save</string>
     <string name="discover_retry">Retry</string>
     <string name="discover_empty_title">Your gallery is empty</string>
-    <string name="discover_empty_body">Save a page and it will hang here.</string>
     <string name="discover_save_url">Save URL</string>
     <string name="discover_deal_another">Deal another</string>
     <string name="discover_deck_exhausted_title">That’s the whole deck</string>
@@ -684,7 +683,7 @@
     <string name="library_empty_rss_title">Get updates from sites you read</string>
     <string name="library_empty_rss_body">Add a site\'s feed and new articles arrive here and on Discover.</string>
     <string name="library_empty_rss_idle_title">No articles to show right now</string>
-    <string name="library_empty_rss_idle_body">New articles arrive once a day. Private articles stay hidden while Private is off, and unread articles leave after 10 days.</string>
+    <string name="library_empty_rss_idle_body">New articles arrive when your feeds are fetched. Private articles stay hidden while Private is off, and unread articles leave after 10 days.</string>
     <string name="library_open_rss_settings">RSS settings</string>
     <string name="library_empty_collection_title">Group bookmarks by theme</string>
     <string name="library_empty_collection_body">Gather trip ideas or study notes into collections. You can also add to one from a bookmark\'s detail.</string>
@@ -1015,4 +1014,28 @@
     <string name="whats_new_version">Version %1$s</string>
     <string name="whats_new_history">See past changes</string>
     <string name="changelog_title">Changelog</string>
+
+    <!-- How to use Tidilo -->
+    <string name="how_to_title">How to use Tidilo</string>
+    <string name="how_to_open">See how to use Tidilo</string>
+    <string name="how_to_save_title">Save</string>
+    <string name="how_to_save_step_share">Tap Share</string>
+    <string name="how_to_save_step_choose">Choose Tidilo</string>
+    <string name="how_to_save_step_saved">Saved</string>
+    <string name="how_to_meet_title">Meet it again</string>
+    <string name="how_to_meet_body">On Discover, once you’ve forgotten it</string>
+    <string name="how_to_find_title">Find</string>
+    <string name="how_to_find_body">By word or #tag</string>
+    <string name="how_to_group_title">Group</string>
+    <string name="how_to_group_body">Long-press a card</string>
+    <string name="how_to_rss_title">Get new articles</string>
+    <string name="how_to_rss_body">Add an RSS feed</string>
+    <string name="how_to_hide_title">Hide</string>
+    <string name="how_to_hide_body">In Private Content</string>
+    <string name="how_to_backup_title">Back up</string>
+    <string name="how_to_backup_body">For your next phone</string>
+    <string name="how_to_browser_title">Move from a browser</string>
+    <string name="how_to_browser_body">Bring your bookmarks</string>
+    <string name="how_to_ai_title">Summarize with AI</string>
+    <string name="how_to_ai_body">From a page’s details</string>
 </resources>

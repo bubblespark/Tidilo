@@ -595,13 +595,12 @@
     <string name="discover_shelf_map">あなたの地図</string>
     <string name="discover_greeting_pick">まずはこの一枚から</string>
     <string name="discover_how_to_save_title">保存のしかた</string>
-    <string name="discover_how_to_save_body">どのアプリからでも共有メニューで Tidilo を選ぶか、下の「保存」をタップします。</string>
+    <string name="discover_how_to_save_body">共有メニューで Tidilo を選ぶだけ</string>
     <string name="discover_new_shelf">新しい棚：%1$s</string>
     <string name="discover_saving">保存中…</string>
     <string name="discover_save_failed">保存できませんでした</string>
     <string name="discover_retry">再試行</string>
     <string name="discover_empty_title">ギャラリーはまだ空です</string>
-    <string name="discover_empty_body">ページを保存すると、ここに飾られます。</string>
     <string name="discover_save_url">URLを保存</string>
     <string name="discover_deal_another">もう一度配る</string>
     <string name="discover_deck_exhausted_title">この山札はここまで</string>
@@ -653,7 +652,7 @@
     <string name="library_empty_rss_title">よく読むサイトの更新を受け取れます</string>
     <string name="library_empty_rss_body">サイトのフィードを登録すると、新しい記事がここと「発見」に届きます。</string>
     <string name="library_empty_rss_idle_title">いま表示できる記事はありません</string>
-    <string name="library_empty_rss_idle_body">新しい記事は1日1回届きます。プライベートを非表示にしている間はプライベートの記事は表示されず、未読の記事は10日で消えます。</string>
+    <string name="library_empty_rss_idle_body">新しい記事は、フィードを取得すると届きます。プライベートを非表示にしている間はプライベートの記事は表示されず、未読の記事は10日で消えます。</string>
     <string name="library_open_rss_settings">RSS設定</string>
     <string name="library_empty_collection_title">テーマごとにまとめられます</string>
     <string name="library_empty_collection_body">旅行の候補や勉強会のネタなどを、コレクションにまとめられます。ブックマークの詳細からも追加できます。</string>
@@ -953,4 +952,28 @@
     <string name="whats_new_version">バージョン %1$s</string>
     <string name="whats_new_history">過去の更新履歴を見る</string>
     <string name="changelog_title">更新履歴</string>
+
+    <!-- How to use Tidilo -->
+    <string name="how_to_title">使い方</string>
+    <string name="how_to_open">使い方を見る</string>
+    <string name="how_to_save_title">保存する</string>
+    <string name="how_to_save_step_share">共有をタップ</string>
+    <string name="how_to_save_step_choose">Tidiloを選ぶ</string>
+    <string name="how_to_save_step_saved">保存完了</string>
+    <string name="how_to_meet_title">また出会う</string>
+    <string name="how_to_meet_body">忘れたころに「発見」へ</string>
+    <string name="how_to_find_title">さがす</string>
+    <string name="how_to_find_body">言葉か #タグ で</string>
+    <string name="how_to_group_title">まとめる</string>
+    <string name="how_to_group_body">カードを長押し</string>
+    <string name="how_to_rss_title">新着を受け取る</string>
+    <string name="how_to_rss_body">RSSを登録</string>
+    <string name="how_to_hide_title">隠す</string>
+    <string name="how_to_hide_body">Privateの設定から</string>
+    <string name="how_to_backup_title">バックアップ</string>
+    <string name="how_to_backup_body">機種変更の前に</string>
+    <string name="how_to_browser_title">ブラウザから移す</string>
+    <string name="how_to_browser_body">ブックマークごと</string>
+    <string name="how_to_ai_title">AIで要約</string>
+    <string name="how_to_ai_body">詳細画面から</string>
 </resources>

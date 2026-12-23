@@ -476,7 +476,8 @@ fun TidiloApp(
                     LibraryNavigationRail(railState,
                         onNotifications = { openDestination(Screen.Notifications.route) },
                         onSettings = { openDestination(Screen.Settings.route) },
-                        onTrash = { openDestination(Screen.Trash.route) })
+                        onTrash = { openDestination(Screen.Trash.route) },
+                        onHowTo = { openDestination(Screen.HowTo.route) })
                 }
 
             }

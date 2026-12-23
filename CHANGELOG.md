@@ -4,6 +4,14 @@ What changes for users in each version of Tidilo. Earlier versions are on the [R
 
 ## [Unreleased]
 
+### New features
+
+- **How to use Tidilo**: An illustrated guide shows how to save, find and organize pages. Open it from the menu, or from Discover while your library is small.
+
+### Other changes
+
+- **Empty start**: A new library no longer starts with a sample bookmark. Samples already in your library stay until you delete them.
+
 ## [0.6.5] - 2026-12-23
 
 ### New features

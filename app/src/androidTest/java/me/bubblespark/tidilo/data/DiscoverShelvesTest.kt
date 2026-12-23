@@ -162,6 +162,8 @@ class DiscoverShelvesTest {
         val retries = java.util.concurrent.CopyOnWriteArrayList<String>()
         val saves = java.util.concurrent.atomic.AtomicInteger()
         val taggingStarts = java.util.concurrent.atomic.AtomicInteger()
+        val guides = java.util.concurrent.atomic.AtomicInteger()
+        val browserMoves = java.util.concurrent.atomic.AtomicInteger()
     }
 
     private fun show(source: FakeSource, calls: Calls = Calls(), japaneseLightLargeFont: Boolean = false) {
@@ -191,6 +193,8 @@ class DiscoverShelvesTest {
                             onSaveUrl = { calls.saves.incrementAndGet() },
                             onRetryImport = { calls.retries += it },
                             onStartTagging = { calls.taggingStarts.incrementAndGet() },
+                            onOpenHowTo = { calls.guides.incrementAndGet() },
+                            onMoveFromBrowser = { calls.browserMoves.incrementAndGet() },
                             viewModel = remember { DiscoverViewModel(source) }
                         )
                     }
@@ -247,7 +251,9 @@ class DiscoverShelvesTest {
         show(source, calls)
         await(tag("discover_empty"))
         clickButton("Save URL")
-        assertEquals(1, calls.saves.get())
+        clickButton("Move from a browser")
+        clickButton("See how to use Tidilo")
+        assertEquals(listOf(1, 1, 1), listOf(calls.saves.get(), calls.browserMoves.get(), calls.guides.get()))
     }
 
     @Test fun taggingCardStartsSession() {
@@ -276,10 +282,13 @@ class DiscoverShelvesTest {
             connection = null, map = emptyList(), onThisDay = emptyList()))
         source.deck = listOf(item("d0"), item("d1"))
         source.justSaved.value = listOf(item("new"))
-        show(source)
+        val calls = Calls()
+        show(source, calls)
         await(tag("discover_shelf_JUST_SAVED"))
         find(tag("discover_deck"))
         find(tag("discover_how_to_save"))
+        clickButton("See how to use Tidilo")
+        assertEquals(1, calls.guides.get())
         assertTrue(nodes(tag("discover_shelf_HERO")).isEmpty())
     }
 

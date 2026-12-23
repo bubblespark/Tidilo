@@ -81,6 +81,8 @@ internal class DiscoverActions(
     val onPeek: (item: BookmarkItem, reason: String?) -> Unit,
     val onMute: (bubble: MapBubble) -> Unit,
     val onStartTagging: () -> Unit = {},
+    val onOpenHowTo: () -> Unit = {},
+    val onMoveFromBrowser: () -> Unit = {},
     val plateTransition: PlateTransition? = null
 )
 

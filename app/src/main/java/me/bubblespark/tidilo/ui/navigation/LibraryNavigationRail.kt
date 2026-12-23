@@ -6,6 +6,7 @@ import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -31,7 +32,7 @@ internal fun libraryNavigationRailShape(baseShape: Shape): Shape =
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryNavigationRail(state: WideNavigationRailState, onNotifications: () -> Unit, onSettings: () -> Unit,
-    modifier: Modifier = Modifier, onTrash: () -> Unit = {}) {
+    modifier: Modifier = Modifier, onTrash: () -> Unit = {}, onHowTo: () -> Unit = {}) {
     var contentPresent by remember { mutableStateOf(false) }
     val layer = rememberOverlayBlurLayer(state.targetValue == WideNavigationRailValue.Expanded || contentPresent)
     val shape = libraryNavigationRailShape(WideNavigationRailDefaults.modalExpandedShape)
@@ -62,6 +63,8 @@ fun LibraryNavigationRail(state: WideNavigationRailState, onNotifications: () ->
                     Spacer(Modifier.weight(1f))
                     Spacer(Modifier.height(32.dp))
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+                    NavigationDrawerItem(label = { Text(stringResource(R.string.how_to_title)) }, selected = false,
+                        onClick = onHowTo, icon = { Icon(Icons.AutoMirrored.Filled.Help, null) })
                     NavigationDrawerItem(label = { Text(stringResource(R.string.title_settings)) }, selected = false,
                         onClick = onSettings, icon = { Icon(Icons.Default.Settings, null) })
                 }

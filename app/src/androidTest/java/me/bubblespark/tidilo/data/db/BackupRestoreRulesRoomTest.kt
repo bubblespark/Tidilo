@@ -81,7 +81,8 @@ class BackupRestoreRulesRoomTest {
         assertEquals("No free place", mapOf("a" to 100L, "b" to 101L, "early" to 5L), pins())
     }
 
-    private val sample = BookmarkEntity.fromBookmarkItem(BookmarkRepository.getInitialSampleBookmarks().single()).copy(createdAt = 700, updatedAt = 700)
+    /** As versions up to 0.6.5 added it to an empty library. */
+    private val sample = entity("b1", "https://github.com/bubblespark/Tidilo", listOf("Android", "GitHub")).copy(createdAt = 700, updatedAt = 700)
     private fun alias(from: String, to: String) =
         json("fromKey" to from, "fromValue" to from, "fromPrivateOnly" to false, "toKey" to to, "toValue" to to, "createdAt" to 1L)
 

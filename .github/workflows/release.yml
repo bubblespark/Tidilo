@@ -16,6 +16,14 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
+      - name: Extract release notes
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          tr -d '\r' < CHANGELOG.md \
+            | awk -v h="## [$VERSION] - " 'index($0,"## [")==1{on=(index($0,h)==1);next} on' \
+            | sed 's/^### /## /' > "$RUNNER_TEMP/release-notes.md"
+          grep -q '^- ' "$RUNNER_TEMP/release-notes.md" || { echo "::error::CHANGELOG.md has no entries for $VERSION"; exit 1; }
+
       - name: Set up JDK 21
         uses: actions/setup-java@v6
         with:
@@ -52,6 +60,7 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           files: app/build/outputs/apk/release/tidilo-*.apk
+          body_path: ${{ runner.temp }}/release-notes.md
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GH_TOKEN }}

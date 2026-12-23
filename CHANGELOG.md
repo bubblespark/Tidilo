@@ -4,6 +4,8 @@ What changes for users in each version of Tidilo. Earlier versions are on the [R
 
 ## [Unreleased]
 
+## [0.6.5] - 2026-12-23
+
 ### New features
 
 - **Moving backgrounds**: Settings > Background now offers five moving backgrounds (Aurora, Liquid, Water, Stardust and Light rays) for Discover, Library and Search, with a choice of colors. The default is None, which looks as before.

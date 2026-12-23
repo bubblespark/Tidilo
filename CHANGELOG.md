@@ -18,7 +18,7 @@ What changes for users in each version of Tidilo. Earlier versions are on the [R
 
 ### Other changes
 
-- **RSS results and notifications**: The result of Fetch now appears under its button instead of in a notification. Automatic fetching notifies you only when it saved new articles.
+- **RSS results and notifications**: The result of Fetch now appears under its button instead of in a notification. After an automatic fetch, the completion notification appears only when new articles were saved. Error notifications are unchanged.
 - **Selection panel**: The selection panel in Library, Search and Keywords is back to the neutral toolbar color and keeps its outline.
 
 ## [0.6.4] - 2026-12-20

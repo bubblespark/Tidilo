@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
@@ -49,6 +50,7 @@ private val MaxWidth = 480.dp
 /** From this width the picture stands next to its rows, so that a landscape phone shows both. */
 private val TwoPaneWidth = 600.dp
 private val TwoPaneMaxWidth = 840.dp
+private val MinPictureHeight = 200.dp
 
 /** How one feature works: a moving picture, a few short lines, and a button that opens it (docs/how_to_guide.md). */
 @Composable
@@ -61,6 +63,7 @@ fun HowToPageScreen(page: HowToPage, onNavigateBack: () -> Unit, onOpen: (HowToT
             val content = maxWidth - margins.horizontal()
             val twoPane = content >= TwoPaneWidth && LocalDensity.current.fontScale < LARGE_TEXT
             val width = content.coerceAtMost(if (twoPane) TwoPaneMaxWidth else MaxWidth)
+            val visible = maxHeight - margins.calculateTopPadding() - margins.calculateBottomPadding()
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("how_to_page").padding(margins),
                 Arrangement.spacedBy(PaneGap), Alignment.CenterHorizontally
@@ -69,8 +72,9 @@ fun HowToPageScreen(page: HowToPage, onNavigateBack: () -> Unit, onOpen: (HowToT
                     val progress = rememberSceneProgress(part.scene)
                     val last = part === page.parts.last()
                     if (twoPane) {
-                        Row(Modifier.width(width), Arrangement.spacedBy(PaneGap), Alignment.CenterVertically) {
-                            Picture(part, progress, Modifier.weight(1f))
+                        Row(Modifier.width(width), Arrangement.spacedBy(PaneGap, Alignment.CenterHorizontally)) {
+                            // Low windows get a smaller picture, so that all of it shows at once.
+                            Picture(part, progress, Modifier.weight(1f, fill = false).heightIn(max = visible.coerceAtLeast(MinPictureHeight)))
                             Column(Modifier.weight(1f), Arrangement.spacedBy(Gap)) {
                                 Rows(part, progress)
                                 if (last) Ending(page, onOpen)
@@ -89,6 +93,9 @@ fun HowToPageScreen(page: HowToPage, onNavigateBack: () -> Unit, onOpen: (HowToT
     }
 }
 
+/** Ends a Japanese line between phrases, not in the middle of a word or of the name of a control. */
+private fun TextStyle.byPhrase() = copy(lineBreak = LineBreak.Paragraph.copy(wordBreak = LineBreak.WordBreak.Phrase))
+
 @Composable
 private fun Picture(part: HowToPart, progress: SceneProgress, modifier: Modifier = Modifier) {
     Column(modifier, Arrangement.spacedBy(12.dp)) {
@@ -96,7 +103,7 @@ private fun Picture(part: HowToPart, progress: SceneProgress, modifier: Modifier
             Text(stringResource(it), Modifier.padding(horizontal = 4.dp).semantics { heading() },
                 style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
         }
-        HowToScene(part.scene, Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge)
+        HowToScene(part.scene, Modifier.testTag("how_to_picture").clip(MaterialTheme.shapes.extraLarge)
             .background(MaterialTheme.colorScheme.primaryContainer), progress)
     }
 }
@@ -121,7 +128,7 @@ private fun Rows(part: HowToPart, progress: SceneProgress) {
                 Row(Modifier.heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 12.dp).semantics(mergeDescendants = true) {},
                     Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
                     Marker(row, index, index == active)
-                    StepLabel(stringResource(row.text), index == active, MaterialTheme.typography.bodyLarge)
+                    StepLabel(stringResource(row.text), index == active, MaterialTheme.typography.bodyLarge.byPhrase())
                 }
             }
         }
@@ -142,11 +149,9 @@ private fun Marker(row: HowToRow, index: Int, active: Boolean) {
 
 @Composable
 private fun Ending(page: HowToPage, onOpen: (HowToTarget) -> Unit) {
-    // A Japanese line would otherwise end in the middle of a word or of the name of a control.
-    val style = MaterialTheme.typography.bodyMedium.copy(lineBreak = LineBreak.Paragraph.copy(wordBreak = LineBreak.WordBreak.Phrase))
-    Text(stringResource(page.hint), Modifier.padding(horizontal = 16.dp), style = style,
+    Text(stringResource(page.hint), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyMedium.byPhrase(),
         color = MaterialTheme.colorScheme.onSurfaceVariant)
     Button({ onOpen(page.target) }, Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-        Text(stringResource(page.button), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        Text(stringResource(page.button), style = MaterialTheme.typography.titleMedium.byPhrase(), textAlign = TextAlign.Center)
     }
 }

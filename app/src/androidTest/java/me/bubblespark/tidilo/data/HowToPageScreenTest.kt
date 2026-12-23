@@ -94,10 +94,17 @@ class HowToPageScreenTest {
     @Test fun wideWindowPutsTheStepsBesideThePicture() {
         page = HowToPage.FIND
         show(DpSize(800.dp, 400.dp))
-        val host = composeRule.onNode(hasTestTag("host")).getUnclippedBoundsInRoot()
-        val middle = (host.left + host.right) / 2
+        val picture = composeRule.onNode(hasTestTag("how_to_picture")).getUnclippedBoundsInRoot()
         for (text in listOf(R.string.how_to_find_step_open, R.string.how_to_find_open)) {
-            assertTrue("${bounds(text)} right of $middle", bounds(text).left >= middle)
+            assertTrue("${bounds(text)} right of $picture", bounds(text).left >= picture.right)
         }
+    }
+
+    @Test fun landscapePhoneShowsTheWholePicture() {
+        page = HowToPage.FIND
+        show(DpSize(892.dp, 412.dp))
+        val host = composeRule.onNode(hasTestTag("host")).getUnclippedBoundsInRoot()
+        val picture = composeRule.onNode(hasTestTag("how_to_picture")).getUnclippedBoundsInRoot()
+        assertTrue("$picture in $host", picture.bottom <= host.bottom && picture.bottom - picture.top > 150.dp)
     }
 }

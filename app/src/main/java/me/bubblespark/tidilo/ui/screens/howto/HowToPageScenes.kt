@@ -193,11 +193,12 @@ internal val LibraryTabsScene = Scene(PartScene, PAGE_SCENE_MS, 0.36f) { t, c ->
                     gridCard.draw(this, c, if (n == 0) c.blue else if (n == 3) c.violet else c.green)
                 }
                 1 -> for (n in 0..3) part(if (n % 2 == 0) 141f else 239f, 134f + n / 2 * 106) {
-                    siteStack(c, if (n == 0) c.blue else if (n == 1) c.violet else c.green)
+                    pageStack(c, if (n == 0) c.blue else if (n == 1) c.violet else c.green) {
+                        part(0f, 0f, 0.75f) { drawPath(globe, c.light, style = SceneShapes.line) }
+                    }
                 }
-                2 -> for (n in 0..3) part(190f, 109f + n * 52) {
-                    pageRow(c, if (n % 2 == 0) c.blue else c.green)
-                    if (n == 0) drawCircle(TidiloOrange, 6f, Offset(93f, -21f))
+                2 -> for (n in 0..3) part(if (n % 2 == 0) 141f else 239f, 134f + n / 2 * 106) {
+                    pageStack(c, if (n == 0) c.green else if (n == 3) c.violet else c.blue) { feedMark(c.light) }
                 }
                 else -> for (n in 0..2) part(190f, 124f + n * 86) {
                     collection(c, if (n == 0) c.violet else if (n == 1) c.blue else c.green)
@@ -209,15 +210,20 @@ internal val LibraryTabsScene = Scene(PartScene, PAGE_SCENE_MS, 0.36f) { t, c ->
     for (i in 0..4) tap(t, i * 0.25f - 0.01f, 118f + i % 4 * 48, 58f)
 }
 
-/** The pages of one site, stacked. */
-private fun DrawScope.siteStack(c: SceneColors, tint: Tint) {
+/** The pages of one site or feed, stacked, with its [mark]. */
+private inline fun DrawScope.pageStack(c: SceneColors, tint: Tint, mark: DrawScope.() -> Unit) {
     box(tint.deep, -35f, -48f, 70f, 24f, 8f, alpha = 0.6f)
     box(tint.light, -40f, -41f, 80f, 24f, 8f)
     box(c.bar, -45f, -34f, 90f, 80f, 10f)
     drawCircle(tint.deep, 12f, Offset(-26f, -14f))
-    part(-26f, -14f, 0.75f) { drawPath(globe, c.light, style = SceneShapes.line) }
+    part(-26f, -14f) { mark() }
     words(c.mute, -38f, 10f, 66f, 6f)
     words(c.mute, -38f, 24f, 40f, 6f)
+}
+
+private fun DrawScope.feedMark(color: Color) = part(1.6f, -3.7f, 0.36f) {
+    drawCircle(color, 4.5f, Offset(-7f, 18f))
+    drawPath(feedWaves, color, style = feedStroke)
 }
 
 private fun DrawScope.collection(c: SceneColors, tint: Tint) {

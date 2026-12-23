@@ -979,7 +979,7 @@
     <string name="how_to_library_browse">見わたす</string>
     <string name="how_to_library_newest">新着：新しい順</string>
     <string name="how_to_library_domain">ドメイン：サイトごと</string>
-    <string name="how_to_library_rss">RSS：届いた記事</string>
+    <string name="how_to_library_rss">RSS：フィードごとの記事</string>
     <string name="how_to_library_collection">コレクション：自分で分けたもの</string>
     <string name="how_to_library_group">まとめる</string>
     <string name="how_to_library_step_press">カードを長押し</string>

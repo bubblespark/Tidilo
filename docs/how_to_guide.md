@@ -20,13 +20,12 @@ In order: Save (with the three steps of sharing), Meet it again, Library, Find, 
 
 ## 3. Explanation pages
 
-`HowToPage` lists the pages. Each has a picture, one-line rows that follow it, a hint, and a button that opens the feature.
+`HowToPage` lists the pages. Each has a picture, short rows that follow it, a hint, and one button at the end that opens the feature.
 
 | Page | Rows | Button opens |
 | :--- | :--- | :--- |
 | Meet it again | Like, collection, Discover gets closer to your taste; the hint names Reset rediscovery history in Settings | Discover |
-| Library, Browse | the four tabs: Newest, Domain, RSS, Collection | — |
-| Library, Group | long-press a card, Add to collection, check | Library |
+| Library | Browse: what the four tabs first show (Newest, Domain, RSS, Collection). Group: long-press a card, Add to collection, check | Library |
 | Find | open Search, words, #tag | Search |
 | Get new articles | Add feed, feed URL, Automatic fetch interval | RSS settings |
 | Hide | check a site, turn off Show Private Content, gone; the hint tells how to make a single bookmark private | Private Content |
@@ -51,8 +50,8 @@ The guide:
 
 An explanation page:
 
-- One column up to 480dp wide. From 600dp of content, up to 840dp, the picture stands left of its rows, with the hint and the button below the rows. From font scale 1.5 it stays in one column.
-- Pictures have `extraLarge` corners on `primaryContainer`. Rows are at least 72dp high on `surfaceContainerLow`, 3dp apart, with `extraLarge` outer and 8dp inner corners. The button is at least 56dp high and fills the column. Japanese hints break between phrases, not inside a word.
+- One column up to 480dp wide. From 600dp of content, up to 840dp, the picture stands left of its rows, with the hint and the button below the rows. In a low window, such as a phone in landscape, the picture shrinks until all of it shows at once. From font scale 1.5 it stays in one column.
+- Pictures have `extraLarge` corners on `primaryContainer`. Rows are at least 72dp high on `surfaceContainerLow`, 3dp apart, with `extraLarge` outer and 8dp inner corners. The button is at least 56dp high and fills the column. Japanese rows, hints, and buttons break between phrases, not inside a word.
 
 ## 5. Pictures
 
@@ -65,4 +64,4 @@ An explanation page:
 
 ## 6. Verification
 
-`HowToSceneTimingTest` (JVM): steps, rows, and timing helpers. `HowToSceneVisibilityTest`: scenes stop out of sight, and run again when animations are restored. `HowToScreenTest`: the page of each card, save card, AI card, narrow window with large text. `HowToPageScreenTest`: the target of each button, the rows of Library, narrow window with large text, wide window. `HowToNavigationTest`: rail, double taps, Back through feature, page, and guide, and leaving for Discover and Library.
+`HowToSceneTimingTest` (JVM): steps, rows, and timing helpers. `HowToSceneVisibilityTest`: scenes stop out of sight, and run again when animations are restored. `HowToScreenTest`: the page of each card, save card, AI card, narrow window with large text. `HowToPageScreenTest`: the target of each button, the rows of Library, narrow window with large text, wide window, landscape phone. `HowToRouteTest`: an unknown page, a double tap on Open Search. `HowToNavigationTest`: rail, double taps, Back through feature, page, and guide, and leaving for Discover and Library.

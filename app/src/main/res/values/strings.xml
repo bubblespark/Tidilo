@@ -1041,7 +1041,7 @@
     <string name="how_to_library_browse">Browse</string>
     <string name="how_to_library_newest">Newest: latest first</string>
     <string name="how_to_library_domain">Domain: by site</string>
-    <string name="how_to_library_rss">RSS: articles you receive</string>
+    <string name="how_to_library_rss">RSS: articles by feed</string>
     <string name="how_to_library_collection">Collection: your own groups</string>
     <string name="how_to_library_group">Group</string>
     <string name="how_to_library_step_press">Long-press a card</string>

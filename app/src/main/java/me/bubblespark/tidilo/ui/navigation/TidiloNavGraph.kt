@@ -71,9 +71,13 @@ private fun NavHostController.popBackStackIfCurrent(entry: NavBackStackEntry) {
     }
 }
 
-/** Closes the guide and its page [entry] first. Otherwise they would come back with the saved Discover stack. */
-private fun NavHostController.leaveGuide(entry: NavBackStackEntry, destination: TopLevelDestination) {
+/**
+ * Closes the guide and its page [entry] first. Otherwise they would come back with the saved Discover stack.
+ * [prepare] runs only when the guide is really left, not on a second tap.
+ */
+private fun NavHostController.leaveGuide(entry: NavBackStackEntry, destination: TopLevelDestination, prepare: () -> Unit = {}) {
     if (currentBackStackEntry == entry) {
+        prepare()
         popBackStack(Screen.HowTo.route, inclusive = true)
         navigateTopLevel(destination)
     }
@@ -386,16 +390,21 @@ fun TidiloNavGraph(
                 Screen.HowToFeature.route,
                 arguments = listOf(navArgument("page") { type = NavType.StringType })
             ) { backStackEntry ->
+                val name = backStackEntry.arguments?.getString("page")
+                val page = HowToPage.entries.firstOrNull { it.name == name }
+                if (page == null) {
+                    // A restored stack can name a page that this version no longer has.
+                    LaunchedEffect(backStackEntry) { navController.popBackStackIfCurrent(backStackEntry) }
+                    return@composable
+                }
                 HowToPageScreen(
-                    page = HowToPage.valueOf(backStackEntry.arguments?.getString("page").orEmpty()),
+                    page = page,
                     onNavigateBack = { navController.popBackStackIfCurrent(backStackEntry) },
                     onOpen = { target ->
                         when (target) {
                             HowToTarget.DISCOVER -> navController.leaveGuide(backStackEntry, TopLevelDestination.DISCOVER)
-                            HowToTarget.SEARCH -> {
-                                libraryViewModel.triggerSearchFocus()
-                                navController.leaveGuide(backStackEntry, TopLevelDestination.SEARCH)
-                            }
+                            HowToTarget.SEARCH ->
+                                navController.leaveGuide(backStackEntry, TopLevelDestination.SEARCH, libraryViewModel::triggerSearchFocus)
                             HowToTarget.LIBRARY -> navController.leaveGuide(backStackEntry, TopLevelDestination.LIBRARY)
                             HowToTarget.RSS -> navController.navigateIfCurrent(backStackEntry, Screen.RssSettings.route)
                             HowToTarget.PRIVATE -> navController.navigateIfCurrent(backStackEntry, Screen.PrivateContent.route)

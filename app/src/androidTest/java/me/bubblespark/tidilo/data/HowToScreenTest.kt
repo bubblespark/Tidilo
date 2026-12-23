@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -17,8 +18,8 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -65,7 +66,9 @@ class HowToScreenTest {
         for ((title, page) in pages) {
             val card = hasText(string(title)) and hasClickAction()
             list.performScrollToNode(card)
-            composeRule.onNode(card).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).performClick()
+            // Not a touch: the list may have scrolled the card below the pinned header.
+            composeRule.onNode(card).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+                .performSemanticsAction(SemanticsActions.OnClick)
             assertEquals(page, composeRule.runOnIdle { opened.removeAt(0) })
             assertTrue(opened.isEmpty())
         }

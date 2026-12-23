@@ -10,7 +10,7 @@ What changes for users in each version of Tidilo. Earlier versions are on the [R
 
 ### Other changes
 
-- **Empty start**: A new library no longer starts with a sample bookmark. Samples already in your library stay until you delete them.
+- **Empty start**: A new library no longer starts with a sample bookmark. A sample already in your library stays after the update, but restoring a backup can remove one you never edited.
 
 ## [0.6.5] - 2026-12-23
 

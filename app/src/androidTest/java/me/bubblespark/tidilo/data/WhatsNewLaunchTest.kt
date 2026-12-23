@@ -77,6 +77,17 @@ class WhatsNewLaunchTest {
         composeRule.onNode(sheet).assertDoesNotExist()
     }
 
+    @Test fun historyButtonMarksSeenAndBackReturnsWithoutTheSheet() = launchApp {
+        await(sheet)
+        click(hasText(string(R.string.whats_new_history)))
+        await(hasText(string(R.string.changelog_title)))
+        assertEquals("1.1.0", seen)
+        composeRule.onNode(sheet).assertDoesNotExist()
+        click(hasContentDescription(string(R.string.common_back)))
+        await(hasTestTag("discover_header"))
+        composeRule.onNode(sheet).assertDoesNotExist()
+    }
+
     @Test fun rssUpdateNotificationShowsItInLibrary() {
         notification = "library"
         launchApp {

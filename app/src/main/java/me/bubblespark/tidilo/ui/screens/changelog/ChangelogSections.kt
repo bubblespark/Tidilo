@@ -39,14 +39,7 @@ internal fun ChangelogSections(sections: List<ChangelogSection>, modifier: Modif
 
 @Composable
 private fun ChangelogEntryRow(entry: ChangelogEntry, first: Boolean, last: Boolean) {
-    val surfaces = currentThemeSurfaces()
-    val corners = surfaces.preset.shapeScale
-    val top = corners.radius(if (first) ThemeCorner.SHEET else ThemeCorner.SMALL)
-    val bottom = corners.radius(if (last) ThemeCorner.SHEET else ThemeCorner.SMALL)
-    ResolvedTidiloSurface(
-        surfaces.resolve(SurfaceRole.SETTINGS_GROUP).copy(shape = RoundedCornerShape(top, top, bottom, bottom)),
-        Modifier.fillMaxWidth()
-    ) {
+    ChangelogSurface(first, last) {
         Column(
             Modifier.semantics(mergeDescendants = true) {}.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -56,4 +49,18 @@ private fun ChangelogEntryRow(entry: ChangelogEntry, first: Boolean, last: Boole
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+/** One row of a connected group. Only the outer corners of the [first] and [last] rows are large. */
+@Composable
+internal fun ChangelogSurface(first: Boolean, last: Boolean, content: @Composable () -> Unit) {
+    val surfaces = currentThemeSurfaces()
+    val corners = surfaces.preset.shapeScale
+    val top = corners.radius(if (first) ThemeCorner.SHEET else ThemeCorner.SMALL)
+    val bottom = corners.radius(if (last) ThemeCorner.SHEET else ThemeCorner.SMALL)
+    ResolvedTidiloSurface(
+        surfaces.resolve(SurfaceRole.SETTINGS_GROUP).copy(shape = RoundedCornerShape(top, top, bottom, bottom)),
+        Modifier.fillMaxWidth(),
+        content = content
+    )
 }

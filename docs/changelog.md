@@ -1,6 +1,6 @@
 # Changelog
 
-[`CHANGELOG.md`](../CHANGELOG.md) (English) and [`CHANGELOG.ja.md`](../CHANGELOG.ja.md) (Japanese) record what users notice in each version. The app bundles both files and [shows them after an update](#5-in-the-app), so entries appear in the app exactly as written.
+[`CHANGELOG.md`](../CHANGELOG.md) (English) and [`CHANGELOG.ja.md`](../CHANGELOG.ja.md) (Japanese) record what users notice in each version. The app bundles both files and [shows them after an update and in Settings](#5-in-the-app), so entries appear in the app exactly as written.
 
 ---
 
@@ -60,7 +60,13 @@ After an update, the What's New sheet (`WhatsNewSheet`) shows the section of the
 - The sheet appears on a settled Discover or Library screen. It waits while a shared URL, notification navigation, the manual URL dialog, the navigation rail, or a backup is in progress. An RSS update notification therefore opens Library first and the sheet next.
 - An error notification (`Notifications` or RSS settings) or the [interrupted run notice](backup_restore.md) ends it for that launch. The version stays unseen, and a later app process shows it.
 
+**Past versions** (`ChangelogScreen`, route `settings_changelog`)
+
+- `Settings -> About Tidilo -> Changelog` lists every released version with its date in the app language, newest first. `Unreleased` is not listed.
+- Tapping a version opens the same sheet for it. Closing the sheet returns to the list and does not change which version counts as seen.
+- The sheet after an update ends with **See past changes**, which scrolls with the entries. It closes the sheet as seen and opens the list; Back returns to the screen under the sheet. A sheet opened from the list has no such button.
+
 **Layout**
 
 - A full-screen bottom sheet with the `SHEET` surface. The title, version, and full-width **Close** button stay in place while the entries scroll. When the sheet's content is lower than 480dp, the title and version scroll too.
-- Each section is a heading over a group of connected entries: `SETTINGS_GROUP` color, 3dp apart, with `ThemeCorner.SHEET` outer and `ThemeCorner.SMALL` inner corners. Descriptions are never shortened.
+- Each section is a heading over a group of connected entries: `SETTINGS_GROUP` color, 3dp apart, with `ThemeCorner.SHEET` outer and `ThemeCorner.SMALL` inner corners. Descriptions are never shortened. The versions in the list form one such group.

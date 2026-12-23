@@ -65,7 +65,7 @@ internal fun SettingsDivider() {
 internal fun SettingsNavigationRow(
     title: String,
     subtitle: String,
-    icon: ImageVector,
+    icon: ImageVector?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true
@@ -74,8 +74,10 @@ internal fun SettingsNavigationRow(
         .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
         .alpha(if (enabled) 1f else 0.38f).padding(20.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        SettingsIcon(icon)
-        Spacer(Modifier.width(16.dp))
+        if (icon != null) {
+            SettingsIcon(icon)
+            Spacer(Modifier.width(16.dp))
+        }
         SettingsRowText(title, subtitle, Modifier.weight(1f))
         Spacer(Modifier.width(8.dp))
         Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, contentDescription = null,

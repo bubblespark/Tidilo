@@ -61,12 +61,13 @@ class SettingsRedesignTest {
         var backup = 0
         var debug = 0
         var background = 0
+        var changelog = 0
         composeRule.setContent {
             TidiloTheme(blurEnabled = false, dynamicColor = false) {
                 SettingsScreen({}, { ai++ }, onNavigateToPrivateContent = { privateContent++ },
                     onNavigateToRss = { rss++ }, onNavigateToKeywords = { keywords++ }, onNavigateToStorage = { summary++ },
                     onNavigateToBackup = { backup++ }, onNavigateToBackground = { background++ },
-                    onNavigateToDebug = { debug++ })
+                    onNavigateToChangelog = { changelog++ }, onNavigateToDebug = { debug++ })
             }
         }
         for (label in listOf(R.string.settings_ai_analysis_title, R.string.settings_private_title)) {
@@ -74,9 +75,10 @@ class SettingsRedesignTest {
             assertEquals(Role.Button, node.config[SemanticsProperties.Role])
         }
         listOf(R.string.background_title, R.string.settings_ai_analysis_title, R.string.settings_private_title, R.string.rss_title,
-            R.string.settings_keywords_title, R.string.summary_title, R.string.backup_title, R.string.settings_debug_title)
+            R.string.settings_keywords_title, R.string.summary_title, R.string.backup_title, R.string.changelog_title,
+            R.string.settings_debug_title)
             .forEach { row(string(it)).performScrollTo().performClick() }
-        assertEquals(listOf(1, 1, 1, 1, 1, 1, 1, 1), listOf(ai, privateContent, rss, keywords, summary, backup, debug, background))
+        assertEquals(List(9) { 1 }, listOf(ai, privateContent, rss, keywords, summary, backup, changelog, debug, background))
 
         // Scrolling back up re-shows the header over the top row, so the click goes through semantics.
         row(string(R.string.settings_language_title)).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
@@ -192,7 +194,7 @@ class SettingsRedesignTest {
             }
         }
         assertHeadings(listOf(R.string.settings_section_general, R.string.settings_section_data,
-            R.string.settings_section_debug), notHeading = R.string.settings_language_title)
+            R.string.settings_section_about, R.string.settings_section_debug), notHeading = R.string.settings_language_title)
         settings = false
         composeRule.waitForIdle()
         assertHeadings(listOf(R.string.settings_ai_analysis_using_model_title,

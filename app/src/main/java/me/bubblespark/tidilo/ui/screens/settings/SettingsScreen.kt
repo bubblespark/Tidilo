@@ -28,6 +28,7 @@ import kotlinx.coroutines.launch
 import me.bubblespark.tidilo.data.discover.DiscoverRepository
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.NewReleases
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.RssFeed
 import androidx.compose.material.icons.filled.SettingsBackupRestore
@@ -57,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import me.bubblespark.tidilo.BuildConfig
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.config.AiAnalysisMode
 import me.bubblespark.tidilo.config.AppConfig
@@ -83,6 +85,7 @@ fun SettingsScreen(
     onNavigateToRss: () -> Unit = {},
     onNavigateToKeywords: () -> Unit = {},
     onNavigateToBackground: () -> Unit = {},
+    onNavigateToChangelog: () -> Unit = {},
     onResetDiscoverHistory: (suspend () -> Unit)? = null
 ) {
     val currentLanguage by AppConfig.currentLanguage.collectAsStateWithLifecycle()
@@ -161,6 +164,13 @@ fun SettingsScreen(
                     SettingsNavigationRow(stringResource(R.string.settings_discover_reset_title),
                         stringResource(R.string.settings_discover_reset_subtitle), Icons.Default.History,
                         onClick = { showResetDialog = true }, modifier = Modifier.testTag("discover_reset_history"))
+                }
+                Spacer(Modifier.height(24.dp))
+                SettingsSectionTitle(stringResource(R.string.settings_section_about))
+                SettingsGroup {
+                    SettingsNavigationRow(stringResource(R.string.changelog_title),
+                        stringResource(R.string.whats_new_version, BuildConfig.VERSION_NAME), Icons.Default.NewReleases,
+                        onNavigateToChangelog)
                 }
                 Spacer(Modifier.height(24.dp))
                 SettingsSectionTitle(stringResource(R.string.settings_section_debug))

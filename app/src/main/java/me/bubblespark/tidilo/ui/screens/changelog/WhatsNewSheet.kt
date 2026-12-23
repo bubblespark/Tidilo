@@ -7,13 +7,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,10 +42,26 @@ import me.bubblespark.tidilo.ui.theme.modernRaisedTextStyle
 /** Below this height a fixed title would leave too little room to read, so it scrolls with the content. */
 private val MIN_FIXED_TITLE_HEIGHT = 480.dp
 
-/** What changed in [release], shown once after an update. [onClosed] runs once the sheet is hidden. */
+/**
+ * What changed in [release]. [onClosed] runs once the sheet is hidden.
+ *
+ * With [onOpenHistory], the entries end in a button that closes the sheet and then runs it, after [onClosed].
+ */
 @Composable
-internal fun WhatsNewSheet(release: ChangelogRelease, onClosed: () -> Unit, modifier: Modifier = Modifier) {
-    FullScreenSheet(onClosed, modifier) { onClose ->
+internal fun WhatsNewSheet(
+    release: ChangelogRelease,
+    onClosed: () -> Unit,
+    modifier: Modifier = Modifier,
+    onOpenHistory: (() -> Unit)? = null
+) {
+    var historyRequested by rememberSaveable { mutableStateOf(false) }
+    FullScreenSheet(
+        onClosed = {
+            onClosed()
+            if (historyRequested) onOpenHistory?.invoke()
+        },
+        modifier = modifier
+    ) { onClose ->
         PinnedSheetContent(
             title = stringResource(R.string.whats_new_title),
             subtitle = stringResource(R.string.whats_new_version, release.version),
@@ -47,6 +69,12 @@ internal fun WhatsNewSheet(release: ChangelogRelease, onClosed: () -> Unit, modi
             onClose = onClose
         ) {
             ChangelogSections(release.sections, Modifier.padding(bottom = 16.dp))
+            if (onOpenHistory != null) {
+                TextButton({ historyRequested = true; onClose() }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Icon(Icons.Default.History, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
+                    Text(stringResource(R.string.whats_new_history), Modifier.padding(start = ButtonDefaults.IconSpacing))
+                }
+            }
         }
     }
 }

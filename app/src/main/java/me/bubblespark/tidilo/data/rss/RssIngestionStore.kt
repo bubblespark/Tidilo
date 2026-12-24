@@ -151,13 +151,6 @@ internal class RssIngestionStore(
             recordOutcome(runId, taskId, "PENDING")
         }
     }
-
-    suspend fun restoreTask(task: ImportTaskEntity) = database.withTransaction {
-        val feed = task.rssFeedId?.let { rss.feed(it) } ?: return@withTransaction
-        if (feed.deleted) return@withTransaction
-        if (rss.rssWriteConflict(task.url, task.id)) return@withTransaction
-        database.importTaskDao().insertOrUpdate(task)
-    }
 }
 
 internal class RssImportSkipped : Exception("RSS item already exists or its subscription was removed")

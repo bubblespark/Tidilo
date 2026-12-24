@@ -592,7 +592,10 @@ internal fun BookmarkDetailScreen(
         showFallback = ogState.shouldShowFallback,
         fallbackVisual = fallbackDomainVisual
     )
+    // Each gradient follows only its own color, so another color's animation does not rebuild its brush.
     val detailAccent = remember(heroPaletteState) { computedStateOf { heroPaletteState.value.accentColor } }
+    val detailTopEdge = remember(heroPaletteState) { computedStateOf { heroPaletteState.value.topEdgeColor } }
+    val detailBottomEdge = remember(heroPaletteState) { computedStateOf { heroPaletteState.value.bottomEdgeColor } }
     val statusBarTopPadding = screenSystemInsets().asPaddingValues().calculateTopPadding()
     val surfaces = currentThemeSurfaces()
     val darkLighting = surfaces.isDark
@@ -625,7 +628,7 @@ internal fun BookmarkDetailScreen(
                 onBackClick = onNavigateBack,
                 onCloseAllClick = closeAll,
                 topScrimColorProvider = {
-                    val topEdge = heroPaletteState.value.topEdgeColor
+                    val topEdge = detailTopEdge.value
                     if (ogBitmap != null && topEdge != Color.Transparent) {
                         topEdge
                     } else {
@@ -887,7 +890,8 @@ internal fun BookmarkDetailScreen(
                                     .fillMaxWidth()
                                     .height(statusBarTopPadding)
                                     .drawWithCache {
-                                        val topEdge = heroPaletteState.value.topEdgeColor
+                                        val topEdge = detailTopEdge.value
+                                        if (topEdge == Color.Transparent) return@drawWithCache onDrawBehind {}
                                         val brush = Brush.verticalGradient(
                                             colorStops = arrayOf(
                                                 0.0f to Color.Transparent,
@@ -895,9 +899,7 @@ internal fun BookmarkDetailScreen(
                                                 1.0f to topEdge
                                             )
                                         )
-                                        onDrawBehind {
-                                            if (topEdge != Color.Transparent) drawRect(brush = brush)
-                                        }
+                                        onDrawBehind { drawRect(brush = brush) }
                                     }
                             )
                         }
@@ -924,32 +926,35 @@ internal fun BookmarkDetailScreen(
                                         val topFeatherPx = minOf(12.dp.toPx(), size.height * 0.08f)
                                         val bottomFeatherPx = minOf(14.dp.toPx(), size.height * 0.10f)
                                         val bottomStartY = size.height - bottomFeatherPx
-                                        val palette = heroPaletteState.value
-                                        val topEdge = if (palette.topEdgeColor != Color.Transparent) {
-                                            palette.topEdgeColor
+                                        val topEdge = detailTopEdge.value.takeIf { it != Color.Transparent } ?: canvasColor
+                                        val bottomEdge = detailBottomEdge.value
+                                        val topBrush = if (topFeatherPx > 0f && topEdge != Color.Transparent) {
+                                            Brush.verticalGradient(
+                                                colors = listOf(topEdge, Color.Transparent),
+                                                startY = 0f,
+                                                endY = topFeatherPx
+                                            )
                                         } else {
-                                            canvasColor
+                                            null
                                         }
-                                        val bottomEdge = palette.bottomEdgeColor
-                                        val topBrush = Brush.verticalGradient(
-                                            colors = listOf(topEdge, Color.Transparent),
-                                            startY = 0f,
-                                            endY = topFeatherPx
-                                        )
-                                        val bottomBrush = Brush.verticalGradient(
-                                            colors = listOf(Color.Transparent, bottomEdge),
-                                            startY = bottomStartY,
-                                            endY = size.height
-                                        )
+                                        val bottomBrush = if (bottomFeatherPx > 0f && bottomEdge != Color.Transparent) {
+                                            Brush.verticalGradient(
+                                                colors = listOf(Color.Transparent, bottomEdge),
+                                                startY = bottomStartY,
+                                                endY = size.height
+                                            )
+                                        } else {
+                                            null
+                                        }
                                         onDrawWithContent {
                                             drawContent()
-                                            if (topFeatherPx > 0f && topEdge != Color.Transparent) {
+                                            if (topBrush != null) {
                                                 drawRect(
                                                     brush = topBrush,
                                                     size = Size(size.width, topFeatherPx)
                                                 )
                                             }
-                                            if (bottomFeatherPx > 0f && bottomEdge != Color.Transparent) {
+                                            if (bottomBrush != null) {
                                                 drawRect(
                                                     brush = bottomBrush,
                                                     topLeft = Offset(0f, bottomStartY),
@@ -970,7 +975,8 @@ internal fun BookmarkDetailScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .drawWithCache {
-                                val bottomEdge = heroPaletteState.value.bottomEdgeColor
+                                val bottomEdge = detailBottomEdge.value
+                                if (ogBitmap == null || bottomEdge == Color.Transparent) return@drawWithCache onDrawBehind {}
                                 val brush = Brush.verticalGradient(
                                     colorStops = arrayOf(
                                         0.0f to bottomEdge,
@@ -978,9 +984,7 @@ internal fun BookmarkDetailScreen(
                                         1.0f to Color.Transparent
                                     )
                                 )
-                                onDrawBehind {
-                                    if (ogBitmap != null && bottomEdge != Color.Transparent) drawRect(brush = brush)
-                                }
+                                onDrawBehind { drawRect(brush = brush) }
                             }
                             .padding(screenSystemInsets().only(WindowInsetsSides.Horizontal).asPaddingValues())
                             .padding(

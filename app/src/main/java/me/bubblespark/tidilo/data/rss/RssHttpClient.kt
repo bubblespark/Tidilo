@@ -129,17 +129,25 @@ internal class RssHttpClient(context: Context, private val wifiOnly: () -> Boole
  * Every validated Internet network with whether it is Wi-Fi. Non-default routes are listed too, so requests can prefer
  * validated Wi-Fi and bind to it without cellular fallback.
  */
-@Suppress("DEPRECATION")
 internal fun validatedNetworks(connectivity: ConnectivityManager): List<Pair<Network, Boolean>> =
-    connectivity.allNetworks.mapNotNull { network -> isValidatedWifi(connectivity, network)?.let { network to it } }
+    validatedNetworkCapabilities(connectivity).map { (network, caps) ->
+        network to caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+    }
+
+/** Every validated Internet network with its capabilities, each read once. */
+@Suppress("DEPRECATION")
+internal fun validatedNetworkCapabilities(connectivity: ConnectivityManager): List<Pair<Network, NetworkCapabilities>> =
+    connectivity.allNetworks.mapNotNull { network -> validatedCapabilities(connectivity, network)?.let { network to it } }
 
 /** Whether [network] is Wi-Fi; null when it is gone or not a validated Internet network. */
-internal fun isValidatedWifi(connectivity: ConnectivityManager, network: Network): Boolean? {
-    val caps = connectivity.getNetworkCapabilities(network) ?: return null
-    return if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))
-        caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) else null
-}
+internal fun isValidatedWifi(connectivity: ConnectivityManager, network: Network): Boolean? =
+    validatedCapabilities(connectivity, network)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+
+private fun validatedCapabilities(connectivity: ConnectivityManager, network: Network): NetworkCapabilities? =
+    connectivity.getNetworkCapabilities(network)?.takeIf {
+        it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            it.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
 
 /** Candidates have already passed Internet validation; Wi-Fi wins regardless of enumeration order. */
 internal fun <T> selectRssNetwork(candidates: List<Pair<T, Boolean>>, wifiOnly: Boolean): T? =

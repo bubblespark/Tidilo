@@ -303,7 +303,6 @@ class ImportRepositoryTest {
         val rssAdapter = object : ImportRssAdapter {
             override suspend fun resumeAcquisitions() = Unit
             override suspend fun retryAcquisition(taskId: String) = Unit
-            override suspend fun restoreTask(entity: ImportTaskEntity) = Unit
             override suspend fun validateRssWrite(url: String, bookmarkId: String, feedId: String, isPrivate: Boolean) {
                 if (bookmarkId == "skipped") throw me.bubblespark.tidilo.data.rss.RssImportSkipped()
             }
@@ -521,7 +520,6 @@ class ImportRepositoryTest {
         val rssAdapter = object : ImportRssAdapter {
             override suspend fun resumeAcquisitions() = Unit
             override suspend fun retryAcquisition(taskId: String) { retried += taskId }
-            override suspend fun restoreTask(entity: ImportTaskEntity) = Unit
             override suspend fun validateRssWrite(url: String, bookmarkId: String, feedId: String, isPrivate: Boolean) = Unit
             override suspend fun recordRecoveredDirectSave(taskId: String) = Unit
         }
@@ -889,10 +887,6 @@ class ImportRepositoryTest {
                 events.add("retryAcquisition:$taskId")
             }
 
-            override suspend fun restoreTask(entity: ImportTaskEntity) {
-                events.add("restoreTask:${entity.id}")
-            }
-
             override suspend fun validateRssWrite(url: String, bookmarkId: String, feedId: String, isPrivate: Boolean) {
                 events.add("validateRssWrite:$bookmarkId:$feedId:$isPrivate")
             }
@@ -964,11 +958,7 @@ class ImportRepositoryTest {
             repository.retryErrorTaskAndAwait("rss-err")
             assertTrue(events.contains("retryAcquisition:rss-err"))
 
-            // 4. Restoring an RSS error task delegates to ImportRssAdapter.restoreTask
-            repository.restoreErrorTask(unpreparedRss)
-            withTimeout(3000) { while (!events.contains("restoreTask:rss-err")) delay(10) }
-
-            // 5. Prepared RSS task in processDirectTask calls validateRssWrite, recordRecoveredDirectSave, and publishCompletedRssRuns
+            // 4. Prepared RSS task in processDirectTask calls validateRssWrite, recordRecoveredDirectSave, and publishCompletedRssRuns
             taskDao.deleteById("rss-err")
             taskDao.insertOrUpdate(
                 ImportTaskEntity.fromImportTask(

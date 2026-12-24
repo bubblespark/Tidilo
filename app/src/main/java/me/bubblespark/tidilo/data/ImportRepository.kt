@@ -100,7 +100,6 @@ internal interface ImportMediaCacheAdapter {
 internal interface ImportRssAdapter {
     suspend fun resumeAcquisitions()
     suspend fun retryAcquisition(taskId: String)
-    suspend fun restoreTask(entity: ImportTaskEntity)
     suspend fun validateRssWrite(url: String, bookmarkId: String, feedId: String, isPrivate: Boolean)
     suspend fun recordRecoveredDirectSave(taskId: String)
 }
@@ -147,11 +146,9 @@ private fun defaultTransactionRunner(database: AppDatabase?): TransactionRunner 
 
 private fun defaultRssAdapter(
     database: AppDatabase?,
-    taskDao: ImportTaskDao,
     isPrivateContentBookmarkable: () -> Boolean,
     onResumeAcquisitions: suspend () -> Unit = {},
-    onRetryAcquisition: suspend (String) -> Unit = {},
-    onRestoreTask: (suspend (ImportTaskEntity) -> Unit)? = null
+    onRetryAcquisition: suspend (String) -> Unit = {}
 ): ImportRssAdapter = object : ImportRssAdapter {
     override suspend fun resumeAcquisitions() {
         onResumeAcquisitions()
@@ -159,16 +156,6 @@ private fun defaultRssAdapter(
 
     override suspend fun retryAcquisition(taskId: String) {
         onRetryAcquisition(taskId)
-    }
-
-    override suspend fun restoreTask(entity: ImportTaskEntity) {
-        if (onRestoreTask != null) {
-            onRestoreTask(entity)
-        } else if (database != null) {
-            me.bubblespark.tidilo.data.rss.RssIngestionStore(database).restoreTask(entity)
-        } else {
-            taskDao.insertOrUpdate(entity)
-        }
     }
 
     override suspend fun validateRssWrite(url: String, bookmarkId: String, feedId: String, isPrivate: Boolean) {
@@ -202,7 +189,7 @@ class ImportRepository internal constructor(
     private val domainPolicyAdapter: ImportDomainPolicyAdapter = ImportDomainPolicyAdapter.NO_OP,
     private val mediaCacheAdapter: ImportMediaCacheAdapter = ImportMediaCacheAdapter.NO_OP,
     private val isPrivateContentBookmarkable: () -> Boolean = { true },
-    private val rssAdapter: ImportRssAdapter = defaultRssAdapter(database, taskDao, isPrivateContentBookmarkable),
+    private val rssAdapter: ImportRssAdapter = defaultRssAdapter(database, isPrivateContentBookmarkable),
     private val notificationAdapter: ImportNotificationAdapter = ImportNotificationAdapter.NO_OP,
     private val reportImportError: (Throwable) -> Unit = { error -> notificationAdapter.importError(error) },
     private val legacyQueuePrefsProvider: () -> SharedPreferences? = { null },
@@ -838,24 +825,6 @@ class ImportRepository internal constructor(
         }
     }
 
-    /**
-     * Restores a previously removed Error task.
-     */
-    fun restoreErrorTask(task: ImportTask, index: Int = 0) {
-        repositoryScope.launch {
-            restoreTask(task)
-        }
-    }
-
-    private suspend fun restoreTask(task: ImportTask) {
-        val entity = ImportTaskEntity.fromImportTask(task)
-        if (task.rssFeedId != null) {
-            rssAdapter.restoreTask(entity)
-        } else {
-            taskDao.insertOrUpdate(entity)
-        }
-    }
-
     fun onAppBecameActive() {
         resumeDirectImports()
     }
@@ -1245,16 +1214,12 @@ class ImportRepository internal constructor(
                 isPrivateContentBookmarkable = isPrivateBookmarkable,
                 rssAdapter = defaultRssAdapter(
                     database = db,
-                    taskDao = db.importTaskDao(),
                     isPrivateContentBookmarkable = isPrivateBookmarkable,
                     onResumeAcquisitions = {
                         me.bubblespark.tidilo.data.rss.RssRepository.getInstance(appContext).resumeAcquisitions()
                     },
                     onRetryAcquisition = { taskId ->
                         me.bubblespark.tidilo.data.rss.RssRepository.getInstance(appContext).retryAcquisition(taskId)
-                    },
-                    onRestoreTask = { entity ->
-                        me.bubblespark.tidilo.data.rss.RssIngestionStore(db).restoreTask(entity)
                     }
                 ),
                 notificationAdapter = object : ImportNotificationAdapter {

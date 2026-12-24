@@ -146,8 +146,7 @@ class BookmarkDetailTest {
 
         assertNull("Failed fetch should produce null bitmap", state.bitmap)
         assertTrue("State must be resolved after failure to prevent hiding watermark", state.resolved)
-        assertTrue("Fallback must be active after fetch failure", state.shouldShowFallback)
-        assertTrue("Watermark fallback must be active", state.shouldShowFallback)
+        assertTrue("Watermark fallback must be active after fetch failure", state.shouldShowFallback)
     }
 
     @Test
@@ -159,7 +158,6 @@ class BookmarkDetailTest {
         assertNotNull("Successful fetch must produce non-null bitmap", state.bitmap)
         assertEquals(dummy, state.bitmap)
         assertTrue("State must be marked resolved", state.resolved)
-        assertFalse("Fallback must not be active when image is present", state.shouldShowFallback)
         assertFalse("Watermark fallback must not be active when image is present", state.shouldShowFallback)
     }
 
@@ -171,7 +169,6 @@ class BookmarkDetailTest {
         assertNull("No bitmap yet while pending", state.bitmap)
         assertFalse("Pending state must not be resolved yet", state.resolved)
         assertFalse("Watermark fallback must not appear while fetch is in progress", state.shouldShowFallback)
-        assertFalse("DomainWatermark must be hidden while fetch is pending", state.shouldShowFallback)
     }
 
     @Test
@@ -181,7 +178,6 @@ class BookmarkDetailTest {
 
         assertNull("No bitmap available", state.bitmap)
         assertTrue("State must be immediately resolved when no OG file exists", state.resolved)
-        assertTrue("Fallback must be shown immediately", state.shouldShowFallback)
         assertTrue("DomainWatermark must be shown immediately", state.shouldShowFallback)
     }
 
@@ -194,7 +190,6 @@ class BookmarkDetailTest {
         assertNotNull("Cached bitmap must be preserved", state.bitmap)
         assertEquals(dummy, state.bitmap)
         assertTrue("State must be immediately resolved when cache hit occurs", state.resolved)
-        assertFalse("Fallback must not be shown on cache hit", state.shouldShowFallback)
         assertFalse("DomainWatermark must not be shown on cache hit", state.shouldShowFallback)
     }
 

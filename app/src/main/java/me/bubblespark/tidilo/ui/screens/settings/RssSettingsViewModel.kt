@@ -45,7 +45,7 @@ import me.bubblespark.tidilo.data.browserimport.BookmarkEnrichmentScheduler
 import me.bubblespark.tidilo.data.rss.RssScheduler
 import me.bubblespark.tidilo.data.rss.MANUAL_SAVED_COUNT
 import me.bubblespark.tidilo.data.rss.RssSettings
-import me.bubblespark.tidilo.data.rss.validatedNetworks
+import me.bubblespark.tidilo.data.rss.validatedNetworkCapabilities
 import me.bubblespark.tidilo.data.rss.RssRegistrationSnapshot
 import me.bubblespark.tidilo.data.rss.RssRegistrationConfirmationRequired
 import me.bubblespark.tidilo.data.rss.RssLocalNetworkPermissionRequired
@@ -244,13 +244,11 @@ class RssSettingsViewModel internal constructor(
         val connection = networkStateOverride?.invoke()?.let { (online, wifi) ->
             RssConnectivity(online, wifi, mobile = online && !wifi)
         } ?: run {
-            val validated = validatedNetworks(connectivity)
+            val validated = validatedNetworkCapabilities(connectivity).map { (_, caps) -> caps }
             RssConnectivity(
                 online = validated.isNotEmpty(),
-                wifi = validated.any { (_, isWifi) -> isWifi },
-                mobile = validated.any { (network, _) ->
-                    connectivity.getNetworkCapabilities(network)?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
-                }
+                wifi = validated.any { it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) },
+                mobile = validated.any { it.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) }
             )
         }
         _online.value = connection.online

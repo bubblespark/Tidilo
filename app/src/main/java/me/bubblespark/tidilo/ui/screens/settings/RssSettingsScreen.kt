@@ -455,17 +455,17 @@ internal fun RssSettingsContent(
                     }
                 }
             }
-            if (error != null) item(key = "error") { RssCard {
+            if (error != null) item(key = "error", contentType = "error") { RssCard {
                 Text(error, color = MaterialTheme.colorScheme.error)
                 TextButton(onClick = onDismissError) { Text(stringResource(R.string.rss_dismiss)) }
             } }
             if (readyFeeds.isNotEmpty()) {
-                item(key = "feed-heading") { Text(stringResource(R.string.rss_feed_count, readyFeeds.size),
+                item(key = "feed-heading", contentType = "feed-heading") { Text(stringResource(R.string.rss_feed_count, readyFeeds.size),
                     style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
             }
             when (feeds) {
-                StorageLoad.Loading -> item(key = "loading") { Text(stringResource(R.string.summary_loading)) }
-                StorageLoad.Error -> item(key = "load-error") {
+                StorageLoad.Loading -> item(key = "loading", contentType = "loading") { Text(stringResource(R.string.summary_loading)) }
+                StorageLoad.Error -> item(key = "load-error", contentType = "load-error") {
                     Column {
                     Text(stringResource(R.string.summary_error))
                     TextButton(onClick = onRetry) { Text(stringResource(R.string.summary_retry)) }
@@ -498,11 +498,11 @@ internal fun RssSettingsContent(
                     }
                 }
             }
-            item(key = "schedule-heading") {
+            item(key = "schedule-heading", contentType = "schedule-heading") {
             Text(stringResource(R.string.rss_schedule), style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             }
-            item(key = "schedule") {
+            item(key = "schedule", contentType = "schedule") {
             RssCard {
                 RssFetchIntervalRow(settings.fetchInterval, settingsEditable) { onSettings(settings.copy(fetchInterval = it)) }
                 HorizontalDivider()

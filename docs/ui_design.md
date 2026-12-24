@@ -25,8 +25,9 @@ Supports **Material You Dynamic Color** (Android 12+) with fallback M3 Expressiv
 - **Accent Tag Tokens**: Derived dynamically from `MaterialTheme.colorScheme` via `resolveChipColors` (`ThemeModifiers.kt`, `ThemeSurfaces.kt`).
 
 **Readability requirement**: Every screen is readable in both the light and the dark theme, as the [Android core app quality guidelines](https://developer.android.com/docs/quality-guidelines/core-app-quality) ask of all apps.
-- Text has a contrast of at least 4.5:1 against its background. Large text (from 18sp, or from 14sp in bold) and graphics have at least 3:1. Disabled controls are exempt.
+- Text has a contrast of at least 4.5:1 against its background. Large text (from 18sp, or from 14sp in bold) and graphics that are needed to understand or operate the screen have at least 3:1. Disabled controls and decoration, such as watermarks, washes, and hairlines, are exempt.
 - Put content on the color role it is paired with, such as `onPrimary` on `primary`. For any other combination, calculate the contrast.
+- [#574](https://github.com/bubblespark/Tidilo/issues/574) decides which presets, palettes, and backgrounds this covers. It also tracks a known gap: small `primary` text on the moving background is guaranteed only 3:1 (§7.2).
 
 ---
 

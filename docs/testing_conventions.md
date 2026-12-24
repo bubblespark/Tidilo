@@ -6,15 +6,41 @@ The rules apply to every new or modified test. Existing tests that predate a rul
 
 ---
 
-## 1. Test Tier Placement (Push Down the Pyramid)
+## 1. Test Admission & Tier Placement
 
-Place every assertion in the lowest tier that proves the behavior. Never duplicate unit-testable logic or parameter matrices in instrumentation tests.
+### 1.1 Decide Whether to Write an Instrumentation Test
+
+Before adding a test to `app/src/androidTest/`, answer in order:
+
+1. **Would you hold the release if this behavior were broken?** Judge the broken behavior, not the failing test. If not, do not write an instrumentation test.
+2. **Would a JVM test fail if this behavior broke?** If so, write it in `app/src/test/`.
+3. Otherwise, write **one** instrumentation test for that failure.
+
+| Hold the release | Do not hold the release |
+| :--- | :--- |
+| An update loses bookmarks | A card has the wrong shadow or tint |
+| The keyboard covers Save, so it cannot be tapped | Spacing is off by a few dp |
+| A control cannot be used at a large font scale | A label wraps to two lines at a large font scale |
+| Back does not leave the screen | The back animation is cut short |
+| TalkBack cannot activate a button | An announcement is worded slightly differently |
+
+- **Question 1 Applies to Instrumentation Tests Only**: JVM tests are cheap and may cover smaller failures.
+- **One Test per Failure**: Do not repeat input variants or logic that JVM tests cover. When broken wiring to the UI or database would itself hold the release, cover it with one representative case.
+- **No Appearance Tests**: Do not assert colors, shadows, spacing, shapes, or how an animation looks. Check them with screenshots during PR review. Test contrast math and resolved theme values on the JVM.
+- **No Tests of Test Helpers**: A test must exercise production code.
+- **Do Not Bend Production Code to Reach the JVM**: Extracting pure logic is welcome; adding hooks used only by tests is not (§9).
+- **State the Reason in the PR**: For each added instrumentation test, name the release-holding failure and why a JVM test cannot catch it, in one line.
+- **Existing Tests**: When a change breaks an instrumentation test, first determine whether the app is wrong. If the app is correct and the test does not pass questions 1 and 2, delete the test instead of repairing it, and list it in the PR.
+
+### 1.2 Tier Placement
+
+Place every assertion in the lowest tier that proves the behavior.
 
 | Tier | Location | Owns | Must Not Own |
 | :--- | :--- | :--- | :--- |
 | **JVM Unit** *(default)* | `app/src/test/` | Pure logic, layout/geometry math (`calculateRemainingFeedbackHeight`), formatting, parsing, classification, ViewModel/Store/Flow state machines with fakes, AICore fallbacks, cache/producer lifecycle re-entry | Android Window/Canvas rendering or real SQLite migrations |
 | **In-Memory Room** | `app/src/androidTest/.../db/` | DAO SQL, `@Transaction` atomicity, `instr()` bilingual search, Paging sources, Room schema migrations (`Room.inMemoryDatabaseBuilder`) | UI rendering, Activities, or shared on-disk app DB |
-| **UI Instrumentation** *(narrowest)* | `app/src/androidTest/` | Real Compose layout with `WindowInsets`, IME, Accessibility/Semantics, `NavHost` transitions, configuration-change recreation, hardware/blur/pixel rendering | Pure math, exhaustive theme/locale matrices, or live AICore/network calls |
+| **UI Instrumentation** *(narrowest)* | `app/src/androidTest/` | Real Compose layout with `WindowInsets`, IME, Accessibility/Semantics, `NavHost` transitions, configuration-change recreation | Appearance (§1.1), pure math, exhaustive theme/locale matrices, or live AICore/network calls |
 
 ---
 

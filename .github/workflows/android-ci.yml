@@ -22,6 +22,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # The merge commit and its parents, to compare the Room schemas with main.
 
       - name: Set up JDK 21
         uses: actions/setup-java@v6
@@ -37,6 +39,26 @@ jobs:
 
       - name: Build Debug APK
         run: ./gradlew assembleDebug
+
+      - name: Check that the Room schema is committed
+        run: |
+          changes="$(git status --porcelain --untracked-files=all app/schemas)"
+          if [ -n "$changes" ]; then
+            echo "$changes"
+            echo "::error::The build wrote the Room schema files listed in the log. Commit them. If one that is already on main is listed as modified (M), restore it and raise the database version instead."
+            exit 1
+          fi
+
+      # The build overwrites the current schema file, so a table change without a new version can be committed.
+      - name: Check that the Room schemas on main are unchanged
+        if: github.event_name == 'pull_request'
+        run: |
+          changes="$(git diff --name-status --no-renames --diff-filter=MD HEAD^1 HEAD -- app/schemas)"
+          if [ -n "$changes" ]; then
+            echo "$changes"
+            echo "::error::This pull request changes or deletes Room schema files that are already on main. Restore them and raise the database version instead."
+            exit 1
+          fi
 
       - name: Run Unit Tests
         run: ./gradlew testDebugUnitTest

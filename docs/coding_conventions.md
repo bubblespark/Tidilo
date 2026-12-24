@@ -39,6 +39,8 @@ This document defines the strict engineering standards, naming conventions, Comp
 - **Cache Brushes & Shaders with `Modifier.drawWithCache`**:
   - Never allocate `Brush` instances (`Brush.linearGradient`, `Brush.verticalGradient`, `Brush.radialGradient`), `Shader`s, or color-stop arrays inside `Modifier.drawBehind`, which executes on every draw frame.
   - Always use `Modifier.drawWithCache { val brush = ...; onDrawBehind { drawRect(brush) } }` so gradient objects are allocated only when layout dimensions or color dependencies change, and hoist static curve tables (such as `SMOOTHERSTEP_CURVE`) to top-level constants.
+  - When the cache block needs only part of a composite `State` (e.g., one color of an animated palette), narrow it with a remembered `computedStateOf`, so changes to the other parts do not rebuild the brush.
+  - When nothing is drawn (e.g., the color is `Color.Transparent`), return early with `return@drawWithCache onDrawBehind {}` before allocating the `Brush`.
 - **Keyword Precomputation**: In `SearchScreen`, word tokens and tag tokens are parsed once at the screen level using `remember(searchQuery)` and passed down as immutable lists, completely eliminating per-item tokenization during scroll.
 
 ### 2.4 Paging 3 Load State & Scope Lifecycle
@@ -53,6 +55,11 @@ This document defines the strict engineering standards, naming conventions, Comp
 - **Matching Arguments & Plurals**: Keep format arguments the same in both languages, and use `plurals` for counts.
 - **Natural Japanese**: Match the terms already used on nearby screens. When Japanese keeps an English name on purpose, use the same name everywhere it appears.
 - **Changelog**: Record changes users can notice in both languages. See [Changelog](changelog.md).
+
+### 2.7 Platform & Library Defaults
+- **Non-Negative `PaddingValues`**: `PaddingValues(...)` throws for negative values. For an offset that can be negative, branch on its sign and use `PaddingValues.plus` or `PaddingValues.minus` with the absolute value (e.g., `offsetTop` in `LibraryScreen.kt`).
+- **Clipboard Confirmation**: Android confirms a copy itself on every supported version (`minSdk 34`), so show no Toast or Snackbar for it.
+- **Standard APIs Over Custom Code**: Use Material 3 `nonInteractiveScrollbar` for scrollbars. Use `LifecycleEventEffect` for one-off lifecycle events, and `LifecycleStartEffect` / `LifecycleResumeEffect` when the effect needs cleanup.
 
 ---
 
@@ -156,7 +163,11 @@ Use standard Conventional Commits in English:
 - `refactor(<scope>)`: Code refactoring without behavior change.
 - `docs(<scope>)`: Documentation and specification changes.
 - `test(<scope>)`: Unit or instrumentation tests.
-- `chore(<scope>)`: Maintenance, Gradle scripts, or configuration tweaks.
+- `build(<scope>)`: Gradle, dependencies, SDK and toolchain, or Room schema configuration.
+- `ci(<scope>)`: GitHub Actions workflows.
+- `chore(<scope>)`: Maintenance that fits no other type.
+
+Keep commit messages and PR titles about the change itself: what changed, why, and related public Issue or PR numbers. Leave out tool-specific trailers, private session URLs, local paths, and links to unmerged branches.
 
 ### 6.2 File-Backed Test Fixtures
 

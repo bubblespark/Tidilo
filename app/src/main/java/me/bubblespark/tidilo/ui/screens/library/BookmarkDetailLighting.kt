@@ -261,6 +261,7 @@ internal fun Modifier.detailAmbientLight(
     if (bannerAspectRatio == null && !showFallback) return@drawWithCache onDrawBehind {}
 
     val accent = color.value
+    if (accent.alpha == 0f) return@drawWithCache onDrawBehind {}
     val center = calculateAmbientLightCenter(
         bannerAspectRatio = bannerAspectRatio,
         statusBarTopPx = statusBarTopPadding.toPx(),

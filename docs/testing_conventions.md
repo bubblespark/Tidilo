@@ -24,7 +24,7 @@ Question 1 applies to instrumentation tests only. JVM tests are cheap and may co
 | :--- | :--- |
 | An update loses bookmarks | A card has the wrong shadow or tint |
 | A bookmark on a private domain is saved as public | Spacing is off by a few dp |
-| A component that the screen's purpose depends on is missing or has no text | An item count or a description is missing |
+| A component that the screen's purpose depends on is missing, has no text, or cannot be read in the light or dark theme | An item count or a description is missing |
 | A control does not respond to a tap or TalkBack, or does something else | A message or an announcement is worded slightly differently |
 | The keyboard or a large font scale puts Save out of reach | A label wraps to two lines at a large font scale |
 | Back during a transition leaves the screen stuck | The back animation is cut short |

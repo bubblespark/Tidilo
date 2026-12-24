@@ -31,7 +31,7 @@ Place every assertion in the lowest tier that proves the behavior. Never duplica
 ## 3. Room & Persistence Testing
 
 - **Prefer In-Memory Databases**: Use `Room.inMemoryDatabaseBuilder` for DAO, repository, and Paging data tests. Reserve `AppDatabase.getInstance` strictly for end-to-end UI integration tests that exercise the running app's database.
-- **Migration Synchronization**: Whenever incrementing `AppDatabase` version or adding/modifying a `Migration`, update every migration test builder across `app/src/androidTest/` (audit `addMigrations(`, `sql.version =`, legacy version assertions, and `fingerprint(`). Rewind each pre-migration fixture cleanly to the exact legacy schema and columns before setting `sql.version`, map renamed columns before calling `fingerprint()`, and extract shared SQL rewind helpers into a single `internal` test helper instead of duplicating SQL across files.
+- **Migration Synchronization**: Whenever incrementing `AppDatabase` version or adding/modifying a `Migration`, update every migration test builder across `app/src/androidTest/` (audit `addMigrations(`, `sql.version =`, legacy version assertions, and `fingerprint(`). Rewind each pre-migration fixture cleanly to the exact legacy schema and columns before setting `sql.version`, map renamed columns before calling `fingerprint()`, and extract shared SQL rewind helpers into a single `internal` test helper instead of duplicating SQL across files. Commit the schema file that the build writes to `app/schemas` for the new version.
 
 ---
 

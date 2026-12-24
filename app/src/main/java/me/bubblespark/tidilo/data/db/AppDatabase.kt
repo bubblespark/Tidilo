@@ -38,7 +38,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         BookmarkEnrichmentEntity::class
     ],
     version = 29,
-    exportSchema = false
+    exportSchema = true
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {

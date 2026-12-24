@@ -2,13 +2,11 @@ package me.bubblespark.tidilo.ui.screens.debug
 
 import me.bubblespark.tidilo.ui.theme.ThemeCorner
 import me.bubblespark.tidilo.ui.theme.themeCorner
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -95,7 +93,6 @@ private sealed class WebParserUiState {
     data class Error(val errorMessage: String, val cause: Throwable? = null) : WebParserUiState()
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WebParserTestSection(
     modifier: Modifier = Modifier
@@ -105,12 +102,11 @@ fun WebParserTestSection(
     val clipboard = LocalClipboard.current
     val focusManager = LocalFocusManager.current
 
-    val copyToClipboard: (String, String) -> Unit = { text, toastMessage ->
+    val copyToClipboard: (String) -> Unit = { text ->
         coroutineScope.launch {
             val clipData = ClipData.newPlainText("Text", text)
             clipboard.setClipEntry(clipData.toClipEntry())
         }
-        Toast.makeText(context, toastMessage, Toast.LENGTH_SHORT).show()
     }
 
     var inputUrl by remember { mutableStateOf("https://developers.google.com/ml-kit/genai/prompt/android?hl=ja") }
@@ -370,20 +366,20 @@ fun WebParserTestSection(
 
                     // 3. Tab Contents
                     when (selectedTab) {
-                        0 -> SummaryTab(page = page, onCopy = { copyToClipboard(it, "Copied to clipboard") })
-                        1 -> MetaAndOgpTab(page = page, onCopy = { copyToClipboard(it, "Copied") })
-                        2 -> JsonLdTab(page = page, onCopy = { copyToClipboard(it, "Copied JSON-LD") })
+                        0 -> SummaryTab(page = page, onCopy = copyToClipboard)
+                        1 -> MetaAndOgpTab(page = page, onCopy = copyToClipboard)
+                        2 -> JsonLdTab(page = page, onCopy = copyToClipboard)
                         3 -> AllMetaTagsTab(
                             page = page,
                             searchQuery = metaSearchFilter,
                             onSearchChange = { metaSearchFilter = it },
-                            onCopy = { copyToClipboard(it, "Copied") }
+                            onCopy = copyToClipboard
                         )
                         4 -> BodyTextTab(
                             page = page,
                             mode = bodyExtractorMode,
                             onModeChange = { bodyExtractorMode = it },
-                            onCopy = { copyToClipboard(it, "Copied body text") }
+                            onCopy = copyToClipboard
                         )
                     }
                 }
@@ -784,7 +780,6 @@ private fun AllMetaTagsTab(
 }
 
 @Composable
-@OptIn(ExperimentalLayoutApi::class)
 internal fun BodyTextTab(
     page: ParsedWebPage,
     mode: Int,

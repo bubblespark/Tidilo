@@ -59,7 +59,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -443,7 +442,6 @@ private fun LazyListScope.suggestionsSection(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SuggestionCard(row: SuggestionUi, state: KeywordsUiState, actions: KeywordsActions) {
     SettingsGroup(Modifier.testTag("keywords_suggestion")) {

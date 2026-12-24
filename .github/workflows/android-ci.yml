@@ -8,6 +8,10 @@ on:
       - 'app/**'
       - '!app/**/*.md'
       - 'CHANGELOG*.md'
+      - 'gradle/**'
+      - 'gradle.properties'
+      - '*.gradle.kts'
+      - '.github/workflows/android-ci.yml'
 
 jobs:
   build:

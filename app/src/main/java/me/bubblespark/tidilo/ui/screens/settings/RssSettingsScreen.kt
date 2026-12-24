@@ -35,7 +35,6 @@ import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
 import me.bubblespark.tidilo.ui.components.HeaderDefaults
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.combinedClickable
@@ -172,7 +171,7 @@ fun RssSettingsScreen(
         // No rationale before or after a denial means Android suppressed the prompt; only Settings can grant it.
         val suppressed = !granted && activity != null && !rationaleBeforeLaunch && !localNetworkRationale(activity)
         // Launch from the Activity, not the localized resource context, so Back returns to Tidilo.
-        if (suppressed) onOpenAppSettings(activity ?: context)
+        if (suppressed) onOpenAppSettings(activity)
         model.onLocalNetworkPermissionResult(granted, suppressed)
     }
     var isResumed by remember { mutableStateOf(false) }
@@ -397,7 +396,6 @@ internal fun RssRegistrationDialog(count: Int, busy: Boolean, onConfirm: () -> U
         dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.rss_cancel)) } })
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun RssSettingsContent(
     feeds: StorageLoad<List<RssFeedEntity>>, settings: RssSettings, busy: Boolean, error: String?, wifi: Boolean?,
@@ -615,7 +613,6 @@ private fun RssPreferenceIcon(icon: androidx.compose.ui.graphics.vector.ImageVec
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun RssFeedCard(
     feed: RssFeedEntity,

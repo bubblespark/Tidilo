@@ -11,7 +11,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -304,7 +303,6 @@ private fun FailedBody(reason: CardFailure) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EndBody(end: SessionEnd, summary: SessionSummary, sessionReviewed: Int) {
     Text(stringResource(R.string.tagging_end_title), style = MaterialTheme.typography.titleLarge,
@@ -387,7 +385,6 @@ private fun EndBody(end: SessionEnd, summary: SessionSummary, sessionReviewed: I
 }
 
 /** Fixed bar: session progress and the actions of the bookmark shown above. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ActionBar(state: TaggingSessionUiState, actions: TaggingSessionActions) {
     val card = state.card

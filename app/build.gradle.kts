@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.androidx.room)
 }
 
 /** Copies the root changelogs into the assets, so the app shows the same files as the repository. */
@@ -87,7 +88,6 @@ android {
         }
         debug {
             applicationIdSuffix = ".debug"
-            isDebuggable = true
         }
     }
 
@@ -96,19 +96,20 @@ android {
         targetCompatibility = JavaVersion.VERSION_21
     }
 
-
-
     buildFeatures {
         compose = true
         buildConfig = true
     }
 }
 
+room {
+    schemaDirectory("$projectDir/schemas")
+}
+
 dependencies {
-    implementation(libs.androidx.work.runtime.ktx)
-    implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.lifecycle.runtime.ktx)
-    implementation(libs.androidx.lifecycle.viewmodel.ktx)
+    implementation(libs.androidx.work.runtime)
+    implementation(libs.androidx.core)
+    implementation(libs.androidx.lifecycle.viewmodel)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.activity.compose)
@@ -119,15 +120,14 @@ dependencies {
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
     implementation(libs.androidx.material.icons.extended)
+    implementation(libs.haze.blur)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.mlkit.genai.prompt)
     implementation(libs.jsoup)
     implementation(libs.readability4j)
 
     implementation(libs.androidx.room.runtime)
-    implementation(libs.androidx.room.ktx)
     implementation(libs.androidx.room.paging)
-    implementation(libs.androidx.paging.runtime)
     implementation(libs.androidx.paging.compose)
     ksp(libs.androidx.room.compiler)
     ksp(libs.mlkit.genai.schema.compiler)
@@ -139,6 +139,8 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.work.testing)
+    // AsyncPagingDataDiffer reads paged results without Compose.
+    androidTestImplementation(libs.androidx.paging.runtime)
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
     testImplementation(libs.kotlinx.coroutines.test)

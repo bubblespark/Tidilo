@@ -5,7 +5,6 @@ import me.bubblespark.tidilo.ui.theme.themeCorner
 import me.bubblespark.tidilo.ui.theme.CollectionColorPalette
 import me.bubblespark.tidilo.data.db.CollectionWithCount
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -108,7 +107,6 @@ data class CollectionGroupItem(
  * - Top-right: Specified icon or Emoji / 1-character symbol with subtle background watermark glow.
  * - Long-press supported for quick editing.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CollectionCardVisual(
     item: CollectionGroupItem,
@@ -370,7 +368,6 @@ fun CollectionCard(
  * One layer of the collection deck (P5-Q4): a tonal container (`surfaceContainerLow` → `High` by [depth]) with
  * an accent hairline.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CollectionLayer(
     depth: Int,

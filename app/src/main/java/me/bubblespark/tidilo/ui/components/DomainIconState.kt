@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.State
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
@@ -134,16 +133,4 @@ fun rememberDomainVisual(
             observeDomainVisualFlow(domain, pageUrl, allowNetwork, context, source).collect { value = it }
         }
     }
-}
-
-/** Compatibility wrapper returning only the domain icon bitmap from [rememberDomainVisual]. */
-@Composable
-internal fun rememberDomainIcon(
-    domain: String?,
-    pageUrl: String? = null,
-    allowNetwork: Boolean = true,
-    context: Context = LocalContext.current
-): State<ImageBitmap?> {
-    val visualState = rememberDomainVisual(domain, pageUrl, allowNetwork, context)
-    return remember(visualState) { derivedStateOf { visualState.value.bitmap } }
 }

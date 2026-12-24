@@ -22,9 +22,6 @@ enum class PlateSize(val width: Dp) {
     val height: Dp get() = width / PLATE_RATIO
 }
 
-/** Under this width a poster shows only the domain mark. */
-internal val PosterInitialOnlyWidth = 150.dp
-
 /** A domain icon is used on a poster tile only when its short side needs at most 2× upscaling (§8.2). */
 internal fun posterIconSharp(iconWidthPx: Int, iconHeightPx: Int, tilePx: Float): Boolean =
     min(iconWidthPx, iconHeightPx) * 2 >= tilePx

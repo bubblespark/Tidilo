@@ -29,7 +29,6 @@ internal fun libraryNavigationRailShape(baseShape: Shape): Shape =
         baseShape
     }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryNavigationRail(state: WideNavigationRailState, onNotifications: () -> Unit, onSettings: () -> Unit,
     modifier: Modifier = Modifier, onTrash: () -> Unit = {}, onHowTo: () -> Unit = {}) {

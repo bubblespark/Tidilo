@@ -42,7 +42,7 @@ import me.bubblespark.tidilo.ui.components.CacheVisualSource
 import me.bubblespark.tidilo.ui.components.IconWatermark
 import me.bubblespark.tidilo.ui.components.LocalAmbientLighting
 import me.bubblespark.tidilo.ui.components.LocalCacheVisualSource
-import me.bubblespark.tidilo.ui.components.RememberAmbientLighting
+import me.bubblespark.tidilo.ui.components.AmbientLightingEffect
 import me.bubblespark.tidilo.ui.components.TidiloBackground
 import me.bubblespark.tidilo.ui.components.TidiloHeaderRow
 import me.bubblespark.tidilo.ui.screens.library.DomainGroupItem
@@ -145,7 +145,7 @@ class LibraryPublisherContrastTest {
             val case = current.value
             TidiloTheme(darkTheme = case.dark, dynamicColor = false, theme = case.theme, blurEnabled = false) {
                 CompositionLocalProvider(LocalAmbientLighting provides lighting) {
-                    RememberAmbientLighting(case.accent, ownerId = AmbientLightingState.LIBRARY_DRILLDOWN_OWNER)
+                    AmbientLightingEffect(case.accent, ownerId = AmbientLightingState.LIBRARY_DRILLDOWN_OWNER)
                     Box(Modifier.fillMaxSize()) {
                         TidiloBackground(lightOwners = drillDownLight, presence = libraryShown)
                         TidiloHeaderRow(

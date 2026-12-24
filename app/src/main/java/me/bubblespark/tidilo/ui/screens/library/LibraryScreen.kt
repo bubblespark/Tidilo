@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.minus
+import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -41,7 +43,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -74,7 +75,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Dp
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.config.AppConfig
@@ -86,7 +86,7 @@ import me.bubblespark.tidilo.ui.components.CenteredCardLight
 import me.bubblespark.tidilo.ui.components.centerCardKey
 import me.bubblespark.tidilo.ui.components.domainAccent
 import me.bubblespark.tidilo.ui.components.isKnownEmpty
-import me.bubblespark.tidilo.ui.components.RememberAmbientLighting
+import me.bubblespark.tidilo.ui.components.AmbientLightingEffect
 import me.bubblespark.tidilo.ui.components.TidiloHeaderRow
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
@@ -117,7 +117,6 @@ fun LibraryScreen(
     onOpenRssSettings: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    val currentLanguage by AppConfig.currentLanguage.collectAsStateWithLifecycle()
     val filterMode by viewModel.filterMode.collectAsStateWithLifecycle()
     val selectedDomainFilter by viewModel.selectedDomainFilter.collectAsStateWithLifecycle()
     val selectedRssFeedFilter by viewModel.selectedRssFeedFilter.collectAsStateWithLifecycle()
@@ -148,7 +147,6 @@ fun LibraryScreen(
         (filterMode == LibraryFilterMode.DOMAIN && domainGroupsLoading) ||
         (filterMode == LibraryFilterMode.RSS && rssFeedGroupsLoading) ||
         (filterMode == LibraryFilterMode.COLLECTION && collectionLoading)
-    val localConfig = LocalConfiguration.current
     val viewMode by viewModel.viewMode.collectAsStateWithLifecycle()
     val includeRss by viewModel.includeRssInNewestFirst.collectAsStateWithLifecycle()
     val selectedDomainColor = rememberDomainAccentColor(selectedDomainFilter)
@@ -319,7 +317,7 @@ fun LibraryScreen(
         else -> null
     }
     // Kept while Detail covers the drill-down, so the light comes back with the page (see AmbientLightingEffect).
-    RememberAmbientLighting(activeDrillDownColor, ownerId = AmbientLightingState.LIBRARY_DRILLDOWN_OWNER, keepOnDispose = true)
+    AmbientLightingEffect(activeDrillDownColor, ownerId = AmbientLightingState.LIBRARY_DRILLDOWN_OWNER, keepOnDispose = true)
     val showTabs = !isDrillDown
     val headerExtraHeight = if (showTabs) LibraryTabsHeight else 0.dp
     val headerHeight = HeaderDefaults.inlineBodyTopPadding(headerExtraHeight)
@@ -746,12 +744,14 @@ private val LibraryDisplayState.isDrillDown: Boolean
     get() = this is LibraryDisplayState.DomainDrillDown || this is LibraryDisplayState.RssFeedDrillDown ||
         this is LibraryDisplayState.CollectionDrillDown
 
-/** [this] with [extra] added to the top; the other sides are unchanged. */
-private fun PaddingValues.offsetTop(extra: Dp): PaddingValues = if (extra == 0.dp) this else object : PaddingValues {
-    override fun calculateLeftPadding(layoutDirection: LayoutDirection) = this@offsetTop.calculateLeftPadding(layoutDirection)
-    override fun calculateTopPadding() = this@offsetTop.calculateTopPadding() + extra
-    override fun calculateRightPadding(layoutDirection: LayoutDirection) = this@offsetTop.calculateRightPadding(layoutDirection)
-    override fun calculateBottomPadding() = this@offsetTop.calculateBottomPadding()
+/**
+ * [this] with [extra] added to the top; the other sides are unchanged. [extra] is negative while a drill-down fades out
+ * after the tabs came back, and [PaddingValues] cannot be created with a negative value.
+ */
+internal fun PaddingValues.offsetTop(extra: Dp): PaddingValues = when {
+    extra > 0.dp -> this + PaddingValues(top = extra)
+    extra < 0.dp -> this - PaddingValues(top = -extra)
+    else -> this
 }
 
 /**

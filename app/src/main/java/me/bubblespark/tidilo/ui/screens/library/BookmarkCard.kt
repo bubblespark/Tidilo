@@ -19,7 +19,6 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -81,7 +80,6 @@ import me.bubblespark.tidilo.data.Subcategory
  * A non-null [onLongClick] adds a Peek long-press with haptic feedback, matching Library cards. With a [selection], tap
  * and long-press toggle instead, and the heart leaves its space empty so the title does not rewrap.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun BookmarkItemCard(
     bookmark: BookmarkItem,
@@ -277,7 +275,6 @@ internal fun BookmarkItemCard(
 /**
  * Shared tag badges layout displaying [category] > [subcategory] (+ [Private]) and entity chips.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BookmarkTagSection(
     tag: Tag,
@@ -294,7 +291,6 @@ fun BookmarkTagSection(
     val surfaces = currentThemeSurfaces()
     val chipNeutralContainer = surfaces.resolve(SurfaceRole.CLASSIFICATION_CHIP).containerColor
     val chipCategoryContent = surfaces.resolve(SurfaceRole.CLASSIFICATION_CHIP).contentColor
-    val chipEntityContent = surfaces.resolve(SurfaceRole.ENTITY_CHIP).contentColor
     val folderIconTint = themeStyle.chipStyle.categoryIconTint
     val subcategoryIconTint = themeStyle.chipStyle.subcategoryIconTint
 
@@ -426,7 +422,6 @@ fun BookmarkTagSection(
 /**
  * Shared entity chips FlowRow used by both [BookmarkTagSection] and [BookmarkDetailScreen].
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BookmarkEntityChipsFlow(
     entities: List<String>,

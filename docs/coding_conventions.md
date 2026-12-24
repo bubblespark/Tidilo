@@ -23,13 +23,13 @@ This document defines the strict engineering standards, naming conventions, Comp
 - **Mandatory `key`**: Every `items(...)` call in `LazyColumn`, `LazyRow`, or `LazyVerticalGrid` must provide a unique, stable key (e.g., `key = { it.id }` or `bookmarks.itemKey { it.id }`).
 - **Mandatory `contentType`**: Every lazy list must provide a `contentType` lambda (e.g., `contentType = { "bookmark_card" }`) to enable item composition recycling across scroll boundaries.
 - **Fixed items**: Single `item { ... }` blocks inside lazy lists should also specify explicit keys and `contentType` values when mixed with dynamic sections.
-- **Fast-Path In-Memory Cache Hits in Lazy Items**: When loading bitmaps or icons inside lazy cards (`rememberOgImage`, `rememberDomainIcon`), check the synchronous in-memory `LruCache` first (`cached != null`). When a memory cache hit occurs, skip launching `Dispatchers.IO` fetch coroutines and only subscribe to invalidation/update signals.
+- **Fast-Path In-Memory Cache Hits in Lazy Items**: When loading bitmaps or icons inside lazy cards (`rememberOgImage`, `rememberDomainVisual`), check the synchronous in-memory `LruCache` first (`cached != null`). When a memory cache hit occurs, skip launching `Dispatchers.IO` fetch coroutines and only subscribe to invalidation/update signals.
 - **No SubcomposeLayout / Lazy Layouts inside Intrinsic Measurement Containers**: Never place `LazyColumn`, `LazyRow`, or other `SubcomposeLayout`-based composables inside containers that enforce intrinsic measurement (such as `DropdownMenu`, which applies `Modifier.width(IntrinsicSize.Max)`). Doing so throws `IllegalStateException: Asking for intrinsic measurements of SubcomposeLayout layouts is not supported`. Use `Column` with `Modifier.verticalScroll(rememberScrollState())` for popups and menus.
 
 ### 2.3 Recomposition, 3-Phase Optimization, & Draw Caching
 - **Remember & Derived State**:
   - Use `remember(key1, key2) { ... }` for computationally non-trivial operations (e.g., list filtering/partitioning, localized label resolution, or token parsing).
-  - Use `derivedStateOf` when calculating a discrete boolean or enum state (e.g., swipe threshold crossed, scroll direction) from a high-frequency continuous source (e.g., `Animatable`, `LazyListState`).
+  - Use `computedStateOf` when calculating a discrete boolean or enum state (e.g., swipe threshold crossed, scroll direction) from a high-frequency continuous source (e.g., `Animatable`, `LazyListState`). Use `derivedStateOf` when the calculation is expensive enough that its result should be cached.
 - **Defer Continuous Animation Reads to Layout / Draw Phases**:
   - Never pass continuously animating `Dp` or `Float` values directly to value-based modifiers (❌ `Modifier.offset(x = animatedDp)`), and never read `Animatable.value` in a parent composition scope when only used for visual translation or drawing.
   - Retain `State<Dp>` / `State<Float>` or pass lambda providers (`() -> Float`) and read the value exclusively inside layout or draw lambdas:

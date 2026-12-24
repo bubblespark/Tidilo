@@ -1,12 +1,12 @@
 package me.bubblespark.tidilo.ui.screens.discover
 
+import androidx.lifecycle.compose.LifecycleEventEffect
 import android.text.format.DateFormat
 import me.bubblespark.tidilo.ui.navigation.rememberPlateTransition
 import me.bubblespark.tidilo.ui.navigation.LocalNavAnimatedScope
 import androidx.compose.animation.EnterExitState
 import androidx.compose.ui.unit.IntOffset
 import android.os.SystemClock
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -51,8 +51,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -72,9 +72,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LifecycleStartEffect
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.time.Duration
 import java.time.LocalDate
 import java.time.ZonedDateTime
@@ -106,7 +104,6 @@ internal fun createDiscoverDateFormatter(pattern: String, locale: Locale): DateT
  * space. Card taps, entity taps, saves, and likes go through the callbacks so the nav graph owns navigation.
  * Pull down re-deals the daily shelves; a long-press opens the Peek sheet (§6).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DiscoverScreen(
     onOpenNavigation: () -> Unit,
@@ -189,7 +186,7 @@ fun DiscoverScreen(
     val endInset = systemPadding.calculateEndPadding(layoutDirection)
     val scrimThresholdPx = with(density) { HeaderDefaults.ScrimThreshold.toPx() }
     val scrolled by remember(listState, scrimThresholdPx) {
-        derivedStateOf { listState.isScrolledPast(scrimThresholdPx) }
+        computedStateOf { listState.isScrolledPast(scrimThresholdPx) }
     }
     val shelfPlacement = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>().takeUnless { reducedMotion }
     val shelfFadeOut = MaterialTheme.motionScheme.defaultEffectsSpec<Float>().takeUnless { reducedMotion }
@@ -521,16 +518,7 @@ private fun rememberDiscoverDateText(): String {
         createDiscoverDateFormatter(pattern, locale)
     }
     var currentDate by remember { mutableStateOf(LocalDate.now()) }
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                currentDate = LocalDate.now()
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { currentDate = LocalDate.now() }
     LaunchedEffect(Unit) {
         while (true) {
             val now = ZonedDateTime.now()

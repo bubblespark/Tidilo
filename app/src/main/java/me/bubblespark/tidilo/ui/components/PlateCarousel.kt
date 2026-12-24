@@ -1,6 +1,5 @@
 package me.bubblespark.tidilo.ui.components
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
@@ -91,7 +90,6 @@ internal fun peekVisibility(itemOffset: Int, itemSize: Int, viewportEnd: Int): F
  * [content] applies the given modifier to its card and opens it through the given function, which scrolls the row by a
  * page instead when the card is cut off at either end.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun <T> PlateCarousel(
     items: List<T>,

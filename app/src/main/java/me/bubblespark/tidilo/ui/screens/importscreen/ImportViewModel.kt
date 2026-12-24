@@ -169,20 +169,6 @@ class ImportViewModel(
         repository.retryErrorTask(taskId)
     }
 
-    /**
-     * Deletes an Error task (returns previous state for Undo).
-     */
-    fun deleteErrorTask(taskId: String): Pair<ImportTask, Int>? {
-        return repository.removeErrorTask(taskId)
-    }
-
-    /**
-     * Restores a deleted Error task.
-     */
-    fun restoreErrorTask(task: ImportTask, index: Int = 0) {
-        repository.restoreErrorTask(task, index)
-    }
-
     companion object {
         fun resolveManualImportUrl(input: String): String? {
             val url = input.trim()

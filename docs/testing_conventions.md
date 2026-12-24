@@ -33,7 +33,7 @@ JVM tests skip question 1, because they are cheap and may cover smaller failures
 
 **Never write an instrumentation test for:**
 
-- **Pixels or screenshots.**
+- **Pixels or screenshots.** The project has no screenshot tests that run on the JVM either, such as Compose Preview Screenshot Testing. Adopting them is a separate decision.
 - **Colors, blur, shadows, or light.** Test contrast math and resolved theme values on the JVM, and check the result by eye.
 - **Positions and sizes as appearance**, such as equal margins or aligned baselines. Checking that a control can be reached and operated is not appearance.
 - **Animation frames.** Acting during an animation and checking the final state is not a frame check.
@@ -46,12 +46,12 @@ JVM tests skip question 1, because they are cheap and may cover smaller failures
 
 - **One Test per Main Flow**: For each main flow of a screen, write one test that completes it. Let that test operate every control the flow needs and check the result, which also proves that those controls are present. Do not add a test per control.
 - **Further Tests Only for What the Flow Cannot Show**: Add one for a release-holding failure outside the flow, such as Save behind the keyboard, a draft lost on recreation, or an error state without its message.
-- **Reachability Needs Bounds**: Compare the control's bounds with the visible area above the keyboard, after scrolling if the screen scrolls. A semantics click can succeed on a covered control, so it does not prove that the control can be reached.
+- **Reachability Needs Bounds**: Compare the control's bounds with the area where it can be seen and tapped: inside its container, clear of system and floating bars, and above the keyboard when it is open. Scroll to the control first if the screen scrolls. A semantics click can succeed on a covered control, so it does not prove that the control can be reached.
 - **Input Variants Belong on the JVM**: Prove the connection to the UI or database with one representative input, and test failure paths and other inputs on the JVM. When only a device can tell the inputs apart, as with SQL, run them in one test.
 - **Bug Fixes Follow the Same Rules**: A fixed bug does not by itself justify an instrumentation test.
 - **Do Not Bend Production Code to Reach the JVM**: Extracting pure logic is welcome; adding hooks used only by tests is not (§9).
 
-**Existing tests**: Apply these rules to an existing instrumentation test when a change breaks it. First determine whether the app is wrong. If the app is correct, remove the assertions that do not belong here, and delete the test if nothing that belongs here remains. When this would leave release-holding behavior unchecked and a JVM test can catch it, write that JVM test first.
+**Existing tests**: Apply these rules to an existing instrumentation test when a change breaks it, and before a test that fails on CI or is flaky is repaired or recorded. First determine whether the app is wrong. If the app is correct, remove the assertions that do not belong here, and delete the test if nothing that belongs here remains. When this would leave release-holding behavior unchecked and a JVM test can catch it, write that JVM test first.
 
 ### 1.2 Tier Placement
 
@@ -87,9 +87,9 @@ Place every assertion in the lowest tier that proves the behavior.
 
 Instrumentation tests must pass reliably on **software-GPU CI emulators** (`-gpu guest`) as well as local hardware-accelerated AVDs.
 
-- **Disable Blur & Dynamic Color by Default**: Every UI test must render with `TidiloTheme(blurEnabled = false, dynamicColor = false)`. Tests launching `MainActivity` must set `AppConfig.setOverlayBlurEnabled(false)` before launch and restore the prior value in `finally`. Only existing tests of blur, lighting, or dynamic color are exempt.
+- **Disable Blur & Dynamic Color by Default**: Every UI test must render with `TidiloTheme(blurEnabled = false, dynamicColor = false)`. Tests launching `MainActivity` must set `AppConfig.setOverlayBlurEnabled(false)` before launch and restore the prior value in `finally`. Exempt are existing tests of blur, lighting, or dynamic color, and tests that change one of these settings to check that input or state survives.
 - **Keep Fixtures Free of Infinite Animations**: Use short fixture titles and labels so `Modifier.basicMarquee` and other infinite animations do not trigger during assertions. Never leave continuous transitions running across waits or synchronization checks.
-- **No New Pixel Assertions**: Do not add tests that read pixels or screenshots (§1.1). The pixel rules below and the capture limits in §6 apply to existing pixel tests until §1.1 removes them.
+- **No New Pixel Assertions**: Do not add tests that read pixels or screenshots (§1.1). The pixel rules below and the capture limits in §6 apply to existing pixel tests until they are removed under "Existing tests" in §1.1.
 - **No Debug Screenshots**: Never commit `host.capture(...)` or debug PNG dumps. Existing pixel tests recycle every `Bitmap` in `finally`. Visual-review catalogues and benchmarks are not part of the test suite (see §8).
 - **Pixel Tolerances for Software Rendering**: Pixel assertions use tolerances that hold on software-GPU rendering. A check that cannot pass there moves to a JVM test of the underlying math or is removed; never skip it per device.
 - **Exclude System Bars & Cutouts from Pixel Samples**: Under edge-to-edge (`targetSdk 35+`), `uiAutomation.takeScreenshot()` captures OS status/navigation bar icons and display cutouts over the app window. Keep sampled coordinates strictly inside runtime `WindowInsets` (`systemBars.union(displayCutout)` / `safeDrawing`)—either by padding the sampled container with those insets or clamping coordinates against them—never by screen-edge fractions or OS-version branches.
@@ -159,7 +159,7 @@ Instrumentation tests must pass reliably on **software-GPU CI emulators** (`-gpu
 - **System-Originated Intents**: When a test stands in for the system, such as a notification tap that System UI sends, it sends the `PendingIntent` with the privilege the system has. Adopt `START_ACTIVITIES_FROM_BACKGROUND` through `uiAutomation.adoptShellPermissionIdentity(...)` for the `send()` call only, drop it in `finally`, and pass `ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(...)` with `MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS` on API 36+ and `MODE_BACKGROUND_ACTIVITY_START_ALLOWED` on API 34–35. A process without a visible window cannot otherwise start an activity on API 34+.
 - **Reference Environment**: Every test passes on API 34 (`minSdk`) and API 37.1 (`targetSdk` 37), on software-GPU (`-gpu guest`) and host-GPU emulators, with animations disabled and enabled, at font scale `1.0`. Orientation tests (`AdaptiveBookmarkGridRotationTest`, `SettingsDialogLandscapeTest`) assume a phone-class device (`sw < 600dp`), since Android 17 ignores `requestedOrientation` on `sw600dp+`.
 - **Required Result**: The full suite passes on API 34 and API 37.1 with animations disabled.
-- **CI Runs**: The instrumented workflow runs the full suite by manual dispatch, at irregular intervals rather than on every change, once per API level (34 and 37.1), in 10 method-level shards on `-gpu guest`. The `anim` input selects system animations (`off` by default). The failures of a round of runs are analyzed together: a failure whose cause is found is fixed; one whose cause is not found is recorded as a known flaky test in an Issue. The single-test workflow (`/androidtest`) reruns individual tests with the same API and `anim` options.
+- **CI Runs**: The instrumented workflow runs the full suite by manual dispatch, at irregular intervals rather than on every change, once per API level (34 and 37.1), in 10 method-level shards on `-gpu guest`. The `anim` input selects system animations (`off` by default). The failures of a round of runs are analyzed together. First apply "Existing tests" in §1.1 to each failing test. For the tests that remain, a failure whose cause is found is fixed; one whose cause is not found is recorded as a known flaky test in an Issue. The single-test workflow (`/androidtest`) reruns individual tests with the same API and `anim` options.
   - **Infrastructure failures**: A shard that fails without test results (system image download, emulator boot or crash) is rerun alone; it is not a test failure.
   - **Not adopted**: Android Test Orchestrator (remaining failures were timing, not state leaks between tests) and lint analysis of test sources (it needs a build configuration change, and test sources had no findings).
 

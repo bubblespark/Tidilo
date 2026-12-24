@@ -11,5 +11,5 @@
 ## Checklist
 
 - [ ] Changes users can notice are in both `CHANGELOG.md` and `CHANGELOG.ja.md`, or there are none.
-- [ ] The description is public-safe: no private session URLs, local paths, or links to unmerged branches.
+- [ ] The description is public-safe: no local paths or links to unmerged branches.
 - [ ] The title and commits follow the [commit conventions](https://github.com/bubblespark/Tidilo/blob/main/docs/coding_conventions.md#61-conventional-commit-messages).

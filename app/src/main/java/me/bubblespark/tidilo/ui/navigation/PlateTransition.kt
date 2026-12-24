@@ -98,6 +98,7 @@ internal fun Modifier.sharedPlate(transition: PlateTransition?, key: PlateKey): 
  */
 @Composable
 internal fun Modifier.sharedPlateWhileVisible(transition: PlateTransition?, key: PlateKey): Modifier {
+    if (transition == null) return this
     var visible by remember { mutableStateOf(false) }
     return onVisibilityChanged(minFractionVisible = 0.001f) { visible = it }
         .then(if (visible) Modifier.sharedPlate(transition, key) else Modifier)

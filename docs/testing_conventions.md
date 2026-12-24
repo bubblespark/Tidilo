@@ -2,7 +2,7 @@
 
 This document defines the engineering standards for JVM unit tests (`app/src/test/`) and Android instrumentation tests (`app/src/androidTest/`). Every rule is a checkable requirement for both implementation and code review.
 
-The rules apply to every new or modified test. Existing tests that predate a rule are brought into line when their area is migrated; a change that touches such a test fixes the violations in the code it changes.
+The rules apply to every new or modified test. Existing tests that predate a rule are brought into line when their area is migrated; a change that touches such a test fixes the violations in the code it changes. §1.1 has its own trigger, stated there under "Existing tests".
 
 ---
 
@@ -10,23 +10,25 @@ The rules apply to every new or modified test. Existing tests that predate a rul
 
 ### 1.1 Decide Whether to Write an Instrumentation Test
 
-Verify every requirement when it is implemented; a requirement that has not been verified is not met. Verifying a requirement and keeping a test for it are separate decisions. Keep an instrumentation test only for behavior whose later breakage would hold the release.
+Verify every requirement when it is implemented; a requirement that has not been verified is not met. Verifying a requirement and keeping a test for it are separate decisions. Keep an instrumentation test only for behavior whose later breakage would hold the release, or for this app's own SQL.
 
-Before adding a test to `app/src/androidTest/`, answer in order:
+These rules are about the tests that are kept. A temporary instrumentation test may verify a requirement or reproduce a defect, and is removed before the commit.
+
+Before adding a test to `app/src/androidTest/`, first check the list of what is never an instrumentation test below. The list takes precedence over the questions and has no exceptions: when a failure on it would hold the release, such as an icon drawn in black on the dark theme, check for it by eye. Then answer in order:
 
 1. **If a later change broke this behavior, would you hold the release?** Judge the broken behavior, not the failing test. If you would fix it as an ordinary bug, do not write an instrumentation test.
-2. **Would a JVM test fail if this behavior broke?** If so, write it in `app/src/test/`.
-3. Otherwise, write **one** instrumentation test for that failure.
+2. **Can a JVM test catch this failure?** If so, write it in `app/src/test/`.
+3. Otherwise, cover it with an instrumentation test as described below.
 
-Question 1 applies to instrumentation tests only. JVM tests are cheap and may cover smaller failures.
+JVM tests skip question 1, because they are cheap and may cover smaller failures. In-Memory Room tests (§1.2) skip it too, because no JVM test here can run SQL. They cover only this app's own SQL, transactions, and migrations; test the logic around them on the JVM.
 
 | Hold the release | Fix as an ordinary bug |
 | :--- | :--- |
 | An update loses bookmarks | A card has the wrong shadow or tint |
-| A bookmark on a private domain is saved as public | Spacing is off by a few dp |
-| A component that the screen's purpose depends on is missing, has no text, or cannot be read in the light or dark theme | An item count or a description is missing |
-| A control does not respond to a tap or TalkBack, or does something else | A message or an announcement is worded slightly differently |
-| The keyboard or a large font scale puts Save out of reach | A label wraps to two lines at a large font scale |
+| A bookmark on a private domain is saved as public | Spacing is off by a few dp, or a label wraps to two lines at a large font scale |
+| A component that the screen's purpose depends on is missing, has no text or accessible name, or cannot be read in the light or dark theme | An item count or a bookmark's description is missing |
+| A control that the screen's purpose depends on does not respond to a tap or TalkBack, or does something else | A secondary control does not respond, or a button is announced without its role |
+| The keyboard or a large font scale puts Save out of reach | A message or an announcement is worded slightly differently |
 | Back during a transition leaves the screen stuck | The back animation is cut short |
 
 **Never write an instrumentation test for:**
@@ -36,20 +38,20 @@ Question 1 applies to instrumentation tests only. JVM tests are cheap and may co
 - **Positions and sizes as appearance**, such as equal margins or aligned baselines. Checking that a control can be reached and operated is not appearance.
 - **Animation frames.** Acting during an animation and checking the final state is not a frame check.
 - **Every combination of theme, language, or font scale.** Where a large font scale can make a control unusable, test one representative case.
-- **The behavior of a library or the OS.** This app's SQL, migrations, and configuration are its own behavior: ask whether a failure would be fixed in this repository.
+- **The behavior of a library or the OS.** This app's SQL, migrations, and configuration are its own behavior.
 - **Wording details.**
 - **Test helpers.**
 
-The behavior that these entries leave open still has to pass the questions above.
-
 **When you do write one:**
 
-- **Act, Then Check the Result**: For a control, perform its action and check the outcome. This also proves that the control is present, so do not add a separate presence test.
-- **One Test per Screen State for the Rest**: Cover the components that have no action, such as an error message or an empty state, together in one test for that state.
-- **Input Variants Belong on the JVM**: Prove the connection to the UI or database with one representative input, and test the other inputs on the JVM. When only a device can tell the inputs apart, as with SQL, run them in one test.
+- **One Test per Main Flow**: For each main flow of a screen, write one test that completes it. Let that test operate every control the flow needs and check the result, which also proves that those controls are present. Do not add a test per control.
+- **Further Tests Only for What the Flow Cannot Show**: Add one for a release-holding failure outside the flow, such as Save behind the keyboard, a draft lost on recreation, or an error state without its message.
+- **Reachability Needs Bounds**: Compare the control's bounds with the visible area above the keyboard, after scrolling if the screen scrolls. A semantics click can succeed on a covered control, so it does not prove that the control can be reached.
+- **Input Variants Belong on the JVM**: Prove the connection to the UI or database with one representative input, and test failure paths and other inputs on the JVM. When only a device can tell the inputs apart, as with SQL, run them in one test.
+- **Bug Fixes Follow the Same Rules**: A fixed bug does not by itself justify an instrumentation test.
 - **Do Not Bend Production Code to Reach the JVM**: Extracting pure logic is welcome; adding hooks used only by tests is not (§9).
 
-**Existing tests**: When a change breaks an instrumentation test, first determine whether the app is wrong. If the app is correct and the test does not belong here by the rules above, delete the test instead of repairing it.
+**Existing tests**: Apply these rules to an existing instrumentation test when a change breaks it. First determine whether the app is wrong. If the app is correct, remove the assertions that do not belong here, and delete the test if nothing that belongs here remains. When this would leave release-holding behavior unchecked and a JVM test can catch it, write that JVM test first.
 
 ### 1.2 Tier Placement
 
@@ -85,9 +87,9 @@ Place every assertion in the lowest tier that proves the behavior.
 
 Instrumentation tests must pass reliably on **software-GPU CI emulators** (`-gpu guest`) as well as local hardware-accelerated AVDs.
 
-- **Disable Blur & Dynamic Color by Default**: Every UI test that does not explicitly verify Haze backdrop blur, lighting, or Material You dynamic colors must render with `TidiloTheme(blurEnabled = false, dynamicColor = false)`. Tests launching `MainActivity` must set `AppConfig.setOverlayBlurEnabled(false)` before launch and restore the prior value in `finally`.
+- **Disable Blur & Dynamic Color by Default**: Every UI test must render with `TidiloTheme(blurEnabled = false, dynamicColor = false)`. Tests launching `MainActivity` must set `AppConfig.setOverlayBlurEnabled(false)` before launch and restore the prior value in `finally`. Only existing tests of blur, lighting, or dynamic color are exempt.
 - **Keep Fixtures Free of Infinite Animations**: Use short fixture titles and labels so `Modifier.basicMarquee` and other infinite animations do not trigger during assertions. Never leave continuous transitions running across waits or synchronization checks.
-- **No New Pixel Assertions**: Do not add tests that read pixels or screenshots (§1.1). The pixel rules below and the capture limits in §6 apply to existing pixel tests until they are removed.
+- **No New Pixel Assertions**: Do not add tests that read pixels or screenshots (§1.1). The pixel rules below and the capture limits in §6 apply to existing pixel tests until §1.1 removes them.
 - **No Debug Screenshots**: Never commit `host.capture(...)` or debug PNG dumps. Existing pixel tests recycle every `Bitmap` in `finally`. Visual-review catalogues and benchmarks are not part of the test suite (see §8).
 - **Pixel Tolerances for Software Rendering**: Pixel assertions use tolerances that hold on software-GPU rendering. A check that cannot pass there moves to a JVM test of the underlying math or is removed; never skip it per device.
 - **Exclude System Bars & Cutouts from Pixel Samples**: Under edge-to-edge (`targetSdk 35+`), `uiAutomation.takeScreenshot()` captures OS status/navigation bar icons and display cutouts over the app window. Keep sampled coordinates strictly inside runtime `WindowInsets` (`systemBars.union(displayCutout)` / `safeDrawing`)—either by padding the sampled container with those insets or clamping coordinates against them—never by screen-edge fractions or OS-version branches.
@@ -127,7 +129,7 @@ Instrumentation tests must pass reliably on **software-GPU CI emulators** (`-gpu
 - **No Fixed Settle Delays**: Never add fixed `delay`/`Thread.sleep`/`SystemClock.sleep` "to let the UI settle"; wait on idle sync plus a concrete condition instead. Fixed spacing is allowed only between injected input events that must produce a gesture velocity (e.g., `MotionEvent` moves).
 - **Operate via Compose Semantics**: Drive interactions through Compose semantics actions (`performClick`, `performTextReplacement`, `performScrollToIndex`, or `SemanticsActions.*`) rather than raw screen coordinates.
 - **Linear Semantics Traversal ($O(N)$)**: In legacy custom semantics traversals before migration, append into a single `MutableList` (never recursive `listOf(node) + flatMap`), index expected text in a `Map`/`Set` instead of nested `items × nodes` scans, and keep `includeOtherWindows = false` unless inspecting a Dialog, BottomSheet, or Popup.
-- **Synchronized Scrolling & Animation Sampling**: Prefer `performScrollToIndex` / `SemanticsActions.ScrollToIndex` over repeated `ScrollBy`. When incremental scrolling is required (e.g., Paging append or header hide-on-scroll), wait for frame/state settlement or item-count advancement between steps instead of firing fixed short-interval scroll loops. Sample intermediate animation frames on the UI thread via `Choreographer.FrameCallback` (removing callbacks in `finally`), not cross-thread polling.
+- **Synchronized Scrolling & Animation Sampling**: Prefer `performScrollToIndex` / `SemanticsActions.ScrollToIndex` over repeated `ScrollBy`. When incremental scrolling is required (e.g., Paging append or header hide-on-scroll), wait for frame/state settlement or item-count advancement between steps instead of firing fixed short-interval scroll loops. Existing tests that sample intermediate animation frames do so on the UI thread via `Choreographer.FrameCallback` (removing callbacks in `finally`), not cross-thread polling.
 - **Virtual Time During Animations**: Check what an animation must not break, such as lost input or reset state, not how a frame looks (§1.1). When a test acts at a set moment of an animation, step virtual time: `mainClock.autoAdvance = false` with `advanceTimeBy`/`advanceTimeByFrame` under `ComposeTestRule`, or an injected `BroadcastFrameClock` in legacy hosts. While the clock is paused, `waitForIdle()` neither advances time nor applies pending recomposition, so call `advanceTimeByFrame()` after each state change. Tests that assert only end states keep the default `autoAdvance = true`. Set `MotionDurationScale` only to `0f` (settle instantly) or `1f`; never slow motion with `scaleFactor > 1` and wait in real time to catch a frame.
 
 ---

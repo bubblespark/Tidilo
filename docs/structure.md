@@ -112,7 +112,7 @@ app/src/main/java/me/bubblespark/tidilo/
 - Responsible for all user-facing UI and interaction:
   - `components/` & `navigation/`: Shared scaffolds (`TidiloScreenScaffold`), headers (`TidiloFrostedHeader`), surfaces (`TidiloSurface`, `TidiloChip`, `TidiloIconButton`), backdrop blur layers, feed/domain artwork observers (`FeedIconState`, `DomainIconState`), `TidiloNavGraph`, the floating toolbar (`TidiloFloatingNavigation`), the plate shared-element transition, and the modal navigation rail.
   - `screens/`: Feature modules (`discover/` owns the Discover home shelves, deck, peek sheet, and ViewModel; `library/` owns bookmark/domain/collection/RSS views, selection, detail/AI review, and collection sheets; `tagging/` owns foreground Tagging Sessions; `changelog/` owns What's New & Changelog; `howto/` owns the illustrated guide; `trash/` owns the Trash list with no Trash Detail route; `importscreen/`, `notifications/`, `settings/`, `debug/`).
-  - `theme/`: `ThemeSurfaces`, `ThemeShapeScale`, `AppThemeStyle`, and `Theme` coordinate Material and extended surface tokens (`BookmarkCardStyle.kt` holds only scoped accent input). Theme rendering and consumer checks live in Android test sources; see [UI design](ui_design.md#73-resolved-theme-and-shared-surface-contract) and [Developing app themes](theme_development.md).
+  - `theme/`: `ThemeSurfaces`, `ThemeShapeScale`, `AppThemeStyle`, and `Theme` coordinate Material and extended surface tokens (`BookmarkCardStyle.kt` holds only scoped accent input). Resolved theme values are checked in JVM tests, and rendering is checked by eye; see [UI design](ui_design.md#73-resolved-theme-and-shared-surface-contract) and [Developing app themes](theme_development.md).
 
 ## 3. Component Creation Rules
 

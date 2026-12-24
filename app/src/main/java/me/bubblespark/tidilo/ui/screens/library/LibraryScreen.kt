@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.minus
 import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -743,9 +744,15 @@ private val LibraryDisplayState.isDrillDown: Boolean
     get() = this is LibraryDisplayState.DomainDrillDown || this is LibraryDisplayState.RssFeedDrillDown ||
         this is LibraryDisplayState.CollectionDrillDown
 
-/** [this] with [extra] added to the top; the other sides are unchanged. */
-private fun PaddingValues.offsetTop(extra: Dp): PaddingValues =
-    if (extra == 0.dp) this else this + PaddingValues(top = extra)
+/**
+ * [this] with [extra] added to the top; the other sides are unchanged. [extra] is negative while a drill-down fades out
+ * after the tabs came back, and [PaddingValues] cannot be created with a negative value.
+ */
+internal fun PaddingValues.offsetTop(extra: Dp): PaddingValues = when {
+    extra > 0.dp -> this + PaddingValues(top = extra)
+    extra < 0.dp -> this - PaddingValues(top = -extra)
+    else -> this
+}
 
 /**
  * Library-layer bookmarks (§9): S plates in an adaptive grid or XS plate rows. The scroll position lives in

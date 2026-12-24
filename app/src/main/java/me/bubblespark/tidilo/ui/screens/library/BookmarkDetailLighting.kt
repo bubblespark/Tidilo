@@ -20,12 +20,13 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -231,21 +232,20 @@ internal fun rememberDetailHeroPalette(
 }
 
 /**
- * Computes the center coordinates of the detail ambient light in the local draw space.
+ * Computes the center coordinates of the detail ambient light in the local draw space, before any scroll.
  * Matches layout bounds mathematically without requiring per-frame onGloballyPositioned callbacks.
  */
 internal fun calculateAmbientLightCenter(
     bannerAspectRatio: Float?,
     statusBarTopPx: Float,
     containerWidth: Float,
-    scrollY: Float,
     maxBannerHeightPx: Float
 ): Offset {
     return if (bannerAspectRatio != null) {
         val bannerHeight = minOf(containerWidth / bannerAspectRatio, maxBannerHeightPx)
-        Offset(containerWidth / 2f, statusBarTopPx + bannerHeight / 2f - scrollY)
+        Offset(containerWidth / 2f, statusBarTopPx + bannerHeight / 2f)
     } else {
-        Offset(containerWidth, 0f - scrollY)
+        Offset(containerWidth, 0f)
     }
 }
 
@@ -257,16 +257,15 @@ internal fun Modifier.detailAmbientLight(
     scrollYProvider: () -> Int,
     bannerAspectRatio: Float?,
     statusBarTopPadding: Dp
-): Modifier = drawBehind {
-    if (bannerAspectRatio == null && !showFallback) return@drawBehind
+): Modifier = drawWithCache {
+    if (bannerAspectRatio == null && !showFallback) return@drawWithCache onDrawBehind {}
 
     val accent = color.value
-    val scrollY = scrollYProvider().toFloat()
+    if (accent.alpha == 0f) return@drawWithCache onDrawBehind {}
     val center = calculateAmbientLightCenter(
         bannerAspectRatio = bannerAspectRatio,
         statusBarTopPx = statusBarTopPadding.toPx(),
         containerWidth = size.width,
-        scrollY = scrollY,
         maxBannerHeightPx = DETAIL_HERO_MAX_BANNER_HEIGHT.toPx()
     )
     val strength = if (showFallback) {
@@ -275,16 +274,25 @@ internal fun Modifier.detailAmbientLight(
         if (dark) 0.16f else 0.07f
     }
     val downwashStrength = if (showFallback) 0.65f else 0.40f
-    drawRect(Brush.radialGradient(
+    val bloom = Brush.radialGradient(
         0f to accent.copy(alpha = accent.alpha * strength),
         0.55f to accent.copy(alpha = accent.alpha * strength * 0.45f),
         1f to Color.Transparent,
         center = center, radius = size.width * 1.05f
-    ))
-    drawRect(Brush.linearGradient(
+    )
+    val downwash = Brush.linearGradient(
         0f to accent.copy(alpha = accent.alpha * strength * downwashStrength),
         0.65f to accent.copy(alpha = accent.alpha * strength * 0.18f),
         1f to Color.Transparent,
         start = center, end = center + Offset(0f, size.width * 1.6f)
-    ))
+    )
+    onDrawBehind {
+        // The brushes are built for scroll 0 and move with the canvas, so scrolling reuses them.
+        val scrollY = scrollYProvider().toFloat()
+        translate(top = -scrollY) {
+            // The default size shrinks by the offset, which would leave the bottom unlit.
+            drawRect(bloom, Offset(0f, scrollY), size)
+            drawRect(downwash, Offset(0f, scrollY), size)
+        }
+    }
 }

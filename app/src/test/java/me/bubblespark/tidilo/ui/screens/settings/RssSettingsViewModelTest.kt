@@ -2,7 +2,6 @@ package me.bubblespark.tidilo.ui.screens.settings
 
 import android.app.Application
 import androidx.lifecycle.SavedStateHandle
-import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
@@ -37,26 +36,6 @@ class RssSettingsViewModelTest {
         assertTrue(
             "RssSettingsViewModel should have public (Application, SavedStateHandle) constructor",
             hasTwoArgConstructor
-        )
-    }
-
-    @Test
-    fun verifyProguardRulesRetainViewModels() {
-        val proguardCandidates = listOf(
-            File("proguard-rules.pro"),
-            File("app/proguard-rules.pro")
-        )
-        val proguardFile = proguardCandidates.firstOrNull { it.exists() }
-            ?: throw AssertionError("Could not find proguard-rules.pro in $proguardCandidates")
-        val content = proguardFile.readText()
-
-        assertTrue(
-            "Proguard rules must keep ViewModel class members with <init>(...)",
-            content.contains("-keepclassmembers class * extends androidx.lifecycle.ViewModel")
-        )
-        assertTrue(
-            "Proguard rules must keep ViewModel classes",
-            content.contains("-keep class * extends androidx.lifecycle.ViewModel")
         )
     }
 

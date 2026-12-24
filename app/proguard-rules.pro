@@ -1,10 +1,5 @@
 # Proguard rules for Tidilo
 
-# Room Database & Entities
--keep class * extends androidx.room.RoomDatabase
--dontwarn androidx.room.paging.**
--keep class me.bubblespark.tidilo.data.db.** { *; }
-
 # Jsoup HTML Parser
 -dontwarn org.jsoup.**
 
@@ -22,9 +17,3 @@
 -keep class com.google.mlkit.common.internal.CommonComponentRegistrar {
     public <init>();
 }
-
-# ViewModels & SavedState Factories
--keepclassmembers class * extends androidx.lifecycle.ViewModel {
-    <init>(...);
-}
--keep class * extends androidx.lifecycle.ViewModel

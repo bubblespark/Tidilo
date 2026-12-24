@@ -70,7 +70,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import me.bubblespark.tidilo.R
-import me.bubblespark.tidilo.config.AppLanguage
 import me.bubblespark.tidilo.data.Category
 import me.bubblespark.tidilo.data.Subcategory
 
@@ -86,7 +85,6 @@ internal fun BookmarkItemCard(
     modifier: Modifier = Modifier,
     wordKeywords: List<String> = emptyList(),
     tagKeywords: List<String> = emptyList(),
-    currentLanguage: AppLanguage = AppLanguage.ENGLISH,
     context: Context = LocalContext.current,
     onClick: () -> Unit = {},
     onToggleLike: () -> Unit = {},

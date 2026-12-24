@@ -2,7 +2,9 @@ package me.bubblespark.tidilo
 
 import android.app.Activity
 import android.app.Application
+import android.content.res.Configuration
 import android.os.Bundle
+import android.os.LocaleList
 import me.bubblespark.tidilo.data.ImportRepository
 import me.bubblespark.tidilo.data.AiCoreUsageRepository
 import kotlinx.coroutines.CoroutineScope
@@ -10,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import me.bubblespark.tidilo.config.AppConfig
+import me.bubblespark.tidilo.config.chooseAppLanguage
 import me.bubblespark.tidilo.config.detectFreshInstallation
 import me.bubblespark.tidilo.data.debug.CrashLogManager
 import me.bubblespark.tidilo.data.notifications.NotificationCoordinator
@@ -21,6 +24,8 @@ class TidiloApplication : Application() {
     var isAppInForeground: Boolean = false
         private set
 
+    private var channelLocales: LocaleList? = null
+
     companion object {
         lateinit var instance: TidiloApplication
             private set
@@ -31,6 +36,8 @@ class TidiloApplication : Application() {
         super.onCreate()
         CrashLogManager.initialize(this)
         instance = this
+        // Before any text is read: after an update, a background worker can start the process before the first screen.
+        AppConfig.handOverLegacyLanguage { chooseAppLanguage(it) }
         applicationScope.launch {
             val isFreshInstallation = detectFreshInstallation {
                 val info = packageManager.getPackageInfo(packageName, 0)
@@ -57,11 +64,20 @@ class TidiloApplication : Application() {
             catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
             catch (error: Exception) { android.util.Log.w("BookmarkEnrichment", "Could not schedule page details", error) }
         }
-        NotificationCoordinator.getInstance(this).apply {
-            createChannels()
-            start(applicationScope)
-        }
+        nameNotificationChannels()
+        NotificationCoordinator.getInstance(this).start(applicationScope)
         registerLifecycleCallbacks()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (resources.configuration.locales != channelLocales) nameNotificationChannels()
+    }
+
+    /** Android shows the channel names it was given last, so a new language needs them again. */
+    private fun nameNotificationChannels() {
+        channelLocales = resources.configuration.locales
+        NotificationCoordinator.getInstance(this).createChannels()
     }
 
     private fun registerLifecycleCallbacks() {

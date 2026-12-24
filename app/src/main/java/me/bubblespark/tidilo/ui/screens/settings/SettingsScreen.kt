@@ -40,23 +40,23 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.bubblespark.tidilo.BuildConfig
 import me.bubblespark.tidilo.R
@@ -65,6 +65,8 @@ import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.config.BackgroundMotion
 import me.bubblespark.tidilo.config.AppLanguage
 import me.bubblespark.tidilo.config.AppTheme
+import me.bubblespark.tidilo.config.chooseAppLanguage
+import me.bubblespark.tidilo.config.chosenAppLanguage
 import me.bubblespark.tidilo.data.notifications.NotificationCoordinator
 import me.bubblespark.tidilo.ui.components.TidiloPageHeader
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
@@ -88,15 +90,15 @@ fun SettingsScreen(
     onNavigateToChangelog: () -> Unit = {},
     onResetDiscoverHistory: (suspend () -> Unit)? = null
 ) {
-    val currentLanguage by AppConfig.currentLanguage.collectAsStateWithLifecycle()
     val currentTheme by AppConfig.currentTheme.collectAsStateWithLifecycle()
     val backgroundMotion by AppConfig.backgroundMotion.collectAsStateWithLifecycle()
     val backgroundPalette by AppConfig.backgroundPalette.collectAsStateWithLifecycle()
     val blurSetting = LocalOverlayBlurSetting.current
     val aiAnalysisMode by AppConfig.aiAnalysisMode.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val launchContext = LocalView.current.context
-    val localConfig = LocalConfiguration.current
+    var chosenLanguage by remember { mutableStateOf(context.chosenAppLanguage()) }
+    // Android's settings can change the choice without recreating this screen when the device has the same language.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { chosenLanguage = context.chosenAppLanguage() }
     var showLanguageDialog by rememberSaveable { mutableStateOf(false) }
     var showThemeDialog by rememberSaveable { mutableStateOf(false) }
     var showResetDialog by rememberSaveable { mutableStateOf(false) }
@@ -112,7 +114,7 @@ fun SettingsScreen(
             Column(Modifier.widthIn(max = SettingsContentMaxWidth).fillMaxWidth()) {
                 SettingsSectionTitle(stringResource(R.string.settings_section_general))
                 SettingsGroup {
-                    SettingsNavigationRow(stringResource(R.string.settings_language_title), currentLanguage.displayName,
+                    SettingsNavigationRow(stringResource(R.string.settings_language_title), languageLabel(chosenLanguage),
                         Icons.Default.Language, onClick = { showLanguageDialog = true })
                     SettingsDivider()
                     SettingsNavigationRow(
@@ -135,8 +137,8 @@ fun SettingsScreen(
                         stringResource(R.string.settings_notification_description), ImageVector.vectorResource(R.drawable.ic_notifications),
                         onClick = {
                             val intent = NotificationCoordinator.getInstance(context).settingsIntent()
-                            if (launchContext !is android.app.Activity) intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                            launchContext.startActivity(intent)
+                            if (context !is android.app.Activity) intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            context.startActivity(intent)
                         })
                     SettingsDivider()
                     SettingsNavigationRow(stringResource(R.string.settings_ai_analysis_title),
@@ -216,129 +218,112 @@ fun SettingsScreen(
     }
 
     if (showLanguageDialog) {
-        CompositionLocalProvider(
-            LocalContext provides context,
-            LocalConfiguration provides localConfig
-        ) {
-            TidiloAlertDialog(
-                containerColor = dialogSurface.containerColor,
-                onDismissRequest = { showLanguageDialog = false },
-                title = {
-                    CompositionLocalProvider(LocalContext provides context, LocalConfiguration provides localConfig) {
-                        Text(
-                            text = stringResource(R.string.settings_language_dialog_title),
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                },
-                text = {
-                    CompositionLocalProvider(LocalContext provides context, LocalConfiguration provides localConfig) {
-                        Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).selectableGroup()) {
-                            AppLanguage.entries.forEach { lang ->
-                                val isSelected = lang == currentLanguage
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .selectable(
-                                            selected = isSelected,
-                                            role = Role.RadioButton,
-                                            onClick = {
-                                                AppConfig.setLanguage(lang)
-                                                showLanguageDialog = false
-                                            }
-                                        )
-                                        .padding(vertical = 12.dp, horizontal = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    RadioButton(
-                                        selected = isSelected,
-                                        onClick = null
-                                    )
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                    Text(
-                                        text = lang.displayName,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                                    )
-                                }
-                            }
+        TidiloAlertDialog(
+            containerColor = dialogSurface.containerColor,
+            onDismissRequest = { showLanguageDialog = false },
+            title = {
+                Text(
+                    text = stringResource(R.string.settings_language_dialog_title),
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).selectableGroup()) {
+                    (listOf(null) + AppLanguage.entries).forEach { language ->
+                        val isSelected = language == chosenLanguage
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .selectable(
+                                    selected = isSelected,
+                                    role = Role.RadioButton,
+                                    onClick = {
+                                        chosenLanguage = language
+                                        showLanguageDialog = false
+                                        context.chooseAppLanguage(language)
+                                    }
+                                )
+                                .padding(vertical = 12.dp, horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = isSelected,
+                                onClick = null
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = languageLabel(language),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                            )
                         }
                     }
-                },
-                confirmButton = {
-                    CompositionLocalProvider(LocalContext provides context, LocalConfiguration provides localConfig) {
-                        TextButton(onClick = { showLanguageDialog = false }) {
-                            Text(stringResource(R.string.common_close))
-                        }
-                    }
-                },
-                shape = dialogSurface.shape
-            )
-        }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLanguageDialog = false }) {
+                    Text(stringResource(R.string.common_close))
+                }
+            },
+            shape = dialogSurface.shape
+        )
     }
 
     if (showThemeDialog) {
-        CompositionLocalProvider(
-            LocalContext provides context,
-            LocalConfiguration provides localConfig
-        ) {
-            TidiloAlertDialog(
-                containerColor = dialogSurface.containerColor,
-                onDismissRequest = { showThemeDialog = false },
-                title = {
-                    CompositionLocalProvider(LocalContext provides context, LocalConfiguration provides localConfig) {
-                        Text(
-                            text = stringResource(R.string.settings_theme_dialog_title),
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                },
-                text = {
-                    CompositionLocalProvider(LocalContext provides context, LocalConfiguration provides localConfig) {
-                        Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                            Column(modifier = Modifier.selectableGroup()) {
-                                AppTheme.entries.forEach { theme ->
-                                    val isSelected = theme == currentTheme
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .selectable(
-                                                selected = isSelected,
-                                                role = Role.RadioButton,
-                                                onClick = {
-                                                    AppConfig.setTheme(theme)
-                                                    showThemeDialog = false
-                                                }
-                                            )
-                                            .padding(vertical = 12.dp, horizontal = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        RadioButton(
-                                            selected = isSelected,
-                                            onClick = null
-                                        )
-                                        Spacer(modifier = Modifier.width(12.dp))
-                                        Text(
-                                            text = stringResource(theme.labelRes),
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                                        )
-                                    }
-                                }
+        TidiloAlertDialog(
+            containerColor = dialogSurface.containerColor,
+            onDismissRequest = { showThemeDialog = false },
+            title = {
+                Text(
+                    text = stringResource(R.string.settings_theme_dialog_title),
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                    Column(modifier = Modifier.selectableGroup()) {
+                        AppTheme.entries.forEach { theme ->
+                            val isSelected = theme == currentTheme
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .selectable(
+                                        selected = isSelected,
+                                        role = Role.RadioButton,
+                                        onClick = {
+                                            AppConfig.setTheme(theme)
+                                            showThemeDialog = false
+                                        }
+                                    )
+                                    .padding(vertical = 12.dp, horizontal = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(
+                                    selected = isSelected,
+                                    onClick = null
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Text(
+                                    text = stringResource(theme.labelRes),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                )
                             }
-                            ThemeBlurSetting(blurSetting, AppConfig::setOverlayBlurEnabled)
                         }
                     }
-                },
-                confirmButton = {
-                    CompositionLocalProvider(LocalContext provides context, LocalConfiguration provides localConfig) {
-                        TextButton(onClick = { showThemeDialog = false }) {
-                            Text(stringResource(R.string.common_close))
-                        }
-                    }
-                },
-                shape = dialogSurface.shape
-            )
-        }
+                    ThemeBlurSetting(blurSetting, AppConfig::setOverlayBlurEnabled)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showThemeDialog = false }) {
+                    Text(stringResource(R.string.common_close))
+                }
+            },
+            shape = dialogSurface.shape
+        )
     }
 }
+
+@Composable
+private fun languageLabel(language: AppLanguage?): String =
+    language?.displayName ?: stringResource(R.string.settings_language_device)

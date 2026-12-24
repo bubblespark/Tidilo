@@ -43,7 +43,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,7 +52,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -99,7 +97,6 @@ fun TagSelectionScreen(
 ) {
     val initializationFailure by viewModel.initializationFailure.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val localConfig = LocalConfiguration.current
 
     // Normalize initial tags selected in search bar into canonical IDs (English ID or Entity name)
     val initialSelectedTags = remember(viewModel) {
@@ -393,60 +390,55 @@ fun TagSelectionScreen(
                             containerColor = currentThemeSurfaces().resolve(SurfaceRole.MENU).containerColor,
                             tonalElevation = currentThemeSurfaces().resolve(SurfaceRole.MENU).tonalElevation
                         ) {
-                            CompositionLocalProvider(
-                                LocalContext provides context,
-                                LocalConfiguration provides localConfig
-                            ) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = stringResource(R.string.tag_sort_count),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = if (entitySortMode == EntitySortMode.COUNT) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (entitySortMode == EntitySortMode.COUNT) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = stringResource(R.string.tag_sort_count),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = if (entitySortMode == EntitySortMode.COUNT) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (entitySortMode == EntitySortMode.COUNT) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                },
+                                onClick = {
+                                    entitySortMode = EntitySortMode.COUNT
+                                    isSortMenuExpanded = false
+                                },
+                                trailingIcon = if (entitySortMode == EntitySortMode.COUNT) {
+                                    {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(20.dp)
                                         )
-                                    },
-                                    onClick = {
-                                        entitySortMode = EntitySortMode.COUNT
-                                        isSortMenuExpanded = false
-                                    },
-                                    trailingIcon = if (entitySortMode == EntitySortMode.COUNT) {
-                                        {
-                                            Icon(
-                                                imageVector = Icons.Default.Check,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                        }
-                                    } else null
-                                )
+                                    }
+                                } else null
+                            )
 
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = stringResource(R.string.tag_sort_name),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = if (entitySortMode == EntitySortMode.NAME) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (entitySortMode == EntitySortMode.NAME) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = stringResource(R.string.tag_sort_name),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = if (entitySortMode == EntitySortMode.NAME) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (entitySortMode == EntitySortMode.NAME) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                },
+                                onClick = {
+                                    entitySortMode = EntitySortMode.NAME
+                                    isSortMenuExpanded = false
+                                },
+                                trailingIcon = if (entitySortMode == EntitySortMode.NAME) {
+                                    {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(20.dp)
                                         )
-                                    },
-                                    onClick = {
-                                        entitySortMode = EntitySortMode.NAME
-                                        isSortMenuExpanded = false
-                                    },
-                                    trailingIcon = if (entitySortMode == EntitySortMode.NAME) {
-                                        {
-                                            Icon(
-                                                imageVector = Icons.Default.Check,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                        }
-                                    } else null
-                                )
-                            }
+                                    }
+                                } else null
+                            )
                         }
                     }
                 }

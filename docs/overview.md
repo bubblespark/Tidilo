@@ -39,7 +39,7 @@ flowchart TD
     subgraph Data_Layer ["Data & Persistence Layer"]
         BRepo["BookmarkRepository (Room Paging + targeted queries)"]
         IRepo["ImportRepository & RssRepository (Direct save & RSS ingestion)"]
-        Config["AppConfig (Language, Theme, AI Preference)"]
+        Config["AppConfig (Theme, AI Preference)"]
     end
 
     Activity --> NavGraph

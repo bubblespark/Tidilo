@@ -3,6 +3,7 @@ package me.bubblespark.tidilo.data.notifications
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Notification
+import androidx.annotation.StringRes
 import androidx.room.withTransaction
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -21,10 +22,11 @@ import me.bubblespark.tidilo.MainActivity
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.db.AppDatabase
 
-enum class NotificationCategory(val channelId: String, val title: String, val destination: String, val id: Int) {
-    IMPORT_ERROR("import_errors", "Import Errors", "notifications", 2002),
-    RSS_UPDATES("rss_updates", "RSS Scheduled Updates", "library", 2003),
-    RSS_ERROR("rss_errors", "RSS Errors", "settings_rss", 2004)
+/** [titleRes] names the channel in Android's settings and is the title of its notifications. */
+enum class NotificationCategory(val channelId: String, @StringRes val titleRes: Int, val destination: String, val id: Int) {
+    IMPORT_ERROR("import_errors", R.string.notification_channel_import_errors, "notifications", 2002),
+    RSS_UPDATES("rss_updates", R.string.notification_channel_rss_updates, "library", 2003),
+    RSS_ERROR("rss_errors", R.string.notification_channel_rss_errors, "settings_rss", 2004)
 }
 
 /** Owns OS notifications only; the in-app Notification history is deliberately independent. */
@@ -34,7 +36,7 @@ class NotificationCoordinator private constructor(private val context: Context) 
 
     fun createChannels() {
         manager.createNotificationChannels(NotificationCategory.entries.map {
-            NotificationChannel(it.channelId, it.title, NotificationManager.IMPORTANCE_DEFAULT)
+            NotificationChannel(it.channelId, context.getString(it.titleRes), NotificationManager.IMPORTANCE_DEFAULT)
         })
         manager.cancel("aicore", 2005)
         manager.deleteNotificationChannel("aicore_errors")
@@ -66,7 +68,7 @@ class NotificationCoordinator private constructor(private val context: Context) 
         // The supplied bookmark vector is shared across the OS categories.
         return NotificationCompat.Builder(context, category.channelId)
             .setSmallIcon(R.drawable.ic_bookmark)
-            .setContentTitle(category.title).setContentText(body)
+            .setContentTitle(context.getString(category.titleRes)).setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setAutoCancel(true).setOnlyAlertOnce(true).setContentIntent(pendingIntent).build()
     }

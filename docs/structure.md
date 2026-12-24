@@ -82,7 +82,7 @@ app/src/main/java/me/bubblespark/tidilo/
     │   ├── AppThemeStyle.kt / BackgroundColors.kt / CollectionColors.kt / Color.kt / ColorContrast.kt / ModernColors.kt / OverlayBlurPolicy.kt
     │   └── Shape.kt / Theme.kt / ThemeModifiers.kt / ThemeShapeScale.kt / ThemeSurfaces.kt / ThemeTextDepth.kt / Type.kt
     │
-    └── util/                            # TimeFormatter.kt
+    └── util/                            # AppLocale.kt, TimeFormatter.kt
 ```
 
 ## 2. Package Responsibilities

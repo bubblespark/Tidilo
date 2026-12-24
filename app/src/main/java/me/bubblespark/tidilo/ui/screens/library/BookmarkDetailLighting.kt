@@ -290,7 +290,7 @@ internal fun Modifier.detailAmbientLight(
         // The brushes are built for scroll 0 and move with the canvas, so scrolling reuses them.
         val scrollY = scrollYProvider().toFloat()
         translate(top = -scrollY) {
-            // The default size shrinks by the offset, which would rebuild the shaders and leave the bottom unlit.
+            // The default size shrinks by the offset, which would leave the bottom unlit.
             drawRect(bloom, Offset(0f, scrollY), size)
             drawRect(downwash, Offset(0f, scrollY), size)
         }

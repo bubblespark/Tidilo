@@ -60,6 +60,9 @@ jobs:
             exit 1
           fi
 
+      - name: Build Instrumentation Test APK
+        run: ./gradlew assembleDebugAndroidTest
+
       - name: Run Unit Tests
         run: ./gradlew testDebugUnitTest
 

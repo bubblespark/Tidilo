@@ -10,7 +10,6 @@ import org.junit.Assert.assertFalse
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
@@ -292,18 +291,17 @@ class DomainIconManagerTest {
     }
 
     @Test
-    fun observeIconUpdates_returnsEmptyFlowForBlankDomain(): Unit = runBlocking {
+    fun observeIconUpdates_returnsEmptyFlowForBlankDomain() = runTest {
         val received = mutableListOf<Long>()
-        val job = launch {
+        backgroundScope.launch {
             DomainIconManager.observeIconUpdates("   ").collect {
                 received.add(it)
             }
         }
-        delay(50)
+        runCurrent()
         DomainIconManager.notifyIconUpdated("example.com")
-        delay(50)
+        runCurrent()
         assertTrue(received.isEmpty())
-        job.cancel()
     }
 
     @Test

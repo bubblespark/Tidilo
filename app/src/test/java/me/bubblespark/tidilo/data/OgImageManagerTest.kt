@@ -358,18 +358,17 @@ class OgImageManagerTest {
     }
 
     @Test
-    fun observeOgImageUpdates_returnsEmptyFlowForBlankDomain(): Unit = runBlocking {
+    fun observeOgImageUpdates_returnsEmptyFlowForBlankDomain() = runTest {
         val received = mutableListOf<Long>()
-        val job = launch {
+        backgroundScope.launch {
             OgImageManager.observeOgImageUpdates("   ").collect {
                 received.add(it)
             }
         }
-        delay(50)
+        runCurrent()
         OgImageManager.notifyOgImageUpdated("example.com")
-        delay(50)
+        runCurrent()
         assertTrue(received.isEmpty())
-        job.cancel()
     }
 
     @Test

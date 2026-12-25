@@ -17,18 +17,25 @@ data class RssFeedDocument(val title: String, val entries: List<RssEntry>,
     val iconUrl: String? = null, val siteUrl: String? = null)
 
 internal object RssFeedParser {
+    private const val MISSING_DOCUMENT = "Missing feed document"
+    private const val UNEXPECTED_KIND = "Expected RSS, Atom, or RDF XML"
+    private const val MISSING_CHANNEL = "Missing feed channel"
+
+    /** Messages of [parse] for a page that is not a feed. They are stored as feed errors, so the values must not change. */
+    val NOT_A_FEED_MESSAGES = setOf(MISSING_DOCUMENT, UNEXPECTED_KIND, MISSING_CHANNEL)
+
     /** Parses feed metadata only; article HTML and AI execution are outside this boundary. */
     fun parse(xml: String, responseUrl: String): RssFeedDocument {
         require(httpUrl(responseUrl, responseUrl) != null) { "Invalid feed URL" }
         val document = Jsoup.parse(xml, responseUrl, Parser.xmlParser())
-        val root = document.children().firstOrNull() ?: throw IllegalArgumentException("Missing feed document")
+        val root = document.children().firstOrNull() ?: throw IllegalArgumentException(MISSING_DOCUMENT)
         val kind = root.localName()
-        require(kind in setOf("rss", "feed", "rdf")) { "Expected RSS, Atom, or RDF XML" }
+        require(kind in setOf("rss", "feed", "rdf")) { UNEXPECTED_KIND }
         require(Regex("</${Regex.escape(root.tagName())}\\s*>", RegexOption.IGNORE_CASE).containsMatchIn(xml)) {
             "Incomplete feed XML"
         }
         val channel = if (kind == "feed") root else root.child("channel")
-        require(channel != null) { "Missing feed channel" }
+        require(channel != null) { MISSING_CHANNEL }
         val title = channel.child("title")?.let(::plain).orEmpty().ifBlank { URI(responseUrl).host }
         val items = if (kind == "feed") root.children().filter { it.localName() == "entry" }
             else (if (kind == "rdf") root else channel).children().filter { it.localName() == "item" }

@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import me.bubblespark.tidilo.data.ImportRepository
+import me.bubblespark.tidilo.data.InvalidImportUrlException
 import me.bubblespark.tidilo.data.notifications.NotificationCoordinator
 
 class ShareReceiverActivity : ComponentActivity() {
@@ -25,8 +26,7 @@ class ShareReceiverActivity : ComponentActivity() {
 
     private fun handleShareIntent(intent: Intent?) {
         if (intent == null || intent.action != Intent.ACTION_SEND || intent.type != "text/plain") {
-            NotificationCoordinator.getInstance(applicationContext).importError(
-                IllegalArgumentException("Expected a shared text URL"))
+            NotificationCoordinator.getInstance(applicationContext).importError(InvalidImportUrlException())
             return
         }
 
@@ -37,8 +37,7 @@ class ShareReceiverActivity : ComponentActivity() {
             val repository = ImportRepository.getInstance(applicationContext)
             repository.importUrl(validUrl)
         } else {
-            NotificationCoordinator.getInstance(applicationContext).importError(
-                IllegalArgumentException("Shared text does not contain a valid HTTP/HTTPS URL"))
+            NotificationCoordinator.getInstance(applicationContext).importError(InvalidImportUrlException())
         }
     }
 

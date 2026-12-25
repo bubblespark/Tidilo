@@ -568,13 +568,14 @@ class RssSettingsScreenTest {
         fun feedCards(): List<SemanticsNode> = composeRule.onAllNodes(
             SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick), useUnmergedTree = true
         ).fetchSemanticsNodes().filter { card -> descendants(card).any { "Example" in texts(it) } }
+        val errorText = activity.getString(R.string.notification_failure_server_unavailable)
         val enabledLabel = activity.getString(R.string.rss_enabled)
         assertTrue(absent(hasText("Maximum AI queue:", substring = true)))
         composeRule.revealRssRow(hasText("Example"))
         val card = feedCards().single()
         val content = descendants(card)
         val title = content.single { "Example" in texts(it) }
-        val error = content.single { "HTTP 500" in texts(it) }
+        val error = content.single { errorText in texts(it) }
         val toggle = content.single { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(enabledLabel) == true }
         val minTouchSize = 48 * activity.resources.displayMetrics.density
         assertTrue(toggle.boundsInRoot.width >= minTouchSize - 1)
@@ -590,7 +591,7 @@ class RssSettingsScreenTest {
         composeRule.waitUntil(3_000) { !feed.value.enabled }
         assertTrue(absent(hasText(activity.getString(R.string.rss_edit))))
         composeRule.runOnUiThread { feed.value = feed.value.copy(error = null, retentionLimit = 30) }
-        composeRule.waitUntil(3_000) { feedCards().any { card -> descendants(card).none { "HTTP 500" in texts(it) } } }
+        composeRule.waitUntil(3_000) { feedCards().any { card -> descendants(card).none { errorText in texts(it) } } }
         val updated = feedCards().single()
         composeRule.runOnUiThread { assertTrue(updated.config[SemanticsActions.OnClick].action?.invoke() == true) }
         composeRule.awaitNode(hasText(activity.getString(R.string.rss_delete)))

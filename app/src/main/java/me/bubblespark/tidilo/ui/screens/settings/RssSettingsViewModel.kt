@@ -33,7 +33,11 @@ import me.bubblespark.tidilo.data.notifications.NOTIFICATION_PREFS_NAME
 import me.bubblespark.tidilo.data.notifications.NotificationCoordinator
 import me.bubblespark.tidilo.data.notifications.hasPostNotificationsPermission
 import me.bubblespark.tidilo.data.notifications.shouldOfferNotificationPermissionRationale
+import me.bubblespark.tidilo.data.notifications.FailureText
+import me.bubblespark.tidilo.data.notifications.failureText
 import me.bubblespark.tidilo.data.notifications.shouldPromptNotificationPermissionOnRssEvent
+import me.bubblespark.tidilo.data.rss.RssAlreadySubscribed
+import me.bubblespark.tidilo.data.rss.RssInvalidFeedUrl
 import me.bubblespark.tidilo.data.rss.RssPreferences
 import me.bubblespark.tidilo.data.rss.RssRepository
 import me.bubblespark.tidilo.data.rss.OpmlRepository
@@ -45,6 +49,8 @@ import me.bubblespark.tidilo.data.browserimport.BookmarkEnrichmentScheduler
 import me.bubblespark.tidilo.data.rss.RssScheduler
 import me.bubblespark.tidilo.data.rss.MANUAL_SAVED_COUNT
 import me.bubblespark.tidilo.data.rss.RssSettings
+import me.bubblespark.tidilo.data.rss.RssSubscriptionChanged
+import me.bubblespark.tidilo.data.rss.rssErrorDetail
 import me.bubblespark.tidilo.data.rss.validatedNetworkCapabilities
 import me.bubblespark.tidilo.data.rss.RssRegistrationSnapshot
 import me.bubblespark.tidilo.data.rss.RssRegistrationConfirmationRequired
@@ -277,7 +283,7 @@ class RssSettingsViewModel internal constructor(
         saveFeed(original, url, null)
 
     private fun saveFeed(original: RssFeedEntity?, url: String,
-        confirmed: RssRegistrationSnapshot?) = action {
+        confirmed: RssRegistrationSnapshot?) = action(::registrationErrorText) {
         try {
             if (original == null) offerInitialFetch(repository.register(url, confirmed))
             else if (original.url == url.trim()) Unit
@@ -374,7 +380,10 @@ class RssSettingsViewModel internal constructor(
     ) = action {
         val id = _initialFetch.value ?: return@action
         val connection = updateNetwork()
-        check(connection.online) { "No validated Internet connection is available" }
+        if (!connection.online) {
+            _error.value = getApplication<Application>().getString(R.string.rss_initial_offline)
+            return@action
+        }
         val requiresOverride = settings.value.wifiOnly && !connection.wifi
         // A connection change must first make the warning visible before cellular is authorized.
         if (requiresOverride && !mobileConsent) return@action
@@ -563,17 +572,26 @@ class RssSettingsViewModel internal constructor(
         }
     }
 
-    private fun action(block: suspend () -> Unit) {
+    private fun action(errorText: (Exception) -> FailureText = { FailureText(R.string.common_action_failed) },
+        block: suspend () -> Unit) {
         if (_busy.value) return
         _busy.value = true
         _error.value = null
         viewModelScope.launch {
             try { withContext(Dispatchers.IO) { block() } }
             catch (cancelled: CancellationException) { throw cancelled }
-            catch (error: Exception) { _error.value = error.message ?: "Could not update RSS settings" }
+            catch (error: Exception) { _error.value = errorText(error).resolve(getApplication<Application>().resources) }
             finally { _busy.value = false }
         }
     }
 
     override fun onCleared() { stopListening() }
+}
+
+/** Why a feed could not be registered; anything else failed while its URL was fetched. */
+internal fun registrationErrorText(error: Exception): FailureText = when (error) {
+    is RssAlreadySubscribed -> FailureText(R.string.rss_error_already_registered)
+    is RssInvalidFeedUrl -> FailureText(R.string.rss_error_invalid_url)
+    is RssSubscriptionChanged -> FailureText(R.string.common_action_failed)
+    else -> failureText(rssErrorDetail(error))
 }

@@ -85,7 +85,7 @@ internal class RssRepository internal constructor(private val context: Context,
     suspend fun register(url: String, confirmed: RssRegistrationSnapshot? = null, enabled: Boolean = true,
         anySavedCount: Boolean = false, onLocked: () -> Unit = {}): String = withContext(Dispatchers.IO) {
         preferences.initialize()
-        val normalized = RssFeedParser.httpUrl(url, url) ?: throw IllegalArgumentException("Enter an HTTP or HTTPS feed URL")
+        val normalized = RssFeedParser.httpUrl(url, url) ?: throw RssInvalidFeedUrl()
         operation.withLock {
             onLocked()
             val old = dao.feedByUrl(normalized)

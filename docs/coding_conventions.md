@@ -55,7 +55,8 @@ This document defines the strict engineering standards, naming conventions, Comp
 ### 2.6 Localization
 - **Both Languages Together**: Add or revise the English default (`values`) and Japanese (`values-ja`) text in the same change, and remove unused strings from both.
 - **Matching Arguments & Plurals**: Keep format arguments the same in both languages, and use `plurals` for counts.
-- **Natural Japanese**: Match the terms already used on nearby screens. When Japanese keeps an English name on purpose, use the same name everywhere it appears.
+- **Natural Japanese**: Match the terms already used on nearby screens. When Japanese keeps an English name on purpose, use the same name everywhere it appears, and add the string to `JapaneseStringsTest`.
+- **Errors**: Never show `Throwable.message` or a stored diagnostic as the explanation. Map it to a string resource, with `failureText` (`data/notifications/FailureReason.kt`) for network, feed, and article failures. The original text may follow as a detail, as on the Notifications screen.
 - **Language Comes From Android**: Read texts from the `Context`, `LocalContext`, or `stringResource` as they are; never build a localized `Context` or `Configuration` in the app. Notifications are the exception (`Context.inChosenLanguage()`), because they can be posted before Android has delivered a new language to the process. Use `currentAppLocale()` for dates and `currentAppLanguage()` for content that differs by language. See [Settings](ui_settings.md#1-settings-root-settingsscreenkt).
 - **Changelog**: Record changes users can notice in both languages. See [Changelog](changelog.md).
 

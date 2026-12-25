@@ -109,7 +109,10 @@ class ImportViewModel(
         viewModelScope.launch {
             try { action() }
             catch (cancelled: CancellationException) { throw cancelled }
-            catch (error: Exception) { _notificationActionError.value = error.message ?: TidiloApplication.instance.getString(me.bubblespark.tidilo.R.string.notification_action_failed) }
+            catch (_: Exception) {
+                _notificationActionError.value =
+                    TidiloApplication.instance.getString(me.bubblespark.tidilo.R.string.common_action_failed)
+            }
             finally { _notificationBusyKeys.update { it - key } }
         }
     }

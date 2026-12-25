@@ -425,7 +425,7 @@ class ImportRepository internal constructor(
         val trimmed = rawUrl.trim()
         val normalized = WebPageParser.normalizeUrl(trimmed)
         if (normalized == null || !isValidHttpUrl(normalized)) {
-            val ex = IllegalArgumentException("Invalid HTTP/HTTPS URL")
+            val ex = InvalidImportUrlException()
             reportOutcome(Result.failure(ex))
             return Result.failure(ex)
         }
@@ -1283,6 +1283,8 @@ class ImportRepository internal constructor(
 
     }
 }
+
+class InvalidImportUrlException : IllegalArgumentException("Invalid HTTP/HTTPS URL")
 
 class DuplicateUrlException(message: String, internal val outcome: ImportOutcome? = null) : Exception(message)
 

@@ -385,7 +385,7 @@ internal fun SettingsDebugScreen(
                         is GenAiTestState.Error -> {
                             Surface(
                                 shape = themeCorner(ThemeCorner.FIELD),
-                                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f),
+                                color = MaterialTheme.colorScheme.errorContainer,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(12.dp)) {
@@ -393,7 +393,7 @@ internal fun SettingsDebugScreen(
                                         text = "Error:",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.error
+                                        color = MaterialTheme.colorScheme.onErrorContainer
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(

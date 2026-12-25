@@ -81,7 +81,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import me.bubblespark.tidilo.R
-import me.bubblespark.tidilo.config.AppTheme
 import me.bubblespark.tidilo.data.Category
 import me.bubblespark.tidilo.data.AiCoreReadiness
 import me.bubblespark.tidilo.data.Subcategory
@@ -760,20 +759,11 @@ private fun KeywordGroup(
 @Composable
 private fun ComparisonLabel(title: String, isAi: Boolean, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    val useFixedAccentPair = isAi && currentThemeSurfaces().preset.theme == AppTheme.MODERN
     Surface(
         modifier = modifier,
         shape = themeCorner(ThemeCorner.LINE),
-        color = when {
-            useFixedAccentPair -> colors.primaryContainer
-            isAi -> colors.primary.copy(alpha = 0.15f)
-            else -> colors.surfaceContainerHighest
-        },
-        contentColor = when {
-            useFixedAccentPair -> colors.onPrimaryContainer
-            isAi -> colors.primary
-            else -> colors.onSurfaceVariant
-        }
+        color = if (isAi) colors.primaryContainer else colors.surfaceContainerHighest,
+        contentColor = if (isAi) colors.onPrimaryContainer else colors.onSurfaceVariant
     ) {
         Text(
             text = title,

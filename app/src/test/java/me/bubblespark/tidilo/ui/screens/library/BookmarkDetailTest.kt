@@ -1,13 +1,9 @@
 package me.bubblespark.tidilo.ui.screens.library
 
 import me.bubblespark.tidilo.data.cache.MediaColorPalette
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
-import me.bubblespark.tidilo.config.AppTheme
-import me.bubblespark.tidilo.ui.theme.AppThemeStyle
 import me.bubblespark.tidilo.ui.theme.BackgroundDark
 import me.bubblespark.tidilo.ui.theme.BackgroundLight
 import me.bubblespark.tidilo.ui.theme.ModernDarkColorScheme
@@ -17,8 +13,7 @@ import me.bubblespark.tidilo.ui.theme.OnSurfaceLight
 import me.bubblespark.tidilo.ui.theme.OnSurfaceVariantDark
 import me.bubblespark.tidilo.ui.theme.OnSurfaceVariantLight
 import me.bubblespark.tidilo.ui.theme.contrastRatio
-import me.bubblespark.tidilo.ui.theme.resolveMaterialColors
-import me.bubblespark.tidilo.ui.theme.resolveThemeSurfaces
+import me.bubblespark.tidilo.ui.theme.themeCases
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -537,17 +532,14 @@ class BookmarkDetailTest {
                 }
             }
         } + MediaColorPalette.PLATINUM_WHITE + MediaColorPalette.SLATE_GRAY
-        for (theme in AppTheme.entries) for (dark in listOf(false, true)) for (showFallback in listOf(false, true)) {
-            val style = AppThemeStyle.forTheme(theme)
-            val scheme = resolveMaterialColors(if (dark) darkColorScheme() else lightColorScheme(), dark, style)
-            val canvas = resolveThemeSurfaces(theme, dark, scheme, style).canvasColor
+        for (theme in themeCases) for (showFallback in listOf(false, true)) with(theme) {
             for (accent in accents) {
                 val color = style.resolveColor(scheme, accent)
                 val behind = color.copy(alpha = detailDownwashAlpha(dark, showFallback))
                     .compositeOver(color.copy(alpha = detailBloomAlpha(dark, showFallback)).compositeOver(canvas))
                 val text = contrastRatio(scheme.onSurfaceVariant, behind)
                 val largeText = contrastRatio(scheme.primary, behind)
-                assertTrue("$theme dark=$dark noImage=$showFallback $accent: $text, $largeText", text >= 4.5f && largeText >= 3f)
+                assertTrue("$theme noImage=$showFallback $accent: $text, $largeText", text >= 4.5f && largeText >= 3f)
             }
         }
     }

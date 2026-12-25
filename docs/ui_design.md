@@ -40,7 +40,7 @@ Supports **Material You Dynamic Color** (Android 12+) with fallback M3 Expressiv
 - A translucent container is safe for a text color that is safe both on the container color and on what is behind it.
 - `outline` and `outlineVariant` are for borders and dividers, not for text.
 - When nothing fits, use `onSurface`, or put the text in a container with its own content color, such as `ReasonChip`.
-- `TextContrastTest`, `BackgroundColorsTest`, and `BookmarkDetailTest` guarantee these combinations. A new preset joins them through `AppTheme.entries`. A new background lowers its strength with `legibleStrength` and joins `BackgroundColorsTest`.
+- `TextContrastTest`, `BackgroundColorsTest`, and `BookmarkDetailTest` guarantee these combinations for every case in `themeCases`. A new preset joins it through `AppTheme.entries`. A test cannot reach every Dynamic Color palette, so the list holds the Material baseline, which has the tones of Android 14, and palettes captured from Android 17, where `onSurfaceVariant` is fainter. When a new Android version changes the tones, add its palettes. A new background lowers its strength with `legibleStrength` and joins `BackgroundColorsTest`.
 
 ---
 

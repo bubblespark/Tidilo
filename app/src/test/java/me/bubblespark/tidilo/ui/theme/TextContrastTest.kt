@@ -1,10 +1,7 @@
 package me.bubblespark.tidilo.ui.theme
 
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
-import me.bubblespark.tidilo.config.AppTheme
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -14,11 +11,7 @@ class TextContrastTest {
         surfaceContainerLow, surfaceContainer, surfaceContainerHigh)
 
     private fun eachTheme(check: (case: String, scheme: ColorScheme, canvas: Color) -> Unit) {
-        for (theme in AppTheme.entries) for (dark in listOf(false, true)) {
-            val style = AppThemeStyle.forTheme(theme)
-            val scheme = resolveMaterialColors(if (dark) darkColorScheme() else lightColorScheme(), dark, style)
-            check("$theme dark=$dark", scheme, resolveThemeSurfaces(theme, dark, scheme, style).canvasColor)
-        }
+        for (theme in themeCases) check("$theme", theme.scheme, theme.canvas)
     }
 
     private fun assertReadable(case: String, text: List<Color>, behind: List<Color>) {

@@ -11,7 +11,7 @@ What changes for users in each version of Tidilo. Earlier versions are on the [R
 ### Bug fixes
 
 - **Language of notifications**: Notifications about RSS now use the language of the app, also when Tidilo was closed. The titles, and the names in Android's notification settings, are translated too.
-- **Text over the background**: Small text on Discover, Library and Search, such as the reasons for suggestions and the counts, is now easier to read over every background. In the dark theme, so is the text of a bookmark without an image.
+- **Text over the background**: Small text on Discover, Library and Search, such as the reasons for suggestions and the counts, is now easier to read over every background. So are the words that match your search, and the text on a bookmark's detail page where the color of the site shines behind it.
 
 ### Other changes
 

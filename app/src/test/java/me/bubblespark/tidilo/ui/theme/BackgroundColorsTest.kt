@@ -1,10 +1,8 @@
 package me.bubblespark.tidilo.ui.theme
 
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
-import me.bubblespark.tidilo.config.AppTheme
 import me.bubblespark.tidilo.config.BackgroundPalette
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -21,14 +19,11 @@ class BackgroundColorsTest {
     fun textStaysLegibleOnEveryPalette() {
         val palettes = (BackgroundPalette.entries - BackgroundPalette.CARDS).map { it.colors(null, primary) } +
             cards.map { BackgroundPalette.CARDS.colors(it, primary) }
-        for (theme in AppTheme.entries) for (dark in listOf(false, true)) {
-            val style = AppThemeStyle.forTheme(theme)
-            val scheme = resolveMaterialColors(if (dark) darkColorScheme() else lightColorScheme(), dark, style)
-            val canvas = resolveThemeSurfaces(theme, dark, scheme, style).canvasColor
+        for (theme in themeCases) with(theme) {
             for (colors in palettes) {
                 val requested = if (dark) 0.40f else 0.50f
                 val strength = legibleStrength(colors.mixes(), scheme, canvas, dark, requested)
-                val case = "$theme dark=$dark $colors at $strength"
+                val case = "$theme $colors at $strength"
                 assertTrue(case, strength in 0.1f..requested)
                 for (mix in colors.mixes()) for (part in listOf(0.25f, 0.5f, 0.75f, 1f)) {
                     val behind = backgroundAt(mix, strength * part, canvas, dark)
@@ -78,15 +73,12 @@ class BackgroundColorsTest {
     fun everyRandomMixKeepsTextLegible_onEveryTheme() {
         val random = Random(7)
         val samples = List(300) { RandomBackgroundColors(random.nextInt()).at(random.nextFloat() * 1_000f) }
-        for (theme in AppTheme.entries) for (dark in listOf(false, true)) {
-            val style = AppThemeStyle.forTheme(theme)
-            val scheme = resolveMaterialColors(if (dark) darkColorScheme() else lightColorScheme(), dark, style)
-            val canvas = resolveThemeSurfaces(theme, dark, scheme, style).canvasColor
+        for (theme in themeCases) with(theme) {
             val strength = legibleStrength(randomMixes(dark), scheme, canvas, dark, if (dark) 0.40f else 0.50f)
-            assertTrue("$theme dark=$dark at $strength", strength >= 0.1f)
+            assertTrue("$theme at $strength", strength >= 0.1f)
             for (colors in samples) for (mix in colors.mixes()) {
                 val behind = backgroundAt(mix, strength, canvas, dark)
-                val case = "$theme dark=$dark $colors at $strength"
+                val case = "$theme $colors at $strength"
                 assertTrue(case, contrastRatio(scheme.onSurfaceVariant, behind) >= 4.5f)
                 assertTrue(case, contrastRatio(scheme.primary, behind) >= 3f)
             }

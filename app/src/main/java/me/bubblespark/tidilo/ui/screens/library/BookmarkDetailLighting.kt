@@ -251,8 +251,8 @@ internal fun calculateAmbientLightCenter(
 
 /** The strongest alpha of the light on Detail. Without an image only light mode can take a stronger one (§1). */
 internal fun detailBloomAlpha(dark: Boolean, showFallback: Boolean): Float = when {
-    dark -> 0.16f
-    showFallback -> 0.13f
+    dark -> 0.15f
+    showFallback -> 0.10f
     else -> 0.07f
 }
 

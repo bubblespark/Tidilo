@@ -12,7 +12,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -27,12 +26,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Tag
 import me.bubblespark.tidilo.ui.components.TidiloAlertDialog
 import me.bubblespark.tidilo.ui.components.TidiloDropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -169,7 +162,7 @@ fun BookmarkTagEditDialog(
                                     color = if (localizedCategory.isNotBlank()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
                                 )
                                 Icon(
-                                    imageVector = Icons.Default.ArrowDropDown,
+                                    imageVector = ImageVector.vectorResource(R.drawable.ic_arrow_drop_down),
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -209,7 +202,7 @@ fun BookmarkTagEditDialog(
                                     leadingIcon = {
                                         if (isSelected) {
                                             Icon(
-                                                imageVector = Icons.Default.Check,
+                                                imageVector = ImageVector.vectorResource(R.drawable.ic_check),
                                                 contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.size(18.dp)
@@ -258,7 +251,7 @@ fun BookmarkTagEditDialog(
                                     color = if (localizedSubcategory.isNotBlank()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
                                 )
                                 Icon(
-                                    imageVector = Icons.Default.ArrowDropDown,
+                                    imageVector = ImageVector.vectorResource(R.drawable.ic_arrow_drop_down),
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -298,7 +291,7 @@ fun BookmarkTagEditDialog(
                                     leadingIcon = {
                                         if (isSelected) {
                                             Icon(
-                                                imageVector = Icons.Default.Check,
+                                                imageVector = ImageVector.vectorResource(R.drawable.ic_check),
                                                 contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.size(18.dp)
@@ -350,7 +343,7 @@ fun BookmarkTagEditDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Info,
+                                    imageVector = ImageVector.vectorResource(R.drawable.ic_info),
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.error,
                                     modifier = Modifier.size(16.dp)
@@ -392,7 +385,7 @@ fun BookmarkTagEditDialog(
                                 modifier = Modifier.size(36.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Add,
+                                    imageVector = ImageVector.vectorResource(R.drawable.ic_add),
                                     contentDescription = stringResource(R.string.detail_tag_add_entity),
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(22.dp)
@@ -443,6 +436,7 @@ fun BookmarkTagEditDialog(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
+                            val tagIcon = ImageVector.vectorResource(R.drawable.ic_tag)
                             selectedEntities.forEach { entity ->
                                 Surface(
                                     shape = themeCorner(ThemeCorner.CONTROL),
@@ -455,7 +449,7 @@ fun BookmarkTagEditDialog(
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.Tag,
+                                            imageVector = tagIcon,
                                             contentDescription = null,
                                             modifier = Modifier.size(14.dp)
                                         )
@@ -496,6 +490,7 @@ fun BookmarkTagEditDialog(
                             itemVerticalAlignment = Alignment.CenterVertically
                         ) {
                             val chipShape = themeCorner(ThemeCorner.CHIP)
+                            val addIcon = ImageVector.vectorResource(R.drawable.ic_add)
                             remainingPageTags.forEach { tag ->
                                 Surface(
                                     shape = chipShape,
@@ -515,7 +510,7 @@ fun BookmarkTagEditDialog(
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.Add,
+                                            imageVector = addIcon,
                                             contentDescription = null,
                                             modifier = Modifier.size(14.dp)
                                         )
@@ -603,7 +598,7 @@ fun AddEntityDialog(
                         {
                             IconButton(onClick = { onTextChange("") }) {
                                 Icon(
-                                    imageVector = Icons.Default.Close,
+                                    imageVector = ImageVector.vectorResource(R.drawable.ic_close),
                                     contentDescription = stringResource(R.string.common_clear)
                                 )
                             }
@@ -644,6 +639,7 @@ fun AddEntityDialog(
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 val chipShape = themeCorner(ThemeCorner.CHIP)
+                                val tagIcon = ImageVector.vectorResource(R.drawable.ic_tag)
                                 candidates.forEach { candidate ->
                                     Surface(
                                         shape = chipShape,
@@ -662,7 +658,7 @@ fun AddEntityDialog(
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                         ) {
                                             Icon(
-                                                imageVector = Icons.Default.Tag,
+                                                imageVector = tagIcon,
                                                 contentDescription = null,
                                                 modifier = Modifier.size(14.dp)
                                             )
@@ -775,7 +771,7 @@ internal fun EntityLimitBanner(modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                imageVector = Icons.Default.Info,
+                imageVector = ImageVector.vectorResource(R.drawable.ic_info),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.error,
                 modifier = Modifier.size(16.dp)

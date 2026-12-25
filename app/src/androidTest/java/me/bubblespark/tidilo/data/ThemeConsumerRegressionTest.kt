@@ -3,8 +3,6 @@ package me.bubblespark.tidilo.data
 import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
@@ -14,10 +12,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
+import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.rss.RssSettings
 import me.bubblespark.tidilo.ui.components.*
 import me.bubblespark.tidilo.ui.screens.library.*
@@ -226,13 +227,13 @@ class ThemeConsumerRegressionTest {
                 Text("長い日本語の見出しと保存したコレクション", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }, navigationIcon = {
                 TidiloIconButton({}, SurfaceRole.TOOLBAR_ACTION, Modifier.testTag("header-action")) {
-                    Icon(Icons.Default.Favorite, "操作")
+                    Icon(ImageVector.vectorResource(R.drawable.ic_favorite_filled), "操作")
                 }
             })
             BookmarkTagSection(Tag("Article", "Tech", listOf("長い日本語のキーワード")), "記事", "技術")
             var checked by remember { mutableStateOf(true) }
             TidiloIconToggleButton(checked, { checked = it }, SurfaceRole.LIKE_ACTION,
-                Modifier.testTag("toggle-action")) { Icon(Icons.Default.Favorite, "お気に入り") }
+                Modifier.testTag("toggle-action")) { Icon(ImageVector.vectorResource(R.drawable.ic_favorite_filled), "お気に入り") }
         }) {
             for (tag in listOf("header-action", "toggle-action")) {
                 val bounds = tagged(tag).boundsInWindow

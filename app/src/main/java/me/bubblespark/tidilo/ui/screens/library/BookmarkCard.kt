@@ -31,12 +31,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import me.bubblespark.tidilo.ui.components.DomainWatermark
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Label
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Tag
-import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -53,6 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import me.bubblespark.tidilo.ui.components.TidiloSurface
 import me.bubblespark.tidilo.ui.theme.SurfaceRole
 import me.bubblespark.tidilo.ui.theme.currentThemeSurfaces
@@ -63,6 +58,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -334,7 +330,7 @@ fun BookmarkTagSection(
 
                 if (localizedCategory.isNotBlank() && localizedSubcategory.isNotBlank()) {
                     CompactTagBadge(
-                        icon = Icons.Default.Folder,
+                        icon = ImageVector.vectorResource(R.drawable.ic_folder),
                         text = localizedCategory,
                         iconTint = folderIconTint,
                         isMatched = isCategoryMatched,
@@ -352,7 +348,7 @@ fun BookmarkTagSection(
                     )
 
                     CompactTagBadge(
-                        icon = Icons.AutoMirrored.Filled.Label,
+                        icon = ImageVector.vectorResource(R.drawable.ic_label),
                         text = localizedSubcategory,
                         iconTint = subcategoryIconTint,
                         isMatched = isSubcategoryMatched,
@@ -363,7 +359,7 @@ fun BookmarkTagSection(
                     )
                 } else if (localizedCategory.isNotBlank()) {
                     CompactTagBadge(
-                        icon = Icons.Default.Folder,
+                        icon = ImageVector.vectorResource(R.drawable.ic_folder),
                         text = localizedCategory,
                         iconTint = folderIconTint,
                         isMatched = isCategoryMatched,
@@ -374,7 +370,7 @@ fun BookmarkTagSection(
                     )
                 } else if (localizedSubcategory.isNotBlank()) {
                     CompactTagBadge(
-                        icon = Icons.AutoMirrored.Filled.Label,
+                        icon = ImageVector.vectorResource(R.drawable.ic_label),
                         text = localizedSubcategory,
                         iconTint = subcategoryIconTint,
                         isMatched = isSubcategoryMatched,
@@ -394,7 +390,7 @@ fun BookmarkTagSection(
                 )
                 if (isPrivate) {
                     CompactTagBadge(
-                        icon = Icons.Default.Lock,
+                        icon = ImageVector.vectorResource(R.drawable.ic_lock),
                         text = stringResource(R.string.detail_tag_private_label),
                         tone = SurfaceTone.NORMAL,
                         isMatched = false,
@@ -448,11 +444,12 @@ fun BookmarkEntityChipsFlow(
     )
 
     val chips: @Composable () -> Unit = {
+        val tagIcon = ImageVector.vectorResource(R.drawable.ic_tag)
         entities.forEach { entity ->
             val cleanEntity = entity.removePrefix("#")
             val isEntityMatched = if (tagKeywords.isEmpty()) false else tagKeywords.any { it.equals(cleanEntity, ignoreCase = true) }
             CompactTagBadge(
-                icon = Icons.Default.Tag,
+                icon = tagIcon,
                 text = cleanEntity,
                 role = SurfaceRole.ENTITY_CHIP,
                 iconTint = surfaces.entityChipIconTint,
@@ -657,7 +654,7 @@ fun EmptySearchResult(query: String) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Icon(
-                imageVector = Icons.Outlined.Inbox,
+                imageVector = ImageVector.vectorResource(R.drawable.ic_inbox),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.outline,
                 modifier = Modifier.size(36.dp)

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
 import kotlinx.coroutines.ensureActive
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import me.bubblespark.tidilo.ui.theme.collectionMembershipColor
@@ -56,15 +55,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.automirrored.filled.Label
-import androidx.compose.material.icons.filled.Tag
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.EditNote
 import me.bubblespark.tidilo.ui.theme.modernRaisedTextStyle
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.platform.testTag
@@ -129,7 +119,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -686,7 +675,7 @@ internal fun BookmarkDetailScreen(
                                 },
                                 modifier = Modifier.size(HeaderDefaults.DetailActionSize).semantics { selected = hasCollection }
                             ) {
-                                Icon(if (hasCollection) Icons.Filled.Star else ImageVector.vectorResource(R.drawable.ic_star),
+                                Icon(ImageVector.vectorResource(if (hasCollection) R.drawable.ic_star_filled else R.drawable.ic_star),
                                     contentDescription = stringResource(R.string.bookmark_collection_action),
                                     tint = if (hasCollection) collectionMembershipColor(MaterialTheme.colorScheme.surfaceContainerHighest)
                                         else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -697,7 +686,7 @@ internal fun BookmarkDetailScreen(
                                 if (isStored) viewModel.toggleLike(bookmark.id, EngagementSurface.DETAIL)
                             }, modifier = Modifier.size(HeaderDefaults.DetailActionSize)) {
                                 Icon(
-                                    imageVector = if (bookmark.isLiked) Icons.Filled.Favorite else ImageVector.vectorResource(R.drawable.ic_favorite),
+                                    imageVector = ImageVector.vectorResource(if (bookmark.isLiked) R.drawable.ic_favorite_filled else R.drawable.ic_favorite),
                                     contentDescription = stringResource(if (bookmark.isLiked) R.string.bookmark_unlike else R.string.bookmark_like),
                                     tint = if (bookmark.isLiked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(22.dp)
@@ -1062,13 +1051,14 @@ internal fun BookmarkDetailScreen(
                                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                                             verticalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
+                                            val tagIcon = ImageVector.vectorResource(R.drawable.ic_tag)
                                             storedTag.entities.forEach { entity ->
                                                 AssistChip(
                                                     onClick = {},
                                                     label = { Text(entity) },
                                                     leadingIcon = {
                                                         Icon(
-                                                            imageVector = Icons.Default.Tag,
+                                                            imageVector = tagIcon,
                                                             contentDescription = null,
                                                             modifier = Modifier.size(14.dp)
                                                         )
@@ -1108,7 +1098,7 @@ internal fun BookmarkDetailScreen(
                             modifier = Modifier.size(28.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.Edit,
+                                imageVector = ImageVector.vectorResource(R.drawable.ic_edit),
                                 contentDescription = stringResource(R.string.detail_edit_tags),
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(20.dp)
@@ -1199,7 +1189,7 @@ internal fun BookmarkDetailScreen(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                imageVector = Icons.Outlined.EditNote,
+                                imageVector = ImageVector.vectorResource(R.drawable.ic_edit_note),
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp)
@@ -1385,9 +1375,9 @@ private fun DetailFloatingHeaderOverlay(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            DetailHeaderButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back), "detail_back", onBackClick)
+            DetailHeaderButton(ImageVector.vectorResource(R.drawable.ic_arrow_back), stringResource(R.string.common_back), "detail_back", onBackClick)
             onCloseAllClick?.let {
-                DetailHeaderButton(Icons.Filled.Close, stringResource(R.string.detail_close_all), "detail_close_all", it)
+                DetailHeaderButton(ImageVector.vectorResource(R.drawable.ic_close), stringResource(R.string.detail_close_all), "detail_close_all", it)
             }
         }
     }

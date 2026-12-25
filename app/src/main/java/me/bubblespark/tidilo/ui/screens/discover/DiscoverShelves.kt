@@ -61,13 +61,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Lightbulb
-import androidx.compose.material.icons.filled.Style
 import androidx.compose.material3.Button
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -88,8 +82,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -600,7 +596,7 @@ internal fun DeckShelf(deck: DeckState, actions: DiscoverActions, reducedMotion:
 
             if (current != null) {
                 Icon(
-                    Icons.Filled.Favorite,
+                    ImageVector.vectorResource(R.drawable.ic_favorite_filled),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(72.dp).graphicsLayer {
@@ -628,7 +624,7 @@ internal fun DeckShelf(deck: DeckState, actions: DiscoverActions, reducedMotion:
                     modifier = Modifier.size(48.dp).testTag("discover_deck_like")
                 ) {
                     Icon(
-                        if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                        ImageVector.vectorResource(if (liked) R.drawable.ic_favorite_filled else R.drawable.ic_favorite),
                         contentDescription = likeLabel,
                         tint = if (liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -774,7 +770,7 @@ private fun EndOfDeckCard(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Filled.Style,
+                    imageVector = ImageVector.vectorResource(R.drawable.ic_style),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(28.dp)
@@ -989,7 +985,7 @@ internal fun HowToSaveCard(actions: DiscoverActions, modifier: Modifier = Modifi
         modifier = modifier.padding(horizontal = ShelfMargin).fillMaxWidth().testTag("discover_how_to_save")) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Filled.Lightbulb, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Icon(ImageVector.vectorResource(R.drawable.ic_lightbulb), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Text(stringResource(R.string.discover_how_to_save_title), style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.semantics { heading() })
@@ -1013,7 +1009,7 @@ internal fun TaggingSessionCard(count: Int, actions: DiscoverActions, modifier: 
         modifier = modifier.padding(horizontal = ShelfMargin).fillMaxWidth().testTag(TAGGING_CARD_KEY)) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Icon(ImageVector.vectorResource(R.drawable.ic_auto_awesome), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Text(pluralStringResource(R.plurals.discover_tagging_card_title, count, count),
                     style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.semantics { heading() })

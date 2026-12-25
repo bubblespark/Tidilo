@@ -16,6 +16,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 
 import me.bubblespark.tidilo.ui.components.TidiloModalBottomSheet
@@ -49,13 +50,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -63,6 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
@@ -438,7 +433,7 @@ internal fun RssSettingsContent(
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             shape = CircleShape,
             elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 8.dp)) {
-            Icon(Icons.Default.Add, contentDescription = stringResource(R.string.rss_add_feed))
+            Icon(ImageVector.vectorResource(R.drawable.ic_add), contentDescription = stringResource(R.string.rss_add_feed))
         }
         }
     ) { contentPadding ->
@@ -508,7 +503,7 @@ internal fun RssSettingsContent(
                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 Row(Modifier.fillMaxWidth().toggleable(settings.wifiOnly, enabled = settingsEditable, role = Role.Switch,
                     onValueChange = { onSettings(settings.copy(wifiOnly = it)) }).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RssPreferenceIcon(Icons.Default.Wifi)
+                    RssPreferenceIcon(ImageVector.vectorResource(R.drawable.ic_wifi))
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(R.string.rss_wifi_only))
@@ -520,7 +515,7 @@ internal fun RssSettingsContent(
                 FilledTonalButton(onClick = onFetch, modifier = Modifier.fillMaxWidth(), enabled = settingsEditable && manualFetch == ManualFetchStatus.Idle && readyFeeds.any { it.enabled }) {
                     Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
                         if (manualFetch == ManualFetchStatus.Running) CircularProgressIndicator(Modifier.fillMaxSize(), strokeWidth = 2.dp)
-                        else Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.fillMaxSize())
+                        else Icon(ImageVector.vectorResource(R.drawable.ic_sync), contentDescription = null, modifier = Modifier.fillMaxSize())
                     }
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(when (manualFetch) {
@@ -574,13 +569,13 @@ private fun RssFetchIntervalRow(interval: RssFetchInterval, enabled: Boolean, on
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
             .clickable(enabled = enabled, role = Role.DropdownList) { expanded = true },
             verticalAlignment = Alignment.CenterVertically) {
-            RssPreferenceIcon(Icons.Default.Sync)
+            RssPreferenceIcon(ImageVector.vectorResource(R.drawable.ic_sync))
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.rss_auto_fetch), style = MaterialTheme.typography.titleMedium)
                 Text(value, style = MaterialTheme.typography.bodySmall)
             }
-            Icon(Icons.Default.ArrowDropDown, contentDescription = null,
+            Icon(ImageVector.vectorResource(R.drawable.ic_arrow_drop_down), contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         TidiloDropdownMenu(expanded = expanded && enabled, onDismissRequest = { expanded = false }) {
@@ -590,7 +585,7 @@ private fun RssFetchIntervalRow(interval: RssFetchInterval, enabled: Boolean, on
                     text = { Text(rssFetchIntervalLabel(choice),
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) },
                     onClick = { expanded = false; if (!selected) onSelect(choice) },
-                    trailingIcon = { if (selected) Icon(Icons.Default.Check, contentDescription = null) },
+                    trailingIcon = { if (selected) Icon(ImageVector.vectorResource(R.drawable.ic_check), contentDescription = null) },
                     modifier = Modifier.semantics { this.selected = selected })
             }
         }
@@ -677,7 +672,7 @@ internal fun RssFeedEditor(original: RssFeedEntity?, onDismiss: () -> Unit, onDe
             Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(if (original == null) R.string.rss_add_feed else R.string.rss_edit), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                    IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = stringResource(R.string.rss_cancel)) }
+                    IconButton(onClick = onDismiss) { Icon(ImageVector.vectorResource(R.drawable.ic_close), contentDescription = stringResource(R.string.rss_cancel)) }
                 }
                 OutlinedTextField(url, { url = it }, label = { Text(stringResource(R.string.rss_feed_url)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())

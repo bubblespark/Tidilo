@@ -20,10 +20,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -39,9 +35,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
@@ -221,7 +219,7 @@ internal fun RestoreConfirmation(
     ) {
         if (preview.newBookmarks > 0) {
             PrivateOptionCard(
-                icon = Icons.Default.History,
+                icon = ImageVector.vectorResource(R.drawable.ic_history),
                 title = stringResource(R.string.restore_history_title),
                 subtitle = stringResource(R.string.restore_history_subtitle),
                 checked = readingHistory,
@@ -298,7 +296,7 @@ internal fun BrowserBookmarkConfirmation(
         }
         if (preview.newBookmarks > 0) {
             PrivateOptionCard(
-                icon = Icons.Default.Language,
+                icon = ImageVector.vectorResource(R.drawable.ic_language),
                 title = stringResource(R.string.browser_bookmarks_fetch_title),
                 subtitle = stringResource(R.string.browser_bookmarks_fetch_subtitle),
                 checked = fetchDetails,
@@ -451,7 +449,7 @@ private fun ProblemRow(problem: RestoreProblem, isMasked: () -> Boolean, onRevea
     ) {
         if (masked) {
             Icon(
-                imageVector = Icons.Default.Lock,
+                imageVector = ImageVector.vectorResource(R.drawable.ic_lock),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp).testTag("restore_problem_lock_${problem.key}")

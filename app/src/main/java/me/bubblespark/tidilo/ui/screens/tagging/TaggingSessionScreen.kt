@@ -19,10 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -37,10 +33,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -203,7 +201,7 @@ private fun ArticleSection(bookmark: SessionBookmarkRow, excerpt: String?, actio
                 maxLines = 5, overflow = TextOverflow.Ellipsis)
         }
         TextButton(onClick = { actions.onOpenPage(bookmark.url) }) {
-            Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(18.dp))
+            Icon(ImageVector.vectorResource(R.drawable.ic_open_in_new), null, Modifier.size(18.dp))
             Text(stringResource(R.string.bookmark_open_in_browser), Modifier.padding(start = 8.dp))
         }
     }
@@ -257,7 +255,7 @@ private fun Suggestions(card: SessionCard.Ready, actions: TaggingSessionActions,
             KeywordChips(card.chips, enabled, actions.onToggleChip)
             if (card.chips.any { it.fromPage }) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Outlined.Public, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(ImageVector.vectorResource(R.drawable.ic_public), null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(stringResource(R.string.tagging_from_page_legend), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -282,7 +280,7 @@ private fun Suggestions(card: SessionCard.Ready, actions: TaggingSessionActions,
 @Composable
 private fun FailedBody(reason: CardFailure) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Icon(Icons.Outlined.ErrorOutline, null, tint = MaterialTheme.colorScheme.error)
+        Icon(ImageVector.vectorResource(R.drawable.ic_error), null, tint = MaterialTheme.colorScheme.error)
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 stringResource(

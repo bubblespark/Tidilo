@@ -26,11 +26,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ButtonDefaults
 import me.bubblespark.tidilo.ui.components.TidiloDropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -239,7 +234,7 @@ fun TagSelectionScreen(
                             .size(48.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            imageVector = ImageVector.vectorResource(R.drawable.ic_arrow_back),
                             contentDescription = stringResource(R.string.tag_selection_back_and_apply),
                             tint = MaterialTheme.colorScheme.onBackground
                         )
@@ -292,7 +287,7 @@ fun TagSelectionScreen(
                 },
                 leadingIcon = {
                     Icon(
-                        imageVector = Icons.Default.Search,
+                        imageVector = ImageVector.vectorResource(R.drawable.ic_search),
                         contentDescription = stringResource(R.string.tag_selection_search_content_desc),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -301,7 +296,7 @@ fun TagSelectionScreen(
                     if (tagSearchQuery.isNotEmpty()) {
                         IconButton(onClick = { tagSearchQuery = "" }) {
                             Icon(
-                                imageVector = Icons.Default.Clear,
+                                imageVector = ImageVector.vectorResource(R.drawable.ic_close),
                                 contentDescription = stringResource(R.string.common_clear),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -406,7 +401,7 @@ fun TagSelectionScreen(
                                 trailingIcon = if (entitySortMode == EntitySortMode.COUNT) {
                                     {
                                         Icon(
-                                            imageVector = Icons.Default.Check,
+                                            imageVector = ImageVector.vectorResource(R.drawable.ic_check),
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(20.dp)
@@ -431,7 +426,7 @@ fun TagSelectionScreen(
                                 trailingIcon = if (entitySortMode == EntitySortMode.NAME) {
                                     {
                                         Icon(
-                                            imageVector = Icons.Default.Check,
+                                            imageVector = ImageVector.vectorResource(R.drawable.ic_check),
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(20.dp)

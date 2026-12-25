@@ -5,17 +5,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Help
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.ui.components.rememberOverlayBlurLayer
@@ -51,21 +49,21 @@ fun LibraryNavigationRail(state: WideNavigationRailState, onNotifications: () ->
                 verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.app_name), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
                 IconButton(onClick = onNotifications) {
-                    Icon(painterResource(R.drawable.ic_notifications), stringResource(R.string.settings_notification_title))
+                    Icon(ImageVector.vectorResource(R.drawable.ic_notifications), stringResource(R.string.settings_notification_title))
                 }
             }
             HorizontalDivider()
             BoxWithConstraints(Modifier.weight(1f)) {
                 Column(Modifier.fillMaxWidth().heightIn(min = maxHeight).verticalScroll(rememberScrollState()).padding(12.dp)) {
                     NavigationDrawerItem(label = { Text(stringResource(R.string.trash_title)) }, selected = false,
-                        onClick = onTrash, icon = { Icon(Icons.Default.Delete, null) })
+                        onClick = onTrash, icon = { Icon(ImageVector.vectorResource(R.drawable.ic_delete), null) })
                     Spacer(Modifier.weight(1f))
                     Spacer(Modifier.height(32.dp))
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
                     NavigationDrawerItem(label = { Text(stringResource(R.string.how_to_title)) }, selected = false,
-                        onClick = onHowTo, icon = { Icon(Icons.AutoMirrored.Filled.Help, null) })
+                        onClick = onHowTo, icon = { Icon(ImageVector.vectorResource(R.drawable.ic_help), null) })
                     NavigationDrawerItem(label = { Text(stringResource(R.string.title_settings)) }, selected = false,
-                        onClick = onSettings, icon = { Icon(Icons.Default.Settings, null) })
+                        onClick = onSettings, icon = { Icon(ImageVector.vectorResource(R.drawable.ic_settings), null) })
                 }
             }
         }

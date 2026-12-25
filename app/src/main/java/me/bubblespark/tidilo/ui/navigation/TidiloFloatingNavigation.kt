@@ -23,8 +23,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.FloatingToolbarHorizontalFabPosition
@@ -40,8 +38,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -103,7 +103,7 @@ fun TidiloFloatingNavigation(
                         .testTag("floating_nav_save")
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Add,
+                        imageVector = ImageVector.vectorResource(R.drawable.ic_add),
                         contentDescription = stringResource(R.string.library_empty_save_url)
                     )
                 }
@@ -200,7 +200,7 @@ private fun FloatingNavigationItem(
         horizontalArrangement = Arrangement.Center
     ) {
         Icon(
-            imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
+            imageVector = ImageVector.vectorResource(if (selected) destination.selectedIcon else destination.unselectedIcon),
             contentDescription = null,
             tint = contentColor
         )

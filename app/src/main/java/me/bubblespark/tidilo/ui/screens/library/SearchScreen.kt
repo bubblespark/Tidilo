@@ -37,13 +37,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -68,10 +61,12 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
@@ -227,7 +222,7 @@ fun SearchScreen(
             },
             leadingIcon = {
                 Icon(
-                    imageVector = Icons.Default.Search,
+                    imageVector = ImageVector.vectorResource(R.drawable.ic_search),
                     contentDescription = stringResource(R.string.search_content_desc),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -242,7 +237,7 @@ fun SearchScreen(
                             viewModel.clearSearchQuery()
                         }) {
                             Icon(
-                                imageVector = Icons.Default.Clear,
+                                imageVector = ImageVector.vectorResource(R.drawable.ic_close),
                                 contentDescription = stringResource(R.string.common_clear),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -255,7 +250,7 @@ fun SearchScreen(
                         onNavigateToTagSelection()
                     }) {
                         Icon(
-                            imageVector = Icons.Default.Tag,
+                            imageVector = ImageVector.vectorResource(R.drawable.ic_tag),
                             contentDescription = stringResource(R.string.search_tag_selection_content_desc),
                             tint = MaterialTheme.colorScheme.primary
                         )
@@ -330,7 +325,7 @@ fun SearchScreen(
         header = { TidiloHeaderRow(modifier = backgroundSemantics, navigationIcon = {
             IconButton(onClick = onNavigateBack, enabled = !selecting,
                 modifier = Modifier.padding(end = HeaderDefaults.NavigationTrailingGap).size(48.dp)) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back),
+                Icon(ImageVector.vectorResource(R.drawable.ic_arrow_back), stringResource(R.string.common_back),
                     tint = MaterialTheme.colorScheme.onBackground.copy(alpha = if (selecting) 0.38f else 1f))
             }
         }, actions = {
@@ -453,7 +448,7 @@ fun SearchScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.History,
+                                    imageVector = ImageVector.vectorResource(R.drawable.ic_history),
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(24.dp)
@@ -478,7 +473,7 @@ fun SearchScreen(
                                     modifier = Modifier.size(36.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.Close,
+                                        imageVector = ImageVector.vectorResource(R.drawable.ic_close),
                                         contentDescription = stringResource(R.string.common_remove),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(20.dp)

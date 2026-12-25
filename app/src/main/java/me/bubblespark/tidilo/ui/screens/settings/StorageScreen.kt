@@ -23,12 +23,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bookmarks
-import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Storage
 import me.bubblespark.tidilo.ui.components.TidiloAlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -58,6 +52,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -149,7 +144,7 @@ internal fun StorageContent(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Default.Bookmarks,
+                                imageVector = ImageVector.vectorResource(R.drawable.ic_bookmarks),
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.size(28.dp)
@@ -182,7 +177,7 @@ internal fun StorageContent(
                                         onClick = onRetryCounts
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.Refresh,
+                                            imageVector = ImageVector.vectorResource(R.drawable.ic_refresh),
                                             contentDescription = stringResource(R.string.summary_retry),
                                             tint = MaterialTheme.colorScheme.error,
                                             modifier = Modifier.size(20.dp)
@@ -225,7 +220,7 @@ internal fun StorageContent(
             // ==========================================
             StorageSectionCard(
                 title = stringResource(R.string.summary_storage),
-                icon = Icons.Default.Storage
+                icon = ImageVector.vectorResource(R.drawable.ic_storage)
             ) {
                 Crossfade(
                     targetState = cache,
@@ -320,7 +315,7 @@ internal fun StorageContent(
                                     )
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.DeleteSweep,
+                                        imageVector = ImageVector.vectorResource(R.drawable.ic_delete_sweep),
                                         contentDescription = null,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -343,7 +338,7 @@ internal fun StorageContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Default.Lock,
+                    imageVector = ImageVector.vectorResource(R.drawable.ic_lock),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.outline,
                     modifier = Modifier.size(16.dp)

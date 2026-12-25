@@ -33,14 +33,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.outlined.EditNote
-import androidx.compose.material.icons.outlined.Info
 import me.bubblespark.tidilo.ui.components.TidiloAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -65,10 +57,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -305,7 +299,7 @@ fun BookmarkAiReviewScreen(
                             .size(48.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            imageVector = ImageVector.vectorResource(R.drawable.ic_arrow_back),
                             contentDescription = stringResource(R.string.common_back),
                             tint = MaterialTheme.colorScheme.onBackground
                         )
@@ -370,7 +364,7 @@ fun BookmarkAiReviewScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Check,
+                                imageVector = ImageVector.vectorResource(R.drawable.ic_check),
                                 contentDescription = stringResource(R.string.ai_review_apply_changes),
                                 modifier = Modifier.size(40.dp)
                             )
@@ -409,8 +403,8 @@ fun BookmarkAiReviewScreen(
                         if (loading) {
                             CircularProgressIndicator(modifier = Modifier.size(48.dp), strokeWidth = 4.dp)
                         } else if (!restored) {
-                            val (image, tag) = if (blocked) Icons.Outlined.Info to AI_REVIEW_STATUS_INFO_TAG
-                            else Icons.Default.ErrorOutline to AI_REVIEW_STATUS_ERROR_TAG
+                            val (image, tag) = if (blocked) ImageVector.vectorResource(R.drawable.ic_info) to AI_REVIEW_STATUS_INFO_TAG
+                            else ImageVector.vectorResource(R.drawable.ic_error) to AI_REVIEW_STATUS_ERROR_TAG
                             Icon(
                                 imageVector = image,
                                 contentDescription = null,
@@ -519,7 +513,7 @@ fun BookmarkAiReviewScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.Default.AutoAwesome,
+                            imageVector = ImageVector.vectorResource(R.drawable.ic_auto_awesome),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp)
@@ -570,7 +564,7 @@ fun BookmarkAiReviewScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Folder,
+                            imageVector = ImageVector.vectorResource(R.drawable.ic_folder),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp)
@@ -611,7 +605,7 @@ fun BookmarkAiReviewScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.EditNote,
+                            imageVector = ImageVector.vectorResource(R.drawable.ic_edit_note),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.outline,
                             modifier = Modifier.size(18.dp)

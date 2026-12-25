@@ -12,10 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
@@ -33,9 +29,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -96,7 +94,7 @@ internal fun NeedsAttentionRow(row: NotificationListItem.NeedsAttention, busy: B
             Box {
                 IconButton(onClick = { menuOpen = true }, enabled = !busy,
                     modifier = Modifier.testTag("notification_actions:${row.key}")) {
-                    Icon(Icons.Default.MoreVert, stringResource(R.string.notification_more_actions_item, title))
+                    Icon(ImageVector.vectorResource(R.drawable.ic_more_vert), stringResource(R.string.notification_more_actions_item, title))
                 }
                 TidiloDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.common_delete)) },
@@ -148,7 +146,7 @@ private fun FailureDiagnostic(key: String, itemTitle: String, text: String) {
             contentDescription = label
             stateDescription = state
         }) {
-            Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null,
+            Icon(ImageVector.vectorResource(if (expanded) R.drawable.ic_expand_less else R.drawable.ic_expand_more), contentDescription = null,
                 modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(4.dp))
             Text(stringResource(if (expanded) R.string.notification_details_hide else R.string.notification_details_show))

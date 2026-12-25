@@ -21,18 +21,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Article
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Code
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.ContentPaste
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
@@ -62,12 +50,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import android.content.ClipData
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -136,7 +126,7 @@ fun WebParserTestSection(
             // Header
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    imageVector = Icons.Default.Language,
+                    imageVector = ImageVector.vectorResource(R.drawable.ic_language),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary
                 )
@@ -186,13 +176,13 @@ fun WebParserTestSection(
                     }
                 ),
                 leadingIcon = {
-                    Icon(imageVector = Icons.Default.Link, contentDescription = null)
+                    Icon(imageVector = ImageVector.vectorResource(R.drawable.ic_link), contentDescription = null)
                 },
                 trailingIcon = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (inputUrl.isNotEmpty()) {
                             IconButton(onClick = { inputUrl = "" }) {
-                                Icon(imageVector = Icons.Default.Clear, contentDescription = "Clear")
+                                Icon(imageVector = ImageVector.vectorResource(R.drawable.ic_close), contentDescription = "Clear")
                             }
                         }
                         IconButton(onClick = {
@@ -204,7 +194,7 @@ fun WebParserTestSection(
                                 }
                             }
                         }) {
-                            Icon(imageVector = Icons.Default.ContentPaste, contentDescription = "Paste")
+                            Icon(imageVector = ImageVector.vectorResource(R.drawable.ic_content_paste), contentDescription = "Paste")
                         }
                     }
                 },
@@ -279,7 +269,7 @@ fun WebParserTestSection(
                     Text("Fetching & Parsing Web Elements...")
                 } else {
                     Icon(
-                        imageVector = Icons.Default.PlayArrow,
+                        imageVector = ImageVector.vectorResource(R.drawable.ic_play_arrow_filled),
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
@@ -487,6 +477,7 @@ private fun MetaAndOgpTab(
     page: ParsedWebPage,
     onCopy: (String) -> Unit
 ) {
+    val copyIcon = ImageVector.vectorResource(R.drawable.ic_content_copy)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // OGP Section
         Text(
@@ -504,7 +495,7 @@ private fun MetaAndOgpTab(
             )
         } else {
             page.ogpTags.forEach { (k, v) ->
-                KeyValueRow(key = k, value = v, onCopy = { onCopy("$k: $v") })
+                KeyValueRow(key = k, value = v, copyIcon = copyIcon, onCopy = { onCopy("$k: $v") })
             }
         }
 
@@ -526,7 +517,7 @@ private fun MetaAndOgpTab(
             )
         } else {
             page.twitterTags.forEach { (k, v) ->
-                KeyValueRow(key = k, value = v, onCopy = { onCopy("$k: $v") })
+                KeyValueRow(key = k, value = v, copyIcon = copyIcon, onCopy = { onCopy("$k: $v") })
             }
         }
 
@@ -548,7 +539,7 @@ private fun MetaAndOgpTab(
             )
         } else {
             page.standardMetaTags.forEach { (k, v) ->
-                KeyValueRow(key = k, value = v, onCopy = { onCopy("$k: $v") })
+                KeyValueRow(key = k, value = v, copyIcon = copyIcon, onCopy = { onCopy("$k: $v") })
             }
         }
     }
@@ -574,6 +565,7 @@ private fun JsonLdTab(
                 color = MaterialTheme.colorScheme.outline
             )
         } else {
+            val copyIcon = ImageVector.vectorResource(R.drawable.ic_content_copy)
             page.jsonLdList.forEachIndexed { index, item ->
                 OutlinedCard(
                     shape = themeCorner(ThemeCorner.CHIP),
@@ -614,7 +606,7 @@ private fun JsonLdTab(
                                 modifier = Modifier.size(28.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.ContentCopy,
+                                    imageVector = copyIcon,
                                     contentDescription = "Copy JSON",
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -686,12 +678,12 @@ private fun AllMetaTagsTab(
             placeholder = { Text("e.g. og:, description, viewport...") },
             singleLine = true,
             leadingIcon = {
-                Icon(imageVector = Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(imageVector = ImageVector.vectorResource(R.drawable.ic_search), contentDescription = null, modifier = Modifier.size(18.dp))
             },
             trailingIcon = {
                 if (searchQuery.isNotEmpty()) {
                     IconButton(onClick = { onSearchChange("") }) {
-                        Icon(imageVector = Icons.Default.Clear, contentDescription = "Clear", modifier = Modifier.size(16.dp))
+                        Icon(imageVector = ImageVector.vectorResource(R.drawable.ic_close), contentDescription = "Clear", modifier = Modifier.size(16.dp))
                     }
                 }
             },
@@ -716,6 +708,7 @@ private fun AllMetaTagsTab(
             color = MaterialTheme.colorScheme.outline
         )
 
+        val copyIcon = ImageVector.vectorResource(R.drawable.ic_content_copy)
         filteredList.forEach { tag ->
             Surface(
                 shape = themeCorner(ThemeCorner.FIELD),
@@ -768,7 +761,7 @@ private fun AllMetaTagsTab(
                         modifier = Modifier.size(28.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.ContentCopy,
+                            imageVector = copyIcon,
                             contentDescription = "Copy tag",
                             modifier = Modifier.size(14.dp)
                         )
@@ -869,7 +862,7 @@ internal fun BodyTextTab(
                 )
             ) {
                 Icon(
-                    imageVector = Icons.Default.ContentCopy,
+                    imageVector = ImageVector.vectorResource(R.drawable.ic_content_copy),
                     contentDescription = null,
                     modifier = Modifier.size(14.dp)
                 )
@@ -963,7 +956,7 @@ private fun DetailItemCard(
             }
             IconButton(onClick = onCopy, modifier = Modifier.size(28.dp)) {
                 Icon(
-                    imageVector = Icons.Default.ContentCopy,
+                    imageVector = ImageVector.vectorResource(R.drawable.ic_content_copy),
                     contentDescription = "Copy",
                     modifier = Modifier.size(14.dp)
                 )
@@ -976,6 +969,7 @@ private fun DetailItemCard(
 private fun KeyValueRow(
     key: String,
     value: String,
+    copyIcon: ImageVector,
     onCopy: () -> Unit
 ) {
     Surface(
@@ -1007,7 +1001,7 @@ private fun KeyValueRow(
             }
             IconButton(onClick = onCopy, modifier = Modifier.size(28.dp)) {
                 Icon(
-                    imageVector = Icons.Default.ContentCopy,
+                    imageVector = copyIcon,
                     contentDescription = "Copy",
                     modifier = Modifier.size(14.dp)
                 )

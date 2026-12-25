@@ -28,10 +28,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -142,7 +144,7 @@ private fun Marker(row: HowToRow, index: Int, active: Boolean) {
     // Grows with its number, but leaves large text the room for a long Japanese word.
     val size = 40.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.2f)
     Box(Modifier.size(size).background(if (active) colors.primary else colors.primaryContainer, CircleShape), Alignment.Center) {
-        if (row.icon != null) Icon(row.icon, contentDescription = null, tint = content)
+        if (row.icon != null) Icon(ImageVector.vectorResource(row.icon), contentDescription = null, tint = content)
         else Text("${index + 1}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = content)
     }
 }

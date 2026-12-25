@@ -15,6 +15,7 @@ What changes for users in each version of Tidilo. Earlier versions are on the [R
 
 ### Other changes
 
+- **Icons**: Icons across the app now share one outlined style. An icon that shows something is on, such as a like or the open tab, stays filled.
 - **Language**: Until you choose a language, Tidilo now follows your device: Japanese on a Japanese device, and English on any other. If you never chose one, Tidilo may change to Japanese with this update. A language you chose stays. You can change it in Settings > Language or in Android's settings for Tidilo.
 - **Empty start**: A new library no longer starts with a sample bookmark. A sample already in your library stays after the update, but restoring a backup can remove one you never edited.
 - **Copying a URL**: Copying a bookmark's URL from its detail page now shows only Android's own confirmation, not a second message on top of it.

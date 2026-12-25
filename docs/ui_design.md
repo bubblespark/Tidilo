@@ -42,7 +42,7 @@ Supports **Material You Dynamic Color** (Android 12+) with fallback M3 Expressiv
 - `outline` and `outlineVariant` are for borders and dividers, not for text.
 - An error on the page of Detail is `onSurface` text after an `ic_error` icon in `error`, because `error` text falls below 4.5:1 over the light there. The icon needs only 3:1.
 - When nothing fits, use `onSurface`, or put the text in a container with its own content color, such as `ReasonChip`.
-- `TextContrastTest`, `ThemeModifiersTest`, `BackgroundColorsTest`, and `BookmarkDetailTest` guarantee these combinations for every case in `themeCases`. A new preset joins it through `AppTheme.entries`. A test cannot reach every Dynamic Color palette, so the list holds the Material baseline, which has the tones of Android 14, and palettes captured from Android 17, where `onSurfaceVariant` is fainter. When a new Android version changes the tones, add its palettes. A new background lowers its strength with `legibleStrength` and joins `BackgroundColorsTest`.
+- `TextContrastTest`, `ThemeModifiersTest`, `BackgroundColorsTest`, `BookmarkDetailTest`, and `DeckTextContrastTest` guarantee these combinations for every case in `themeCases`. A new preset joins it through `AppTheme.entries`. A test cannot reach every Dynamic Color palette, so the list holds the Material baseline, which has the tones of Android 14, and palettes captured from Android 17, where `onSurfaceVariant` is fainter. When a new Android version changes the tones, add its palettes. A new background lowers its strength with `legibleStrength` and joins `BackgroundColorsTest`.
 
 ---
 

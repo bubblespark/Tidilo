@@ -519,6 +519,7 @@ class RssSettingsViewModel internal constructor(
 
     internal fun dismissManualFetchPrompt() {
         savedState["manualMobilePrompt"] = false
+        _error.value = null
     }
     fun clearError() { _error.value = null }
 

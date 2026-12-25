@@ -23,7 +23,7 @@ class TextContrastTest {
 
     @Test
     fun neutralTextIsReadableOnEverySurface() = eachTheme { case, scheme, canvas ->
-        assertReadable(case, listOf(scheme.onSurface, scheme.onSurfaceVariant),
+        assertReadable(case, listOf(scheme.onSurface, scheme.onSurfaceVariant, scheme.onBackground),
             scheme.surfacesUpToHigh(canvas) + scheme.surfaceContainerHighest + scheme.surfaceVariant)
     }
 

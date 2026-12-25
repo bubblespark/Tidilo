@@ -53,11 +53,12 @@ internal val themeCases: List<ThemeCase> = AppTheme.entries.flatMap { theme ->
 
 private fun sample(name: String, dark: Boolean, vararg rgb: Int): ThemeCase {
     val c = rgb.map { Color(0xFF000000 or it.toLong()) }
-    return ThemeCase(name, AppThemeStyle.Default, dark, lightColorScheme(
+    val base = if (dark) darkColorScheme() else lightColorScheme()
+    return ThemeCase(name, AppThemeStyle.Default, dark, base.copy(
         primary = c[0], onPrimary = c[1], primaryContainer = c[2], onPrimaryContainer = c[3],
         inversePrimary = c[4], secondary = c[5], onSecondary = c[6], secondaryContainer = c[7],
         onSecondaryContainer = c[8], tertiary = c[9], onTertiary = c[10], tertiaryContainer = c[11],
-        onTertiaryContainer = c[12], background = c[13], surface = c[14], onSurface = c[15],
+        onTertiaryContainer = c[12], background = c[13], surface = c[14], onSurface = c[15], onBackground = c[15],
         surfaceVariant = c[16], onSurfaceVariant = c[17], inverseSurface = c[18], inverseOnSurface = c[19],
         error = c[20], onError = c[21], errorContainer = c[22], onErrorContainer = c[23],
         surfaceContainerLowest = c[24], surfaceContainerLow = c[25], surfaceContainer = c[26], surfaceContainerHigh = c[27],

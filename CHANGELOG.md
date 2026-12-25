@@ -14,7 +14,7 @@ What changes for users in each version of Tidilo. Earlier versions are on the [R
 - **Text over the background**: Small text on Discover, Library and Search, such as the reasons for suggestions and the counts, is now easier to read over every background. So are the words that match your search, and the text on a bookmark's detail page where the color of the site shines behind it.
 - **Faint text**: Supporting text across the app, such as the URL and dates at the end of a bookmark's detail page, the character count of a note, and hints in Settings, is now easier to read. So are the tags on search results in the dark theme on Android 17. In the Gallery theme, a tag that matches your search now has a border.
 - **Error messages**: Notifications about pages that could not be saved, and errors about RSS feeds, now explain the problem in the language of the app instead of showing a technical message in English. Adding an address that is not a feed says so.
-- **RSS page errors**: Errors when adding, deleting, or changing RSS feeds now appear at the bottom of the screen instead of hiding behind the header or off-screen.
+- **RSS page errors**: Errors when adding or deleting RSS feeds, or changing RSS settings, now appear at the bottom of the screen instead of hiding behind the header or off-screen.
 
 ### Other changes
 

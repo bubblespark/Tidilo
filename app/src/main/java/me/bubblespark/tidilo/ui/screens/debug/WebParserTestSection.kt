@@ -564,6 +564,7 @@ private fun JsonLdTab(
                 color = MaterialTheme.colorScheme.outline
             )
         } else {
+            val copyIcon = ImageVector.vectorResource(R.drawable.ic_content_copy)
             page.jsonLdList.forEachIndexed { index, item ->
                 OutlinedCard(
                     shape = themeCorner(ThemeCorner.CHIP),
@@ -604,7 +605,7 @@ private fun JsonLdTab(
                                 modifier = Modifier.size(28.dp)
                             ) {
                                 Icon(
-                                    imageVector = ImageVector.vectorResource(R.drawable.ic_content_copy),
+                                    imageVector = copyIcon,
                                     contentDescription = "Copy JSON",
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -706,6 +707,7 @@ private fun AllMetaTagsTab(
             color = MaterialTheme.colorScheme.outline
         )
 
+        val copyIcon = ImageVector.vectorResource(R.drawable.ic_content_copy)
         filteredList.forEach { tag ->
             Surface(
                 shape = themeCorner(ThemeCorner.FIELD),
@@ -758,7 +760,7 @@ private fun AllMetaTagsTab(
                         modifier = Modifier.size(28.dp)
                     ) {
                         Icon(
-                            imageVector = ImageVector.vectorResource(R.drawable.ic_content_copy),
+                            imageVector = copyIcon,
                             contentDescription = "Copy tag",
                             modifier = Modifier.size(14.dp)
                         )

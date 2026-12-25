@@ -115,7 +115,6 @@ private fun CollectionCardVisual(
         )
     }
     val symbol = item.customSymbol?.takeIf { it.isNotBlank() }
-    val presetIcon = ImageVector.vectorResource(CollectionPresetIcon.fromId(item.presetIconId).icon)
 
     Box(
         modifier = modifier
@@ -199,7 +198,7 @@ private fun CollectionCardVisual(
                         )
                     } else {
                         Icon(
-                            imageVector = presetIcon,
+                            imageVector = ImageVector.vectorResource(CollectionPresetIcon.fromId(item.presetIconId).icon),
                             contentDescription = null,
                             tint = dominantColor,
                             modifier = Modifier.size(92.dp)

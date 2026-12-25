@@ -1051,13 +1051,14 @@ internal fun BookmarkDetailScreen(
                                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                                             verticalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
+                                            val tagIcon = ImageVector.vectorResource(R.drawable.ic_tag)
                                             storedTag.entities.forEach { entity ->
                                                 AssistChip(
                                                     onClick = {},
                                                     label = { Text(entity) },
                                                     leadingIcon = {
                                                         Icon(
-                                                            imageVector = ImageVector.vectorResource(R.drawable.ic_tag),
+                                                            imageVector = tagIcon,
                                                             contentDescription = null,
                                                             modifier = Modifier.size(14.dp)
                                                         )

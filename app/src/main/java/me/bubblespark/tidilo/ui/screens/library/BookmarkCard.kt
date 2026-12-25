@@ -444,11 +444,12 @@ fun BookmarkEntityChipsFlow(
     )
 
     val chips: @Composable () -> Unit = {
+        val tagIcon = ImageVector.vectorResource(R.drawable.ic_tag)
         entities.forEach { entity ->
             val cleanEntity = entity.removePrefix("#")
             val isEntityMatched = if (tagKeywords.isEmpty()) false else tagKeywords.any { it.equals(cleanEntity, ignoreCase = true) }
             CompactTagBadge(
-                icon = ImageVector.vectorResource(R.drawable.ic_tag),
+                icon = tagIcon,
                 text = cleanEntity,
                 role = SurfaceRole.ENTITY_CHIP,
                 iconTint = surfaces.entityChipIconTint,

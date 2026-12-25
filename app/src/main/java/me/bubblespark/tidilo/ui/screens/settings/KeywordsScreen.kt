@@ -695,13 +695,14 @@ private fun SelectionBar(
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val closeIcon = ImageVector.vectorResource(R.drawable.ic_close)
             for (row in rows) {
                 val remove = stringResource(R.string.keywords_unselect, row.value)
                 InputChip(
                     selected = false,
                     onClick = { actions.toggleSelection(row.key) },
                     label = { Text(row.value, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    trailingIcon = { Icon(ImageVector.vectorResource(R.drawable.ic_close), contentDescription = null, Modifier.size(18.dp)) },
+                    trailingIcon = { Icon(closeIcon, contentDescription = null, Modifier.size(18.dp)) },
                     modifier = Modifier.semantics { contentDescription = remove }
                 )
             }
@@ -709,6 +710,7 @@ private fun SelectionBar(
         if (partners.isNotEmpty()) {
             val colors = MaterialTheme.colorScheme
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val addIcon = ImageVector.vectorResource(R.drawable.ic_add)
                 for (partner in partners) {
                     AssistChip(
                         onClick = { actions.toggleSelection(partner.key) },
@@ -716,7 +718,7 @@ private fun SelectionBar(
                             Text(stringResource(R.string.keywords_add_partner, partner.value),
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                         },
-                        leadingIcon = { Icon(ImageVector.vectorResource(R.drawable.ic_add), contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
+                        leadingIcon = { Icon(addIcon, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
                         colors = AssistChipDefaults.assistChipColors(
                             containerColor = colors.secondaryContainer,
                             labelColor = colors.onSecondaryContainer,

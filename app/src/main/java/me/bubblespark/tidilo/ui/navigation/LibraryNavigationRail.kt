@@ -12,7 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
@@ -50,7 +49,7 @@ fun LibraryNavigationRail(state: WideNavigationRailState, onNotifications: () ->
                 verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.app_name), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
                 IconButton(onClick = onNotifications) {
-                    Icon(painterResource(R.drawable.ic_notifications), stringResource(R.string.settings_notification_title))
+                    Icon(ImageVector.vectorResource(R.drawable.ic_notifications), stringResource(R.string.settings_notification_title))
                 }
             }
             HorizontalDivider()

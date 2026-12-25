@@ -436,6 +436,7 @@ fun BookmarkTagEditDialog(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
+                            val tagIcon = ImageVector.vectorResource(R.drawable.ic_tag)
                             selectedEntities.forEach { entity ->
                                 Surface(
                                     shape = themeCorner(ThemeCorner.CONTROL),
@@ -448,7 +449,7 @@ fun BookmarkTagEditDialog(
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                     ) {
                                         Icon(
-                                            imageVector = ImageVector.vectorResource(R.drawable.ic_tag),
+                                            imageVector = tagIcon,
                                             contentDescription = null,
                                             modifier = Modifier.size(14.dp)
                                         )
@@ -489,6 +490,7 @@ fun BookmarkTagEditDialog(
                             itemVerticalAlignment = Alignment.CenterVertically
                         ) {
                             val chipShape = themeCorner(ThemeCorner.CHIP)
+                            val addIcon = ImageVector.vectorResource(R.drawable.ic_add)
                             remainingPageTags.forEach { tag ->
                                 Surface(
                                     shape = chipShape,
@@ -508,7 +510,7 @@ fun BookmarkTagEditDialog(
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                     ) {
                                         Icon(
-                                            imageVector = ImageVector.vectorResource(R.drawable.ic_add),
+                                            imageVector = addIcon,
                                             contentDescription = null,
                                             modifier = Modifier.size(14.dp)
                                         )
@@ -637,6 +639,7 @@ fun AddEntityDialog(
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 val chipShape = themeCorner(ThemeCorner.CHIP)
+                                val tagIcon = ImageVector.vectorResource(R.drawable.ic_tag)
                                 candidates.forEach { candidate ->
                                     Surface(
                                         shape = chipShape,
@@ -655,7 +658,7 @@ fun AddEntityDialog(
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                         ) {
                                             Icon(
-                                                imageVector = ImageVector.vectorResource(R.drawable.ic_tag),
+                                                imageVector = tagIcon,
                                                 contentDescription = null,
                                                 modifier = Modifier.size(14.dp)
                                             )

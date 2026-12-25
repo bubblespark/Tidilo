@@ -389,6 +389,49 @@ class ImportRepositoryTest {
             "Body is not the Description", url, isPrivate = false),
         me.bubblespark.tidilo.parser.StandardClassification(), emptyList(), null, null, null)
 
+    /** The messages look like network failures, so only the kind of exception can tell what failed. */
+    @Test fun aFetchedPageThatCannotBeStoredIsReportedAsASaveFailure() = runBlocking {
+        val message = "connection pool has been closed"
+        val failingInsert = object : StubBookmarkDao() {
+            override suspend fun getBookmarkByUrl(url: String): BookmarkEntity? = null
+            override suspend fun getBookmarkById(id: String): BookmarkEntity? = null
+            override suspend fun insertReplacingUrl(bookmark: BookmarkEntity) = throw IllegalStateException(message)
+        }
+        // Works for the check before the page is fetched and fails for the one after it.
+        val failingRecheck = object : StubBookmarkDao() {
+            var fetched = false
+            override suspend fun getBookmarkByUrl(url: String): BookmarkEntity? =
+                if (fetched) { fetched = false; throw IllegalStateException(message) } else null
+            override suspend fun getBookmarkById(id: String): BookmarkEntity? = null
+        }
+        val failingTasks = object : ImportTaskDao by FakeImportTaskDao() {
+            override suspend fun insertOrUpdate(task: ImportTaskEntity): Unit = throw IllegalStateException(message)
+        }
+        for ((name, tasks, bookmarks) in listOf(
+            Triple("insert", FakeImportTaskDao(), failingInsert),
+            Triple("recheck", FakeImportTaskDao(), failingRecheck),
+            Triple("failed task", failingTasks, failingInsert)
+        )) {
+            val job = SupervisorJob()
+            val reported = CompletableDeferred<Throwable>()
+            try {
+                val repository = ImportRepository(taskDao = tasks, bookmarkDao = bookmarks,
+                    repositoryScope = CoroutineScope(coroutineContext + job),
+                    articleAcquirer = { url -> failingRecheck.fetched = true; directFixture(url) },
+                    reportImportError = { reported.complete(it) })
+                repository.importUrl("https://storage.example/1")
+                val error = withTimeout(5000) { reported.await() }
+                assertTrue("$name: $error", error is ImportSaveException)
+                assertEquals(name, "${ImportTaskErrorMessages.SAVE_FAILURE_PREFIX}: $message", error.message)
+                if (tasks is FakeImportTaskDao) {
+                    val task = tasks.getAllTasks().single()
+                    assertEquals(name, error.message, task.errorMessage)
+                    assertEquals(name, "Save failed", task.statusText)
+                }
+            } finally { job.cancelAndJoin() }
+        }
+    }
+
     /** A library restore can make a domain Private in the database before the in-memory policies follow. */
     @Test fun storedTasksFollowTheCommittedPrivateDomainsWhenMemoryIsBehind() = runBlocking {
         val stale = object : ImportDomainPolicyAdapter {

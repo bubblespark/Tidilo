@@ -128,4 +128,24 @@ class BookmarkSelectionPanelTest {
             assertTrue("$baselines at font scale $scale", baselines.max() - baselines.min() <= 1)
         }
     }
+
+    @Test fun japaneseActionsStayInOneRowWhenABookmarkBecomesPrivate() {
+        val japanese = context.createConfigurationContext(Configuration(context.resources.configuration).apply { setLocale(Locale.JAPAN) })
+        var private by mutableStateOf(false)
+        composeRule.setContent {
+            CompositionLocalProvider(LocalResources provides japanese.resources) {
+                ViewportBox(411, 640, 1f) {
+                    TidiloTheme(dynamicColor = false, blurEnabled = false) {
+                        BookmarkSelectionPanel(BookmarkSelection(BookmarkListFilter(showPrivate = true), ids = setOf("a"), allPrivate = private),
+                            busy = false, listCount = 2, SelectionActions())
+                    }
+                }
+            }
+        }
+        for (value in listOf(false, true)) {
+            composeRule.runOnIdle { private = value }
+            val tops = tags.dropLast(1).map { composeRule.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot.top }
+            assertTrue("$tops when private is $value", tops.max() - tops.min() <= 1)
+        }
+    }
 }

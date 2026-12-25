@@ -19,6 +19,8 @@ data class RssFeedDocument(val title: String, val entries: List<RssEntry>,
 internal object RssFeedParser {
     private const val MISSING_DOCUMENT = "Missing feed document"
     private const val UNEXPECTED_KIND = "Expected RSS, Atom, or RDF XML"
+    /** Message of [parse] for a feed that was cut off; stored like [NOT_A_FEED_MESSAGES]. */
+    const val INCOMPLETE_MESSAGE = "Incomplete feed XML"
     private const val MISSING_CHANNEL = "Missing feed channel"
 
     /** Messages of [parse] for a page that is not a feed. They are stored as feed errors, so the values must not change. */
@@ -32,7 +34,7 @@ internal object RssFeedParser {
         val kind = root.localName()
         require(kind in setOf("rss", "feed", "rdf")) { UNEXPECTED_KIND }
         require(Regex("</${Regex.escape(root.tagName())}\\s*>", RegexOption.IGNORE_CASE).containsMatchIn(xml)) {
-            "Incomplete feed XML"
+            INCOMPLETE_MESSAGE
         }
         val channel = if (kind == "feed") root else root.child("channel")
         require(channel != null) { MISSING_CHANNEL }

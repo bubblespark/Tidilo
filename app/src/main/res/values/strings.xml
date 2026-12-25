@@ -113,6 +113,10 @@
     <string name="notification_failure_network">Could not reach the site. Check your connection and try again.</string>
     <string name="notification_failure_local_network_permission">This feed or page is on your local network. Allow Tidilo to access nearby devices, then try again.</string>
     <string name="notification_failure_not_a_feed">This address is not an RSS or Atom feed. Check the feed URL.</string>
+    <string name="notification_failure_incomplete_feed">The feed ended early and could not be read. Try again later.</string>
+    <string name="notification_failure_too_large">The page or feed is too large to read.</string>
+    <string name="notification_failure_broken_redirect">The site redirects in a way that could not be followed. Check the URL.</string>
+    <string name="notification_failure_feed_not_saved">The feed could not be saved on this device. Try again.</string>
     <string name="notification_failure_no_content">No saveable article content was found on this page. Retrying may not help.</string>
     <string name="notification_failure_save_failed">The page could not be saved on this device. Try again.</string>
     <string name="notification_failure_unknown">The cause could not be determined. Check the details below and try again.</string>

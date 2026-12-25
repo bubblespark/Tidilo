@@ -5,13 +5,20 @@ import androidx.annotation.StringRes
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.DuplicateUrlException
 import me.bubblespark.tidilo.data.ImportNotificationMessages
+import me.bubblespark.tidilo.data.ImportSaveException
 import me.bubblespark.tidilo.data.ImportTaskErrorMessages
 import me.bubblespark.tidilo.data.InvalidImportUrlException
 import me.bubblespark.tidilo.data.rss.LOCAL_NETWORK_PERMISSION_MESSAGE
 import me.bubblespark.tidilo.data.rss.LOCAL_NETWORK_PERMISSION_REQUIRED
+import me.bubblespark.tidilo.data.rss.RSS_INVALID_REDIRECT
+import me.bubblespark.tidilo.data.rss.RSS_REGISTRATION_NOT_SAVED
+import me.bubblespark.tidilo.data.rss.RSS_TOO_LARGE_PREFIX
+import me.bubblespark.tidilo.data.rss.RSS_TOO_MANY_REDIRECTS
 import me.bubblespark.tidilo.parser.ArticleAccessBlocked
 import me.bubblespark.tidilo.parser.ArticleContentUnavailable
 import me.bubblespark.tidilo.parser.RssFeedParser
+import me.bubblespark.tidilo.parser.TOO_MANY_ARTICLE_REDIRECTS
+import me.bubblespark.tidilo.parser.WebArticleExtractor
 
 /** User-facing cause of an unresolved import or feed failure, derived from its stored diagnostic text. */
 enum class FailureReason(@StringRes val explanationRes: Int) {
@@ -24,12 +31,18 @@ enum class FailureReason(@StringRes val explanationRes: Int) {
     NETWORK(R.string.notification_failure_network),
     LOCAL_NETWORK_PERMISSION(R.string.notification_failure_local_network_permission),
     NOT_A_FEED(R.string.notification_failure_not_a_feed),
+    INCOMPLETE_FEED(R.string.notification_failure_incomplete_feed),
+    TOO_LARGE(R.string.notification_failure_too_large),
+    BROKEN_REDIRECT(R.string.notification_failure_broken_redirect),
     NO_CONTENT(R.string.notification_failure_no_content),
+    FEED_NOT_SAVED(R.string.notification_failure_feed_not_saved),
     SAVE_FAILED(R.string.notification_failure_save_failed),
     UNKNOWN(R.string.notification_failure_unknown)
 }
 
 private val HTTP_STATUS = Regex("""\bHTTP(?: error)? (\d{3})\b""", RegexOption.IGNORE_CASE)
+
+private val BROKEN_REDIRECT_MESSAGES = setOf(RSS_INVALID_REDIRECT, RSS_TOO_MANY_REDIRECTS, TOO_MANY_ARTICLE_REDIRECTS)
 
 /**
  * Classifies the raw diagnostic stored with a failure. Rules are ordered: host-bearing network messages are
@@ -40,6 +53,7 @@ fun classifyFailure(raw: String?): FailureReason {
     if (text.isEmpty()) return FailureReason.UNKNOWN
     // The repository prefixes local save failures; the wrapped message must not change the explanation.
     if (text.startsWith(ImportTaskErrorMessages.SAVE_FAILURE_PREFIX)) return FailureReason.SAVE_FAILED
+    if (text.startsWith(RSS_REGISTRATION_NOT_SAVED)) return FailureReason.FEED_NOT_SAVED
     if (text == LOCAL_NETWORK_PERMISSION_REQUIRED || text == LOCAL_NETWORK_PERMISSION_MESSAGE) {
         return FailureReason.LOCAL_NETWORK_PERMISSION
     }
@@ -54,6 +68,9 @@ fun classifyFailure(raw: String?): FailureReason {
     }
     if (text == ArticleAccessBlocked.MESSAGE) return FailureReason.ACCESS_DENIED
     if (text in RssFeedParser.NOT_A_FEED_MESSAGES) return FailureReason.NOT_A_FEED
+    if (text == RssFeedParser.INCOMPLETE_MESSAGE) return FailureReason.INCOMPLETE_FEED
+    if (text.startsWith(RSS_TOO_LARGE_PREFIX) || text == WebArticleExtractor.TOO_LARGE_MESSAGE) return FailureReason.TOO_LARGE
+    if (text in BROKEN_REDIRECT_MESSAGES) return FailureReason.BROKEN_REDIRECT
     val lower = text.lowercase()
     return when {
         listOf(
@@ -76,7 +93,7 @@ fun classifyFailure(raw: String?): FailureReason {
         ).any { it in lower } -> FailureReason.NETWORK
         listOf("ssl", "certificat", "handshake", "trust anchor", "err_ssl_", "err_cert_").any { it in lower } -> FailureReason.SECURE_CONNECTION
         listOf("timed out", "timeout", "exceeded 30 seconds", "connection").any { it in lower } -> FailureReason.NETWORK
-        text == ArticleContentUnavailable.MESSAGE || text == "Article is not HTML" -> FailureReason.NO_CONTENT
+        text == ArticleContentUnavailable.MESSAGE || text == WebArticleExtractor.NOT_HTML_MESSAGE -> FailureReason.NO_CONTENT
         else -> FailureReason.UNKNOWN
     }
 }
@@ -100,6 +117,7 @@ fun failureText(raw: String?): FailureText {
 
 /** The sentence for a page that could not be added at all. */
 fun importErrorText(error: Throwable): FailureText = when {
+    error is ImportSaveException -> FailureText(FailureReason.SAVE_FAILED.explanationRes)
     error is InvalidImportUrlException -> FailureText(R.string.notification_import_no_url)
     error is DuplicateUrlException && error.message == ImportNotificationMessages.DUPLICATE_IN_LIBRARY ->
         FailureText(R.string.notification_history_duplicate_library)

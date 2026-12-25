@@ -3,6 +3,7 @@ package me.bubblespark.tidilo.data.notifications
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.DuplicateUrlException
 import me.bubblespark.tidilo.data.ImportNotificationMessages
+import me.bubblespark.tidilo.data.ImportSaveException
 import me.bubblespark.tidilo.data.ImportTaskErrorMessages
 import me.bubblespark.tidilo.data.InvalidImportUrlException
 import me.bubblespark.tidilo.data.notifications.FailureReason.*
@@ -28,7 +29,7 @@ class FailureReasonTest {
     }
 
     @Test fun numbersOutsideAnHttpTokenDoNotMatch() {
-        assertEquals(UNKNOWN, classifyFailure("Response exceeds limit of 503 bytes"))
+        assertEquals(TOO_LARGE, classifyFailure("Response exceeds limit of 503 bytes"))
     }
 
     @Test fun networkAndSecureConnection() {
@@ -98,10 +99,17 @@ class FailureReasonTest {
         }
     }
 
+    @Test fun causesTheAppDetectedItself() {
+        mapOf("Too many feed redirects" to BROKEN_REDIRECT, "Invalid feed redirect" to BROKEN_REDIRECT,
+            "Too many article redirects" to BROKEN_REDIRECT, "Incomplete feed XML" to INCOMPLETE_FEED,
+            "Response exceeds limit of 2097152 bytes" to TOO_LARGE, "Article HTML exceeds 2 MB" to TOO_LARGE
+        ).forEach { (raw, reason) -> assertEquals(raw, reason, classifyFailure(raw)) }
+    }
+
     @Test fun textWithoutTheDiagnosticKeepsWhatItAdds() {
         assertEquals(FailureText(R.string.notification_failure_not_found), failureText("HTTP 404"))
         assertEquals(FailureText(R.string.failure_http_other, "418"), failureText("Article HTTP 418"))
-        assertEquals(FailureText(R.string.failure_unknown_detail, "Too many feed redirects"), failureText("Too many feed redirects"))
+        assertEquals(FailureText(R.string.failure_unknown_detail, "Stream was reset"), failureText("Stream was reset"))
         listOf(null, "", "  ").forEach { assertEquals(FailureText(R.string.failure_unknown), failureText(it)) }
     }
 
@@ -111,6 +119,9 @@ class FailureReasonTest {
             importErrorText(DuplicateUrlException(ImportNotificationMessages.DUPLICATE_IN_LIBRARY)))
         assertEquals(FailureText(R.string.notification_history_duplicate_queue),
             importErrorText(DuplicateUrlException(ImportNotificationMessages.DUPLICATE_IN_QUEUE)))
+        listOf("database or disk is full (code 13 SQLITE_FULL)", "connection pool has been closed", null).forEach {
+            assertEquals(it, FailureText(R.string.notification_failure_save_failed), importErrorText(ImportSaveException(Exception(it))))
+        }
         assertEquals(FailureText(R.string.notification_failure_network),
             importErrorText(java.net.SocketTimeoutException("Article acquisition timed out")))
     }

@@ -28,6 +28,12 @@ internal class RssWifiUnavailable : IOException("Waiting for Wi-Fi")
 internal const val LOCAL_NETWORK_PERMISSION_REQUIRED = "LOCAL_NETWORK_PERMISSION_REQUIRED"
 internal const val LOCAL_NETWORK_PERMISSION_MESSAGE = "Local network access permission is required"
 
+/** Messages of failures that [RssHttpClient] finds itself. They are stored as feed errors, so the values must not change. */
+internal const val RSS_INVALID_REDIRECT = "Invalid feed redirect"
+internal const val RSS_TOO_MANY_REDIRECTS = "Too many feed redirects"
+/** Followed by the limit in bytes. */
+internal const val RSS_TOO_LARGE_PREFIX = "Response exceeds limit of "
+
 /** Android 17+ blocks local-network traffic until ACCESS_LOCAL_NETWORK is granted. */
 internal class RssLocalNetworkPermissionRequired(cause: Throwable? = null) :
     IOException(LOCAL_NETWORK_PERMISSION_MESSAGE, cause)
@@ -88,11 +94,11 @@ internal class RssHttpClient(context: Context, private val wifiOnly: () -> Boole
                 remaining()
                 if (status in listOf(301, 302, 303, 307, 308)) {
                     currentUrl = RssFeedParser.httpUrl(currentUrl, connection.getHeaderField("Location").orEmpty())
-                        ?: throw IOException("Invalid feed redirect")
+                        ?: throw IOException(RSS_INVALID_REDIRECT)
                 } else {
                     if (status != 200) return@withContext RssHttpPage(status, currentUrl, "",
                         connection.getHeaderField("ETag"), connection.getHeaderField("Last-Modified"))
-                    if (connection.contentLengthLong > maxBytes) throw IOException("Response exceeds limit of $maxBytes bytes")
+                    if (connection.contentLengthLong > maxBytes) throw IOException("$RSS_TOO_LARGE_PREFIX$maxBytes bytes")
                     val output = ByteArrayOutputStream()
                     connection.inputStream.use { input ->
                         val buffer = ByteArray(8192)
@@ -104,7 +110,7 @@ internal class RssHttpClient(context: Context, private val wifiOnly: () -> Boole
                             val read = input.read(buffer)
                             remaining()
                             if (read < 0) break
-                            if (output.size() + read > maxBytes) throw IOException("Response exceeds limit of $maxBytes bytes")
+                            if (output.size() + read > maxBytes) throw IOException("$RSS_TOO_LARGE_PREFIX$maxBytes bytes")
                             output.write(buffer, 0, read)
                         }
                     }
@@ -119,7 +125,7 @@ internal class RssHttpClient(context: Context, private val wifiOnly: () -> Boole
             } catch (error: IOException) { throw localNetworkBlocked(error) }
             finally { connection.disconnect() }
         }
-        throw IOException("Too many feed redirects")
+        throw IOException(RSS_TOO_MANY_REDIRECTS)
     }
 
     companion object { private const val MAX_BYTES = 2 * 1024 * 1024 }

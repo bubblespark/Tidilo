@@ -51,6 +51,7 @@ import me.bubblespark.tidilo.data.rss.MANUAL_SAVED_COUNT
 import me.bubblespark.tidilo.data.rss.RssSettings
 import me.bubblespark.tidilo.data.rss.RssSubscriptionChanged
 import me.bubblespark.tidilo.data.rss.rssErrorDetail
+import me.bubblespark.tidilo.data.rss.savingRegistration
 import me.bubblespark.tidilo.data.rss.validatedNetworkCapabilities
 import me.bubblespark.tidilo.data.rss.RssRegistrationSnapshot
 import me.bubblespark.tidilo.data.rss.RssRegistrationConfirmationRequired
@@ -290,7 +291,7 @@ class RssSettingsViewModel internal constructor(
             else {
                 // Validate/create the replacement first; an invalid new URL leaves the old feed intact.
                 val id = repository.register(url, confirmed)
-                repository.delete(original.id)
+                savingRegistration { repository.delete(original.id) }
                 offerInitialFetch(id)
             }
         } catch (required: RssRegistrationConfirmationRequired) {
@@ -588,7 +589,7 @@ class RssSettingsViewModel internal constructor(
     override fun onCleared() { stopListening() }
 }
 
-/** Why a feed could not be registered; anything else failed while its URL was fetched. */
+/** Why a feed could not be registered; [rssErrorDetail] tells a local failure from one of the feed's site. */
 internal fun registrationErrorText(error: Exception): FailureText = when (error) {
     is RssAlreadySubscribed -> FailureText(R.string.rss_error_already_registered)
     is RssInvalidFeedUrl -> FailureText(R.string.rss_error_invalid_url)

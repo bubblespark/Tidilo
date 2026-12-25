@@ -6,7 +6,7 @@ import org.junit.Test
 
 /** Japanese texts that stay in English must be listed here on purpose. */
 class JapaneseStringsTest {
-    private val entry = Regex("<(?:string name=\"([^\"]+)\"|item quantity=\"[a-z]+\")>(.*?)</(?:string|item)>", RegexOption.DOT_MATCHES_ALL)
+    private val entry = Regex("<(?:string name=\"([^\"]+)\"[^>]*|item quantity=\"[a-z]+\")>(.*?)</(?:string|item)>", RegexOption.DOT_MATCHES_ALL)
 
     private fun texts(folder: String): List<Pair<String, String>> {
         val file = listOf("src", "app/src").map { File("$it/main/res/$folder/strings.xml") }.first { it.exists() }
@@ -31,6 +31,11 @@ class JapaneseStringsTest {
     fun screensAndFeaturesUseTheirJapaneseNames() {
         val english = Regex("\\b(Library|Search|Settings|Storage|Private|Discover|Collections?)\\b")
         assertEquals(emptyList<String>(), texts("values-ja").map { it.second }.filter { english.containsMatchIn(it.replace(NON_ASCII, " ")) })
+    }
+
+    @Test
+    fun trashHasOneSpelling() {
+        assertEquals(emptyList<String>(), texts("values-ja").map { it.second }.filter { "ごみ箱" in it })
     }
 
     private companion object {

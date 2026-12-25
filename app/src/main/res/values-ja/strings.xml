@@ -107,6 +107,10 @@
     <string name="notification_failure_network">サイトに接続できませんでした。ネットワーク接続を確認して再試行してください。</string>
     <string name="notification_failure_local_network_permission">このフィードまたはページはローカルネットワーク上にあります。Tidilo に付近のデバイスへのアクセスを許可してから再試行してください。</string>
     <string name="notification_failure_not_a_feed">このURLはRSSまたはAtomのフィードではありません。フィードのURLを確認してください。</string>
+    <string name="notification_failure_incomplete_feed">フィードが途中で切れていて読み取れませんでした。しばらくしてから再試行してください。</string>
+    <string name="notification_failure_too_large">ページまたはフィードのサイズが大きすぎて読み込めませんでした。</string>
+    <string name="notification_failure_broken_redirect">サイトの転送が正しくないため、開けませんでした。URLを確認してください。</string>
+    <string name="notification_failure_feed_not_saved">この端末にフィードを保存できませんでした。再試行してください。</string>
     <string name="notification_failure_no_content">このページから保存できる本文が見つかりませんでした。再試行しても解決しない可能性があります。</string>
     <string name="notification_failure_save_failed">この端末にページを保存できませんでした。再試行してください。</string>
     <string name="notification_failure_unknown">原因を特定できませんでした。下の詳細を確認して再試行してください。</string>
@@ -218,7 +222,7 @@
     <string name="ai_review_quota">端末のAIが使用上限に達しました。時間をおいてもう一度お試しください。</string>
     <string name="ai_review_background">Tidiloを開いたまま、もう一度お試しください。</string>
     <string name="detail_dialog_delete_title">ブックマークの削除</string>
-    <string name="detail_dialog_delete_message">このブックマークをごみ箱に移動しますか？\n(ごみ箱で30日間保持された後に完全削除されます)</string>
+    <string name="detail_dialog_delete_message">このブックマークをゴミ箱に移動しますか？\n(ゴミ箱で30日間保持された後に完全削除されます)</string>
     <string name="detail_edit_tags">分類とタグを編集</string>
     <string name="detail_add_tags_placeholder">+ タグを追加</string>
     <string name="detail_tag_dialog_title">分類 &amp; タグの編集</string>
@@ -457,7 +461,7 @@
     <string name="rss_retention_unread">未読の記事は取り込みから10日で期限切れになります。</string>
     <string name="rss_retention_interacted">操作した記事は最後の対象操作から30日で期限切れになります。</string>
     <string name="rss_retention_protected">いいねした記事やコレクション内の記事は自動削除されません。</string>
-    <string name="rss_retention_permanent">期限切れの記事は定期整理で、ごみ箱を経由せず完全に削除されます。</string>
+    <string name="rss_retention_permanent">期限切れの記事は定期整理で、ゴミ箱を経由せず完全に削除されます。</string>
     <string name="rss_retention_details">保存期限の詳細を表示</string>
     <string name="rss_retention_hide_details">保存期限の詳細を閉じる</string>
     <string name="rss_retention_interactions">詳細画面やブラウザを開く、要約をプレビューする、いいねする操作で、30日の期限が更新されます。カードの表示だけでは更新されません。最後の保護を外すと、もとの期限が適用されます。</string>
@@ -474,7 +478,7 @@
         <item quantity="other">保存済み記事が%1$d件あります。再登録すると同じフィードとして継続します。</item>
     </plurals>
     <string name="rss_feed_url">フィードURL</string>
-    <string name="rss_retention_note">未読のRSS記事は取り込みから10日、既読の記事は最終操作から30日後の定期整理で、ごみ箱を経由せず完全に削除されます。詳細表示・ブラウザ起動・要約プレビューで期限が延長されます。いいねした記事やコレクション内の記事は自動削除されません。</string>
+    <string name="rss_retention_note">未読のRSS記事は取り込みから10日、既読の記事は最終操作から30日後の定期整理で、ゴミ箱を経由せず完全に削除されます。詳細表示・ブラウザ起動・要約プレビューで期限が延長されます。いいねした記事やコレクション内の記事は自動削除されません。</string>
     <string name="rss_delete_note">取得を停止し未開始のタスクを削除します。保存済み記事はそのまま残ります。</string>
     <string name="rss_url_change_note">URLを変更すると新しい購読として登録されます。古いフィードの保存済み記事は残ります。</string>
     <string name="rss_initial_title">フィードを登録しました</string>
@@ -901,7 +905,7 @@
     <string name="selection_deselect_all">すべて解除</string>
     <string name="selection_collection">コレクション</string>
     <string name="selection_private">プライベート</string>
-    <string name="selection_not_private">プライベート解除</string>
+    <string name="selection_not_private">通常に戻す</string>
     <string name="selection_remove">外す</string>
     <plurals name="selection_delete_description">
         <item quantity="other">%1$d件のブックマークを削除</item>
@@ -928,10 +932,10 @@
         <item quantity="other">%1$d件のブックマークの削除</item>
     </plurals>
     <plurals name="selection_delete_message">
-        <item quantity="other">選択した%1$d件のブックマークをごみ箱に移動しますか？\n(ごみ箱で30日間保持された後に完全削除されます)</item>
+        <item quantity="other">選択した%1$d件のブックマークをゴミ箱に移動しますか？\n(ゴミ箱で30日間保持された後に完全削除されます)</item>
     </plurals>
     <plurals name="selection_delete_permanent_message">
-        <item quantity="other">%1$d件のブックマークはごみ箱に入りません。すぐに完全削除され、元に戻せません。</item>
+        <item quantity="other">%1$d件のブックマークはゴミ箱に入りません。すぐに完全削除され、元に戻せません。</item>
     </plurals>
     <plurals name="selection_liked">
         <item quantity="other">%1$d件にいいねしました</item>

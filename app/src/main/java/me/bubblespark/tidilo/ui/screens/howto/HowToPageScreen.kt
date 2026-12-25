@@ -96,7 +96,7 @@ fun HowToPageScreen(page: HowToPage, onNavigateBack: () -> Unit, onOpen: (HowToT
 }
 
 /** Ends a Japanese line between phrases, not in the middle of a word or of the name of a control. */
-private fun TextStyle.byPhrase() = copy(lineBreak = LineBreak.Paragraph.copy(wordBreak = LineBreak.WordBreak.Phrase))
+internal fun TextStyle.byPhrase() = copy(lineBreak = LineBreak.Paragraph.copy(wordBreak = LineBreak.WordBreak.Phrase))
 
 @Composable
 private fun Picture(part: HowToPart, progress: SceneProgress, modifier: Modifier = Modifier) {

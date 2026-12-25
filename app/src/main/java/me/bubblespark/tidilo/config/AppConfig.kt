@@ -42,7 +42,8 @@ object AppConfig {
         if (!preferences.contains(KEY_LEGACY_LANGUAGE)) return
         val code = runCatching { preferences.getString(KEY_LEGACY_LANGUAGE, null) }.getOrNull()
         if (code != null) choose(AppLanguage.of(Locale.forLanguageTag(code)))
-        preferences.edit { remove(KEY_LEGACY_LANGUAGE) }
+        // Written before returning: a key left behind by a killed process would undo a later choice of the user.
+        preferences.edit(commit = true) { remove(KEY_LEGACY_LANGUAGE) }
     }
 
     // Theme setting (Default: DEFAULT)

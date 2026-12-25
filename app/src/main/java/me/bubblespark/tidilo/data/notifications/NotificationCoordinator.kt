@@ -20,6 +20,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import me.bubblespark.tidilo.MainActivity
 import me.bubblespark.tidilo.R
+import me.bubblespark.tidilo.config.inChosenLanguage
 import me.bubblespark.tidilo.data.db.AppDatabase
 
 /** [titleRes] names the channel in Android's settings and is the title of its notifications. */
@@ -35,8 +36,9 @@ class NotificationCoordinator private constructor(private val context: Context) 
     private val publishMutex = Mutex()
 
     fun createChannels() {
+        val texts = context.inChosenLanguage()
         manager.createNotificationChannels(NotificationCategory.entries.map {
-            NotificationChannel(it.channelId, context.getString(it.titleRes), NotificationManager.IMPORTANCE_DEFAULT)
+            NotificationChannel(it.channelId, texts.getString(it.titleRes), NotificationManager.IMPORTANCE_DEFAULT)
         })
         manager.cancel("aicore", 2005)
         manager.deleteNotificationChannel("aicore_errors")
@@ -68,7 +70,7 @@ class NotificationCoordinator private constructor(private val context: Context) 
         // The supplied bookmark vector is shared across the OS categories.
         return NotificationCompat.Builder(context, category.channelId)
             .setSmallIcon(R.drawable.ic_bookmark)
-            .setContentTitle(context.getString(category.titleRes)).setContentText(body)
+            .setContentTitle(context.inChosenLanguage().getString(category.titleRes)).setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setAutoCancel(true).setOnlyAlertOnce(true).setContentIntent(pendingIntent).build()
     }
@@ -93,6 +95,7 @@ class NotificationCoordinator private constructor(private val context: Context) 
     suspend fun publishCompletedRssRuns() = publishMutex.withLock {
         val database = AppDatabase.getInstance(context)
         val dao = database.rssNotificationDao()
+        val texts = context.inChosenLanguage()
         // Startup scheduling can cancel a crashed worker after its last XML failure disabled all feeds.
         dao.finishRunsWithoutEnabledFeeds()
         for (candidate in dao.unpublishedRuns()) {
@@ -102,17 +105,17 @@ class NotificationCoordinator private constructor(private val context: Context) 
                 val items = dao.items(run.id)
                 val directCount = items.count { it.outcome == "DIRECT" }
                 rssSummaryTag(run, directCount)?.let { tag ->
-                    post(NotificationCategory.RSS_UPDATES, context.resources.getQuantityString(
+                    post(NotificationCategory.RSS_UPDATES, texts.resources.getQuantityString(
                         R.plurals.notification_rss_complete_body, directCount, directCount), tag)
                 }
                 if (items.any { it.outcome == "RSS_ERROR" }) {
-                    post(NotificationCategory.RSS_ERROR, context.getString(R.string.notification_rss_disabled_body), run.id)
+                    post(NotificationCategory.RSS_ERROR, texts.getString(R.string.notification_rss_disabled_body), run.id)
                 }
                 val errors = items.filter { it.outcome == "IMPORT_ERROR" }
                 if (errors.isNotEmpty()) {
                     val details = errors.map { it.detail }.distinct().take(3).joinToString("\n")
                     post(NotificationCategory.IMPORT_ERROR,
-                        context.getString(R.string.notification_rss_article_errors, errors.size, details), run.id)
+                        texts.getString(R.string.notification_rss_article_errors, errors.size, details), run.id)
                 }
                 // Blocked notifications are not queued for surprise delivery after a later permission grant.
                 dao.markPublished(run.id)

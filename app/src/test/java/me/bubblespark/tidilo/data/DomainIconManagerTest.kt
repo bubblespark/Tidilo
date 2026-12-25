@@ -7,12 +7,16 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertFalse
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class DomainIconManagerTest {
 
     @Test
@@ -86,36 +90,33 @@ class DomainIconManagerTest {
     }
 
     @Test
-    fun testDomainIconScopedObservationFiltersCorrectly(): Unit = runBlocking {
+    fun testDomainIconScopedObservationFiltersCorrectly() = runTest {
         val receivedForDomainA = mutableListOf<Long>()
         val receivedForDomainB = mutableListOf<Long>()
 
-        val jobA = launch {
+        backgroundScope.launch {
             DomainIconManager.observeIconUpdates("domain-a.com").collect {
                 receivedForDomainA.add(it)
             }
         }
-        val jobB = launch {
+        backgroundScope.launch {
             DomainIconManager.observeIconUpdates("domain-b.com").collect {
                 receivedForDomainB.add(it)
             }
         }
-        delay(50)
+        runCurrent()
         DomainIconManager.notifyIconUpdated("domain-a.com")
-        delay(50)
+        runCurrent()
 
-        // jobA receives initial revision (0L) and updated revision (1L)
+        // Domain A receives its initial revision (0L) and updated revision (1L)
         assertEquals(2, receivedForDomainA.size)
         assertTrue(receivedForDomainA[1] > receivedForDomainA[0])
-        // jobB only receives its initial revision (0L) and ignores domain-a.com
+        // Domain B only receives its initial revision (0L) and ignores domain-a.com
         assertEquals(1, receivedForDomainB.size)
-
-        jobA.cancel()
-        jobB.cancel()
     }
 
     @Test
-    fun testDomainIconSuccessiveUpdatesAndClearEmitDistinctRevisions(): Unit = runBlocking {
+    fun testDomainIconSuccessiveUpdatesAndClearEmitDistinctRevisions() = runTest {
         val tempDir = java.nio.file.Files.createTempDirectory("domain_distinct_test").toFile()
         try {
             val fakeContext = object : android.content.ContextWrapper(null) {
@@ -123,53 +124,52 @@ class DomainIconManagerTest {
                 override fun getFilesDir(): java.io.File = java.io.File(tempDir, "files").apply { mkdirs() }
             }
             val emissions = mutableListOf<Long>()
-            val job = launch {
+            backgroundScope.launch {
                 DomainIconManager.observeIconUpdates("distinct.com").collect {
                     emissions.add(it)
                 }
             }
-            delay(50)
+            runCurrent()
 
             // Successive update 1
             DomainIconManager.notifyIconUpdated("distinct.com")
-            delay(50)
+            runCurrent()
 
             // Successive update 2
             DomainIconManager.notifyIconUpdated("distinct.com")
-            delay(50)
+            runCurrent()
 
             // Full cache clear
             DomainIconManager.clearCache(fakeContext)
-            delay(50)
+            runCurrent()
 
             // Initial, update 1, update 2, clear -> total 4 emissions
             assertEquals(4, emissions.size)
             assertEquals(emissions.size, emissions.distinct().size)
-
-            job.cancel()
         } finally {
             tempDir.deleteRecursively()
         }
     }
 
     @Test
-    fun testDomainIconResumingCollectionObservesLatestRevision(): Unit = runBlocking {
+    fun testDomainIconResumingCollectionObservesLatestRevision() = runTest {
         val domain = "resuming-icon.com"
+        val revisionBeforeUpdate = DomainIconManager.getDomainRevision(domain)
         // Simulate background update while no collector is active
         DomainIconManager.notifyIconUpdated(domain)
 
         // Resumed collection (e.g. Activity onStart)
         val emissions = mutableListOf<Long>()
-        val job = launch {
+        backgroundScope.launch {
             DomainIconManager.observeIconUpdates(domain).collect {
                 emissions.add(it)
             }
         }
-        delay(50)
+        runCurrent()
 
         assertTrue("Resuming collection must receive latest revision immediately", emissions.isNotEmpty())
-        assertTrue("Latest revision must be non-zero", emissions.first() > 0L)
-        job.cancel()
+        // An earlier cache clear makes every revision non-zero, so compare with the one before the update.
+        assertTrue("Latest revision must include the update", emissions.first() > revisionBeforeUpdate)
     }
 
 

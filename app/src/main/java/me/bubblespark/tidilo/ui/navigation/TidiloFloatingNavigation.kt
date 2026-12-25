@@ -11,6 +11,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -39,13 +40,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -54,6 +57,23 @@ import me.bubblespark.tidilo.ui.components.ChromeBlurBackground
 import me.bubblespark.tidilo.ui.components.HeaderDefaults
 import me.bubblespark.tidilo.ui.components.rememberAppChromeBackdropInput
 import me.bubblespark.tidilo.ui.components.screenActionInsets
+
+private val FabSize = 56.dp
+/** The gap that `HorizontalFloatingToolbar` leaves before its button. */
+private val FabGap = 8.dp
+private val BarPadding = 8.dp
+private val ItemSize = 48.dp
+private val ItemSpacing = 4.dp
+private val LabelGap = 8.dp
+
+/**
+ * Whether the bar and its button fit in [available] with a label of [label] width. The toolbar measures its content
+ * without a width limit, so a label that does not fit would push both ends off the screen instead of being shortened.
+ */
+internal fun navigationLabelFits(available: Dp, label: Dp): Boolean {
+    val items = TopLevelDestination.entries.size
+    return BarPadding * 2 + ItemSize * items + ItemSpacing * (items - 1) + LabelGap + label + FabGap + FabSize <= available
+}
 
 @Composable
 fun TidiloFloatingNavigation(
@@ -85,68 +105,76 @@ fun TidiloFloatingNavigation(
         )
         val surfaceContainer = MaterialTheme.colorScheme.surfaceContainer
 
-        HorizontalFloatingToolbar(
-            expanded = true,
-            floatingActionButton = {
-                FloatingActionButton(
-                    onClick = onSave,
-                    shape = RoundedCornerShape(fabCorner),
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    interactionSource = fabInteractionSource,
-                    modifier = Modifier
-                        .size(56.dp)
-                        .graphicsLayer {
-                            scaleX = fabScale
-                            scaleY = fabScale
-                        }
-                        .testTag("floating_nav_save")
-                ) {
-                    Icon(
-                        imageVector = ImageVector.vectorResource(R.drawable.ic_add),
-                        contentDescription = stringResource(R.string.library_empty_save_url)
-                    )
-                }
-            },
-            modifier = Modifier
-                .screenActionInsets()
-                .padding(bottom = HeaderDefaults.FloatingNavigationOffset)
-                .testTag("floating_nav"),
-            colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
-                toolbarContainerColor = Color.Transparent,
-                toolbarContentColor = MaterialTheme.colorScheme.onSurfaceVariant
-            ),
-            contentPadding = PaddingValues(0.dp),
-            shape = CircleShape,
-            floatingActionButtonPosition = FloatingToolbarHorizontalFabPosition.End,
-            expandedShadowElevation = 6.dp,
-            collapsedShadowElevation = 6.dp
-        ) {
-            Box(
-                modifier = Modifier
-                    .height(HeaderDefaults.FloatingNavigationHeight)
-                    .clip(CircleShape)
-            ) {
-                ChromeBlurBackground(
-                    shape = CircleShape,
-                    containerColor = surfaceContainer,
-                    unavailableColor = surfaceContainer.copy(alpha = 0.85f),
-                    input = rememberAppChromeBackdropInput(),
-                    modifier = Modifier.matchParentSize()
-                )
-                Row(
-                    modifier = Modifier
-                        .padding(8.dp)
-                        .selectableGroup(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TopLevelDestination.entries.forEach { destination ->
-                        FloatingNavigationItem(
-                            destination = destination,
-                            selected = destination == selected,
-                            onClick = { onSelect(destination) }
+        val label = stringResource(selected.labelRes)
+        val labelStyle = MaterialTheme.typography.labelLarge
+        val measurer = rememberTextMeasurer()
+        val density = LocalDensity.current
+        val labelWidth = remember(label, labelStyle, density, measurer) {
+            with(density) { measurer.measure(label, labelStyle, softWrap = false, maxLines = 1).size.width.toDp() }
+        }
+        BoxWithConstraints(Modifier.screenActionInsets().padding(bottom = HeaderDefaults.FloatingNavigationOffset)) {
+            val showLabel = navigationLabelFits(maxWidth, labelWidth)
+            HorizontalFloatingToolbar(
+                expanded = true,
+                floatingActionButton = {
+                    FloatingActionButton(
+                        onClick = onSave,
+                        shape = RoundedCornerShape(fabCorner),
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        interactionSource = fabInteractionSource,
+                        modifier = Modifier
+                            .size(FabSize)
+                            .graphicsLayer {
+                                scaleX = fabScale
+                                scaleY = fabScale
+                            }
+                            .testTag("floating_nav_save")
+                    ) {
+                        Icon(
+                            imageVector = ImageVector.vectorResource(R.drawable.ic_add),
+                            contentDescription = stringResource(R.string.library_empty_save_url)
                         )
+                    }
+                },
+                modifier = Modifier.testTag("floating_nav"),
+                colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
+                    toolbarContainerColor = Color.Transparent,
+                    toolbarContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                ),
+                contentPadding = PaddingValues(0.dp),
+                shape = CircleShape,
+                floatingActionButtonPosition = FloatingToolbarHorizontalFabPosition.End,
+                expandedShadowElevation = 6.dp,
+                collapsedShadowElevation = 6.dp
+            ) {
+                Box(
+                    modifier = Modifier
+                        .height(HeaderDefaults.FloatingNavigationHeight)
+                        .clip(CircleShape)
+                ) {
+                    ChromeBlurBackground(
+                        shape = CircleShape,
+                        containerColor = surfaceContainer,
+                        unavailableColor = surfaceContainer.copy(alpha = 0.85f),
+                        input = rememberAppChromeBackdropInput(),
+                        modifier = Modifier.matchParentSize()
+                    )
+                    Row(
+                        modifier = Modifier
+                            .padding(BarPadding)
+                            .selectableGroup(),
+                        horizontalArrangement = Arrangement.spacedBy(ItemSpacing),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TopLevelDestination.entries.forEach { destination ->
+                            FloatingNavigationItem(
+                                destination = destination,
+                                selected = destination == selected,
+                                showLabel = destination == selected && showLabel,
+                                onClick = { onSelect(destination) }
+                            )
+                        }
                     }
                 }
             }
@@ -158,6 +186,7 @@ fun TidiloFloatingNavigation(
 private fun FloatingNavigationItem(
     destination: TopLevelDestination,
     selected: Boolean,
+    showLabel: Boolean,
     onClick: () -> Unit
 ) {
     val label = stringResource(destination.labelRes)
@@ -179,8 +208,8 @@ private fun FloatingNavigationItem(
 
     Row(
         modifier = Modifier
-            .height(48.dp)
-            .widthIn(min = 48.dp)
+            .height(ItemSize)
+            .widthIn(min = ItemSize)
             .clip(CircleShape)
             .background(containerColor)
             .selectable(
@@ -189,7 +218,7 @@ private fun FloatingNavigationItem(
                 onClick = onClick
             )
             .semantics {
-                if (!selected) {
+                if (!showLabel) {
                     contentDescription = label
                 }
             }
@@ -204,15 +233,14 @@ private fun FloatingNavigationItem(
             contentDescription = null,
             tint = contentColor
         )
-        if (selected) {
-            Spacer(modifier = Modifier.width(8.dp))
+        if (showLabel) {
+            Spacer(modifier = Modifier.width(LabelGap))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
                 color = contentColor,
                 maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis
+                softWrap = false
             )
         }
     }

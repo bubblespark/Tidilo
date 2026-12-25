@@ -422,7 +422,7 @@ internal fun BookmarkDetailScreen(
                     detailState.error != null -> PagingFeedback(
                         androidx.paging.LoadState.Error(requireNotNull(detailState.error)), { detailRetry++ }
                     )
-                    else -> Text(stringResource(R.string.detail_item_not_found), color = MaterialTheme.colorScheme.outline)
+                    else -> Text(stringResource(R.string.detail_item_not_found), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -1206,8 +1206,8 @@ internal fun BookmarkDetailScreen(
                         Text(
                             text = "${noteText.length}/200",
                             style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = if (noteText.length >= 200) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline
+                            fontWeight = if (noteText.length >= 200) FontWeight.Bold else FontWeight.Medium,
+                            color = if (noteText.length >= 200) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
 
@@ -1224,8 +1224,7 @@ internal fun BookmarkDetailScreen(
                         placeholder = {
                             Text(
                                 text = stringResource(R.string.detail_note_placeholder),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
+                                style = MaterialTheme.typography.bodyMedium
                             )
                         },
                         modifier = Modifier
@@ -1290,7 +1289,7 @@ internal fun BookmarkDetailScreen(
                     Text(
                         text = bookmark.url,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.End,
                         modifier = Modifier
                             .clip(themeCorner(ThemeCorner.SMALL))
@@ -1304,13 +1303,13 @@ internal fun BookmarkDetailScreen(
                     Text(
                         text = stringResource(R.string.detail_created_at, formattedCreatedAt),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = stringResource(R.string.detail_updated_at, formattedUpdatedAt),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             } // End of below-title body Column

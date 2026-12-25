@@ -159,7 +159,7 @@ fun BookmarkTagEditDialog(
                                 Text(
                                     text = localizedCategory.ifBlank { "Select Category" },
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = if (localizedCategory.isNotBlank()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
+                                    color = if (localizedCategory.isNotBlank()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Icon(
                                     imageVector = ImageVector.vectorResource(R.drawable.ic_arrow_drop_down),
@@ -248,7 +248,7 @@ fun BookmarkTagEditDialog(
                                 Text(
                                     text = localizedSubcategory.ifBlank { "Select Subcategory" },
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = if (localizedSubcategory.isNotBlank()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
+                                    color = if (localizedSubcategory.isNotBlank()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Icon(
                                     imageVector = ImageVector.vectorResource(R.drawable.ic_arrow_drop_down),
@@ -335,7 +335,7 @@ fun BookmarkTagEditDialog(
                         Spacer(modifier = Modifier.height(4.dp))
                         Surface(
                             shape = themeCorner(ThemeCorner.CONTROL),
-                            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f),
+                            color = MaterialTheme.colorScheme.errorContainer,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -345,14 +345,14 @@ fun BookmarkTagEditDialog(
                                 Icon(
                                     imageVector = ImageVector.vectorResource(R.drawable.ic_info),
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.error,
+                                    tint = MaterialTheme.colorScheme.onErrorContainer,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = stringResource(R.string.detail_tag_private_hidden_warning),
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.error,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
                                     fontWeight = FontWeight.Medium
                                 )
                             }
@@ -426,7 +426,7 @@ fun BookmarkTagEditDialog(
                             Text(
                                 text = stringResource(R.string.detail_entity_picker_empty),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.outline,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(10.dp)
                             )
                         }
@@ -773,14 +773,14 @@ internal fun EntityLimitBanner(modifier: Modifier = Modifier) {
             Icon(
                 imageVector = ImageVector.vectorResource(R.drawable.ic_info),
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.error,
+                tint = MaterialTheme.colorScheme.onErrorContainer,
                 modifier = Modifier.size(16.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = stringResource(R.string.detail_tag_entity_limit_inline),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
+                color = MaterialTheme.colorScheme.onErrorContainer,
                 fontWeight = FontWeight.Medium
             )
         }

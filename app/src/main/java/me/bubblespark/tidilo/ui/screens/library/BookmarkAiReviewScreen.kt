@@ -81,7 +81,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import me.bubblespark.tidilo.R
-import me.bubblespark.tidilo.config.AppTheme
 import me.bubblespark.tidilo.data.Category
 import me.bubblespark.tidilo.data.AiCoreReadiness
 import me.bubblespark.tidilo.data.Subcategory
@@ -249,7 +248,7 @@ fun BookmarkAiReviewScreen(
                     detailState.error != null -> PagingFeedback(
                         androidx.paging.LoadState.Error(requireNotNull(detailState.error)), { detailRetry++ }
                     )
-                    else -> Text(stringResource(R.string.detail_item_not_found), color = MaterialTheme.colorScheme.outline)
+                    else -> Text(stringResource(R.string.detail_item_not_found), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -499,7 +498,7 @@ fun BookmarkAiReviewScreen(
                             Text(
                                 text = bookmark.url,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.outline,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -529,7 +528,7 @@ fun BookmarkAiReviewScreen(
                     Text(
                         text = stringResource(R.string.ai_review_select_summary),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.outline,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 2.dp, bottom = 10.dp)
                     )
 
@@ -580,7 +579,7 @@ fun BookmarkAiReviewScreen(
                     Text(
                         text = stringResource(R.string.ai_review_select_tags),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.outline,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 2.dp, bottom = 10.dp)
                     )
 
@@ -607,14 +606,14 @@ fun BookmarkAiReviewScreen(
                         Icon(
                             imageVector = ImageVector.vectorResource(R.drawable.ic_edit_note),
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.outline,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = stringResource(R.string.ai_review_note_notice),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.outline
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
 
@@ -738,7 +737,7 @@ private fun KeywordSelection(review: AiReview, enabled: Boolean, onToggle: (Stri
             Text(
                 text = stringResource(R.string.detail_entity_picker_empty),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.outline
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         KeywordGroup(R.string.ai_review_current_badge, isAi = false, review.currentChips, enabled, AI_REVIEW_CURRENT_KEYWORDS_TAG, onToggle)
@@ -760,20 +759,11 @@ private fun KeywordGroup(
 @Composable
 private fun ComparisonLabel(title: String, isAi: Boolean, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    val useFixedAccentPair = isAi && currentThemeSurfaces().preset.theme == AppTheme.MODERN
     Surface(
         modifier = modifier,
         shape = themeCorner(ThemeCorner.LINE),
-        color = when {
-            useFixedAccentPair -> colors.primaryContainer
-            isAi -> colors.primary.copy(alpha = 0.15f)
-            else -> colors.surfaceContainerHighest
-        },
-        contentColor = when {
-            useFixedAccentPair -> colors.onPrimaryContainer
-            isAi -> colors.primary
-            else -> colors.onSurfaceVariant
-        }
+        color = if (isAi) colors.primaryContainer else colors.surfaceContainerHighest,
+        contentColor = if (isAi) colors.onPrimaryContainer else colors.onSurfaceVariant
     ) {
         Text(
             text = title,

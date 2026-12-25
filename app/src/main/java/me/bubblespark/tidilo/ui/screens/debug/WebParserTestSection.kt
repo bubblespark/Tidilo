@@ -141,7 +141,7 @@ fun WebParserTestSection(
                     Text(
                         text = "Extract title, lang, meta, OGP, JSON-LD & body for AI tagging",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -211,7 +211,7 @@ fun WebParserTestSection(
             Text(
                 text = "Preset Samples:",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.outline
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(4.dp))
             Row(
@@ -286,7 +286,7 @@ fun WebParserTestSection(
                     Text(
                         text = "Enter a URL above and tap 'Parse Web Elements' to view all extracted components.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 is WebParserUiState.Loading -> {
@@ -295,7 +295,7 @@ fun WebParserTestSection(
                 is WebParserUiState.Error -> {
                     Surface(
                         shape = themeCorner(ThemeCorner.FIELD),
-                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f),
+                        color = MaterialTheme.colorScheme.errorContainer,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(14.dp)) {
@@ -303,7 +303,7 @@ fun WebParserTestSection(
                                 text = "Parse Failed:",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.error
+                                color = MaterialTheme.colorScheme.onErrorContainer
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
@@ -402,7 +402,7 @@ private fun QuickStatsBar(page: ParsedWebPage) {
                 Text(
                     text = "Fetch: ${page.fetchLatencyMs}ms • Parse: ${page.parseLatencyMs}ms",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
@@ -416,7 +416,7 @@ private fun QuickStatsBar(page: ParsedWebPage) {
                 Text(
                     text = "HTML: ${(page.rawHtmlSizeBytes / 1024f).let { String.format(LocalConfiguration.current.locales[0], "%.1f KB", it) }}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -491,7 +491,7 @@ private fun MetaAndOgpTab(
             Text(
                 text = "No og:* meta tags found on this page.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.outline
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         } else {
             page.ogpTags.forEach { (k, v) ->
@@ -513,7 +513,7 @@ private fun MetaAndOgpTab(
             Text(
                 text = "No twitter:* meta tags found on this page.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.outline
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         } else {
             page.twitterTags.forEach { (k, v) ->
@@ -535,7 +535,7 @@ private fun MetaAndOgpTab(
             Text(
                 text = "No standard meta name tags found.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.outline
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         } else {
             page.standardMetaTags.forEach { (k, v) ->
@@ -562,7 +562,7 @@ private fun JsonLdTab(
             Text(
                 text = "No <script type=\"application/ld+json\"> elements detected on this page.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.outline
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         } else {
             val copyIcon = ImageVector.vectorResource(R.drawable.ic_content_copy)
@@ -705,7 +705,7 @@ private fun AllMetaTagsTab(
         Text(
             text = "Showing ${filteredList.size} of ${page.metaTags.size} meta tags:",
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.outline
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
         val copyIcon = ImageVector.vectorResource(R.drawable.ic_content_copy)
@@ -848,7 +848,7 @@ internal fun BodyTextTab(
                         "Total extracted: $activeCharCount characters ($wordCount words)"
                     },
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
@@ -874,7 +874,7 @@ internal fun BodyTextTab(
         if (mode == 0 && page.readabilityArticle?.excerpt?.isNotBlank() == true) {
             Surface(
                 shape = themeCorner(ThemeCorner.CONTROL),
-                color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f),
+                color = MaterialTheme.colorScheme.tertiaryContainer,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(10.dp)) {
@@ -904,7 +904,7 @@ internal fun BodyTextTab(
                 Text(
                     text = "No body text extracted with this method.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.outline,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(14.dp)
                 )
             } else {

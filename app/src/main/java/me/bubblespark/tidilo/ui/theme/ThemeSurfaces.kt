@@ -95,9 +95,13 @@ data class ResolvedThemeSurfaces(
     fun resolveBadge(role: SurfaceRole, colors: ChipResolvedColors, state: ThemeSurfaceState = ThemeSurfaceState()): ResolvedSurfaceStyle {
         val overrides = preset.surfaceOverrides[role]
         val semantic = state.selected || state.tone != SurfaceTone.NORMAL
-        return resolve(role, state = state).copy(
+        val base = resolve(role, state = state)
+        return base.copy(
             containerColor = if (semantic) colors.containerColor else overrides?.containerColor ?: colors.containerColor,
-            contentColor = if (semantic) colors.contentColor else overrides?.contentColor ?: colors.contentColor
+            contentColor = if (semantic) colors.contentColor else overrides?.contentColor ?: colors.contentColor,
+            // The border shows a search match where the container stays the same. A bevel replaces it.
+            borderWidth = if (state.selected) 2.dp else base.borderWidth,
+            borderColor = if (state.selected) colors.contentColor else base.borderColor
         ).decorate(isDark, preset.chipStyle.useGradientFill, DecorationFamily.CHIP)
             .drawingOverrides(overrides, semantic)
     }
@@ -145,7 +149,7 @@ data class ResolvedThemeSurfaces(
             )
             SurfaceRole.STATUS_CARD -> base.copy(containerColor = c.surfaceContainer)
             SurfaceRole.CLASSIFICATION_CHIP, SurfaceRole.ENTITY_CHIP -> base.copy(
-                containerColor = if (chip.colorMode == ChipColorMode.UNIFIED) chip.neutralContainer(isDark, if (isDark) Color(0xFF161920) else Color.White) else c.primaryContainer.copy(alpha = 0.65f),
+                containerColor = if (chip.colorMode == ChipColorMode.UNIFIED) chip.neutralContainer(isDark, if (isDark) Color(0xFF161920) else Color.White) else c.primaryContainer,
                 contentColor = if (chip.colorMode == ChipColorMode.UNIFIED) {
                     if (role == SurfaceRole.ENTITY_CHIP) chip.entityContent(isDark, c.onSurfaceVariant) else chip.categoryContent(isDark, c.onSurface)
                 } else c.onPrimaryContainer,

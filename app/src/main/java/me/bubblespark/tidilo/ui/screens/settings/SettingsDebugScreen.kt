@@ -338,7 +338,7 @@ internal fun SettingsDebugScreen(
                             Text(
                                 text = stringResource(R.string.debug_prompt_api_test_hint),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.outline
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         is GenAiTestState.Loading -> {
@@ -362,7 +362,7 @@ internal fun SettingsDebugScreen(
                         is GenAiTestState.InferenceResult -> {
                             Surface(
                                 shape = themeCorner(ThemeCorner.FIELD),
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                                color = MaterialTheme.colorScheme.primaryContainer,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(12.dp)) {
@@ -370,7 +370,7 @@ internal fun SettingsDebugScreen(
                                         text = "AICore Response (${state.latencyMs} ms):",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
@@ -385,7 +385,7 @@ internal fun SettingsDebugScreen(
                         is GenAiTestState.Error -> {
                             Surface(
                                 shape = themeCorner(ThemeCorner.FIELD),
-                                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f),
+                                color = MaterialTheme.colorScheme.errorContainer,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(12.dp)) {
@@ -393,7 +393,7 @@ internal fun SettingsDebugScreen(
                                         text = "Error:",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.error
+                                        color = MaterialTheme.colorScheme.onErrorContainer
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
@@ -547,13 +547,13 @@ internal fun CrashLogDetailsContent(
             text = entry.exceptionClass,
             style = MaterialTheme.typography.labelSmall,
             fontFamily = FontFamily.Monospace,
-            color = MaterialTheme.colorScheme.outline
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = "App: ${entry.appVersion} | ${entry.deviceModel} (${entry.osVersion})",
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.outline
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
@@ -650,7 +650,7 @@ internal fun CrashLogsSection(
                     Text(
                         text = stringResource(R.string.debug_crash_logs_empty),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.outline,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(16.dp)
                     )
                 }
@@ -699,7 +699,7 @@ private fun CrashLogItemCard(
                 Text(
                     text = stringResource(R.string.debug_crash_logs_thread, entry.threadName),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
@@ -718,7 +718,7 @@ private fun CrashLogItemCard(
                 Text(
                     text = entry.message,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.85f),
+                    color = MaterialTheme.colorScheme.error,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )

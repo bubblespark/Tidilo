@@ -170,7 +170,7 @@ internal fun StorageContent(
                                         text = "—",
                                         style = MaterialTheme.typography.headlineLarge,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.error
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     IconButton(
@@ -179,7 +179,7 @@ internal fun StorageContent(
                                         Icon(
                                             imageVector = ImageVector.vectorResource(R.drawable.ic_refresh),
                                             contentDescription = stringResource(R.string.summary_retry),
-                                            tint = MaterialTheme.colorScheme.error,
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                             modifier = Modifier.size(20.dp)
                                         )
                                     }
@@ -209,7 +209,7 @@ internal fun StorageContent(
                         Text(
                             text = stringResource(R.string.summary_local_storage_note),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     }
                 }
@@ -247,7 +247,7 @@ internal fun StorageContent(
                                     Text(
                                         text = stringResource(R.string.summary_loading),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.outline
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
@@ -265,7 +265,7 @@ internal fun StorageContent(
                                     Text(
                                         text = stringResource(R.string.summary_total),
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.outline
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Text(
                                         text = formatCacheBytes(snapshot.totalBytes),
@@ -340,14 +340,14 @@ internal fun StorageContent(
                 Icon(
                     imageVector = ImageVector.vectorResource(R.drawable.ic_lock),
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.outline,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = stringResource(R.string.summary_storage_privacy),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.outline
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
@@ -492,7 +492,7 @@ private fun CacheBreakdownRow(
             Text(
                 text = detailText,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.outline
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

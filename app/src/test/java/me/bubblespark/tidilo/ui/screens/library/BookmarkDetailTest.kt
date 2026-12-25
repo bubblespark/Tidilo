@@ -539,7 +539,9 @@ class BookmarkDetailTest {
                     .compositeOver(color.copy(alpha = detailBloomAlpha(dark, showFallback)).compositeOver(canvas))
                 val text = contrastRatio(scheme.onSurfaceVariant, behind)
                 val largeText = contrastRatio(scheme.primary, behind)
-                assertTrue("$theme noImage=$showFallback $accent: $text, $largeText", text >= 4.5f && largeText >= 3f)
+                val errorIcon = contrastRatio(scheme.error, behind)
+                assertTrue("$theme noImage=$showFallback $accent: $text, $largeText, $errorIcon",
+                    text >= 4.5f && largeText >= 3f && errorIcon >= 3f)
             }
         }
     }

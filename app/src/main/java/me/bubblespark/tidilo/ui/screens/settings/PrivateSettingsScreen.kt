@@ -130,7 +130,7 @@ fun PrivateSettingsScreen(
             Text(
                 text = stringResource(R.string.private_domain_management_subtitle),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.outline,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 4.dp, bottom = 12.dp)
             )
 
@@ -151,7 +151,7 @@ fun PrivateSettingsScreen(
                         Text(
                             text = stringResource(R.string.private_no_domains),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.outline
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -259,7 +259,7 @@ internal fun PrivateOptionCard(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.outline
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))

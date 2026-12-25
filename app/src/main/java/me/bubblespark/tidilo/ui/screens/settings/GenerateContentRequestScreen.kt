@@ -377,10 +377,7 @@ fun GenerateContentRequestScreen(
                 TextButton(
                     onClick = { showResetConfirmDialog = false }
                 ) {
-                    Text(
-                        text = stringResource(R.string.common_cancel),
-                        color = MaterialTheme.colorScheme.outline
-                    )
+                    Text(stringResource(R.string.common_cancel))
                 }
             },
             shape = themeCorner(ThemeCorner.PROMINENT_CARD)

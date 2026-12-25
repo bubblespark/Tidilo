@@ -139,7 +139,7 @@ fun EntityTagPickerBottomSheet(
                     Text(
                         text = stringResource(R.string.detail_entity_picker_no_selection),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(12.dp)
                     )
                 }
@@ -190,7 +190,7 @@ fun EntityTagPickerBottomSheet(
                     Text(
                         text = stringResource(R.string.detail_entity_picker_empty),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(12.dp)
                     )
                 }

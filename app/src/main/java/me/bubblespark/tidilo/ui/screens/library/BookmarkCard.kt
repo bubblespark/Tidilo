@@ -53,7 +53,8 @@ import me.bubblespark.tidilo.ui.theme.SurfaceRole
 import me.bubblespark.tidilo.ui.theme.currentThemeSurfaces
 import me.bubblespark.tidilo.ui.components.TidiloBadgeSurface
 import me.bubblespark.tidilo.ui.theme.ChipResolvedColors
-import me.bubblespark.tidilo.ui.theme.resolveChipColors
+import me.bubblespark.tidilo.ui.theme.TagChip
+import me.bubblespark.tidilo.ui.theme.tagChipColors
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -280,13 +281,9 @@ fun BookmarkTagSection(
     isSubcategoryMatched: Boolean = false,
     tagKeywords: List<String> = emptyList()
 ) {
-    val themeStyle = currentThemeSurfaces().preset
-
     val surfaces = currentThemeSurfaces()
-    val chipNeutralContainer = surfaces.resolve(SurfaceRole.CLASSIFICATION_CHIP).containerColor
-    val chipCategoryContent = surfaces.resolve(SurfaceRole.CLASSIFICATION_CHIP).contentColor
-    val folderIconTint = themeStyle.chipStyle.categoryIconTint
-    val subcategoryIconTint = themeStyle.chipStyle.subcategoryIconTint
+    val folderIconTint = surfaces.preset.chipStyle.categoryIconTint
+    val subcategoryIconTint = surfaces.preset.chipStyle.subcategoryIconTint
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -299,34 +296,8 @@ fun BookmarkTagSection(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 itemVerticalAlignment = Alignment.CenterVertically
             ) {
-                val categoryColors = resolveChipColors(
-                    style = themeStyle.chipStyle,
-                    categoryContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
-                    categoryContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    fallbackContainerColor = chipNeutralContainer,
-                    fallbackContentColor = chipCategoryContent
-                )
-                val matchedCategoryColors = resolveChipColors(
-                    style = themeStyle.chipStyle,
-                    categoryContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    categoryContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    fallbackContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    fallbackContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-                val subcategoryColors = resolveChipColors(
-                    style = themeStyle.chipStyle,
-                    categoryContainerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
-                    categoryContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    fallbackContainerColor = chipNeutralContainer,
-                    fallbackContentColor = chipCategoryContent
-                )
-                val matchedSubcategoryColors = resolveChipColors(
-                    style = themeStyle.chipStyle,
-                    categoryContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    categoryContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    fallbackContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    fallbackContentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                )
+                val categoryColors = surfaces.tagChipColors(TagChip.CATEGORY, isCategoryMatched)
+                val subcategoryColors = surfaces.tagChipColors(TagChip.SUBCATEGORY, isSubcategoryMatched)
 
                 if (localizedCategory.isNotBlank() && localizedSubcategory.isNotBlank()) {
                     CompactTagBadge(
@@ -334,10 +305,7 @@ fun BookmarkTagSection(
                         text = localizedCategory,
                         iconTint = folderIconTint,
                         isMatched = isCategoryMatched,
-                        containerColor = categoryColors.containerColor,
-                        contentColor = categoryColors.contentColor,
-                        matchedContainerColor = matchedCategoryColors.containerColor,
-                        matchedContentColor = matchedCategoryColors.contentColor
+                        colors = categoryColors
                     )
 
                     Text(
@@ -352,10 +320,7 @@ fun BookmarkTagSection(
                         text = localizedSubcategory,
                         iconTint = subcategoryIconTint,
                         isMatched = isSubcategoryMatched,
-                        containerColor = subcategoryColors.containerColor,
-                        contentColor = subcategoryColors.contentColor,
-                        matchedContainerColor = matchedSubcategoryColors.containerColor,
-                        matchedContentColor = matchedSubcategoryColors.contentColor
+                        colors = subcategoryColors
                     )
                 } else if (localizedCategory.isNotBlank()) {
                     CompactTagBadge(
@@ -363,10 +328,7 @@ fun BookmarkTagSection(
                         text = localizedCategory,
                         iconTint = folderIconTint,
                         isMatched = isCategoryMatched,
-                        containerColor = categoryColors.containerColor,
-                        contentColor = categoryColors.contentColor,
-                        matchedContainerColor = matchedCategoryColors.containerColor,
-                        matchedContentColor = matchedCategoryColors.contentColor
+                        colors = categoryColors
                     )
                 } else if (localizedSubcategory.isNotBlank()) {
                     CompactTagBadge(
@@ -374,30 +336,17 @@ fun BookmarkTagSection(
                         text = localizedSubcategory,
                         iconTint = subcategoryIconTint,
                         isMatched = isSubcategoryMatched,
-                        containerColor = subcategoryColors.containerColor,
-                        contentColor = subcategoryColors.contentColor,
-                        matchedContainerColor = matchedSubcategoryColors.containerColor,
-                        matchedContentColor = matchedSubcategoryColors.contentColor
+                        colors = subcategoryColors
                     )
                 }
 
-                val sourceColors = resolveChipColors(
-                    style = themeStyle.chipStyle,
-                    categoryContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    categoryContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    fallbackContainerColor = chipNeutralContainer,
-                    fallbackContentColor = chipCategoryContent
-                )
                 if (isPrivate) {
                     CompactTagBadge(
                         icon = ImageVector.vectorResource(R.drawable.ic_lock),
                         text = stringResource(R.string.detail_tag_private_label),
                         tone = SurfaceTone.NORMAL,
                         isMatched = false,
-                        containerColor = sourceColors.containerColor,
-                        contentColor = sourceColors.contentColor,
-                        matchedContainerColor = sourceColors.containerColor,
-                        matchedContentColor = sourceColors.contentColor
+                        colors = surfaces.tagChipColors(TagChip.SUBCATEGORY, matched = false)
                     )
                 }
             }
@@ -425,23 +374,8 @@ fun BookmarkEntityChipsFlow(
 ) {
     if (entities.isEmpty()) return
     val surfaces = currentThemeSurfaces()
-    val themeStyle = surfaces.preset
-    val chipNeutralContainer = surfaces.resolve(SurfaceRole.CLASSIFICATION_CHIP).containerColor
-    val chipEntityContent = surfaces.resolve(SurfaceRole.ENTITY_CHIP).contentColor
-    val entityColors = resolveChipColors(
-        style = themeStyle.chipStyle,
-        categoryContainerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f),
-        categoryContentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-        fallbackContainerColor = chipNeutralContainer,
-        fallbackContentColor = chipEntityContent
-    )
-    val matchedEntityColors = resolveChipColors(
-        style = themeStyle.chipStyle,
-        categoryContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
-        categoryContentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-        fallbackContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
-        fallbackContentColor = MaterialTheme.colorScheme.onTertiaryContainer
-    )
+    val entityColors = surfaces.tagChipColors(TagChip.ENTITY, matched = false)
+    val matchedEntityColors = surfaces.tagChipColors(TagChip.ENTITY, matched = true)
 
     val chips: @Composable () -> Unit = {
         val tagIcon = ImageVector.vectorResource(R.drawable.ic_tag)
@@ -454,10 +388,7 @@ fun BookmarkEntityChipsFlow(
                 role = SurfaceRole.ENTITY_CHIP,
                 iconTint = surfaces.entityChipIconTint,
                 isMatched = isEntityMatched,
-                containerColor = entityColors.containerColor,
-                contentColor = entityColors.contentColor,
-                matchedContainerColor = matchedEntityColors.containerColor,
-                matchedContentColor = matchedEntityColors.contentColor,
+                colors = if (isEntityMatched) matchedEntityColors else entityColors,
                 preview = boundedPreview
             )
         }
@@ -481,10 +412,7 @@ fun BookmarkEntityChipsFlow(
 fun CompactTagBadge(
     text: String,
     isMatched: Boolean,
-    containerColor: Color,
-    contentColor: Color,
-    matchedContainerColor: Color,
-    matchedContentColor: Color,
+    colors: ChipResolvedColors,
     modifier: Modifier = Modifier,
     icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     iconTint: Color? = null,
@@ -495,8 +423,7 @@ fun CompactTagBadge(
     TidiloBadgeSurface(
         role = role,
         state = ThemeSurfaceState(selected = isMatched, tone = tone),
-        colors = ChipResolvedColors(if (isMatched) matchedContainerColor else containerColor,
-            if (isMatched) matchedContentColor else contentColor),
+        colors = colors,
         modifier = if (preview) modifier.heightIn(min = 26.dp) else modifier.height(26.dp)
     ) {
         Box(Modifier.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {

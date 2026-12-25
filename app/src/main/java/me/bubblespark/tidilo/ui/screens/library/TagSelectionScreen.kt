@@ -486,7 +486,7 @@ private fun TagGroupSection(
                 Text(
                     text = stringResource(R.string.tag_empty_group),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.outline,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(14.dp)
                 )
             }

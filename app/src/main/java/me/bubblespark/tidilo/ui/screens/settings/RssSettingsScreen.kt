@@ -199,12 +199,13 @@ fun RssSettingsScreen(
         }
     }
     val showManualMobilePrompt = manualMobilePrompt && settingsLoad is StorageLoad.Ready
+    val showInitialFetchDialog = initialFetch != null
     RssSettingsContent(
         feeds = feeds,
         settings = settings,
         busy = busy,
-        // RssManualFetchDialog shows the error in its own window while open.
-        error = error.takeUnless { showManualMobilePrompt },
+        // Modal fetch dialogs show their own error while open.
+        error = error.takeUnless { showManualMobilePrompt || showInitialFetchDialog },
         wifi = wifi,
         onBack = onNavigateBack,
         onRetry = model::retry,
@@ -275,14 +276,15 @@ fun RssSettingsScreen(
             error = error
         )
     }
-    if (initialFetch != null) {
+    if (showInitialFetchDialog) {
         val mobileNotice = settings.wifiOnly && wifi == false
         RssInitialFetchDialog(
             mobileNotice = mobileNotice,
             connected = online == true && wifi != null,
             busy = busy,
             onFetch = { model.fetchInitial(mobileNotice, isNotificationPermissionGranted(context)) },
-            onLater = { model.dismissInitialFetch(isNotificationPermissionGranted(context)) }
+            onLater = { model.dismissInitialFetch(isNotificationPermissionGranted(context)) },
+            error = error
         )
     }
     registration?.let {
@@ -367,14 +369,18 @@ internal fun RssManualFetchDialog(
 
 @Composable
 internal fun RssInitialFetchDialog(mobileNotice: Boolean, connected: Boolean, busy: Boolean,
-    onFetch: () -> Unit, onLater: () -> Unit) {
+    onFetch: () -> Unit, onLater: () -> Unit, error: String? = null) {
+    val offlineMessage = stringResource(R.string.rss_initial_offline)
     TidiloAlertDialog(
             containerColor = currentThemeSurfaces().resolve(SurfaceRole.DIALOG).containerColor,
             shape = currentThemeSurfaces().resolve(SurfaceRole.DIALOG).shape,onDismissRequest = { if (!busy) onLater() }, title = { Text(stringResource(R.string.rss_initial_title)) },
-        text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.rss_initial_message))
             if (connected && mobileNotice) Text(stringResource(R.string.rss_initial_mobile), color = MaterialTheme.colorScheme.error)
-            if (!connected) Text(stringResource(R.string.rss_initial_offline), color = MaterialTheme.colorScheme.error)
+            if (!connected) Text(offlineMessage, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error)
+            if (error != null && (connected || error != offlineMessage)) {
+                Text(error, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error)
+            }
         } },
         confirmButton = { TextButton(onClick = onFetch, enabled = connected && !busy) { Text(stringResource(R.string.rss_fetch_now)) } },
         dismissButton = { TextButton(onClick = onLater, enabled = !busy) { Text(stringResource(R.string.rss_later)) } })

@@ -366,6 +366,7 @@ class RssSettingsViewModel internal constructor(
         val hadInitial = _initialFetch.value != null
         savedState["initialFeed"] = null
         _initialFetch.value = null
+        _error.value = null
         if (hadInitial) {
             viewModelScope.launch {
                 evaluateNotificationRationale(
@@ -381,10 +382,8 @@ class RssSettingsViewModel internal constructor(
     ) = action {
         val id = _initialFetch.value ?: return@action
         val connection = updateNetwork()
-        if (!connection.online) {
-            _error.value = getApplication<Application>().getString(R.string.rss_initial_offline)
-            return@action
-        }
+        // updateNetwork() sets online=false so RssInitialFetchDialog shows rss_initial_offline directly.
+        if (!connection.online) return@action
         val requiresOverride = settings.value.wifiOnly && !connection.wifi
         // A connection change must first make the warning visible before cellular is authorized.
         if (requiresOverride && !mobileConsent) return@action

@@ -45,7 +45,7 @@ internal fun centeredCardLight(accent: Color?, empty: Boolean): Color =
 
 /**
  * Publishes the color of the card at [centerKey] for [ownerId], for a moving background in card colors.
- * Otherwise it removes the owner's color: these lists have no light of their own, and with [reducedMotion] the
+ * Otherwise it removes the owner's color: nothing else shows it, and with [reducedMotion] the
  * background does not follow cards, as on Discover. [empty] says that no card is shown.
  *
  * Neighboring cards rarely share a color, so following every card flickers. The light changes only once

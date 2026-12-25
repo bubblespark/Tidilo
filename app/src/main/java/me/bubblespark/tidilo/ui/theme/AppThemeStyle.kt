@@ -173,7 +173,7 @@ data class AppThemeStyle(
     val darkMaterialColors: ColorScheme? = null,
     /** Oklab chroma kept on the system palette's wall roles; 1 keeps them as is. Ignored with explicit palettes. */
     val wallChroma: Float = 1f,
-    /** Share of `primary` blended into the ambient light (§8.1 Modern "warm lighting"). */
+    /** Share of `primary` blended into the card colors of a moving background (§7.5). */
     val ambientAccentBlend: Float = 0f
 ) {
     fun resolveColor(colorScheme: ColorScheme, dynamicAccent: Color? = null): Color =

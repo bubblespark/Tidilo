@@ -323,17 +323,14 @@ fun TidiloApp(
         TopLevelDestination.SEARCH -> BackgroundPlace.SEARCH
         null -> null
     }
-    // The light each page may show: Discover's centered shelf, a Library drill-down, and, for a moving
-    // background, the centered card of the views that have no light otherwise.
-    val lightOwners = remember(isLibraryDrillDown, backgroundMotion) {
-        buildMap {
-            put(BackgroundPlace.DISCOVER, AmbientLightingState.DISCOVER_OWNER)
-            if (isLibraryDrillDown) put(BackgroundPlace.LIBRARY, AmbientLightingState.LIBRARY_DRILLDOWN_OWNER)
-            if (backgroundMotion != BackgroundMotion.NONE) {
-                if (!isLibraryDrillDown) put(BackgroundPlace.LIBRARY, AmbientLightingState.LIBRARY_ROOT_OWNER)
-                put(BackgroundPlace.SEARCH, AmbientLightingState.SEARCH_OWNER)
-            }
-        }
+    // Whose color each page gives a moving background in card colors.
+    val lightOwners = remember(isLibraryDrillDown) {
+        mapOf(
+            BackgroundPlace.DISCOVER to AmbientLightingState.DISCOVER_OWNER,
+            BackgroundPlace.LIBRARY to if (isLibraryDrillDown) AmbientLightingState.LIBRARY_DRILLDOWN_OWNER
+                else AmbientLightingState.LIBRARY_ROOT_OWNER,
+            BackgroundPlace.SEARCH to AmbientLightingState.SEARCH_OWNER
+        )
     }
     val backgroundClock = remember { BackgroundMotionClock() }
     val backgroundPresence = remember { BackgroundPresence() }

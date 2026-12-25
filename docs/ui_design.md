@@ -26,8 +26,22 @@ Supports **Material You Dynamic Color** (Android 12+) with fallback M3 Expressiv
 
 **Readability requirement**: Every screen is readable in both the light and the dark theme, as the [Android core app quality guidelines](https://developer.android.com/docs/quality-guidelines/core-app-quality) ask of all apps.
 - Text has a contrast of at least 4.5:1 against its background. Large text (from 18sp, or from 14sp in bold) and graphics that are needed to understand or operate the screen have at least 3:1. Disabled controls and decoration, such as watermarks, washes, and hairlines, are exempt.
-- Put content on the color role it is paired with, such as `onPrimary` on `primary`. For any other combination, calculate the contrast.
-- [#574](https://github.com/bubblespark/Tidilo/issues/574) decides which presets, palettes, and backgrounds this covers. It also tracks a known gap: small `primary` text on the moving background is guaranteed only 3:1 (§7.2).
+- This covers Gallery and Modern, light and dark, every Dynamic Color palette, and every background motion and color, with blur on or off.
+- Pick text and necessary icons from this table. These combinations keep 4.5:1, so a screen needs no contrast check of its own:
+
+  | Behind the text | Text and necessary icons |
+  | :--- | :--- |
+  | `background`, `surface`, `surfaceContainerLowest` to `surfaceContainerHigh` | `onSurface`, `onSurfaceVariant`, `primary`, `secondary`, `tertiary`, `error` |
+  | `surfaceContainerHighest`, `surfaceVariant` | `onSurface`, `onSurfaceVariant` |
+  | An accent or container color `X` | `onX` |
+  | The page itself on Discover, Library, Search, and Detail, where a moving background or light can show | `onSurface`, `onSurfaceVariant`; `primary` (3:1) only for large text and icons |
+  | An image, or a color taken from one | A color calibrated for it: `posterInk`, `calibrateDetailEdgeColor` |
+
+- A translucent container is safe for a text color that is safe both on the container color and on what is behind it.
+- `onBackground` can stand in for `onSurface`; the tests hold it to the same minimum.
+- `outline` and `outlineVariant` are for borders and dividers, not for text.
+- When nothing fits, use `onSurface`, or put the text in a container with its own content color, such as `ReasonChip`.
+- `TextContrastTest`, `BackgroundColorsTest`, and `BookmarkDetailTest` guarantee these combinations for every case in `themeCases`. A new preset joins it through `AppTheme.entries`. A test cannot reach every Dynamic Color palette, so the list holds the Material baseline, which has the tones of Android 14, and palettes captured from Android 17, where `onSurfaceVariant` is fainter. When a new Android version changes the tones, add its palettes. A new background lowers its strength with `legibleStrength` and joins `BackgroundColorsTest`.
 
 ---
 
@@ -74,7 +88,7 @@ Supports **Material You Dynamic Color** (Android 12+) with fallback M3 Expressiv
   - **Spatial specs** (`fast` / `default` / `slowSpatialSpec`) animate position, size, scale, and shape. They may overshoot slightly.
   - **Effects specs** (`fast` / `default` / `slowEffectsSpec`) animate alpha, color, and elevation without overshoot. Use `fastEffectsSpec` for small component color changes such as chip selection and `defaultEffectsSpec` for fades and crossfades.
   - **Collapse exits**: An in-page `AnimatedVisibility` exit that shrinks or slides a section away uses effects specs, so the collapse cannot overshoot past zero height.
-  - **Retained tweens**: Ambient lighting (`350ms`, below), the parent blur fade (`300ms`, [ui_bookmark_detail.md](ui_bookmark_detail.md)), Discover flip, flick, and heart-burst choreography ([ui_discover.md](ui_discover.md)), and the looping pictures of the guide ([how_to_guide.md](how_to_guide.md)) keep fixed durations.
+  - **Retained tweens**: Color changes of the moving background (`350ms`, or `900ms` on Library and Search, §7.2), the parent blur fade (`300ms`, [ui_bookmark_detail.md](ui_bookmark_detail.md)), Discover flip, flick, and heart-burst choreography ([ui_discover.md](ui_discover.md)), and the looping pictures of the guide ([how_to_guide.md](how_to_guide.md)) keep fixed durations.
   - Non-composable lambdas such as `NavHost` transitions and `AnimatedContent.transitionSpec` use specs resolved in the enclosing composable.
 - **Top-Level Header Scroll-Away**: Discover, Library (including `LibraryTabs`), and Search render a background-free `TidiloHeaderRow` that translates 1:1 upward with scroll (no mid-scroll re-entry), protecting system icons with `StatusBarScrim` once scrolled past `8.dp`. Secondary screens keep pinned `TidiloFrostedHeader` / `TidiloPageHeader` inside `FrostedHeaderContainer`.
 - **Screen Navigation (`TidiloNavGraph.kt`)**:
@@ -116,14 +130,16 @@ Supports **Material You Dynamic Color** (Android 12+) with fallback M3 Expressiv
 Anchored beneath `TidiloNavGraph` in `MainActivity.kt` so route transitions slide only foreground chrome/content.
 
 ### 7.2 Ambient Lighting (`LocalAmbientLighting`, `AmbientLightingEffect`)
-- **Owners**: Discover (`discover`) and the Library drill-downs (`library_drilldown`) publish a color through `AmbientLightingEffect`. `MainActivity` maps each page to the owner it may show (`TidiloBackground(lightOwners)`), so a request kept for a page on the back stack never lights another one.
-- **Fade with the page**: Discover, Library, and Search report how far their own navigation transition has shown them (`BackgroundPage` in `TidiloNavGraph`, `BackgroundPresence`), and the light is as strong as that. It follows a held back swipe, which changes no route until it is released, and crossfades with the light Detail paints inside its page. Color changes on a lit page crossfade in 350 ms (`EaseInOutCubic`).
+The canvas is plain until a moving background is selected. In Card colors, that background takes its color from here.
+
+- **Owners**: Discover (`discover`) and the Library drill-downs (`library_drilldown`) publish a color through `AmbientLightingEffect`. `MainActivity` maps each page to the owner it may show (`TidiloBackground(lightOwners)`), so a request kept for a page on the back stack never colors another one.
+- **Fade with the page**: Discover, Library, and Search report how far their own navigation transition has shown them (`BackgroundPage` in `TidiloNavGraph`, `BackgroundPresence`), and the background is as strong as that. It follows a held back swipe, which changes no route until it is released, and crossfades with the light Detail paints inside its page. Color changes on a shown page crossfade in 350 ms, or 900 ms on Library and Search (`EaseInOutCubic`).
 
 #### Moving Background (`AnimatedBackground.kt`)
-Settings > Background offers None (default, the light above) and five motions: Aurora, Liquid, Water, Stardust, and Light rays. A motion takes the place of the light on Discover, Library, and Search. Detail and all other screens stay as they are.
+Settings > Background offers None (default, a plain canvas) and five motions: Aurora, Liquid, Water, Stardust, and Light rays. A motion shows on Discover, Library, and Search. Detail and all other screens stay as they are.
 
 - **Colors**: Card colors (default) uses the color the page publishes and the hues 45 degrees to each side. Library's newest list, its Domain, RSS, and Collection overviews, and Search publish the color that the card nearest the viewport center shows (`CenteredCardLight`, owners `library_root` and `search`), only while a motion in card colors is selected. Neighboring cards rarely share a color, so these views publish 300 ms after scrolling stops and the change fades over 900 ms. An empty view and Search's history publish no color, and removed animations clear it. Without a card color, `primary` is used. Random shift turns three random hues into three new ones every 7 seconds (`RandomBackgroundColors`), on the background's own clock, so the colors rest when the motion does. Sunset, Deep sea, Forest, and Polar lights are fixed sets of three.
-- **Strength**: strongest on Discover, calmest on Search. `legibleStrength` lowers it until `onSurfaceVariant` keeps 4.5:1 and `primary` keeps 3:1 on every color the background can reach.
+- **Strength**: strongest on Discover, calmest on Search. `legibleStrength` lowers it until `onSurfaceVariant` keeps 4.5:1 and `primary` keeps 3:1 on every color the background can reach. 3:1 is enough for large text and icons only, so small text there never uses `primary` (§1).
 - **Time**: `BackgroundMotionClock` runs for 27 seconds after a touch, a page change, or a return to the app, then eases to a stop by 30 seconds and asks for no more frames. It updates at most 30 times a second. Battery Saver and removed animations hold a still picture.
 - **Drawing**: one AGSL program per motion (`BackgroundShaders.kt`), drawn into an offscreen layer at a quarter of the screen size (half for Stardust) and scaled up. At full size a phone misses frames. Time, colors, and strength are read in the draw phase only. The noise uses whole-number arithmetic that a float holds exactly; a hash that rounds shows hard edges on some GPUs.
 
@@ -158,6 +174,6 @@ Native Material consumers inherit palette and shape defaults without supporting 
 
 ### 7.5 Gallery & Modern Presets, Haze Backdrop Blur & Verification
 - **Gallery (`default`)**: Dynamic Color with near-neutral walls: the wall roles keep 20% of their Oklab chroma (`wallChroma = 0.2`) at unchanged lightness, while `primary` and the other accents stay wallpaper-derived for the FAB, selection, and focus.
-- **Modern Fixed Palettes**: Dark (`#1D1F20` canvas, `#2B2C2D` containers, `#D4B06B` accent); Light (`#F5F1E9` canvas, `#FFFAF2` containers, `#886225` accent). Retains `3.dp` tactile depth, `26.dp` card / `12.dp` badge corners, and optional `1.dp` downward shadow on selected nav/screen/primary labels. Ambient light is blended 30% toward `primary` (gold) for warm lighting (`ambientAccentBlend = 0.3`).
+- **Modern Fixed Palettes**: Dark (`#1D1F20` canvas, `#2B2C2D` containers, `#D4B06B` accent); Light (`#F5F1E9` canvas, `#FFFAF2` containers, `#886225` accent). Retains `3.dp` tactile depth, `26.dp` card / `12.dp` badge corners, and optional `1.dp` downward shadow on selected nav/screen/primary labels. Card colors of the moving background are blended 30% toward `primary` (gold) for warm lighting (`ambientAccentBlend = 0.3`).
 - **Backdrop Blur (Haze 2.2.0)**: Defaults ON with theme-policy override without mutating saved preference. Two isolated graphs avoid feedback: an app-wide modal source (`TidiloAlertDialog`, `TidiloModalBottomSheet`, `TidiloDropdownMenu`, `LibraryNavigationRail`) and per-screen chrome sources (`FrostedHeaderContainer`, Detail toolbar/browser jump). Each consumer uses its ordinary background when blur is OFF or unsupported.
 

@@ -58,8 +58,8 @@ internal fun centerItemKey(viewportStart: Int, viewportEnd: Int, items: List<Vis
 }
 
 /**
- * Ambient colors reported by Discover plates (§7.1), keyed by bookmark id. The screen lights the
- * background with the color of the centered shelf's current first card, so a re-deal, a flick, or a
+ * Ambient colors reported by Discover plates (§7.1), keyed by bookmark id. The screen gives a
+ * moving background in card colors the color of the centered shelf's current first card, so a re-deal, a flick, or a
  * hidden card changes the color as soon as the new first plate reports its own.
  */
 @Stable

@@ -35,8 +35,8 @@ Start with an affected component and identify its role, variant, state, and rend
 | `surfacePalette` | Light and dark canvas colors and shared container defaults for roles that read the palette. The canvas and Material background are separate values. |
 | `shapeScale` | Named corner sizes used by Material shape slots and consumers that use the scale. A role or component with an explicit shape can use a different radius. |
 | `wallChroma` | Share of Oklab chroma kept on the wall roles (`background`, `surface*`, `surfaceVariant`) of an inherited Dynamic Color or fallback scheme; accents, ink, and outlines are untouched. `1` keeps the scheme as is; Gallery uses `0.2`. Ignored when the preset supplies its own palette. |
-| `colorRole` | Source of the ambient lighting color, including the contextual accent or a Material color role. |
-| `ambientAccentBlend` | Share of `primary` blended into the resolved ambient color (`AppThemeStyle.resolveAmbient`, read by `BackgroundLight`, for the light and for a moving background in card colors). Modern uses `0.3` for its warm lighting; Gallery `0`. |
+| `colorRole` | Source of the color a moving background takes from cards and of the light on Detail, including the contextual accent or a Material color role. |
+| `ambientAccentBlend` | Share of `primary` blended into the resolved ambient color (`AppThemeStyle.resolveAmbient`, read by `BackgroundLight` for a moving background in card colors). Modern uses `0.3` for its warm lighting; Gallery `0`. |
 | `cardStyle` | Treatment, depth, shape, gradient fill, and accent rim policy for the shared bookmark and front deck cards. Back deck layers have their own role. |
 | `chipStyle` | Display badge treatment, depth, shape, gradient fill, category or unified color policy, category and subcategory icon tint, and light and dark neutral and content colors. Editor and filter chips have separate native role variants. |
 | `floatingBarStyle` | Treatment, depth, and gradient fill of the floating bar and toolbar roles. |
@@ -96,7 +96,7 @@ The independent user preference defaults to true. Set `AppThemeStyle.overlayBlur
 | `FORCE_ON` | Enabled | Checked, disabled, with explanation |
 | `FORCE_OFF` | Disabled | Unchecked, disabled, with explanation |
 
-Gallery and Modern use `USER_CHOICE`. Fixed policies never overwrite the saved choice; returning to a user-choice theme restores it. Theme authors do not implement Haze rendering or maintain separate blur palettes, but must still verify contrast in both modes with blur ON/OFF.
+Gallery and Modern use `USER_CHOICE`. Fixed policies never overwrite the saved choice; returning to a user-choice theme restores it. Theme authors do not implement Haze rendering or maintain separate blur palettes, but must still pick text colors from the [approved combinations](ui_design.md#1-color-system--semantic-tokens), which hold in both modes with blur ON/OFF.
 
 For a new native overlay family, follow the existing adapters:
 
@@ -129,10 +129,10 @@ Validate underlying-body motion, foreground isolation, source loss, concurrent d
 
 ## Verify a change
 
-- Run `./gradlew testDebugUnitTest`. Use `AppThemeTest`, `AppConfigThemeTest`, `ThemeStringsTest`, `AppThemeStyleTest`, and `ThemeSurfaceResolverTest` for identity, persistence, labels, and resolved values. For a new resolver rule, check a representative role and the semantic state that could override it.
+- Run `./gradlew testDebugUnitTest`. Use `AppThemeTest`, `AppConfigThemeTest`, `ThemeStringsTest`, `AppThemeStyleTest`, and `ThemeSurfaceResolverTest` for identity, persistence, labels, and resolved values, and `TextContrastTest` for the text colors of a new preset or palette. For a new resolver rule, check a representative role and the semantic state that could override it.
 - Build the debug and instrumentation APKs with `./gradlew assembleDebug assembleDebugAndroidTest`. Follow the project emulator workflow to install the debug build with app data retained. AICore-dependent verification requires a supported physical device.
 - Use `ThemeSwitchLifecycleTest` for state retention during theme changes. Decide on any new instrumentation test by [Testing Conventions §1.1](testing_conventions.md#11-decide-whether-to-write-an-instrumentation-test). A resolver assertion checks values only. Inspect the rendered consumer by eye when changing contrast, alpha, shape, or drawing.
-- Check light and dark mode, selected and disabled states, content contrast, large text and narrow layouts, and overlays where the affected roles are used. For a visual preservation claim, capture before and after on the same device with the same theme, wallpaper, font scale, and fixture data without adding screenshot tests. Frame profiling is a separate check.
+- Check light and dark mode, selected and disabled states, large text and narrow layouts, and overlays where the affected roles are used. For a visual preservation claim, capture before and after on the same device with the same theme, wallpaper, font scale, and fixture data without adding screenshot tests. Frame profiling is a separate check.
 
 
 ## Preserve adaptive screen geometry

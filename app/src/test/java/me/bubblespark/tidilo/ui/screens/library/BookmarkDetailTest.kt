@@ -12,6 +12,8 @@ import me.bubblespark.tidilo.ui.theme.OnSurfaceDark
 import me.bubblespark.tidilo.ui.theme.OnSurfaceLight
 import me.bubblespark.tidilo.ui.theme.OnSurfaceVariantDark
 import me.bubblespark.tidilo.ui.theme.OnSurfaceVariantLight
+import me.bubblespark.tidilo.ui.theme.contrastRatio
+import me.bubblespark.tidilo.ui.theme.themeCases
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -519,6 +521,27 @@ class BookmarkDetailTest {
         assertEquals("col-1", restored.focusedCollectionId)
         assertTrue(restored.cancelCreatorTransition)
         assertFalse(restored.restoredPhaseSettled)
+    }
+
+    @Test
+    fun detailLightKeepsTextReadable() {
+        val accents = (0 until 360 step 15).flatMap { hue ->
+            listOf(0.2f, 0.4f, 0.6f, 0.8f, 1f).flatMap { saturation ->
+                listOf(0.2f, 0.5f, 0.75f, 1f).map { value ->
+                    MediaColorPalette.ensureDarkThemeLegibility(Color.hsv(hue.toFloat(), saturation, value))
+                }
+            }
+        } + MediaColorPalette.PLATINUM_WHITE + MediaColorPalette.SLATE_GRAY
+        for (theme in themeCases) for (showFallback in listOf(false, true)) with(theme) {
+            for (accent in accents) {
+                val color = style.resolveColor(scheme, accent)
+                val behind = color.copy(alpha = detailDownwashAlpha(dark, showFallback))
+                    .compositeOver(color.copy(alpha = detailBloomAlpha(dark, showFallback)).compositeOver(canvas))
+                val text = contrastRatio(scheme.onSurfaceVariant, behind)
+                val largeText = contrastRatio(scheme.primary, behind)
+                assertTrue("$theme noImage=$showFallback $accent: $text, $largeText", text >= 4.5f && largeText >= 3f)
+            }
+        }
     }
 }
 

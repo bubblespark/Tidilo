@@ -18,7 +18,8 @@ data class AmbientLightingRequest(
 )
 
 /**
- * State holder managing the active ambient highlight / lighting color across screens.
+ * State holder managing the active ambient highlight / lighting color across screens. Its only reader is a moving
+ * background in card colors ([TidiloBackground]); without one the published colors stay unused.
  *
  * Employs an owner-keyed stack to cleanly decouple ambient lighting requests:
  * - When navigating deeper (e.g. Library DrillDown -> Bookmark Detail), the new screen's
@@ -27,7 +28,7 @@ data class AmbientLightingRequest(
  *   from clobbering the active top-level screen's lighting.
  * - When returning from a detail screen, popping the detail owner automatically restores the
  *   underlying screen's ambient lighting without requiring re-triggering effects.
- * - [TidiloBackground] shows each page only its own owner's light, fading with the page.
+ * - [TidiloBackground] shows each page only its own owner's color, fading with the page.
  */
 class AmbientLightingState(initialColor: Color? = null) {
     private val _requests = mutableStateListOf<AmbientLightingRequest>()

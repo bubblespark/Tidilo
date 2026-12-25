@@ -480,7 +480,7 @@ class DiscoverShelvesTest {
 
     @Test fun discoverKeepsItsLightWhileDetailCoversIt() {
         // Detail takes Discover out of composition; its light must stay known so the return never goes dark.
-        // Reduced motion is pinned off: the ambient bleed is off under it, and CI runs with animations off.
+        // Reduced motion is pinned off: the ambient color is off under it, and CI runs with animations off.
         val shown = mutableStateOf(true)
         val reduced = mutableStateOf(false)
         val lighting = AmbientLightingState()

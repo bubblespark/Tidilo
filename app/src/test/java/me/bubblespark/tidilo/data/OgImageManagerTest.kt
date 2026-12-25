@@ -11,13 +11,17 @@ import me.bubblespark.tidilo.data.cache.MediaCacheStore
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
 import me.bubblespark.tidilo.ui.screens.library.Tag
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class OgImageManagerTest {
 
     @Test fun dominantColorsAreImageSpecificAndReuseCachedResults(): Unit = runBlocking {
@@ -277,125 +281,118 @@ class OgImageManagerTest {
     }
 
     @Test
-    fun testOgImageScopedObservationFiltersCorrectly(): Unit = runBlocking {
+    fun testOgImageScopedObservationFiltersCorrectly() = runTest {
         val receivedForDomainA = mutableListOf<Long>()
         val receivedForDomainB = mutableListOf<Long>()
 
-        val jobA = launch {
+        backgroundScope.launch {
             OgImageManager.observeOgImageUpdates("domain-a.com").collect {
                 receivedForDomainA.add(it)
             }
         }
-        val jobB = launch {
+        backgroundScope.launch {
             OgImageManager.observeOgImageUpdates("domain-b.com").collect {
                 receivedForDomainB.add(it)
             }
         }
-        delay(50)
+        runCurrent()
         OgImageManager.notifyOgImageUpdated("domain-a.com")
-        delay(50)
+        runCurrent()
 
         assertEquals(2, receivedForDomainA.size)
         assertTrue(receivedForDomainA[1] > receivedForDomainA[0])
         assertEquals(1, receivedForDomainB.size)
-
-        jobA.cancel()
-        jobB.cancel()
     }
 
     @Test
-    fun testOgImageSuccessiveUpdatesAndClearEmitDistinctRevisions(): Unit = runBlocking {
+    fun testOgImageSuccessiveUpdatesAndClearEmitDistinctRevisions() = runTest {
         val tempDir = java.nio.file.Files.createTempDirectory("og_distinct_test").toFile()
         try {
             val fakeContext = object : android.content.ContextWrapper(null) {
                 override fun getCacheDir(): java.io.File = java.io.File(tempDir, "cache").apply { mkdirs() }
             }
             val emissions = mutableListOf<Long>()
-            val job = launch {
+            backgroundScope.launch {
                 OgImageManager.observeOgImageUpdates("distinct-og.com").collect {
                     emissions.add(it)
                 }
             }
-            delay(50)
+            runCurrent()
 
             // Successive update 1
             OgImageManager.notifyOgImageUpdated("distinct-og.com")
-            delay(50)
+            runCurrent()
 
             // Successive update 2
             OgImageManager.notifyOgImageUpdated("distinct-og.com")
-            delay(50)
+            runCurrent()
 
             // Full cache clear
             OgImageManager.clearImageCache(fakeContext)
-            delay(50)
+            runCurrent()
 
             assertEquals(4, emissions.size)
             assertEquals(emissions.size, emissions.distinct().size)
-
-            job.cancel()
         } finally {
             tempDir.deleteRecursively()
         }
     }
 
     @Test
-    fun testOgImageResumingCollectionObservesLatestRevision(): Unit = runBlocking {
+    fun testOgImageResumingCollectionObservesLatestRevision() = runTest {
         val domain = "resuming-og.com"
+        val revisionBeforeUpdate = OgImageManager.getDomainRevision(domain)
         OgImageManager.notifyOgImageUpdated(domain)
 
         val emissions = mutableListOf<Long>()
-        val job = launch {
+        backgroundScope.launch {
             OgImageManager.observeOgImageUpdates(domain).collect {
                 emissions.add(it)
             }
         }
-        delay(50)
+        runCurrent()
 
         assertTrue("Resuming collection must receive latest revision immediately", emissions.isNotEmpty())
-        assertTrue("Latest revision must be non-zero", emissions.first() > 0L)
-        job.cancel()
+        // An earlier cache clear makes every revision non-zero, so compare with the one before the update.
+        assertTrue("Latest revision must include the update", emissions.first() > revisionBeforeUpdate)
     }
 
     @Test
-    fun observeOgImageUpdates_returnsEmptyFlowForBlankDomain(): Unit = runBlocking {
+    fun observeOgImageUpdates_returnsEmptyFlowForBlankDomain() = runTest {
         val received = mutableListOf<Long>()
-        val job = launch {
+        backgroundScope.launch {
             OgImageManager.observeOgImageUpdates("   ").collect {
                 received.add(it)
             }
         }
-        delay(50)
+        runCurrent()
         OgImageManager.notifyOgImageUpdated("example.com")
-        delay(50)
+        runCurrent()
         assertTrue(received.isEmpty())
-        job.cancel()
     }
 
     @Test
-    fun testObserveExactImageUpdatesFiltersByKey(): Unit = runBlocking {
+    fun testObserveExactImageUpdatesFiltersByKey() = runTest {
         val targetKey = "target-key"
         val otherKey = "other-key"
         val received = mutableListOf<String>()
 
-        val job = launch {
+        backgroundScope.launch {
             OgImageManager.observeExactImageUpdates(targetKey).collect {
                 received.add(it)
             }
         }
-        delay(50)
+        runCurrent()
 
         // Emitting update for a different key should not trigger the observer
         OgImageManager.notifyExactImageUpdatedForTesting("example.com", otherKey)
-        delay(50)
+        runCurrent()
         assertTrue(received.isEmpty())
 
         // Emitting update for the target key should trigger the observer
         OgImageManager.notifyExactImageUpdatedForTesting("example.com", targetKey)
-        delay(50)
+        runCurrent()
         assertEquals(listOf(targetKey), received)
-
-        job.cancel()
     }
 
     @Test

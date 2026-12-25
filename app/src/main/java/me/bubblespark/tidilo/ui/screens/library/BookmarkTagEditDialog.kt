@@ -159,7 +159,7 @@ fun BookmarkTagEditDialog(
                                 Text(
                                     text = localizedCategory.ifBlank { "Select Category" },
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = if (localizedCategory.isNotBlank()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
+                                    color = if (localizedCategory.isNotBlank()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Icon(
                                     imageVector = ImageVector.vectorResource(R.drawable.ic_arrow_drop_down),
@@ -248,7 +248,7 @@ fun BookmarkTagEditDialog(
                                 Text(
                                     text = localizedSubcategory.ifBlank { "Select Subcategory" },
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = if (localizedSubcategory.isNotBlank()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
+                                    color = if (localizedSubcategory.isNotBlank()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Icon(
                                     imageVector = ImageVector.vectorResource(R.drawable.ic_arrow_drop_down),
@@ -426,7 +426,7 @@ fun BookmarkTagEditDialog(
                             Text(
                                 text = stringResource(R.string.detail_entity_picker_empty),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.outline,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(10.dp)
                             )
                         }

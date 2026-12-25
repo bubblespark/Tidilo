@@ -22,7 +22,7 @@ Supports **Material You Dynamic Color** (Android 12+) with fallback M3 Expressiv
 - **Tertiary (`0xFF525E7D` Light / `0xFFBAC6EA` Dark)**: Entity tags, metadata pills, completed states.
 - **Background / Surface (`0xFFF8FAF9` Light / `0xFF0E1415` Dark)**: Base canvas.
 - **Surface Containers**: `surfaceContainerHighest` (floating pills), `surfaceContainerHigh` (cards), `surfaceVariant` (unfocused inputs, subtle washes).
-- **Accent Tag Tokens**: Derived dynamically from `MaterialTheme.colorScheme` via `resolveChipColors` (`ThemeModifiers.kt`, `ThemeSurfaces.kt`).
+- **Accent Tag Tokens**: Derived dynamically from `MaterialTheme.colorScheme` via `tagChipColors` (`ThemeModifiers.kt`, `ThemeSurfaces.kt`).
 
 **Readability requirement**: Every screen is readable in both the light and the dark theme, as the [Android core app quality guidelines](https://developer.android.com/docs/quality-guidelines/core-app-quality) ask of all apps.
 - Text has a contrast of at least 4.5:1 against its background. Large text (from 18sp, or from 14sp in bold) and graphics that are needed to understand or operate the screen have at least 3:1. Disabled controls and decoration, such as watermarks, washes, and hairlines, are exempt.
@@ -40,8 +40,9 @@ Supports **Material You Dynamic Color** (Android 12+) with fallback M3 Expressiv
 - A translucent container is safe for a text color that is safe both on the container color and on what is behind it.
 - `onBackground` can stand in for `onSurface`; the tests hold it to the same minimum.
 - `outline` and `outlineVariant` are for borders and dividers, not for text.
+- An error on the page of Detail is `onSurface` text after an `ic_error` icon in `error`, because `error` text falls below 4.5:1 over the light there. The icon needs only 3:1.
 - When nothing fits, use `onSurface`, or put the text in a container with its own content color, such as `ReasonChip`.
-- `TextContrastTest`, `BackgroundColorsTest`, and `BookmarkDetailTest` guarantee these combinations for every case in `themeCases`. A new preset joins it through `AppTheme.entries`. A test cannot reach every Dynamic Color palette, so the list holds the Material baseline, which has the tones of Android 14, and palettes captured from Android 17, where `onSurfaceVariant` is fainter. When a new Android version changes the tones, add its palettes. A new background lowers its strength with `legibleStrength` and joins `BackgroundColorsTest`.
+- `TextContrastTest`, `ThemeModifiersTest`, `BackgroundColorsTest`, and `BookmarkDetailTest` guarantee these combinations for every case in `themeCases`. A new preset joins it through `AppTheme.entries`. A test cannot reach every Dynamic Color palette, so the list holds the Material baseline, which has the tones of Android 14, and palettes captured from Android 17, where `onSurfaceVariant` is fainter. When a new Android version changes the tones, add its palettes. A new background lowers its strength with `legibleStrength` and joins `BackgroundColorsTest`.
 
 ---
 
@@ -148,7 +149,7 @@ Settings > Background offers None (default, a plain canvas) and five motions: Au
 
 `TidiloTheme` resolves Material colors, Material shapes, and `LocalThemeSurfaces` together per `AppTheme` (`default` / `modern`) without recreating navigation, scroll, or editor state:
 - `AppThemeStyle` defines optional light/dark palettes (preserving Dynamic Color when unspecified), `ThemeShapeScale` (`6/8/10/12/14/16/20/22/24/28/32/36dp`), and per-role `SurfaceStyleOverride` values.
-- `ResolvedThemeSurfaces.resolve` enforces full foreground/container/edge/shadow tokens; semantic error, matched chip, and selected filter pairs supersede neutral overrides.
+- `ResolvedThemeSurfaces.resolve` enforces full foreground/container/edge/shadow tokens; semantic error, matched chip, and selected filter pairs supersede neutral overrides. A matched chip also gets a `2.dp` border in its content color, because in Gallery its container is the same as without a match. Modern keeps its bevel and changes the container instead.
 - `SurfaceTreatment` selects native vs. decorated drawing independently of elevation (`TidiloSurface` places shadows outside content/ripple clips; individual screens do not force containers transparent).
 - Clickable `TidiloSurface` exposes `Role.Button` on its click node with or without a long-press action. A role set through the caller's `Modifier.semantics` takes precedence.
 

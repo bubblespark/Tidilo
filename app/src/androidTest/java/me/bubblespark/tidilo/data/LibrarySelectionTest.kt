@@ -302,6 +302,8 @@ class SearchSelectionTest {
         composeRule.await("search_select").assertIsFocused()
         assertEquals("title", model.searchQuery.value)
         assertEquals(emptyList<String>(), opened)
+        composeRule.onNode(card("a")).performClick()
+        composeRule.runOnIdle { assertEquals(listOf("a"), opened) }
     }
 
     @Test fun selectFromPeekStartsWithThatCard() = composeRule.withLibrary("a", "b") { _, model ->

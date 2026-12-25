@@ -24,7 +24,7 @@
 - **Selected (Search, §9)**: while bookmarks are being selected, the heart leaves its space empty, so the title keeps its width. A selected card has the §9 outline and tint over it, covering the rim; the match caption stays outside.
 - **Hierarchy**:
   1. Title (up to 3 lines, ellipsis on overflow, keyword-highlighted in Search) + Like button.
-  2. URL (1 line, ellipsis).
+  2. URL (1 line, ellipsis, keyword-highlighted in Search).
   3. Saved summary (`MaterialTheme.typography.bodyMedium`, up to 3 lines with ellipsis on overflow, keyword-highlighted in Search). Blank summaries leave no space.
   4. Tag row: `FlowRow` of `[Category] > [Subcategory]` (+ `Icons.Default.Lock` `Private` badge when `bookmark.isPrivate == true`, `SurfaceTone.NORMAL`, `resolveChipColors` with `secondaryContainer`/`onSecondaryContainer` fallback), wrapping cleanly on narrow cards and `2f` font scales.
   5. Entity tags wrap in saved order into at most 3 rows. The localized remaining count fits inside those rows and counts omitted chips. Long labels can ellipsize within a visible chip. Open the card to see the full text and all tags in Detail.

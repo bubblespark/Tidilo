@@ -207,7 +207,7 @@ internal fun BookmarkItemCard(
                 Text(
                     text = bookmark.url,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.outline,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -219,7 +219,7 @@ internal fun BookmarkItemCard(
                 Text(
                     text = highlightedUrl,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.outline,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -348,7 +348,7 @@ fun BookmarkTagSection(
                         text = ">",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.outline
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
                     CompactTagBadge(
@@ -535,8 +535,8 @@ fun CompactTagBadge(
 fun rememberHighlightedText(
     text: String,
     keywords: List<String>,
-    highlightColor: Color = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
-    highlightTextColor: Color = MaterialTheme.colorScheme.primary
+    highlightColor: Color = MaterialTheme.colorScheme.primaryContainer,
+    highlightTextColor: Color = MaterialTheme.colorScheme.onPrimaryContainer
 ): AnnotatedString {
     return remember(text, keywords, highlightColor, highlightTextColor) {
         if (keywords.isEmpty() || text.isEmpty()) {

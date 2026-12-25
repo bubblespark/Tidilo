@@ -11,12 +11,14 @@ What changes for users in each version of Tidilo. Earlier versions are on the [R
 ### Bug fixes
 
 - **Language of notifications**: Notifications about RSS now use the language of the app, also when Tidilo was closed. The titles, and the names in Android's notification settings, are translated too.
+- **Text over the background**: Small text on Discover, Library and Search, such as the reasons for suggestions and the counts, is now easier to read over every background. In the dark theme, so is the text of a bookmark without an image.
 
 ### Other changes
 
 - **Language**: Until you choose a language, Tidilo now follows your device: Japanese on a Japanese device, and English on any other. If you never chose one, Tidilo may change to Japanese with this update. A language you chose stays. You can change it in Settings > Language or in Android's settings for Tidilo.
 - **Empty start**: A new library no longer starts with a sample bookmark. A sample already in your library stays after the update, but restoring a backup can remove one you never edited.
 - **Copying a URL**: Copying a bookmark's URL from its detail page now shows only Android's own confirmation, not a second message on top of it.
+- **Background**: With Settings > Background set to None, Discover and an opened site, feed or collection in Library now have a plain background, without the colored light from the top right. To add color, choose a moving background.
 
 ## [0.6.5] - 2026-12-23
 

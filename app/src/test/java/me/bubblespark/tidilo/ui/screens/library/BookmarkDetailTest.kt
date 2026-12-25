@@ -1,9 +1,13 @@
 package me.bubblespark.tidilo.ui.screens.library
 
 import me.bubblespark.tidilo.data.cache.MediaColorPalette
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
+import me.bubblespark.tidilo.config.AppTheme
+import me.bubblespark.tidilo.ui.theme.AppThemeStyle
 import me.bubblespark.tidilo.ui.theme.BackgroundDark
 import me.bubblespark.tidilo.ui.theme.BackgroundLight
 import me.bubblespark.tidilo.ui.theme.ModernDarkColorScheme
@@ -12,6 +16,9 @@ import me.bubblespark.tidilo.ui.theme.OnSurfaceDark
 import me.bubblespark.tidilo.ui.theme.OnSurfaceLight
 import me.bubblespark.tidilo.ui.theme.OnSurfaceVariantDark
 import me.bubblespark.tidilo.ui.theme.OnSurfaceVariantLight
+import me.bubblespark.tidilo.ui.theme.contrastRatio
+import me.bubblespark.tidilo.ui.theme.resolveMaterialColors
+import me.bubblespark.tidilo.ui.theme.resolveThemeSurfaces
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -519,6 +526,30 @@ class BookmarkDetailTest {
         assertEquals("col-1", restored.focusedCollectionId)
         assertTrue(restored.cancelCreatorTransition)
         assertFalse(restored.restoredPhaseSettled)
+    }
+
+    @Test
+    fun detailLightKeepsTextReadable() {
+        val accents = (0 until 360 step 15).flatMap { hue ->
+            listOf(0.2f, 0.4f, 0.6f, 0.8f, 1f).flatMap { saturation ->
+                listOf(0.2f, 0.5f, 0.75f, 1f).map { value ->
+                    MediaColorPalette.ensureDarkThemeLegibility(Color.hsv(hue.toFloat(), saturation, value))
+                }
+            }
+        } + MediaColorPalette.PLATINUM_WHITE + MediaColorPalette.SLATE_GRAY
+        for (theme in AppTheme.entries) for (dark in listOf(false, true)) for (showFallback in listOf(false, true)) {
+            val style = AppThemeStyle.forTheme(theme)
+            val scheme = resolveMaterialColors(if (dark) darkColorScheme() else lightColorScheme(), dark, style)
+            val canvas = resolveThemeSurfaces(theme, dark, scheme, style).canvasColor
+            for (accent in accents) {
+                val color = style.resolveColor(scheme, accent)
+                val behind = color.copy(alpha = detailDownwashAlpha(dark, showFallback))
+                    .compositeOver(color.copy(alpha = detailBloomAlpha(dark, showFallback)).compositeOver(canvas))
+                val text = contrastRatio(scheme.onSurfaceVariant, behind)
+                val largeText = contrastRatio(scheme.primary, behind)
+                assertTrue("$theme dark=$dark noImage=$showFallback $accent: $text, $largeText", text >= 4.5f && largeText >= 3f)
+            }
+        }
     }
 }
 

@@ -242,9 +242,9 @@ fun DiscoverScreen(
         )
     }
 
-    // Ambient bleed (§7.1): the shelf nearest the viewport center lights the background. The background
-    // layer crossfades and reads the color in its draw phase; reduced motion turns the bleed off.
-    // The request is kept while Detail covers Discover, so the light comes back with the page instead of
+    // Ambient color (§7.1): the shelf nearest the viewport center gives a moving background in card colors its
+    // color. The background crossfades between them; reduced motion turns this off.
+    // The request is kept while Detail covers Discover, so the color comes back with the page instead of
     // after Discover lays out again; Unspecified (list not laid out yet) keeps it until the real color is known.
     val ambient = remember { DiscoverAmbient() }
     val leadIds = rememberUpdatedState(remember(state) { state.leadIds() })
@@ -478,7 +478,7 @@ private fun ShelfMotion(flip: DealFlipState?, order: Int, content: @Composable (
     CompositionLocalProvider(LocalDealFlip provides dealFlip, content = content)
 }
 
-/** The first card of each shelf, keyed like the list items; its plate's color lights the shelf (§7.1). */
+/** The first card of each shelf, keyed like the list items; its plate's color is the shelf's (§7.1). */
 internal fun DiscoverUiState.leadIds(): Map<Any, String> = buildMap {
     hero?.let { put(HERO_KEY, it.item.id) }
     fun lead(shelf: DiscoverShelf, id: String?) { if (id != null) put("discover_shelf_${shelf.name}", id) }

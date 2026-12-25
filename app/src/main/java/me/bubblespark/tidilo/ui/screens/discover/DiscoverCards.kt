@@ -171,12 +171,12 @@ internal fun Byline(item: BookmarkItem, modifier: Modifier = Modifier) {
     )
 }
 
-/** Reason overline above a plate: `labelMedium`, primary, filled icon (§8.2). */
+/** Reason overline above a plate: `labelMedium`, `onSurfaceVariant`, filled `primary` icon (§8.2). */
 @Composable
 internal fun ReasonOverline(text: String, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
-        Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
+        Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -238,7 +238,7 @@ internal fun PlateCard(
         Text(item.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface,
             maxLines = 2, overflow = TextOverflow.Ellipsis)
         reason?.let {
-            Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
+            Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Byline(item)
@@ -271,7 +271,7 @@ internal fun PlateRow(
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (reasonLabel != null && reasonAsChip) ReasonChip(reasonLabel)
             else if (reasonLabel != null) Text(reasonLabel, style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             else Byline(item)
         }
     }
@@ -306,9 +306,9 @@ internal fun FailedSaveCard(task: ImportTask, width: Dp, actions: DiscoverAction
         Text(taskLabel(task), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface,
             maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(stringResource(R.string.discover_save_failed), style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.error)
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
         TextButton(onClick = { actions.onRetryImport(task.id) }, modifier = Modifier.widthIn(min = 48.dp)) {
-            Text(stringResource(R.string.discover_retry))
+            Text(stringResource(R.string.discover_retry), color = MaterialTheme.colorScheme.onSurface)
         }
     }
 }

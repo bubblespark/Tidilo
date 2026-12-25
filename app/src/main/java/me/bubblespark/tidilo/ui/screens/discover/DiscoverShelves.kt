@@ -132,7 +132,7 @@ internal fun ShelfHeader(shelf: DiscoverShelf, showNewCaption: Boolean, modifier
             modifier = Modifier.semantics { heading() })
         if (showNewCaption) {
             Text(stringResource(R.string.discover_new_shelf, title), style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.tertiary)
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -178,7 +178,7 @@ internal fun HeroShelf(
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (showNewCaption) {
                     Text(stringResource(R.string.discover_new_shelf, stringResource(R.string.discover_shelf_hero)),
-                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
+                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 reasonLabel?.let { ReasonChip(it) }
                 Byline(item)
@@ -1083,7 +1083,7 @@ private fun EmptyWallActions(actions: DiscoverActions, progress: SceneProgress, 
         }
     }
     TextButton(onClick = actions.onOpenHowTo, modifier = Modifier.padding(top = 8.dp).heightIn(min = 56.dp)) {
-        Text(stringResource(R.string.how_to_open), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.how_to_open), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 

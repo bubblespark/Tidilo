@@ -1,6 +1,7 @@
 package me.bubblespark.tidilo.ui.screens.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -105,14 +106,15 @@ fun BackgroundSettingsScreen(onNavigateBack: () -> Unit, modifier: Modifier = Mo
     }
 }
 
-/** The background as Discover shows it. */
+/** The background as Discover shows it. The border keeps the plain canvas of None from looking like a gap. */
 @Composable
 private fun BackgroundPreview(motion: BackgroundMotion, palette: BackgroundPalette, clock: BackgroundMotionClock) {
     val presence = remember {
         BackgroundPresence().apply { show(BackgroundPlace.DISCOVER, mutableFloatStateOf(1f)) }
     }
     Box(Modifier.fillMaxWidth().height(PreviewHeight).clip(MaterialTheme.shapes.extraLarge)
-        .background(currentThemeSurfaces().canvasColor)) {
+        .background(currentThemeSurfaces().canvasColor)
+        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.extraLarge)) {
         BackgroundLight(PreviewLightOwners, motion, palette, BackgroundPlace.DISCOVER, clock, presence)
     }
 }

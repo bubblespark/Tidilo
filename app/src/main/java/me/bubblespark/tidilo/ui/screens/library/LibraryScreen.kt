@@ -316,7 +316,8 @@ fun LibraryScreen(
         }
         else -> null
     }
-    // Kept while Detail covers the drill-down, so the light comes back with the page (see AmbientLightingEffect).
+    // For a moving background in card colors. Kept while Detail covers the drill-down, so the color comes back
+    // with the page (see AmbientLightingEffect).
     AmbientLightingEffect(activeDrillDownColor, ownerId = AmbientLightingState.LIBRARY_DRILLDOWN_OWNER, keepOnDispose = true)
     val showTabs = !isDrillDown
     val headerExtraHeight = if (showTabs) LibraryTabsHeight else 0.dp
@@ -417,23 +418,18 @@ fun LibraryScreen(
                             overflow = TextOverflow.Clip
                         )
                     }
-                    val subtitlePresentation = LibrarySubtitle(
-                        headerSubtitle,
-                        // Over the publisher light only onSurface stays readable for every publisher color.
-                        if (activeDrillDownColor != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary
-                    )
                     AnimatedContent(
-                        targetState = subtitlePresentation,
+                        targetState = headerSubtitle,
                         transitionSpec = {
                             fadeIn(animationSpec = headerFadeSpec) togetherWith fadeOut(animationSpec = headerFadeSpec)
                         },
                         label = "header_subtitle"
                     ) { subtitle ->
                         Text(
-                            text = subtitle.text,
+                            text = subtitle,
                             modifier = Modifier.basicMarquee(initialDelayMillis = 2000),
                             style = MaterialTheme.typography.labelMedium,
-                            color = subtitle.color,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Clip
                         )
@@ -839,9 +835,6 @@ private fun LibraryPlates(
     }
 }
 
-/** Text and color must remain paired while an outgoing subtitle fades away. */
-internal data class LibrarySubtitle(val text: String, val color: Color)
-
 @Composable
 private fun rememberDomainAccentColor(domain: String?): Color? {
     val visual by rememberDomainVisual(domain = domain?.takeIf { it.isNotBlank() })
@@ -849,9 +842,9 @@ private fun rememberDomainAccentColor(domain: String?): Color? {
 }
 
 /**
- * The light of the selected collection's drill-down. While the collection rows (re)load, for example after
+ * The color the selected collection's drill-down gives the moving background. While the collection rows (re)load, for example after
  * Detail covered Library long enough to stop their flow, the collection is not known yet: Unspecified keeps
- * the light already shown instead of dropping it. Once loaded, a missing collection clears it (null).
+ * the color already shown instead of dropping it. Once loaded, a missing collection clears it (null).
  */
 internal fun collectionDrillDownLight(accent: Color?, loading: Boolean): Color? =
     accent ?: if (loading) Color.Unspecified else null

@@ -249,6 +249,17 @@ internal fun calculateAmbientLightCenter(
     }
 }
 
+/** The strongest alpha of the light on Detail. Without an image only light mode can take a stronger one (§1). */
+internal fun detailBloomAlpha(dark: Boolean, showFallback: Boolean): Float = when {
+    dark -> 0.16f
+    showFallback -> 0.13f
+    else -> 0.07f
+}
+
+/** The strongest alpha of the downward wash over the bloom, at the same point. */
+internal fun detailDownwashAlpha(dark: Boolean, showFallback: Boolean): Float =
+    detailBloomAlpha(dark, showFallback) * if (showFallback && !dark) 0.65f else 0.40f
+
 /** Draws ambient light gradients matching hero banner position during scroll in Draw phase. */
 internal fun Modifier.detailAmbientLight(
     color: State<Color>,
@@ -268,12 +279,7 @@ internal fun Modifier.detailAmbientLight(
         containerWidth = size.width,
         maxBannerHeightPx = DETAIL_HERO_MAX_BANNER_HEIGHT.toPx()
     )
-    val strength = if (showFallback) {
-        if (dark) 0.28f else 0.13f
-    } else {
-        if (dark) 0.16f else 0.07f
-    }
-    val downwashStrength = if (showFallback) 0.65f else 0.40f
+    val strength = detailBloomAlpha(dark, showFallback)
     val bloom = Brush.radialGradient(
         0f to accent.copy(alpha = accent.alpha * strength),
         0.55f to accent.copy(alpha = accent.alpha * strength * 0.45f),
@@ -281,7 +287,7 @@ internal fun Modifier.detailAmbientLight(
         center = center, radius = size.width * 1.05f
     )
     val downwash = Brush.linearGradient(
-        0f to accent.copy(alpha = accent.alpha * strength * downwashStrength),
+        0f to accent.copy(alpha = accent.alpha * detailDownwashAlpha(dark, showFallback)),
         0.65f to accent.copy(alpha = accent.alpha * strength * 0.18f),
         1f to Color.Transparent,
         start = center, end = center + Offset(0f, size.width * 1.6f)

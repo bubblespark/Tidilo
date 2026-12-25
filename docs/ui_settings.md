@@ -20,7 +20,7 @@
 ### 1.1 Background (`BackgroundSettingsScreen.kt`)
 
 - **Navigation**: `Settings -> General -> Background` (route `settings_background`). The row shows the motion, or the motion and color once a motion is selected.
-- **Preview**: a `200.dp` card at the top shows the choice as Discover does, with the color Discover showed last for Card colors. It moves after a choice or a touch and settles like the real background.
+- **Preview**: a `200.dp` card at the top shows the choice as Discover does, with the color Discover showed last for Card colors. A `1.dp` `outlineVariant` border keeps the plain canvas of None visible as a card. It moves after a choice or a touch and settles like the real background.
 - **Motion** and **Color**: radio rows (`SettingsRadioRow`) that apply at once and persist (`AppConfig.backgroundMotion`, `backgroundPalette`; stable codes, unknown codes fall back to None and Card colors). Sunset, Deep sea, Forest, and Polar lights show their three colors; Card colors and Random shift show none, because their colors change. Color rows are disabled while the motion is None.
 - **Paused note**: one line under the preview says when Battery Saver or removed animations hold the background still.
 - See [UI Design §7.2](ui_design.md#72-ambient-lighting-localambientlighting-ambientlightingeffect) for the background itself.

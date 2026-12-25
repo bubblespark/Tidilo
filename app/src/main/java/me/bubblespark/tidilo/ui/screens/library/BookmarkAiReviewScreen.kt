@@ -88,7 +88,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.config.AppTheme
-import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.data.Category
 import me.bubblespark.tidilo.data.AiCoreReadiness
 import me.bubblespark.tidilo.data.Subcategory
@@ -105,6 +104,7 @@ import me.bubblespark.tidilo.ui.components.TagChip
 import me.bubblespark.tidilo.ui.components.aiCoreStatusText
 import me.bubblespark.tidilo.ui.components.axisChoice
 import me.bubblespark.tidilo.ui.components.toggled
+import me.bubblespark.tidilo.ui.util.currentAppLanguage
 
 internal const val AI_REVIEW_STATUS_INFO_TAG = "ai_review_status_info"
 internal const val AI_REVIEW_STATUS_ERROR_TAG = "ai_review_status_error"
@@ -237,7 +237,7 @@ fun BookmarkAiReviewScreen(
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
-    val currentLanguage by AppConfig.currentLanguage.collectAsStateWithLifecycle()
+    val currentLanguage = currentAppLanguage()
     var isSaving by remember { mutableStateOf(false) }
     val persistenceScope = androidx.compose.runtime.rememberCoroutineScope()
     var detailRetry by remember(bookmarkId) { mutableIntStateOf(0) }

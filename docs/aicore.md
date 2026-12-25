@@ -162,7 +162,7 @@ Write the summary in <language>, even if the page is in another language. Keep t
 
 ## 5. Summary Rules Design (JA vs. EN)
 
-Only Detail AI review asks for a summary. The instruction adapts to `AppConfig.currentLanguage`, focusing strictly on what the page introduces, explains, or provides (no dictionary definitions, sales talk, or subjective opinions):
+Only Detail AI review asks for a summary. The instruction adapts to the language of the screen (`currentAppLanguage()`), focusing strictly on what the page introduces, explains, or provides (no dictionary definitions, sales talk, or subjective opinions):
 
 | Language | Length Guidance |
 | :--- | :--- |

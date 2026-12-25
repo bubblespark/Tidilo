@@ -94,6 +94,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_21
     }
 
+    androidResources {
+        // The languages in AppLanguage. Without the filter, library texts appear in any device language.
+        localeFilters += listOf("en", "ja")
+        generateLocaleConfig = true
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true

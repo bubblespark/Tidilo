@@ -70,6 +70,7 @@ import me.bubblespark.tidilo.ui.screens.library.Tag
 import me.bubblespark.tidilo.ui.screens.library.openBookmarkInBrowser
 import me.bubblespark.tidilo.ui.theme.SurfaceRole
 import me.bubblespark.tidilo.ui.util.TimeFormatter
+import me.bubblespark.tidilo.ui.util.currentAppLocale
 
 internal const val TAGGING_PAGE_TAG = "tagging_page"
 internal const val TAGGING_SKIP_TAG = "tagging_skip"
@@ -346,9 +347,11 @@ private fun EndBody(end: SessionEnd, summary: SessionSummary, sessionReviewed: I
         is SessionEnd.TooManyFailures -> stringResource(R.string.tagging_end_failures)
         is SessionEnd.Quota -> {
             val context = LocalContext.current
-            val resume = remember(end.resumeAt) {
-                val pattern = if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a"
-                TimeFormatter.formatResumeTime(end.resumeAt, Instant.now(), ZoneId.systemDefault(), DateTimeFormatter.ofPattern(pattern))
+            val locale = currentAppLocale()
+            val pattern = if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a"
+            val resume = remember(end.resumeAt, pattern, locale) {
+                val format = DateTimeFormatter.ofPattern(pattern, locale)
+                TimeFormatter.formatResumeTime(end.resumeAt, Instant.now(), ZoneId.systemDefault(), format)
             }
             stringResource(if (resume.tomorrow) R.string.tagging_end_quota_tomorrow else R.string.tagging_end_quota, resume.time)
         }

@@ -6,7 +6,6 @@ import kotlinx.coroutines.launch
 import me.bubblespark.tidilo.data.notifications.NotificationCoordinator
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
@@ -79,12 +78,9 @@ import me.bubblespark.tidilo.ui.screens.importscreen.ImportViewModel
 import me.bubblespark.tidilo.ui.screens.settings.InterruptedBackupDialog
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
 
-import android.content.res.Configuration
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalContext
-import java.util.Locale
-import me.bubblespark.tidilo.config.AppLanguage
+import me.bubblespark.tidilo.ui.util.currentAppLanguage
 
 class MainActivity : ComponentActivity() {
     private val notificationDestination = mutableStateOf<String?>(null)
@@ -99,70 +95,19 @@ class MainActivity : ComponentActivity() {
     private fun notificationRoute(intent: Intent?): String? =
         normalizeNotificationDestination(intent?.getStringExtra(NotificationCoordinator.EXTRA_DESTINATION))
 
-    override fun attachBaseContext(newBase: android.content.Context) {
-        val prefs = newBase.getSharedPreferences("tidilo_app_config_prefs", android.content.Context.MODE_PRIVATE)
-        val langCode = prefs.getString("app_language", AppLanguage.ENGLISH.code) ?: AppLanguage.ENGLISH.code
-        val locale = Locale.forLanguageTag(langCode)
-        val config = Configuration(newBase.resources.configuration).apply {
-            setLocale(locale)
-            setLayoutDirection(locale)
-        }
-        val localizedContext = newBase.createConfigurationContext(config)
-        super.attachBaseContext(localizedContext)
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         notificationDestination.value = notificationRoute(intent)
 
-        // Ensure Activity resources are initialized with the configured language
-        val initialLang = AppConfig.currentLanguage.value
-        val initialLocale = Locale.forLanguageTag(initialLang.code)
-        val initialConfig = Configuration(resources.configuration).apply {
-            setLocale(initialLocale)
-            setLayoutDirection(initialLocale)
-        }
-        @Suppress("DEPRECATION")
-        resources.updateConfiguration(initialConfig, resources.displayMetrics)
-
         setContent {
-            val currentLanguage by AppConfig.currentLanguage.collectAsStateWithLifecycle()
-            val locale = remember(currentLanguage) { Locale.forLanguageTag(currentLanguage.code) }
-            val configuration = LocalConfiguration.current
-            val updatedConfig = remember(currentLanguage, configuration) {
-                Configuration(configuration).apply {
-                    setLocale(locale)
-                    setLayoutDirection(locale)
-                }
-            }
-            val context = LocalContext.current
-            val localizedContext = remember(currentLanguage, context, updatedConfig) {
-                context.createConfigurationContext(updatedConfig)
-            }
-
-            // Keep Activity resources and Application resources synchronized so that
-            // Dialogs and Popups (which create new Windows) load the correct localized strings
-            SideEffect {
-                @Suppress("DEPRECATION")
-                resources.updateConfiguration(updatedConfig, resources.displayMetrics)
-                @Suppress("DEPRECATION")
-                applicationContext.resources.updateConfiguration(updatedConfig, applicationContext.resources.displayMetrics)
-            }
-
-            CompositionLocalProvider(
-                LocalConfiguration provides updatedConfig,
-                LocalContext provides localizedContext,
-                LocalActivityResultRegistryOwner provides this@MainActivity
-            ) {
-                val selectedTheme by AppConfig.currentTheme.collectAsStateWithLifecycle()
-                val blurEnabled by AppConfig.overlayBlurEnabled.collectAsStateWithLifecycle()
-                TidiloTheme(theme = selectedTheme, blurEnabled = blurEnabled) {
-                    TidiloApp(notificationRoute = notificationDestination.value, onNotificationConsumed = {
-                        notificationDestination.value = null
-                        intent.removeExtra(NotificationCoordinator.EXTRA_DESTINATION)
-                    })
-                }
+            val selectedTheme by AppConfig.currentTheme.collectAsStateWithLifecycle()
+            val blurEnabled by AppConfig.overlayBlurEnabled.collectAsStateWithLifecycle()
+            TidiloTheme(theme = selectedTheme, blurEnabled = blurEnabled) {
+                TidiloApp(notificationRoute = notificationDestination.value, onNotificationConsumed = {
+                    notificationDestination.value = null
+                    intent.removeExtra(NotificationCoordinator.EXTRA_DESTINATION)
+                })
             }
         }
     }
@@ -257,7 +202,7 @@ fun TidiloApp(
             }
         }
     }
-    val currentLanguage by AppConfig.currentLanguage.collectAsStateWithLifecycle()
+    val currentLanguage = currentAppLanguage()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
     val topLevel = topLevelDestinationOf(currentRoute)

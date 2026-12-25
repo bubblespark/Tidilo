@@ -11,12 +11,12 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.app.ActivityCompat
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 
 import me.bubblespark.tidilo.ui.components.TidiloModalBottomSheet
 
@@ -119,8 +119,7 @@ fun RssSettingsScreen(
     onOpenAppSettings: (Context) -> Unit = ::openAppDetailsSettings
 ) {
     val context = LocalContext.current
-    // LocalContext is the localized resource context, so take the Activity from the host view as SettingsScreen does.
-    val activity = LocalView.current.context as? Activity
+    val activity = LocalActivity.current
     val feeds by model.feeds.collectAsStateWithLifecycle()
     val settings by model.settings.collectAsStateWithLifecycle()
     val busy by model.busy.collectAsStateWithLifecycle()
@@ -170,7 +169,6 @@ fun RssSettingsScreen(
     val localNetworkLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         // No rationale before or after a denial means Android suppressed the prompt; only Settings can grant it.
         val suppressed = !granted && activity != null && !rationaleBeforeLaunch && !localNetworkRationale(activity)
-        // Launch from the Activity, not the localized resource context, so Back returns to Tidilo.
         if (suppressed) onOpenAppSettings(activity)
         model.onLocalNetworkPermissionResult(granted, suppressed)
     }

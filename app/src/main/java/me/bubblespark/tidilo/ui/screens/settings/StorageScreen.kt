@@ -71,6 +71,7 @@ import me.bubblespark.tidilo.data.formatCacheBytes
 import me.bubblespark.tidilo.ui.components.TidiloPageHeader
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
+import me.bubblespark.tidilo.ui.util.currentAppLocale
 
 @Composable
 fun StorageScreen(
@@ -191,7 +192,7 @@ internal fun StorageContent(
                             }
                             is StorageLoad.Ready -> {
                                 val total = counts.value.active + counts.value.trash
-                                val formattedTotal = NumberFormat.getIntegerInstance().format(total)
+                                val formattedTotal = NumberFormat.getIntegerInstance(currentAppLocale()).format(total)
                                 Text(
                                     text = formattedTotal,
                                     style = MaterialTheme.typography.headlineLarge,

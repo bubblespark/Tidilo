@@ -61,7 +61,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -90,6 +89,7 @@ import me.bubblespark.tidilo.ui.components.TidiloHeaderRow
 import me.bubblespark.tidilo.ui.components.isScrolledPast
 import me.bubblespark.tidilo.ui.components.screenBackdropSource
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
+import me.bubblespark.tidilo.ui.util.currentAppLocale
 
 internal fun millisUntilNextLocalDay(now: ZonedDateTime): Long {
     val nextDayStart = now.toLocalDate().plusDays(1).atStartOfDay(now.zone)
@@ -506,13 +506,10 @@ private fun ShelfContent(shelf: DiscoverShelf, state: DiscoverUiState, actions: 
     }
 }
 
-/** "Sunday, November 23" in the user's locale; refreshed at local midnight and on resume. */
+/** "Sunday, November 23" in the language of the screen; refreshed at local midnight and on resume. */
 @Composable
 private fun rememberDiscoverDateText(): String {
-    val configuration = LocalConfiguration.current
-    val locale = remember(configuration) {
-        configuration.locales.takeIf { !it.isEmpty }?.get(0) ?: Locale.getDefault()
-    }
+    val locale = currentAppLocale()
     val dateFormatter = remember(locale) {
         val pattern = DateFormat.getBestDateTimePattern(locale, "EEEEMMMMd")
         createDiscoverDateFormatter(pattern, locale)

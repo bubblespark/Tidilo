@@ -55,7 +55,7 @@
 - **Dropdown Menu Geometry**:
   - Category/Subcategory selectors wrap `Surface` and `DropdownMenu` in `BoxWithConstraints(Modifier.fillMaxWidth())` and apply `Modifier.width(maxWidth)` + `Modifier.heightIn(max = 250.dp)` (~5 rows).
   - Dropdown container uses `surfaceContainerHighest` (contrasting against `AlertDialog`'s `surfaceContainerHigh`), `RoundedCornerShape(16.dp)` (`12.dp` field), and `1.dp` `outlineVariant` borders matching entity chips.
-  - Passes a dedicated `ScrollState` to the menu and to Material 3 `nonInteractiveScrollbar` (`4.dp` `primary.copy(0.15f)` track + `primary` thumb, `crossAxisTrackInset = 6.dp`, `mainAxisTrackInset = 12.dp`, RTL-aware). It is drawn only when the content overflows and never fades out (`isFadeEnabled = false`), to prevent invisible scroll continuation ("False Floor").
+  - Passes a dedicated `ScrollState` to the menu and to Material 3 `nonInteractiveScrollbar` (`4.dp` `primary.copy(0.15f)` track + `primary` thumb, `crossAxisTrackInset = 6.dp`, `mainAxisTrackInset = 12.dp`). It is drawn only when the content overflows and never fades out (`isFadeEnabled = false`), to prevent invisible scroll continuation ("False Floor").
   - **Leading Checkmarks**: `Icons.Default.Check` (`18.dp`, `primary`) on selected rows; `Spacer(18.dp)` on unselected rows for fixed text alignment.
 - **Entity Picker Bottom Sheet (`EntityTagPickerBottomSheet`)**:
   - Anchored at root `BookmarkDetailScreen` level (sliding over the dialog's lower half); OK uses `sheetState.hide()` before `onDismiss()`.

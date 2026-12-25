@@ -8,8 +8,13 @@ What changes for users in each version of Tidilo. Earlier versions are on the [R
 
 - **How to use Tidilo**: An illustrated guide shows how to save, find and organize pages, and explains Library, RSS, backup and other features step by step. Open it from the menu, or from Discover while your library is small.
 
+### Bug fixes
+
+- **Language of notifications**: Notifications about RSS now use the language of the app, also when Tidilo was closed. The titles, and the names in Android's notification settings, are translated too.
+
 ### Other changes
 
+- **Language**: Until you choose a language, Tidilo now follows your device: Japanese on a Japanese device, and English on any other. If you never chose one, Tidilo may change to Japanese with this update. A language you chose stays. You can change it in Settings > Language or in Android's settings for Tidilo.
 - **Empty start**: A new library no longer starts with a sample bookmark. A sample already in your library stays after the update, but restoring a backup can remove one you never edited.
 - **Copying a URL**: Copying a bookmark's URL from its detail page now shows only Android's own confirmation, not a second message on top of it.
 

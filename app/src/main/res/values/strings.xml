@@ -30,6 +30,9 @@
     <string name="bookmark_not_liked">Not liked</string>
     <string name="settings_notification_title">Notification</string>
     <string name="settings_notification_description">Manage notifications in system settings</string>
+    <string name="notification_channel_import_errors">Import Errors</string>
+    <string name="notification_channel_rss_updates">RSS Scheduled Updates</string>
+    <string name="notification_channel_rss_errors">RSS Errors</string>
     <plurals name="notification_rss_complete_body">
         <item quantity="one">RSS import completed.\nSaved directly: %1$d item.</item>
         <item quantity="other">RSS import completed.\nSaved directly: %1$d items.</item>
@@ -263,6 +266,7 @@
     <string name="settings_section_general">General</string>
     <string name="settings_language_title">Language</string>
     <string name="settings_language_dialog_title">Select Language</string>
+    <string name="settings_language_device">System default</string>
     <string name="settings_generate_content_title">GenerateContentRequest</string>
     <string name="settings_generate_content_subtitle">Configure AICore request parameters</string>
     <string name="settings_private_title">Private Content</string>

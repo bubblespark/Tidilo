@@ -3,6 +3,7 @@ package me.bubblespark.tidilo.config
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import java.util.Locale
 import me.bubblespark.tidilo.TidiloApplication
 import me.bubblespark.tidilo.data.CollectionSort
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -10,28 +11,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Application display language.
- * Default base language is English (ENGLISH).
- */
-enum class AppLanguage(val code: String, val displayName: String) {
-    ENGLISH("en", "English"),
-    JAPANESE("ja", "日本語");
-
-    val isJapanese: Boolean
-        get() = this == JAPANESE
-
-    companion object {
-        fun fromCode(code: String): AppLanguage =
-            entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: ENGLISH
-    }
-}
-
-/**
  * App-wide configuration and feature flag management.
  */
 object AppConfig {
     private const val PREFS_NAME = "tidilo_app_config_prefs"
-    private const val KEY_LANGUAGE = "app_language"
+    private const val KEY_LEGACY_LANGUAGE = "app_language"
     private const val KEY_APP_THEME = "app_theme"
     private const val KEY_BACKGROUND_MOTION = "background_motion"
     private const val KEY_BACKGROUND_PALETTE = "background_palette"
@@ -47,26 +31,25 @@ object AppConfig {
         TidiloApplication.instance.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     }
 
-    // Language setting (Base language: English)
-    private val _currentLanguage = MutableStateFlow(
-        AppLanguage.fromCode(
-            // Safely initialize with fallback when Application context is not yet attached (e.g., unit tests)
-            runCatching { prefs.getString(KEY_LANGUAGE, AppLanguage.ENGLISH.code) }
-                .getOrNull() ?: AppLanguage.ENGLISH.code
-        )
-    )
-    val currentLanguage: StateFlow<AppLanguage> = _currentLanguage.asStateFlow()
-
-    fun setLanguage(language: AppLanguage) {
-        _currentLanguage.value = language
-        val _ = runCatching {
-            prefs.edit { putString(KEY_LANGUAGE, language.code) }
-        }
+    /**
+     * Versions up to 0.6.5 kept the chosen language in [preferences]. Passes it to [choose] once, because Android
+     * keeps it now ([chooseAppLanguage]). Without a choice, [choose] is not called and Tidilo follows the device.
+     */
+    internal fun handOverLegacyLanguage(
+        preferences: SharedPreferences = prefs,
+        choose: (AppLanguage) -> Unit
+    ) {
+        if (!preferences.contains(KEY_LEGACY_LANGUAGE)) return
+        val code = runCatching { preferences.getString(KEY_LEGACY_LANGUAGE, null) }.getOrNull()
+        if (code != null) choose(AppLanguage.of(Locale.forLanguageTag(code)))
+        // Written before returning: a key left behind by a killed process would undo a later choice of the user.
+        preferences.edit(commit = true) { remove(KEY_LEGACY_LANGUAGE) }
     }
 
     // Theme setting (Default: DEFAULT)
     private val _currentTheme = MutableStateFlow(
         AppTheme.fromCode(
+            // Safely initialize with fallback when Application context is not yet attached (e.g., unit tests)
             runCatching { prefs.getString(KEY_APP_THEME, AppTheme.DEFAULT.code) }
                 .getOrNull() ?: AppTheme.DEFAULT.code
         )

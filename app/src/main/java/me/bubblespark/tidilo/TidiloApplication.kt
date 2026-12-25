@@ -2,7 +2,9 @@ package me.bubblespark.tidilo
 
 import android.app.Activity
 import android.app.Application
+import android.content.res.Configuration
 import android.os.Bundle
+import android.os.LocaleList
 import me.bubblespark.tidilo.data.ImportRepository
 import me.bubblespark.tidilo.data.AiCoreUsageRepository
 import kotlinx.coroutines.CoroutineScope
@@ -10,6 +12,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import me.bubblespark.tidilo.config.AppConfig
+import me.bubblespark.tidilo.config.AppLanguage
+import me.bubblespark.tidilo.config.chooseAppLanguage
+import me.bubblespark.tidilo.config.chosenAppLanguage
 import me.bubblespark.tidilo.config.detectFreshInstallation
 import me.bubblespark.tidilo.data.debug.CrashLogManager
 import me.bubblespark.tidilo.data.notifications.NotificationCoordinator
@@ -21,6 +26,11 @@ class TidiloApplication : Application() {
     var isAppInForeground: Boolean = false
         private set
 
+    private var channelLocales: LocaleList? = null
+
+    /** Whether this process handed over the language of an older version and has not opened a screen since. */
+    private var languageHandedOver = false
+
     companion object {
         lateinit var instance: TidiloApplication
             private set
@@ -31,6 +41,8 @@ class TidiloApplication : Application() {
         super.onCreate()
         CrashLogManager.initialize(this)
         instance = this
+        // Before any text is read: after an update, a background worker can start the process before the first screen.
+        handOverLegacyLanguage()
         applicationScope.launch {
             val isFreshInstallation = detectFreshInstallation {
                 val info = packageManager.getPackageInfo(packageName, 0)
@@ -57,11 +69,43 @@ class TidiloApplication : Application() {
             catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
             catch (error: Exception) { android.util.Log.w("BookmarkEnrichment", "Could not schedule page details", error) }
         }
-        NotificationCoordinator.getInstance(this).apply {
-            createChannels()
-            start(applicationScope)
-        }
+        nameNotificationChannels()
+        NotificationCoordinator.getInstance(this).start(applicationScope)
         registerLifecycleCallbacks()
+    }
+
+    private fun handOverLegacyLanguage() {
+        try {
+            AppConfig.handOverLegacyLanguage {
+                chooseAppLanguage(it)
+                languageHandedOver = true
+            }
+        } catch (error: Exception) {
+            // The choice stays stored, so the next start tries again.
+            android.util.Log.w("AppLanguage", "Could not hand over the chosen language", error)
+        }
+    }
+
+    /**
+     * An Activity that was already starting when its process handed over the language keeps the language of the device
+     * (seen on API 36). Android applies the choice to it when it is set again.
+     */
+    private fun showHandedOverLanguage(activity: Activity) {
+        if (!languageHandedOver) return
+        languageHandedOver = false
+        val chosen = chosenAppLanguage() ?: return
+        if (AppLanguage.of(activity.resources.configuration.locales[0]) != chosen) chooseAppLanguage(chosen)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (resources.configuration.locales != channelLocales) nameNotificationChannels()
+    }
+
+    /** Android shows the channel names it was given last, so a new language needs them again. */
+    private fun nameNotificationChannels() {
+        channelLocales = resources.configuration.locales
+        NotificationCoordinator.getInstance(this).createChannels()
     }
 
     private fun registerLifecycleCallbacks() {
@@ -83,7 +127,10 @@ class TidiloApplication : Application() {
                 }
             }
 
-            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+                // Not for ShareReceiverActivity: it shows nothing, and recreating it would import the page twice.
+                if (activity is MainActivity) showHandedOverLanguage(activity)
+            }
             override fun onActivityResumed(activity: Activity) {
                 isAppInForeground = true
             }

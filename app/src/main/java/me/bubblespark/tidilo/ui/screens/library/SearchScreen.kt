@@ -68,17 +68,14 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -117,7 +114,6 @@ fun SearchScreen(
     bottomContentPadding: Dp = SearchTrailingPadding
 ) {
     val context = LocalContext.current
-    val currentLanguage by AppConfig.currentLanguage.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val searchHistory by viewModel.searchHistory.collectAsStateWithLifecycle()
     val initializationFailure by viewModel.initializationFailure.collectAsStateWithLifecycle()
@@ -176,13 +172,6 @@ fun SearchScreen(
 
     val matchFieldNames = searchMatchFieldNames()
     val matchFieldSeparator = stringResource(R.string.search_match_separator)
-    val captionBaseStyle = MaterialTheme.typography.bodySmall
-    val configurationLocales = LocalConfiguration.current.locales
-    val captionLanguage = if (configurationLocales.isEmpty) null else configurationLocales[0].toLanguageTag()
-    val captionStyle = remember(captionBaseStyle, captionLanguage) {
-        if (captionLanguage == null) captionBaseStyle
-        else captionBaseStyle.copy(localeList = LocaleList(captionLanguage))
-    }
 
     val isPrivateVisible by AppConfig.isPrivateContentVisible.collectAsStateWithLifecycle()
     val activeQueryKey = remember(searchQuery, isPrivateVisible) {
@@ -514,13 +503,12 @@ fun SearchScreen(
                         val result = filteredBookmarks[index] ?: return@items
                         val item = result.bookmark
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            SearchMatchCaption(result.matchedFields, matchFieldNames, matchFieldSeparator, captionStyle)
+                            SearchMatchCaption(result.matchedFields, matchFieldNames, matchFieldSeparator)
                             BookmarkItemCard(
                                 bookmark = item,
                                 modifier = if (item.id == focus.origin) focus.target(focus.card) else Modifier,
                                 wordKeywords = wordKeywords,
                                 tagKeywords = tagKeywords,
-                                currentLanguage = currentLanguage,
                                 context = context,
                                 onToggleLike = { viewModel.toggleLike(item.id, EngagementSurface.SEARCH) },
                                 onClick = {
@@ -576,7 +564,6 @@ private fun SearchMatchCaption(
     fields: Set<BookmarkMatchField>,
     fieldNames: Map<BookmarkMatchField, String>,
     separator: String,
-    style: TextStyle,
     modifier: Modifier = Modifier
 ) {
     if (fields.isEmpty()) return
@@ -586,7 +573,7 @@ private fun SearchMatchCaption(
     Text(
         text = names,
         modifier = modifier.padding(horizontal = 8.dp),
-        style = style,
+        style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
 }

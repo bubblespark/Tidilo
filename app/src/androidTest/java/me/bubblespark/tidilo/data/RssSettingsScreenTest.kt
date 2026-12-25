@@ -3,14 +3,19 @@ package me.bubblespark.tidilo.data
 import android.content.res.Configuration
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -22,6 +27,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.ComposeTestRule
@@ -33,6 +39,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
@@ -635,5 +642,83 @@ class RssSettingsScreenTest {
         assertEquals("https://example.com/feed.xml", savedUrl)
         click(hasContentDescription(activity.getString(R.string.common_back)))
         assertTrue(backed)
+    }
+
+    @Test fun actionErrorStaysVisibleWithoutScrollingAnnouncedAndDismissible() {
+        val feeds = mutableStateOf<List<RssFeedEntity>>(emptyList())
+        val error = mutableStateOf<String?>(null)
+        var dismissed = 0
+        composeRule.setContent {
+            Themed {
+                Box(Modifier.size(360.dp, 640.dp).testTag("rss_container")) {
+                    RssSettingsContent(
+                        StorageLoad.Ready(feeds.value), RssSettings(), false, error.value, true,
+                        onBack = {}, onRetry = {}, onSettings = {}, onFeed = { _, _ -> },
+                        onDelete = {}, onFetch = {}, onDismissError = { dismissed++; error.value = null }
+                    )
+                }
+            }
+        }
+        val header = hasText(activity.getString(R.string.rss_title))
+        val dismiss = hasText(activity.getString(R.string.rss_dismiss))
+        val addFab = hasContentDescription(activity.getString(R.string.rss_add_feed))
+        val container = hasTestTag("rss_container")
+        fun assertVisibleError(message: String, expectFab: Boolean) {
+            val textNode = composeRule.awaitNode(hasText(message))
+            val dismissNode = composeRule.awaitNode(dismiss)
+            val headerBottom = composeRule.awaitNode(header).boundsInRoot.bottom
+            val containerBottom = composeRule.awaitNode(container).boundsInRoot.bottom
+            val bounds = textNode.boundsInRoot
+            assertTrue("Whole error text must be unclipped: $bounds vs ${textNode.size}",
+                bounds.height >= textNode.size.height - 1 && bounds.height > 0f)
+            assertTrue("Error must sit below header: $bounds vs headerBottom=$headerBottom",
+                bounds.top >= headerBottom - 1f)
+            assertTrue("Error must stay inside viewport: $bounds vs containerBottom=$containerBottom",
+                bounds.bottom <= containerBottom + 1f)
+            val liveRegion = generateSequence(textNode) { it.parent }
+                .mapNotNull { it.config.getOrNull(SemanticsProperties.LiveRegion) }
+                .firstOrNull()
+            assertEquals("Error must be announced politely by TalkBack", LiveRegionMode.Polite, liveRegion)
+            val dismissBounds = dismissNode.clickTarget().boundsInRoot
+            assertTrue("Dismiss must stay inside viewport: $dismissBounds vs containerBottom=$containerBottom",
+                dismissBounds.bottom <= containerBottom + 1f)
+            if (expectFab) {
+                val fabTop = composeRule.awaitNode(addFab).clickTarget().boundsInRoot.top
+                assertTrue("Error must stay above FAB: $bounds vs fabTop=$fabTop", bounds.bottom <= fabTop + 1f)
+                assertTrue("Dismiss must stay above FAB: $dismissBounds vs fabTop=$fabTop", dismissBounds.bottom <= fabTop + 1f)
+            }
+        }
+
+        // Empty list at top: error appears without scrolling, is announced, and can be dismissed.
+        val notAFeed = activity.getString(R.string.notification_failure_not_a_feed)
+        composeRule.awaitNode(hasText(activity.getString(R.string.rss_first_feed_title)))
+        composeRule.runOnUiThread { error.value = notAFeed }
+        assertVisibleError(notAFeed, expectFab = false)
+        click(dismiss)
+        composeRule.waitUntil(3_000) { dismissed == 1 && !exists(hasText(notAFeed)) }
+
+        // Populated list at top: replacing an error does not clear it, and the snackbar clears the FAB.
+        val manyFeeds = (1..12).map { RssFeedEntity("err-$it", "https://err-$it.invalid/feed", "Feed $it") }
+        composeRule.runOnUiThread { feeds.value = manyFeeds }
+        composeRule.awaitNode(hasText("Feed 1"))
+        val firstError = activity.getString(R.string.rss_error_invalid_url)
+        val secondError = activity.getString(R.string.rss_local_network_permission_settings)
+        composeRule.runOnUiThread { error.value = firstError }
+        composeRule.awaitNode(hasText(firstError))
+        composeRule.runOnUiThread { error.value = secondError }
+        assertVisibleError(secondError, expectFab = true)
+        assertEquals("Replacing an error must not invoke onDismissError", 1, dismissed)
+        click(dismiss)
+        composeRule.waitUntil(3_000) { dismissed == 2 && !exists(hasText(secondError)) }
+
+        // Scrolled down: another action's error (e.g. deleting a feed) appears without scrolling back up.
+        composeRule.onAllNodes(hasScrollToIndexAction()).onFirst()
+            .performScrollToNode(hasText(activity.getString(R.string.rss_opml_title)))
+        composeRule.waitForIdle()
+        val actionError = activity.getString(R.string.common_action_failed)
+        composeRule.runOnUiThread { error.value = actionError }
+        assertVisibleError(actionError, expectFab = true)
+        click(dismiss)
+        composeRule.waitUntil(3_000) { dismissed == 3 && !exists(hasText(actionError)) }
     }
 }

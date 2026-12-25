@@ -673,7 +673,7 @@ fun EmptySearchResult(query: String) {
             Text(
                 text = stringResource(R.string.search_empty_hint, query),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.outline
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

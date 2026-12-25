@@ -118,6 +118,8 @@ fun EntityTagPickerBottomSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            val tagIcon = ImageVector.vectorResource(R.drawable.ic_tag)
+
             // 1. Selected Entities Section
             Text(
                 text = "${stringResource(R.string.detail_entity_picker_selected)} (${selectedEntities.size}/${Tag.MAX_ENTITIES})",
@@ -147,9 +149,12 @@ fun EntityTagPickerBottomSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    val closeIcon = ImageVector.vectorResource(R.drawable.ic_close)
                     selectedEntities.forEach { entity ->
                         SelectedEntityChip(
                             name = entity,
+                            tagIcon = tagIcon,
+                            closeIcon = closeIcon,
                             onDelete = {
                                 showLimitWarning = false
                                 onRemoveEntity(entity)
@@ -199,6 +204,7 @@ fun EntityTagPickerBottomSheet(
                         val isSelected = selectedEntities.any { it.equals(entity, ignoreCase = true) }
                         AllEntityToggleChip(
                             name = entity,
+                            tagIcon = tagIcon,
                             isSelected = isSelected,
                             isAtMaxLimit = selectedEntities.size >= Tag.MAX_ENTITIES,
                             onToggle = {
@@ -228,6 +234,8 @@ fun EntityTagPickerBottomSheet(
 @Composable
 private fun SelectedEntityChip(
     name: String,
+    tagIcon: ImageVector,
+    closeIcon: ImageVector,
     onDelete: () -> Unit
 ) {
     val visual = currentThemeSurfaces().resolve(SurfaceRole.ENTITY_CHIP, SurfaceVariant.COMPACT,
@@ -243,7 +251,7 @@ private fun SelectedEntityChip(
             modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
         ) {
             Icon(
-                imageVector = ImageVector.vectorResource(R.drawable.ic_tag),
+                imageVector = tagIcon,
                 contentDescription = null,
                 tint = visual.contentColor,
                 modifier = Modifier.size(14.dp)
@@ -261,7 +269,7 @@ private fun SelectedEntityChip(
                 modifier = Modifier.size(22.dp)
             ) {
                 Icon(
-                    imageVector = ImageVector.vectorResource(R.drawable.ic_close),
+                    imageVector = closeIcon,
                     contentDescription = stringResource(R.string.detail_tag_remove_entity, name),
                     tint = visual.contentColor,
                     modifier = Modifier.size(14.dp)
@@ -277,6 +285,7 @@ private fun SelectedEntityChip(
 @Composable
 private fun AllEntityToggleChip(
     name: String,
+    tagIcon: ImageVector,
     isSelected: Boolean,
     isAtMaxLimit: Boolean = false,
     onToggle: () -> Unit
@@ -308,7 +317,7 @@ private fun AllEntityToggleChip(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
         ) {
             Icon(
-                imageVector = ImageVector.vectorResource(R.drawable.ic_tag),
+                imageVector = tagIcon,
                 contentDescription = null,
                 tint = contentColor,
                 modifier = Modifier.size(14.dp)

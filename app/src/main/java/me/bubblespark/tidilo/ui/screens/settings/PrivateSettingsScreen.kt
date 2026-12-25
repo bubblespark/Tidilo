@@ -166,9 +166,11 @@ fun PrivateSettingsScreen(
                     Column(
                         modifier = Modifier.padding(vertical = 8.dp)
                     ) {
+                        val fallbackIcon = ImageVector.vectorResource(R.drawable.ic_language)
                         policies.forEachIndexed { index, policy ->
                             PrivateDomainPolicyItem(
                                 policy = policy,
+                                fallbackIcon = fallbackIcon,
                                 context = context,
                                 onCheckedChange = { checked ->
                                     persistenceScope.launch {
@@ -272,6 +274,7 @@ internal fun PrivateOptionCard(
 @Composable
 private fun PrivateDomainPolicyItem(
     policy: DomainPolicy,
+    fallbackIcon: ImageVector,
     context: Context,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
@@ -307,7 +310,7 @@ private fun PrivateDomainPolicyItem(
             Spacer(modifier = Modifier.width(12.dp))
         } else {
             Icon(
-                imageVector = ImageVector.vectorResource(R.drawable.ic_language),
+                imageVector = fallbackIcon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.outline,
                 modifier = Modifier.size(22.dp)

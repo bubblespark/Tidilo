@@ -477,6 +477,7 @@ private fun MetaAndOgpTab(
     page: ParsedWebPage,
     onCopy: (String) -> Unit
 ) {
+    val copyIcon = ImageVector.vectorResource(R.drawable.ic_content_copy)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // OGP Section
         Text(
@@ -494,7 +495,7 @@ private fun MetaAndOgpTab(
             )
         } else {
             page.ogpTags.forEach { (k, v) ->
-                KeyValueRow(key = k, value = v, onCopy = { onCopy("$k: $v") })
+                KeyValueRow(key = k, value = v, copyIcon = copyIcon, onCopy = { onCopy("$k: $v") })
             }
         }
 
@@ -516,7 +517,7 @@ private fun MetaAndOgpTab(
             )
         } else {
             page.twitterTags.forEach { (k, v) ->
-                KeyValueRow(key = k, value = v, onCopy = { onCopy("$k: $v") })
+                KeyValueRow(key = k, value = v, copyIcon = copyIcon, onCopy = { onCopy("$k: $v") })
             }
         }
 
@@ -538,7 +539,7 @@ private fun MetaAndOgpTab(
             )
         } else {
             page.standardMetaTags.forEach { (k, v) ->
-                KeyValueRow(key = k, value = v, onCopy = { onCopy("$k: $v") })
+                KeyValueRow(key = k, value = v, copyIcon = copyIcon, onCopy = { onCopy("$k: $v") })
             }
         }
     }
@@ -968,6 +969,7 @@ private fun DetailItemCard(
 private fun KeyValueRow(
     key: String,
     value: String,
+    copyIcon: ImageVector,
     onCopy: () -> Unit
 ) {
     Surface(
@@ -999,7 +1001,7 @@ private fun KeyValueRow(
             }
             IconButton(onClick = onCopy, modifier = Modifier.size(28.dp)) {
                 Icon(
-                    imageVector = ImageVector.vectorResource(R.drawable.ic_content_copy),
+                    imageVector = copyIcon,
                     contentDescription = "Copy",
                     modifier = Modifier.size(14.dp)
                 )

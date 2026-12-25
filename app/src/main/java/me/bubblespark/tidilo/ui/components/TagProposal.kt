@@ -49,6 +49,8 @@ internal fun List<TagChip>.toggled(value: String): List<TagChip> {
 @Composable
 internal fun KeywordChips(chips: List<TagChip>, enabled: Boolean, onToggle: (String) -> Unit) {
     val fromPage = stringResource(R.string.tagging_from_page)
+    val checkIcon = ImageVector.vectorResource(R.drawable.ic_check)
+    val pageIcon = ImageVector.vectorResource(R.drawable.ic_public)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         chips.forEach { chip ->
             FilterChip(
@@ -57,8 +59,8 @@ internal fun KeywordChips(chips: List<TagChip>, enabled: Boolean, onToggle: (Str
                 enabled = enabled,
                 label = { Text(chip.value) },
                 leadingIcon = when {
-                    chip.selected -> { { Icon(ImageVector.vectorResource(R.drawable.ic_check), null, Modifier.size(FilterChipDefaults.IconSize)) } }
-                    chip.fromPage -> { { Icon(ImageVector.vectorResource(R.drawable.ic_public), null, Modifier.size(FilterChipDefaults.IconSize)) } }
+                    chip.selected -> { { Icon(checkIcon, null, Modifier.size(FilterChipDefaults.IconSize)) } }
+                    chip.fromPage -> { { Icon(pageIcon, null, Modifier.size(FilterChipDefaults.IconSize)) } }
                     else -> null
                 },
                 modifier = if (chip.fromPage) Modifier.semantics { contentDescription = "${chip.value}, $fromPage" } else Modifier

@@ -64,7 +64,7 @@ Supports **Material You Dynamic Color** (Android 12+) with fallback M3 Expressiv
 - **Source**: Icons are [Material Symbols](https://fonts.google.com/icons) in the Outlined style at the default weight (400) and 24dp, stored as `res/drawable/ic_<name>.xml` with the name from Material Symbols. Do not add an icon library; `material-icons-extended` is no longer maintained.
 - **Fill**: Use the unfilled version. The filled one (`ic_<name>_filled.xml`) shows that something is on, such as a like, a pin, or the selected tab. `ic_play_arrow_filled` is the exception, because the thin outline is hard to see.
 - **Adding one**: Download the Android vector and remove its `android:tint`, which refers to an AppCompat attribute. `Icon` sets the color.
-- **In code**: Load with `ImageVector.vectorResource(R.drawable.ic_<name>)`. Enums and other static lists hold the `@DrawableRes` ID. Each call reads the file again, so when every item of a loop shows the same icon, load it once above the loop.
+- **In code**: Load with `ImageVector.vectorResource(R.drawable.ic_<name>)`. Enums and other static lists hold the `@DrawableRes` ID. Each call reads the file again, so when the items of a loop repeat an icon, load it once above the loop and pass it to the composable that draws the item. The items of a lazy list may load their own icons, because only the visible ones are composed.
 
 ---
 

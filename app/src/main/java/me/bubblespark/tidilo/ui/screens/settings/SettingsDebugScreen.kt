@@ -23,14 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.BugReport
-import androidx.compose.material.icons.filled.LocalOffer
-import androidx.compose.material.icons.filled.Memory
-import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
 import me.bubblespark.tidilo.ui.components.TidiloAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -55,10 +47,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -164,7 +158,7 @@ internal fun SettingsDebugScreen(
                 Column(modifier = Modifier.padding(20.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = Icons.Default.PhoneAndroid,
+                            imageVector = ImageVector.vectorResource(R.drawable.ic_phone_android),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary
                         )
@@ -220,7 +214,7 @@ internal fun SettingsDebugScreen(
                 Column(modifier = Modifier.padding(20.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = Icons.Default.Memory,
+                            imageVector = ImageVector.vectorResource(R.drawable.ic_memory),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.tertiary
                         )
@@ -266,7 +260,7 @@ internal fun SettingsDebugScreen(
                         enabled = result != null,
                         shape = themeCorner(ThemeCorner.FIELD)
                     ) {
-                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(ImageVector.vectorResource(R.drawable.ic_refresh), contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(stringResource(R.string.debug_prompt_api_check_status))
                     }
@@ -287,7 +281,7 @@ internal fun SettingsDebugScreen(
                 Column(modifier = Modifier.padding(20.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = Icons.Default.AutoAwesome,
+                            imageVector = ImageVector.vectorResource(R.drawable.ic_auto_awesome),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary
                         )
@@ -328,7 +322,7 @@ internal fun SettingsDebugScreen(
                         )
                     ) {
                         Icon(
-                            imageVector = Icons.Default.PlayArrow,
+                            imageVector = ImageVector.vectorResource(R.drawable.ic_play_arrow_filled),
                             contentDescription = null,
                             modifier = Modifier.size(16.dp)
                         )
@@ -622,7 +616,7 @@ internal fun CrashLogsSection(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = Icons.Default.BugReport,
+                        imageVector = ImageVector.vectorResource(R.drawable.ic_bug_report),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.error
                     )
@@ -800,7 +794,7 @@ internal fun VocabularyHealthCard(
         Column(modifier = Modifier.padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    imageVector = Icons.Default.LocalOffer,
+                    imageVector = ImageVector.vectorResource(R.drawable.ic_sell),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.tertiary
                 )

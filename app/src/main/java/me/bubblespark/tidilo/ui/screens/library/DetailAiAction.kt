@@ -9,9 +9,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Block
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -20,7 +17,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -127,7 +126,7 @@ internal fun DetailAiActionButton(
     ) {
         Box {
             Icon(
-                Icons.Default.AutoAwesome,
+                ImageVector.vectorResource(R.drawable.ic_auto_awesome),
                 contentDescription = stringResource(R.string.detail_action_ai_summary),
                 modifier = Modifier.size(22.dp).semantics {
                     if (disabledInSettings) stateDescription = offState
@@ -135,7 +134,7 @@ internal fun DetailAiActionButton(
             )
             if (disabledInSettings) {
                 Icon(
-                    Icons.Default.Block,
+                    ImageVector.vectorResource(R.drawable.ic_block),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onErrorContainer,
                     modifier = Modifier.align(Alignment.BottomEnd).offset(3.dp, 2.dp).size(13.dp)

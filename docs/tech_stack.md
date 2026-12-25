@@ -28,7 +28,6 @@ This document provides the canonical catalog of all programming languages, SDKs,
 | **Compose UI & Foundation** | BOM managed | `androidx-ui`, `androidx-ui-graphics` | Declarative UI rendering, touch handling, layout primitives. |
 | **Haze backdrop blur** | `2.2.0` | `haze-blur` | Source-backed overlay and screen chrome frost. |
 | **Compose Material 3** | BOM managed (`1.5.0`) | `androidx-material3` | Material 3 components and design tokens. |
-| **Material Icons Extended** | BOM managed | `androidx-material-icons-extended` | Material icons (Search, History, OpenInNew, Tag, Folder, etc.). |
 | **Navigation Compose** | `2.10.2` | `androidx-navigation-compose` | In-app screen routing with string routes (`Screen.route`), animated transitions. |
 | **Lifecycle ViewModel** | `2.11.1` | `androidx-lifecycle-viewmodel` | `viewModelScope` lifecycle-bound coroutine launch. |
 | **Lifecycle Runtime Compose** | `2.11.1` | `androidx-lifecycle-runtime-compose` | `collectAsStateWithLifecycle()` for zero battery drain in background. |

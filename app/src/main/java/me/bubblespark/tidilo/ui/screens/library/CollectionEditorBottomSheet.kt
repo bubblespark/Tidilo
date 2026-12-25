@@ -17,15 +17,15 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -296,7 +296,7 @@ internal fun CollectionEditorContent(
                             shape = MaterialTheme.shapes.medium,
                             color = if (chosen) accent.copy(alpha = 0.24f) else MaterialTheme.colorScheme.surfaceContainerHighest,
                             border = BorderStroke(if (chosen) 2.dp else 1.dp, if (chosen) accent else MaterialTheme.colorScheme.outlineVariant)) {
-                            Box(contentAlignment = Alignment.Center) { Icon(preset.icon, label, Modifier.size(22.dp)) }
+                            Box(contentAlignment = Alignment.Center) { Icon(ImageVector.vectorResource(preset.icon), label, Modifier.size(22.dp)) }
                         }
                     }
                 }
@@ -311,7 +311,7 @@ internal fun CollectionEditorContent(
                             modifier = Modifier.size(48.dp).semantics { contentDescription = label; role = Role.RadioButton },
                             shape = CircleShape, color = color) {
                             Box(contentAlignment = Alignment.Center) {
-                                if (draft.colorIndex == index) Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.scrim)
+                                if (draft.colorIndex == index) Icon(ImageVector.vectorResource(R.drawable.ic_check), null, tint = MaterialTheme.colorScheme.scrim)
                             }
                         }
                     }

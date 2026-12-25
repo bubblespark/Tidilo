@@ -16,8 +16,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -32,8 +30,10 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -262,7 +262,7 @@ internal fun RssOpmlSaveDialog(includePrivate: Boolean, onIncludePrivate: (Boole
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 PrivateOptionCard(
-                    icon = Icons.Default.Lock,
+                    icon = ImageVector.vectorResource(R.drawable.ic_lock),
                     title = stringResource(R.string.backup_include_private_title),
                     subtitle = stringResource(R.string.rss_opml_include_private_subtitle),
                     checked = includePrivate,

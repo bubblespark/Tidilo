@@ -3,15 +3,14 @@ package me.bubblespark.tidilo.ui.screens.library
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -39,7 +38,7 @@ internal fun LibraryNavigationButton(
             label = "library_navigation_icon"
         ) { drillDown ->
             Icon(
-                imageVector = if (drillDown) Icons.AutoMirrored.Filled.ArrowBack else Icons.Default.Menu,
+                imageVector = ImageVector.vectorResource(if (drillDown) R.drawable.ic_arrow_back else R.drawable.ic_menu),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onBackground.copy(alpha = if (enabled) 1f else 0.38f)
             )

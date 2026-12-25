@@ -2,8 +2,6 @@ package me.bubblespark.tidilo.ui.screens.library
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -70,7 +68,7 @@ internal fun CollectionSortMenu(sort: CollectionSort, onSort: (CollectionSort) -
                     },
                     modifier = Modifier.semantics { selected = chosen },
                     trailingIcon = if (chosen) {
-                        { Icon(Icons.Default.Check, contentDescription = null, Modifier.size(20.dp), tint = colors.primary) }
+                        { Icon(ImageVector.vectorResource(R.drawable.ic_check), contentDescription = null, Modifier.size(20.dp), tint = colors.primary) }
                     } else null
                 )
             }

@@ -17,23 +17,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.BugReport
-import androidx.compose.material.icons.filled.History
 import android.widget.Toast
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.testTag
 import kotlinx.coroutines.launch
 import me.bubblespark.tidilo.data.discover.DiscoverRepository
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.NewReleases
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.RssFeed
-import androidx.compose.material.icons.filled.SettingsBackupRestore
-import androidx.compose.material.icons.filled.Tag
-import androidx.compose.material.icons.filled.Wallpaper
 import me.bubblespark.tidilo.ui.components.TidiloAlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -115,12 +103,12 @@ fun SettingsScreen(
                 SettingsSectionTitle(stringResource(R.string.settings_section_general))
                 SettingsGroup {
                     SettingsNavigationRow(stringResource(R.string.settings_language_title), languageLabel(chosenLanguage),
-                        Icons.Default.Language, onClick = { showLanguageDialog = true })
+                        ImageVector.vectorResource(R.drawable.ic_language), onClick = { showLanguageDialog = true })
                     SettingsDivider()
                     SettingsNavigationRow(
                         title = stringResource(R.string.settings_theme_title),
                         subtitle = stringResource(currentTheme.labelRes),
-                        icon = Icons.Default.Palette,
+                        icon = ImageVector.vectorResource(R.drawable.ic_palette),
                         onClick = { showThemeDialog = true }
                     )
                     SettingsDivider()
@@ -129,7 +117,7 @@ fun SettingsScreen(
                         subtitle = if (backgroundMotion == BackgroundMotion.NONE) stringResource(backgroundMotion.labelRes)
                             else stringResource(R.string.background_summary, stringResource(backgroundMotion.labelRes),
                                 stringResource(backgroundPalette.labelRes)),
-                        icon = Icons.Default.Wallpaper,
+                        icon = ImageVector.vectorResource(R.drawable.ic_wallpaper),
                         onClick = onNavigateToBackground
                     )
                     SettingsDivider()
@@ -143,10 +131,10 @@ fun SettingsScreen(
                     SettingsDivider()
                     SettingsNavigationRow(stringResource(R.string.settings_ai_analysis_title),
                         stringResource(if (aiAnalysisMode == AiAnalysisMode.AICORE) R.string.settings_ai_analysis_aicore
-                            else R.string.settings_ai_analysis_disable), Icons.Default.AutoAwesome, onNavigateToAiAnalysis)
+                            else R.string.settings_ai_analysis_disable), ImageVector.vectorResource(R.drawable.ic_auto_awesome), onNavigateToAiAnalysis)
                     SettingsDivider()
                     SettingsNavigationRow(stringResource(R.string.settings_private_title),
-                        stringResource(R.string.settings_private_subtitle), Icons.Default.Lock, onNavigateToPrivateContent)
+                        stringResource(R.string.settings_private_subtitle), ImageVector.vectorResource(R.drawable.ic_lock), onNavigateToPrivateContent)
                 }
                 Spacer(Modifier.height(24.dp))
                 SettingsSectionTitle(stringResource(R.string.settings_section_data))
@@ -155,30 +143,30 @@ fun SettingsScreen(
                         ImageVector.vectorResource(R.drawable.ic_summarize), onNavigateToStorage)
                     SettingsDivider()
                     SettingsNavigationRow(stringResource(R.string.backup_title), stringResource(R.string.backup_subtitle),
-                        Icons.Default.SettingsBackupRestore, onNavigateToBackup)
+                        ImageVector.vectorResource(R.drawable.ic_settings_backup_restore), onNavigateToBackup)
                     SettingsDivider()
                     SettingsNavigationRow(stringResource(R.string.rss_title), stringResource(R.string.rss_subtitle),
-                        Icons.Default.RssFeed, onNavigateToRss)
+                        ImageVector.vectorResource(R.drawable.ic_rss_feed), onNavigateToRss)
                     SettingsDivider()
                     SettingsNavigationRow(stringResource(R.string.settings_keywords_title),
-                        stringResource(R.string.settings_keywords_subtitle), Icons.Default.Tag, onNavigateToKeywords)
+                        stringResource(R.string.settings_keywords_subtitle), ImageVector.vectorResource(R.drawable.ic_tag), onNavigateToKeywords)
                     SettingsDivider()
                     SettingsNavigationRow(stringResource(R.string.settings_discover_reset_title),
-                        stringResource(R.string.settings_discover_reset_subtitle), Icons.Default.History,
+                        stringResource(R.string.settings_discover_reset_subtitle), ImageVector.vectorResource(R.drawable.ic_history),
                         onClick = { showResetDialog = true }, modifier = Modifier.testTag("discover_reset_history"))
                 }
                 Spacer(Modifier.height(24.dp))
                 SettingsSectionTitle(stringResource(R.string.settings_section_about))
                 SettingsGroup {
                     SettingsNavigationRow(stringResource(R.string.changelog_title),
-                        stringResource(R.string.whats_new_version, BuildConfig.VERSION_NAME), Icons.Default.NewReleases,
+                        stringResource(R.string.whats_new_version, BuildConfig.VERSION_NAME), ImageVector.vectorResource(R.drawable.ic_release_alert),
                         onNavigateToChangelog)
                 }
                 Spacer(Modifier.height(24.dp))
                 SettingsSectionTitle(stringResource(R.string.settings_section_debug))
                 SettingsGroup {
                     SettingsNavigationRow(stringResource(R.string.settings_debug_title), stringResource(R.string.settings_debug_subtitle),
-                        Icons.Default.BugReport, onNavigateToDebug)
+                        ImageVector.vectorResource(R.drawable.ic_bug_report), onNavigateToDebug)
                 }
             }
         }

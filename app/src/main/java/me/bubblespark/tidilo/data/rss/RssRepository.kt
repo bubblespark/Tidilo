@@ -84,21 +84,26 @@ internal class RssRepository internal constructor(private val context: Context,
      */
     suspend fun register(url: String, confirmed: RssRegistrationSnapshot? = null, enabled: Boolean = true,
         anySavedCount: Boolean = false, onLocked: () -> Unit = {}): String = withContext(Dispatchers.IO) {
-        preferences.initialize()
-        val normalized = RssFeedParser.httpUrl(url, url) ?: throw IllegalArgumentException("Enter an HTTP or HTTPS feed URL")
+        savingRegistration { preferences.initialize() }
+        val normalized = RssFeedParser.httpUrl(url, url) ?: throw RssInvalidFeedUrl()
         operation.withLock {
             onLocked()
-            val old = dao.feedByUrl(normalized)
-            if (old != null && !old.deleted) throw RssAlreadySubscribed()
-            val snapshot = store.registrationSnapshot(normalized)
-            if (snapshot != null && snapshot != confirmed && !anySavedCount) throw RssRegistrationConfirmationRequired(snapshot)
+            val old = savingRegistration {
+                val old = dao.feedByUrl(normalized)
+                if (old != null && !old.deleted) throw RssAlreadySubscribed()
+                val snapshot = store.registrationSnapshot(normalized)
+                if (snapshot != null && snapshot != confirmed && !anySavedCount) throw RssRegistrationConfirmationRequired(snapshot)
+                old
+            }
             val fetched = fetcher(registration = true).fetch(normalized, null, null)
             val document = requireNotNull(fetched.document) { "Feed returned no document" }
             val feed = RssFeedEntity(old?.id ?: UUID.randomUUID().toString(), normalized, document.title, "DIRECT",
                 revision = (old?.revision ?: -1) + 1, enabled = enabled, iconUrl = document.iconUrl, siteUrl = document.siteUrl)
             // XML validation discovers feed metadata only; ingestion has its own operation and validators.
-            store.registerFeed(feed, confirmed, anySavedCount)
-            scheduleChanged()
+            savingRegistration {
+                store.registerFeed(feed, confirmed, anySavedCount)
+                scheduleChanged()
+            }
             feed.id
         }
     }

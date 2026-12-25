@@ -1,6 +1,7 @@
 package me.bubblespark.tidilo.ui.screens.notifications
 
 import me.bubblespark.tidilo.data.ImportNotificationMessages
+import me.bubblespark.tidilo.data.notifications.classifyFailure
 import me.bubblespark.tidilo.data.rss.LOCAL_NETWORK_PERMISSION_REQUIRED
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box

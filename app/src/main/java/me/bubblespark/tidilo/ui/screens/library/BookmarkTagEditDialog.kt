@@ -157,7 +157,7 @@ fun BookmarkTagEditDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = localizedCategory.ifBlank { "Select Category" },
+                                    text = localizedCategory.ifBlank { stringResource(R.string.detail_tag_category_select) },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = if (localizedCategory.isNotBlank()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -246,7 +246,7 @@ fun BookmarkTagEditDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = localizedSubcategory.ifBlank { "Select Subcategory" },
+                                    text = localizedSubcategory.ifBlank { stringResource(R.string.detail_tag_subcategory_select) },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = if (localizedSubcategory.isNotBlank()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                                 )

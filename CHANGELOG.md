@@ -13,9 +13,11 @@ What changes for users in each version of Tidilo. Earlier versions are on the [R
 - **Language of notifications**: Notifications about RSS now use the language of the app, also when Tidilo was closed. The titles, and the names in Android's notification settings, are translated too.
 - **Text over the background**: Small text on Discover, Library and Search, such as the reasons for suggestions and the counts, is now easier to read over every background. So are the words that match your search, and the text on a bookmark's detail page where the color of the site shines behind it.
 - **Faint text**: Supporting text across the app, such as the URL and dates at the end of a bookmark's detail page, the character count of a note, and hints in Settings, is now easier to read. So are the tags on search results in the dark theme on Android 17. In the Gallery theme, a tag that matches your search now has a border.
+- **Error messages**: Notifications about pages that could not be saved, and errors about RSS feeds, now explain the problem in the language of the app instead of showing a technical message in English. Adding an address that is not a feed says so.
 
 ### Other changes
 
+- **Japanese names of screens**: In Japanese, screens and features that kept an English name, such as Library, Search and Settings, now have Japanese names everywhere. Nothing changes in English.
 - **Icons**: Icons across the app now share one outlined style. An icon that shows something is on, such as a like or the open tab, stays filled.
 - **Language**: Until you choose a language, Tidilo now follows your device: Japanese on a Japanese device, and English on any other. If you never chose one, Tidilo may change to Japanese with this update. A language you chose stays. You can change it in Settings > Language or in Android's settings for Tidilo.
 - **Empty start**: A new library no longer starts with a sample bookmark. A sample already in your library stays after the update, but restoring a backup can remove one you never edited.

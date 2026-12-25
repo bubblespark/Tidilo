@@ -88,7 +88,7 @@ class NotificationCoordinator private constructor(private val context: Context) 
     }
 
     fun importError(error: Throwable) {
-        post(NotificationCategory.IMPORT_ERROR, notificationErrorDetail(error), "manual_import")
+        post(NotificationCategory.IMPORT_ERROR, importErrorText(error).resolve(context.inChosenLanguage().resources), "manual_import")
     }
 
     /** Stable run tags make replay after process death replace the same notices without another alert. */
@@ -113,7 +113,7 @@ class NotificationCoordinator private constructor(private val context: Context) 
                 }
                 val errors = items.filter { it.outcome == "IMPORT_ERROR" }
                 if (errors.isNotEmpty()) {
-                    val details = errors.map { it.detail }.distinct().take(3).joinToString("\n")
+                    val details = errors.map { failureText(it.detail) }.distinct().take(3).joinToString("\n") { it.resolve(texts.resources) }
                     post(NotificationCategory.IMPORT_ERROR,
                         texts.getString(R.string.notification_rss_article_errors, errors.size, details), run.id)
                 }

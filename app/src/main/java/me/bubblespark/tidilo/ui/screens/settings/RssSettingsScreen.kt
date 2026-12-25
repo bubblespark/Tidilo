@@ -18,6 +18,7 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 
 import me.bubblespark.tidilo.ui.components.TidiloModalBottomSheet
 
@@ -77,6 +78,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import java.time.format.DateTimeFormatter
+import me.bubblespark.tidilo.data.notifications.failureText
 import me.bubblespark.tidilo.data.notifications.hasPostNotificationsPermission
 import me.bubblespark.tidilo.data.rss.RssFetchInterval
 import me.bubblespark.tidilo.data.rss.LOCAL_NETWORK_PERMISSION_REQUIRED
@@ -648,7 +650,7 @@ private fun RssFeedCard(
                 Text(when (it) {
                     "XML_FETCH_FAILED" -> stringResource(R.string.rss_xml_fetch_failed)
                     LOCAL_NETWORK_PERMISSION_REQUIRED -> stringResource(R.string.rss_local_network_permission_required)
-                    else -> it
+                    else -> failureText(it).resolve(LocalResources.current)
                 }, color = MaterialTheme.colorScheme.error)
                 if (it == LOCAL_NETWORK_PERMISSION_REQUIRED) {
                     TextButton(onClick = onAllowLocalNetwork, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {

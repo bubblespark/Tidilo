@@ -34,8 +34,8 @@ class EntityTagConflictRestorationTest {
         note("My autosaved note")
         awaitStored { storedNote() == "My autosaved note" }
         conflict(); click(R.string.entity_conflict_replace)
-        click("Select Category"); click(R.string.category_tool)
-        click("Select Subcategory"); click(R.string.subcategory_tech)
+        click(R.string.detail_tag_category_select); click(R.string.category_tool)
+        click(R.string.detail_tag_subcategory_select); click(R.string.subcategory_tech)
         val privateSwitch = await(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Off) and inTagDialog)
         composeRule.runOnUiThread { check(privateSwitch.config[androidx.compose.ui.semantics.SemanticsActions.OnClick].action?.invoke() == true) }
         restore(); accept()

@@ -32,9 +32,7 @@ internal class RssIngestionStore(
         val actual = registrationSnapshot(feed.url)
         if (actual != null && actual != confirmed && !anySavedCount) throw RssRegistrationConfirmationRequired(actual)
         val old = rss.feedByUrl(feed.url)
-        require(feed.id == (old?.id ?: feed.id) && feed.revision == (old?.revision ?: -1) + 1) {
-            "Subscription changed. Please try again."
-        }
+        if (feed.id != (old?.id ?: feed.id) || feed.revision != (old?.revision ?: -1) + 1) throw RssSubscriptionChanged()
         rss.putFeed(feed)
     }
 
@@ -155,8 +153,27 @@ internal class RssIngestionStore(
 
 internal class RssImportSkipped : Exception("RSS item already exists or its subscription was removed")
 
-/** Same message as before, so the single-feed editor shows the same error text. */
-internal class RssAlreadySubscribed : IllegalArgumentException("This feed is already registered")
+/** Registration ended because of the subscriptions or the entered URL, not because something failed. */
+internal sealed class RssRegistrationRefused(message: String) : IllegalArgumentException(message)
+internal class RssAlreadySubscribed : RssRegistrationRefused("This feed is already registered")
+internal class RssInvalidFeedUrl : RssRegistrationRefused("Enter an HTTP or HTTPS feed URL")
+internal class RssSubscriptionChanged : RssRegistrationRefused("Subscription changed. Please try again.")
 internal data class RssRegistrationSnapshot(val feedId: String, val revision: Long, val savedCount: Int)
 internal class RssRegistrationConfirmationRequired(val snapshot: RssRegistrationSnapshot) :
-    Exception("Existing feed articles require confirmation")
+    RssRegistrationRefused("Existing feed articles require confirmation")
+
+/** Start of the message of [RssRegistrationNotSaved]. */
+internal const val RSS_REGISTRATION_NOT_SAVED = "Feed registration could not be saved"
+internal class RssRegistrationNotSaved(cause: Throwable) :
+    Exception("$RSS_REGISTRATION_NOT_SAVED: ${cause.message.orEmpty()}", cause)
+
+/** Runs the local part of a registration, so that its failures cannot be mistaken for those of the feed's site. */
+internal inline fun <T> savingRegistration(block: () -> T): T = try {
+    block()
+} catch (e: kotlinx.coroutines.CancellationException) {
+    throw e
+} catch (e: RssRegistrationRefused) {
+    throw e
+} catch (e: Exception) {
+    throw RssRegistrationNotSaved(e)
+}

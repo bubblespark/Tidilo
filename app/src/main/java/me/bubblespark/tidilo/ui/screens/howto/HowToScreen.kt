@@ -172,7 +172,7 @@ private fun CardContent(card: HowToCard, scene: Scene) {
             Text(stringResource(card.title), style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface)
             card.body?.let {
-                Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(it), style = MaterialTheme.typography.bodyMedium.byPhrase(), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

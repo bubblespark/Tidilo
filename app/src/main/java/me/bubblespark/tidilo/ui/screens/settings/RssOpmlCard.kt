@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
@@ -42,6 +43,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import me.bubblespark.tidilo.R
+import me.bubblespark.tidilo.data.notifications.failureText
 import me.bubblespark.tidilo.data.rss.LOCAL_NETWORK_PERMISSION_REQUIRED
 import me.bubblespark.tidilo.data.rss.OpmlPreview
 import me.bubblespark.tidilo.data.rss.OpmlState
@@ -163,7 +165,8 @@ private fun noticeText(notice: OpmlNotice): String = when (notice) {
 
 @Composable
 private fun failureReason(reason: String): String =
-    if (reason == LOCAL_NETWORK_PERMISSION_REQUIRED) stringResource(R.string.rss_local_network_permission_required) else reason
+    if (reason == LOCAL_NETWORK_PERMISSION_REQUIRED) stringResource(R.string.rss_local_network_permission_required)
+    else failureText(reason).resolve(LocalResources.current)
 
 @Composable
 private fun OpmlHeading(text: String) {

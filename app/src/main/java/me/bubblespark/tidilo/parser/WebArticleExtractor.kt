@@ -76,6 +76,9 @@ internal data class WebArticle(
 
 /** Acquires, parses once, prepares, and classifies an article for every ingestion path. */
 internal object WebArticleExtractor {
+    /** Messages of [fetchPage], stored as article errors, so the values must not change. */
+    const val TOO_LARGE_MESSAGE = "Article HTML exceeds 2 MB"
+    const val NOT_HTML_MESSAGE = "Article is not HTML"
     private const val MAX_HTML_BYTES = 2 * 1024 * 1024
     private val PAGE_TAG_META_KEYS = listOf("article:tag", "parsely-tags", "news_keywords", "keywords")
 
@@ -87,8 +90,8 @@ internal object WebArticleExtractor {
         val normalized = WebPageParser.normalizeUrl(url) ?: throw IllegalArgumentException("Invalid article URL")
         val response = network.fetch(normalized)
         if (response.status != 200) throw ArticleHttpFailure(response.status)
-        require(response.bytes.size <= MAX_HTML_BYTES) { "Article HTML exceeds 2 MB" }
-        require(response.contentType == null || response.contentType.contains("html", ignoreCase = true)) { "Article is not HTML" }
+        require(response.bytes.size <= MAX_HTML_BYTES) { TOO_LARGE_MESSAGE }
+        require(response.contentType == null || response.contentType.contains("html", ignoreCase = true)) { NOT_HTML_MESSAGE }
         val charset = CHARSET_REGEX.find(response.contentType.orEmpty())?.groupValues?.get(1)
         return FetchedPage(normalized, response, Jsoup.parse(ByteArrayInputStream(response.bytes), charset, response.url))
     }

@@ -27,7 +27,7 @@ RSS import completed.
 Saved directly: N items.
 ```
 
-The worker publishes one Import Errors notification for all outstanding article errors in the operation, even for hundreds of articles. It includes the failed-article count and up to three distinct detailed reasons. Article errors retain the existing retry behavior and do not disable the subscription. XML errors produce one RSS Errors notification with:
+The worker publishes one Import Errors notification for all outstanding article errors in the operation, even for hundreds of articles. It includes the failed-article count and up to three distinct reasons in the app language (`failureText`); the stored diagnostic does not change. A shared URL that could not be added is described the same way (`importErrorText`), including one without a web address, already in Library, or already being saved. Article errors retain the existing retry behavior and do not disable the subscription. XML errors produce one RSS Errors notification with:
 
 ```text
 Some RSS feeds have been disabled because they failed to import.

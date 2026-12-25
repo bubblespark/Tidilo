@@ -17,6 +17,9 @@ import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
+/** Stored as an article error, so the value must not change. */
+internal const val TOO_MANY_ARTICLE_REDIRECTS = "Too many article redirects"
+
 internal fun formatDirectNetworkFailure(errorCode: Int?, rawMessage: String?): String = when (errorCode) {
     1 -> "Unable to resolve host"
     2 -> "No internet connection"
@@ -72,7 +75,7 @@ internal class DirectArticleNetwork(context: Context, private val network: Netwo
         val callback = object : UrlRequest.Callback {
             override fun onRedirectReceived(request: UrlRequest, info: UrlResponseInfo, newLocationUrl: String) {
                 if (++redirects <= MAX_REDIRECTS) request.followRedirect()
-                else fail(request, IOException("Too many article redirects"))
+                else fail(request, IOException(TOO_MANY_ARTICLE_REDIRECTS))
             }
 
             override fun onResponseStarted(request: UrlRequest, info: UrlResponseInfo) {

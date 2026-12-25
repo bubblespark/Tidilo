@@ -1,15 +1,21 @@
-package me.bubblespark.tidilo.ui.screens.notifications
+package me.bubblespark.tidilo.data.notifications
 
+import me.bubblespark.tidilo.R
+import me.bubblespark.tidilo.data.DuplicateUrlException
+import me.bubblespark.tidilo.data.ImportNotificationMessages
+import me.bubblespark.tidilo.data.ImportSaveException
 import me.bubblespark.tidilo.data.ImportTaskErrorMessages
+import me.bubblespark.tidilo.data.InvalidImportUrlException
+import me.bubblespark.tidilo.data.notifications.FailureReason.*
 import me.bubblespark.tidilo.data.rss.LOCAL_NETWORK_PERMISSION_REQUIRED
 import me.bubblespark.tidilo.data.rss.RssLocalNetworkPermissionRequired
 import me.bubblespark.tidilo.parser.ArticleAccessBlocked
 import me.bubblespark.tidilo.parser.ArticleContentUnavailable
-import me.bubblespark.tidilo.ui.screens.notifications.FailureReason.*
+import me.bubblespark.tidilo.parser.RssFeedParser
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class NotificationFailureExplanationTest {
+class FailureReasonTest {
     @Test fun httpCodesInEveryStoredForm() {
         val expected = mapOf(500 to SERVER_UNAVAILABLE, 502 to SERVER_UNAVAILABLE, 503 to SERVER_UNAVAILABLE,
             504 to SERVER_UNAVAILABLE, 429 to RATE_LIMITED, 401 to ACCESS_DENIED, 403 to ACCESS_DENIED,
@@ -23,7 +29,7 @@ class NotificationFailureExplanationTest {
     }
 
     @Test fun numbersOutsideAnHttpTokenDoNotMatch() {
-        assertEquals(UNKNOWN, classifyFailure("Response exceeds limit of 503 bytes"))
+        assertEquals(TOO_LARGE, classifyFailure("Response exceeds limit of 503 bytes"))
     }
 
     @Test fun networkAndSecureConnection() {
@@ -84,6 +90,40 @@ class NotificationFailureExplanationTest {
         listOf(null, "", "   ", "RSS feed is unavailable", "Could not fetch article").forEach {
             assertEquals(it.toString(), UNKNOWN, classifyFailure(it))
         }
+    }
+
+    @Test fun pagesThatAreNotFeeds() {
+        listOf("<html><body>Home</body></html>", "", "<rss></rss>").forEach { body ->
+            val error = runCatching { RssFeedParser.parse(body, "https://example.com/") }.exceptionOrNull()
+            assertEquals(body, NOT_A_FEED, classifyFailure(error?.message))
+        }
+    }
+
+    @Test fun causesTheAppDetectedItself() {
+        mapOf("Too many feed redirects" to BROKEN_REDIRECT, "Invalid feed redirect" to BROKEN_REDIRECT,
+            "Too many article redirects" to BROKEN_REDIRECT, "Incomplete feed XML" to INCOMPLETE_FEED,
+            "Response exceeds limit of 2097152 bytes" to TOO_LARGE, "Article HTML exceeds 2 MB" to TOO_LARGE
+        ).forEach { (raw, reason) -> assertEquals(raw, reason, classifyFailure(raw)) }
+    }
+
+    @Test fun textWithoutTheDiagnosticKeepsWhatItAdds() {
+        assertEquals(FailureText(R.string.notification_failure_not_found), failureText("HTTP 404"))
+        assertEquals(FailureText(R.string.failure_http_other, "418"), failureText("Article HTTP 418"))
+        assertEquals(FailureText(R.string.failure_unknown_detail, "Stream was reset"), failureText("Stream was reset"))
+        listOf(null, "", "  ").forEach { assertEquals(FailureText(R.string.failure_unknown), failureText(it)) }
+    }
+
+    @Test fun importErrorsHaveTheirOwnText() {
+        assertEquals(FailureText(R.string.notification_import_no_url), importErrorText(InvalidImportUrlException()))
+        assertEquals(FailureText(R.string.notification_history_duplicate_library),
+            importErrorText(DuplicateUrlException(ImportNotificationMessages.DUPLICATE_IN_LIBRARY)))
+        assertEquals(FailureText(R.string.notification_history_duplicate_queue),
+            importErrorText(DuplicateUrlException(ImportNotificationMessages.DUPLICATE_IN_QUEUE)))
+        listOf("database or disk is full (code 13 SQLITE_FULL)", "connection pool has been closed", null).forEach {
+            assertEquals(it, FailureText(R.string.notification_failure_save_failed), importErrorText(ImportSaveException(Exception(it))))
+        }
+        assertEquals(FailureText(R.string.notification_failure_network),
+            importErrorText(java.net.SocketTimeoutException("Article acquisition timed out")))
     }
 
     @Test fun everyReasonHasItsOwnExplanation() {

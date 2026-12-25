@@ -136,7 +136,7 @@ class RssOpmlCardTest {
         composeRule.onNodeWithText(string(R.string.rss_opml_result_title)).assert(liveRegion)
         composeRule.onNodeWithText(plural(R.plurals.rss_opml_result_added, 3)).assertExists()
         composeRule.onNodeWithText(plural(R.plurals.rss_opml_result_failed, 1)).assertExists()
-        composeRule.onNodeWithText("HTTP 404").assertExists()
+        composeRule.onNodeWithText(string(R.string.notification_failure_not_found)).assertExists()
         composeRule.onNodeWithText(plural(R.plurals.rss_opml_result_not_attempted, 1)).assertExists()
         composeRule.onNodeWithText("Feed 2").assertExists()
         composeRule.onNodeWithText(string(R.string.common_close)).assertExists()

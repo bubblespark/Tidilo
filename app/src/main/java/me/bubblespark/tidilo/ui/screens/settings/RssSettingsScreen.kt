@@ -198,11 +198,13 @@ fun RssSettingsScreen(
             model.stopListening()
         }
     }
+    val showManualMobilePrompt = manualMobilePrompt && settingsLoad is StorageLoad.Ready
     RssSettingsContent(
         feeds = feeds,
         settings = settings,
         busy = busy,
-        error = error,
+        // RssManualFetchDialog shows the error in its own window while open.
+        error = error.takeUnless { showManualMobilePrompt },
         wifi = wifi,
         onBack = onNavigateBack,
         onRetry = model::retry,
@@ -265,7 +267,7 @@ fun RssSettingsScreen(
             onFetchNow = { model.answerOpmlFirstFetch(fetchNow = true) }
         )
     }
-    if (manualMobilePrompt && settingsLoad is StorageLoad.Ready) {
+    if (showManualMobilePrompt) {
         RssManualFetchDialog(
             busy = busy,
             onChoice = model::confirmManualFetch,
@@ -416,6 +418,19 @@ internal fun RssSettingsContent(
     val listState = rememberLazyListState()
     val showAddFab = readyFeeds.isNotEmpty()
     val openNewFeed = { editingId = null; showEditor = true }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val dismissLabel = stringResource(R.string.rss_dismiss)
+    val currentOnDismissError by rememberUpdatedState(onDismissError)
+    LaunchedEffect(error, dismissLabel) {
+        snackbarHostState.currentSnackbarData?.dismiss()
+        if (error == null) return@LaunchedEffect
+        snackbarHostState.showSnackbar(
+            message = error,
+            actionLabel = dismissLabel,
+            duration = SnackbarDuration.Indefinite
+        )
+        currentOnDismissError()
+    }
     TidiloScreenScaffold(
         contentWindowInsets = screenSystemInsets(),
         bottomContentPadding = if (showAddFab) HeaderDefaults.RssActionClearance else 0.dp,
@@ -427,16 +442,26 @@ internal fun RssSettingsContent(
             )
         },
         overlay = {
-        if (showAddFab) FloatingActionButton(onClick = { if (!busy) openNewFeed() },
-            modifier = Modifier.align(Alignment.BottomEnd).screenActionInsets()
-                .padding(end = HeaderDefaults.HorizontalPadding + 16.dp, bottom = 16.dp).size(HeaderDefaults.RssActionSize)
-                .semantics { if (busy) disabled() },
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            shape = CircleShape,
-            elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 8.dp)) {
-            Icon(ImageVector.vectorResource(R.drawable.ic_add), contentDescription = stringResource(R.string.rss_add_feed))
-        }
+            if (showAddFab) FloatingActionButton(
+                onClick = { if (!busy) openNewFeed() },
+                modifier = Modifier.align(Alignment.BottomEnd).screenActionInsets()
+                    .padding(end = HeaderDefaults.HorizontalPadding + 16.dp, bottom = 16.dp)
+                    .size(HeaderDefaults.RssActionSize)
+                    .semantics { if (busy) disabled() },
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                shape = CircleShape,
+                elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 8.dp)
+            ) {
+                Icon(ImageVector.vectorResource(R.drawable.ic_add), contentDescription = stringResource(R.string.rss_add_feed))
+            }
+            SnackbarHost(
+                snackbarHostState,
+                Modifier.align(Alignment.BottomCenter).screenActionInsets()
+                    .padding(bottom = if (showAddFab) HeaderDefaults.RssActionSize + 16.dp else 0.dp)
+            ) { data ->
+                Snackbar(data, actionOnNewLine = true)
+            }
         }
     ) { contentPadding ->
         Box(Modifier.fillMaxSize()) {
@@ -450,10 +475,6 @@ internal fun RssSettingsContent(
                     }
                 }
             }
-            if (error != null) item(key = "error", contentType = "error") { RssCard {
-                Text(error, color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = onDismissError) { Text(stringResource(R.string.rss_dismiss)) }
-            } }
             if (readyFeeds.isNotEmpty()) {
                 item(key = "feed-heading", contentType = "feed-heading") { Text(stringResource(R.string.rss_feed_count, readyFeeds.size),
                     style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }

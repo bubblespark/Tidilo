@@ -37,7 +37,7 @@ Search places one localized caption above the card inside the same keyed paging 
 
 - **Geometry**: Vertically centered, `RoundedCornerShape(12.dp)`, with a standard `26.dp` height. List entity badges use `26.dp` as a minimum so enlarged text can fit.
 - **Layout**: `14.dp` vector icon + `6.dp` spacer + single-line label with `10.dp` horizontal padding.
-- **Search Match Highlight**: Matching query tokens transition container and content to high-contrast tonal colors.
+- **Search Match Highlight**: A chip that matches a `#` term is bold. In Gallery it keeps its opaque colors and gets a `2.dp` border in the content color. In Modern its neutral container changes to the tonal color of its kind.
 
 ---
 

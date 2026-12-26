@@ -64,4 +64,4 @@ An explanation page:
 
 ## 6. Verification
 
-`HowToSceneTimingTest` (JVM): steps, rows, and timing helpers. `HowToSceneVisibilityTest`: scenes stop out of sight, and run again when animations are restored. `HowToScreenTest`: the page of each card, save card, AI card, narrow window with large text. `HowToPageScreenTest`: the target of each button, the rows of Library, narrow window with large text, wide window, landscape phone. `HowToRouteTest`: an unknown page, a double tap on Open Search. `HowToNavigationTest`: rail, double taps, Back through feature, page, and guide, and leaving for Discover and Library.
+`HowToSceneTimingTest` (JVM): steps, rows, and timing helpers. `HowToScreenTest`: the page of each card, save card, AI card, narrow window with large text. `HowToPageScreenTest`: the target of each button, the rows of Library, narrow window with large text, wide window, landscape phone. `HowToRouteTest`: an unknown page, a double tap on Open Search. `HowToNavigationTest`: rail, double taps, Back through feature, page, and guide, and leaving for Discover and Library.

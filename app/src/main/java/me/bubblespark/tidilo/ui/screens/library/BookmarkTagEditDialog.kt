@@ -730,14 +730,12 @@ fun EntityTagConflictDialog(
     entered: String,
     existing: String,
     onDismiss: () -> Unit,
-    onChoice: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    onChoice: (Boolean) -> Unit
 ) {
     TidiloAlertDialog(
             containerColor = currentThemeSurfaces().resolve(SurfaceRole.DIALOG).containerColor,
             shape = currentThemeSurfaces().resolve(SurfaceRole.DIALOG).shape,
         onDismissRequest = onDismiss,
-        modifier = modifier,
         title = { Text(stringResource(R.string.entity_conflict_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {

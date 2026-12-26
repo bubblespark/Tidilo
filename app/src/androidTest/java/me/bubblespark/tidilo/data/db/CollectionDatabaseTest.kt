@@ -94,6 +94,9 @@ class CollectionDatabaseTest {
             repository.update(id, CollectionDraft("Renamed"), 60)
             repository.updateFields(id, CollectionDraft("Again"), setOf(CollectionField.TITLE), 61)
             assertEquals("Again" to 50L, db.collectionDao().getById(id)!!.let { it.title to it.pinnedAt })
+            repository.updateFields(id, CollectionDraft("Outdated", "Edited"), setOf(CollectionField.DESCRIPTION), 62)
+            assertEquals("Only the edited field is written", "Again" to "Edited",
+                db.collectionDao().getById(id)!!.let { it.title to it.description })
             repository.createAndAssign(id, CollectionDraft("Retried"), listOf("one"), 62)
             assertEquals("Retried" to 50L, db.collectionDao().getById(id)!!.let { it.title to it.pinnedAt })
         } finally { db.close() }

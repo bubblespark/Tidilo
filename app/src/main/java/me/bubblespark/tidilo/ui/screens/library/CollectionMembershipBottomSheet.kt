@@ -30,7 +30,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.state.ToggleableState
@@ -42,8 +41,6 @@ import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.data.CollectionRepository
 import me.bubblespark.tidilo.data.db.AppDatabase
 import java.util.UUID
-
-internal val CollectionMembershipSheetInstanceId = SemanticsPropertyKey<Int>("CollectionMembershipSheetInstanceId")
 
 @Composable
 fun CollectionMembershipBottomSheet(
@@ -73,7 +70,7 @@ fun CollectionMembershipBottomSheet(
         onRetry = resolvedModel::retry,
         onDismiss = onDismiss,
         onNewCollection = onNewCollection,
-        modifier = modifier.semantics { this[CollectionMembershipSheetInstanceId] = sheetInstanceId },
+        modifier = modifier,
         scrollState = scrollState,
         focusedCollectionId = focusedCollectionId,
         onFocusHandled = onFocusHandled,

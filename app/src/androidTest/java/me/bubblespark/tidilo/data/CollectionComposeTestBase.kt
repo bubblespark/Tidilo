@@ -35,8 +35,8 @@ abstract class CollectionComposeTestBase {
     protected val db by lazy { AppDatabase.getInstance(context) }
 
     @Composable
-    protected fun Themed(dark: Boolean = false, content: @Composable () -> Unit) =
-        TidiloTheme(darkTheme = dark, dynamicColor = false, blurEnabled = false, content = content)
+    protected fun Themed(content: @Composable () -> Unit) =
+        TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false, content = content)
 
     protected fun hasText(node: SemanticsNode, value: String) =
         node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == value } == true
@@ -78,11 +78,6 @@ abstract class CollectionComposeTestBase {
         composeRule.runOnUiThread { check(node.config[SemanticsActions.Dismiss].action?.invoke() == true) }
         composeRule.waitForIdle()
     }
-    protected fun liveRegionIds(): Set<Int> = nodes(SemanticsMatcher("polite") {
-        it.config.getOrNull(SemanticsProperties.LiveRegion) == LiveRegionMode.Polite
-    }).mapTo(mutableSetOf()) { it.id }
-    protected fun politeRegionFor(node: SemanticsNode): SemanticsNode =
-        generateSequence(node) { it.parent }.first { it.config.getOrNull(SemanticsProperties.LiveRegion) == LiveRegionMode.Polite }
 
     /** Polls a database condition at 100ms, letting the rule drive the UI between checks. */
     protected suspend fun awaitDb(condition: suspend () -> Boolean) = withTimeout(5_000) {

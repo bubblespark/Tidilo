@@ -1,84 +1,77 @@
 package me.bubblespark.tidilo.data
 
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.lifecycle.SavedStateHandle
-import androidx.room.withTransaction
-import androidx.test.platform.app.InstrumentationRegistry
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasTestTag
+import androidx.lifecycle.ViewModelProvider
+import java.util.UUID
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import me.bubblespark.tidilo.config.AppConfig
-import me.bubblespark.tidilo.data.db.*
-import me.bubblespark.tidilo.ui.screens.library.*
-import me.bubblespark.tidilo.ui.theme.TidiloTheme
-import org.junit.Assert.*
-import org.junit.Rule
+import me.bubblespark.tidilo.data.db.BookmarkCollectionCrossRef
+import me.bubblespark.tidilo.data.db.BookmarkEntity
+import me.bubblespark.tidilo.ui.screens.library.LibraryFilterMode
+import me.bubblespark.tidilo.ui.screens.library.LibraryScreen
+import me.bubblespark.tidilo.ui.screens.library.LibraryViewModel
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class CollectionLibraryTest {
-    @get:Rule val composeRule = createComposeRule()
-
-    private fun absent(text: String): Boolean {
-        composeRule.waitForIdle()
-        return composeRule.onAllNodes(hasText(text), useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
+/** Managing collections in the Library, on the app database because the editor sheet writes there. */
+class CollectionLibraryTest : CollectionComposeTestBase() {
+    private fun card(title: String) = SemanticsMatcher("collection card \"$title\"") {
+        it.config.getOrNull(SemanticsActions.OnLongClick) != null && containsText(it, title)
     }
 
-    @Test fun pagingUsesMembershipAndSurvivesRapidSwitchesAndDeletion(): Unit = runBlocking {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val library = InMemoryLibrary(context)
-        val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-        val oldPrivateVisible = AppConfig.isPrivateContentVisible.value
-        val db = library.db
-        val ids = listOf("collection-a", "collection-b")
+    @Test fun collectionIsCreatedOpenedRenamedAndDeletedWhileItsBookmarkStays(): Unit = runBlocking {
+        val filed = UUID.randomUUID().toString()
+        val other = UUID.randomUUID().toString()
+        val title = "Created ${filed.take(6)}"
+        val renamed = "Renamed ${filed.take(6)}"
+        val now = System.currentTimeMillis()
+        val model = ViewModelProvider(composeRule.activity)[LibraryViewModel::class.java]
+        val oldMode = model.filterMode.value
+        fun openEditor(name: String) {
+            composeRule.waitUntil(5_000) { none(dismissable) }
+            longClick(await(card(name)))
+            await(editable(name) and inWindowShowing("Edit Collection"))
+        }
         try {
-            library.awaitReady()
-            db.withTransaction {
-                ids.forEach { db.collectionDao().insert(CollectionEntity(it, "Collection $it", "Description", "folder", null, 0, 1, 1)) }
-                db.bookmarkDao().insertAll(listOf(
-                    BookmarkEntity("one", "Only alpha", "https://example.com/one", "", createdAt = 2, updatedAt = 2),
-                    BookmarkEntity("two", "Only beta", "https://example.com/two", "", createdAt = 1, updatedAt = 1),
-                    BookmarkEntity("hidden", "Hidden member", "https://example.com/hidden", "", createdAt = 3, updatedAt = 3, isPrivate = true)))
-                db.collectionDao().insertMembership(BookmarkCollectionCrossRef("one", ids[0]))
-                db.collectionDao().insertMembership(BookmarkCollectionCrossRef("two", ids[1]))
-                db.collectionDao().insertMembership(BookmarkCollectionCrossRef("hidden", ids[0]))
-            }
-            lateinit var vm: LibraryViewModel
-            composeRule.runOnUiThread {
-                AppConfig.setPrivateContentVisible(false)
-                // LibraryScreen also reads the app-wide flag, so the ViewModel shares it.
-                vm = LibraryViewModel(library.store, SavedStateHandle(), AppConfig.isPrivateContentVisible, uiScope)
-                vm.setFilterMode(LibraryFilterMode.COLLECTION)
-                vm.selectCollectionFilter(ids[0])
-            }
-            composeRule.setContent { TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) { LibraryScreen(viewModel = vm) } }
-            composeRule.awaitNode(hasText("Only alpha"))
-            assertTrue(absent("Only beta"))
-            for (mode in listOf(LibraryViewMode.GRID, LibraryViewMode.LIST)) {
-                composeRule.runOnUiThread { vm.setViewMode(mode); vm.selectCollectionFilter(ids[1]) }
-                composeRule.runOnUiThread { vm.selectCollectionFilter(ids[0]) }
-                composeRule.awaitNode(hasText("Only alpha"))
-            }
-            composeRule.runOnUiThread { AppConfig.setPrivateContentVisible(true) }
-            composeRule.awaitNode(hasText("Hidden member"))
-            composeRule.runOnUiThread { AppConfig.setPrivateContentVisible(false) }
-            composeRule.awaitNode(hasText("Only alpha"))
-            composeRule.waitUntil(5_000) {
-                composeRule.onAllNodes(hasText("Hidden member"), useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
-            }
-            val selected = requireNotNull(db.collectionDao().getById(ids[0]))
-            db.collectionDao().update(selected.copy(title = "Renamed", colorIndex = 3))
-            composeRule.awaitNode(hasText("Renamed"))
-            db.collectionDao().delete(ids[0])
-            // The screen clears a deleted selection, so wait through the rule that drives its frames.
-            composeRule.waitUntil(5_000) { vm.selectedCollectionId.value == null }
-            composeRule.awaitNode(hasText("Collection ${ids[1]}"))
+            db.bookmarkDao().insertAll(listOf(filed, other).map {
+                BookmarkEntity(it, "Bookmark $it", "https://example.com/$it", "", createdAt = now, updatedAt = now)
+            })
+            composeRule.runOnUiThread { model.setFilterMode(LibraryFilterMode.COLLECTION) }
+            composeRule.setContent { Themed { LibraryScreen(viewModel = model) } }
+
+            // The add card exists once a collection does; otherwise the empty state offers the same editor.
+            click(description("New Collection") or hasTestTag("library_empty_action"))
+            setText(await(editable("") and inWindowShowing("New Collection")), title)
+            click(enabledButton("Create"))
+            await(card(title))
+            composeRule.waitUntil(5_000) { none(dismissable) }
+
+            val id = db.collectionDao().observeCollections(true).first().single { it.collection.title == title }.collection.id
+            db.collectionDao().insertMembership(BookmarkCollectionCrossRef(filed, id))
+            click(card(title))
+            await(text("Bookmark $filed"))
+            assertTrue("An open collection shows only its own bookmarks", none(text("Bookmark $other")))
+            click(description("Back to collections"))
+
+            openEditor(title)
+            setText(await(editable(title)), renamed)
+            // Closing at once must not lose the edit that is still waiting to be saved.
+            dismissSheet()
+            await(card(renamed))
+
+            openEditor(renamed)
+            click(enabledButton("Delete") and inWindowShowing("Edit Collection"))
+            click(enabledButton("Delete") and inWindowShowing("Delete collection?"))
+            composeRule.waitUntil(5_000) { none(card(renamed)) }
+            awaitDb { db.collectionDao().getById(id) == null }
+            assertNotNull("Deleting a collection keeps its bookmarks", db.bookmarkDao().getBookmarkById(filed))
         } finally {
-            composeRule.runOnUiThread { AppConfig.setPrivateContentVisible(oldPrivateVisible) }
-            uiScope.cancel()
-            library.close()
+            composeRule.runOnUiThread { model.setFilterMode(oldMode) }
+            cleanUp(collectionTitles = listOf(title, renamed), bookmarkIds = listOf(filed, other))
         }
     }
 }

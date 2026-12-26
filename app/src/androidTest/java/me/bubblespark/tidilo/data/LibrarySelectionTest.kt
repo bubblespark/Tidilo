@@ -192,12 +192,11 @@ class LibrarySelectionTest {
             assertTrue("$snackbar over $panel", snackbar.bottom <= panel.top)
         }
         assertClear()
-        composeRule.mainClock.autoAdvance = false
         for (button in listOf("selection_cancel", "library_select")) {
             composeRule.onNodeWithTag(button).performClick()
-            repeat(40) { composeRule.mainClock.advanceTimeByFrame(); assertClear() }
+            composeRule.waitForIdle()
+            assertClear()
         }
-        composeRule.mainClock.autoAdvance = true
         composeRule.onNode(undo).performClick()
         composeRule.await("library_row_a").assertIsOff()
         withContext(Dispatchers.IO) { assertEquals(listOf("c"), library.db.collectionDao().observeMembershipIds("a").first()) }

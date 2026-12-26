@@ -281,7 +281,7 @@ internal fun PlateRow(
 @Composable
 internal fun SavingCard(task: ImportTask, width: Dp, modifier: Modifier = Modifier) {
     val saving = stringResource(R.string.discover_saving)
-    Column(modifier.width(width).testTag("discover_task_${task.id}").semantics(mergeDescendants = true) {
+    Column(modifier.width(width).semantics(mergeDescendants = true) {
         contentDescription = "$saving ${taskLabel(task)}"
     }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.fillMaxWidth().aspectRatio(PLATE_RATIO).clip(plateShape(width))
@@ -297,7 +297,7 @@ internal fun SavingCard(task: ImportTask, width: Dp, modifier: Modifier = Modifi
 /** A failed import with an inline Retry (§4.5). */
 @Composable
 internal fun FailedSaveCard(task: ImportTask, width: Dp, actions: DiscoverActions, modifier: Modifier = Modifier) {
-    Column(modifier.width(width).testTag("discover_task_${task.id}"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier.width(width), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.fillMaxWidth().aspectRatio(PLATE_RATIO).clip(plateShape(width))
             .background(MaterialTheme.colorScheme.errorContainer), contentAlignment = Alignment.Center) {
             Icon(ImageVector.vectorResource(R.drawable.ic_error), contentDescription = null, tint = MaterialTheme.colorScheme.onErrorContainer)

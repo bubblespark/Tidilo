@@ -53,7 +53,6 @@ import androidx.compose.ui.semantics.Role
 import me.bubblespark.tidilo.data.entitySkeletonKey
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -470,8 +469,7 @@ fun BookmarkTagEditDialog(
                         Text(
                             text = stringResource(R.string.detail_tag_alias_merged, from, to),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.testTag("tag_alias_note")
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
 

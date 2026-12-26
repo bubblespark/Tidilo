@@ -187,16 +187,15 @@ class LibrarySelectionTest {
         val undo = hasText(string(R.string.keywords_undo))
         composeRule.waitUntil(8_000) { composeRule.onAllNodes(undo).fetchSemanticsNodes().isNotEmpty() }
         fun assertClear() {
-            val panel = composeRule.onAllNodesWithTag("selection_panel").fetchSemanticsNodes().singleOrNull()?.boundsInRoot ?: return
+            val panel = composeRule.await("selection_panel").fetchSemanticsNode().boundsInRoot
             val snackbar = composeRule.onNode(undo).fetchSemanticsNode().boundsInRoot
             assertTrue("$snackbar over $panel", snackbar.bottom <= panel.top)
         }
         assertClear()
-        for (button in listOf("selection_cancel", "library_select")) {
-            composeRule.onNodeWithTag(button).performClick()
-            composeRule.waitForIdle()
-            assertClear()
-        }
+        composeRule.onNodeWithTag("selection_cancel").performClick()
+        composeRule.awaitGone("selection_panel")
+        composeRule.await("library_select").performClick()
+        assertClear()
         composeRule.onNode(undo).performClick()
         composeRule.await("library_row_a").assertIsOff()
         withContext(Dispatchers.IO) { assertEquals(listOf("c"), library.db.collectionDao().observeMembershipIds("a").first()) }

@@ -68,14 +68,14 @@ class DeckShelfMotionTest {
 
     private fun imageUrl(id: String) = "https://$domain/wide-$id.png"
 
-    private fun item(id: String, title: String = "Title of $id", withImage: Boolean = true) = BookmarkItem(
+    private fun item(id: String) = BookmarkItem(
         id = id,
-        title = title,
+        title = "Title of $id",
         url = "https://$domain/$id",
         description = "",
         tag = Tag.createEmpty(),
         createdAt = System.currentTimeMillis() - 40L * 86_400_000,
-        ogImageUrl = if (withImage) imageUrl(id) else null
+        ogImageUrl = imageUrl(id)
     )
 
     private class Harness(initialDeck: DeckState) {

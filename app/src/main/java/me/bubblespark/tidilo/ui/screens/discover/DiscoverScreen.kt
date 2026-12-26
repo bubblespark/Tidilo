@@ -51,6 +51,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -263,12 +264,12 @@ fun DiscoverScreen(
 
     // Re-deal flip (§7.3): snapshot cards turn face-down while the re-deal runs, then deal in.
     val dealFlip = remember { DealFlipState() }
-    LaunchedEffect(state.reDealing) {
+    SideEffect(state.reDealing) {
         if (dealFlip.reDealing && !state.reDealing) dealFlip.dealtAt = SystemClock.uptimeMillis()
         dealFlip.reDealing = state.reDealing
     }
     val playEntrance = state.playEntrance && !reducedMotion
-    LaunchedEffect(state.playEntrance) { if (state.playEntrance) viewModel.entranceShown() }
+    SideEffect(state.playEntrance) { if (state.playEntrance) viewModel.entranceShown() }
     val parallaxCap = with(density) { 200.dp.toPx() }
     val parallax: () -> Float = remember(listState, reducedMotion, parallaxCap) {
         if (reducedMotion) {

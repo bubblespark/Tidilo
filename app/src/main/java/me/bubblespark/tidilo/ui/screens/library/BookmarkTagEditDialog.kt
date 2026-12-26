@@ -41,7 +41,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -100,7 +100,7 @@ fun BookmarkTagEditDialog(
     val subcategoryScrollState = rememberScrollState()
     var showInlineLimitError by remember { mutableStateOf(false) }
 
-    LaunchedEffect(selectedEntities.size) {
+    SideEffect(selectedEntities.size) {
         if (selectedEntities.size < Tag.MAX_ENTITIES) {
             showInlineLimitError = false
         }

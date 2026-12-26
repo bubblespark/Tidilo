@@ -164,7 +164,7 @@ internal fun <T> LeavingRows(items: List<T>, keyOf: (T) -> Any, animate: Boolean
             visible.targetState = rowKey in current
             AnimatedVisibility(visible, enter = EnterTransition.None, exit = exit) { row(item) }
             if (visible.isIdle && !visible.currentState) {
-                LaunchedEffect(Unit) { shown = shown.filterNot { keyOf(it) == rowKey } }
+                SideEffect(Unit) { shown = shown.filterNot { keyOf(it) == rowKey } }
             }
         }
     }

@@ -1,7 +1,7 @@
 package me.bubblespark.tidilo.ui.screens.library
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,7 +45,7 @@ internal fun LibraryPeekSheets(
     state.peekId?.let { id ->
         val details by remember(id) { viewModel.bookmarkDetails(id) }.collectAsStateWithLifecycle(BookmarkDetailState())
         val item = details.bookmark
-        LaunchedEffect(details.loading, item) { if (!details.loading && item == null) state.peekId = null }
+        SideEffect(details.loading, item) { if (!details.loading && item == null) state.peekId = null }
         if (item != null) {
             DiscoverPeekSheet(
                 target = PeekTarget(item, reason = null),

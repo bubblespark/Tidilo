@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -332,7 +333,7 @@ internal fun DeckShelf(deck: DeckState, actions: DiscoverActions, reducedMotion:
         }
     }
 
-    LaunchedEffect(cardId) {
+    SideEffect(cardId) {
         if (controller.throwingCardId != null && controller.throwingCardId != cardId) {
             controller.throwJob?.cancel()
             controller.throwJob = null

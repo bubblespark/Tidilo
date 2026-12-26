@@ -46,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -136,7 +137,7 @@ fun SearchScreen(
     val focus = rememberSelectionFocus(selection, selecting)
     var panelHeight by remember { mutableStateOf(0.dp) }
     BackHandler(enabled = selecting) { selection.end() }
-    LaunchedEffect(searchQuery) {
+    SideEffect(searchQuery) {
         if (lastScrollQuery != searchQuery) {
             feedbackState.requestScrollToItem(0)
             resultListState.requestScrollToItem(0)

@@ -456,7 +456,7 @@ fun TidiloApp(
             )
         }
         var seenInterruptedBackup by remember { mutableStateOf<BackupState.Interrupted?>(null) }
-        LaunchedEffect(interruptedBackup, backupState) {
+        SideEffect(interruptedBackup, backupState) {
             if (interruptedBackup == null && seenInterruptedBackup != null) {
                 if (backupState == seenInterruptedBackup) backupRepository.close()
                 seenInterruptedBackup = null
@@ -495,7 +495,7 @@ fun TidiloApp(
             manualImportOpen = manualImportOpen,
             navigationRailOpen = navigationRailOpen
         )
-        LaunchedEffect(whatsNew, gate) {
+        SideEffect(whatsNew, gate) {
             if (gate == WhatsNewGate.SKIP) whatsNew.skipThisLaunch()
         }
         LaunchedEffect(whatsNew, backupRepository, currentLanguage) {

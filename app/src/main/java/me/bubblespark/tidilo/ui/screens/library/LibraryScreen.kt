@@ -129,7 +129,7 @@ fun LibraryScreen(
     val selectedCollection = collectionGroups.firstOrNull { it.id == selectedCollectionId }
     var editingCollectionId by rememberSaveable { mutableStateOf<String?>(null) }
     var showCollectionEditorSheet by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(collectionRows, collectionLoading, collectionError, selectedCollectionId) {
+    SideEffect(collectionRows, collectionLoading, collectionError, selectedCollectionId) {
         if (!collectionLoading && collectionError == null && selectedCollectionId != null && selectedCollection == null) viewModel.selectCollectionFilter(null)
     }
     val visualSource = LocalCacheVisualSource.current
@@ -173,54 +173,34 @@ fun LibraryScreen(
     val collectionDetailListState = rememberLazyListState()
     val collectionDetailGridState = rememberLazyGridState()
 
-    var lastScrollCollection by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(selectedCollectionId) {
-        if (selectedCollectionId != lastScrollCollection) {
-            collectionDetailListState.requestScrollToItem(0)
-            collectionDetailGridState.requestScrollToItem(0)
-        }
-        lastScrollCollection = selectedCollectionId
+    ResetScrollOnChange(selectedCollectionId, initial = null) {
+        collectionDetailListState.requestScrollToItem(0)
+        collectionDetailGridState.requestScrollToItem(0)
     }
 
-    var lastScrollFilterMode by rememberSaveable { mutableStateOf(filterMode.name) }
-    LaunchedEffect(filterMode) {
-        if (lastScrollFilterMode != filterMode.name) {
-            newestFirstListState.requestScrollToItem(0)
-            newestFirstGridState.requestScrollToItem(0)
-            domainGridState.requestScrollToItem(0)
-            rssFeedGridState.requestScrollToItem(0)
-            collectionListState.requestScrollToItem(0)
-        }
-        lastScrollFilterMode = filterMode.name
+    ResetScrollOnChange(filterMode.name) {
+        newestFirstListState.requestScrollToItem(0)
+        newestFirstGridState.requestScrollToItem(0)
+        domainGridState.requestScrollToItem(0)
+        rssFeedGridState.requestScrollToItem(0)
+        collectionListState.requestScrollToItem(0)
     }
 
     // A scope change starts the new result at the top; Detail return keeps the saved scope and position.
-    var lastScrollIncludeRss by rememberSaveable { mutableStateOf(includeRss) }
-    LaunchedEffect(includeRss) {
-        if (lastScrollIncludeRss != includeRss) {
-            newestFirstListState.requestScrollToItem(0)
-            newestFirstGridState.requestScrollToItem(0)
-        }
-        lastScrollIncludeRss = includeRss
+    ResetScrollOnChange(includeRss) {
+        newestFirstListState.requestScrollToItem(0)
+        newestFirstGridState.requestScrollToItem(0)
     }
 
-    // Detail return restores the same domain; only an actual filter change resets its position.
-    var lastScrollDomain by rememberSaveable { mutableStateOf<String?>(null) }
-    var lastScrollFeed by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(selectedFeed?.id) {
-        if (selectedFeed != null && selectedFeed.id != lastScrollFeed) {
-            rssDetailListState.requestScrollToItem(0)
-            rssDetailGridState.requestScrollToItem(0)
-        }
-        lastScrollFeed = selectedFeed?.id
+    // Detail return restores the same domain or feed; only an actual filter change resets its position.
+    ResetScrollOnChange(selectedFeed?.id, initial = null, skipNull = true) {
+        rssDetailListState.requestScrollToItem(0)
+        rssDetailGridState.requestScrollToItem(0)
     }
-    LaunchedEffect(selectedDomainFilter) {
-        if (selectedDomainFilter != null && selectedDomainFilter != lastScrollDomain) {
-            // The other layout may be detached; request both positions without awaiting layout.
-            domainDetailListState.requestScrollToItem(0)
-            domainDetailGridState.requestScrollToItem(0)
-        }
-        lastScrollDomain = selectedDomainFilter
+    ResetScrollOnChange(selectedDomainFilter, initial = null, skipNull = true) {
+        // The other layout may be detached; request both positions without awaiting layout.
+        domainDetailListState.requestScrollToItem(0)
+        domainDetailGridState.requestScrollToItem(0)
     }
 
     val displayState = remember(filterMode, selectedDomainFilter, selectedFeed?.id, selectedCollection?.id) {
@@ -750,6 +730,24 @@ internal fun PaddingValues.offsetTop(extra: Dp): PaddingValues = when {
 }
 
 /**
+ * Runs [reset] when [value] changes from the last saved value (seeded with [initial] in `rememberSaveable`).
+ * When [skipNull] is true, changing to `null` skips [reset] but still records `null` so reopening the same value resets.
+ */
+@Composable
+private fun <T> ResetScrollOnChange(
+    value: T,
+    initial: T = value,
+    skipNull: Boolean = false,
+    reset: () -> Unit
+) {
+    var last by rememberSaveable { mutableStateOf(initial) }
+    SideEffect(value) {
+        if (value != last && (!skipNull || value != null)) reset()
+        last = value
+    }
+}
+
+/**
  * Library-layer bookmarks (§9): S plates in an adaptive grid or XS plate rows. The scroll position lives in
  * the saveable list/grid states.
  */
@@ -774,7 +772,7 @@ private fun LibraryPlates(
     // A window resize (rotation) changes the column count; the restored pixel offset would skip the leading row.
     val window = LocalWindowInfo.current.containerSize.let { "${it.width}x${it.height}" }
     var lastWindow by rememberSaveable { mutableStateOf(window) }
-    LaunchedEffect(window) {
+    SideEffect(window) {
         if (window != lastWindow) {
             gridState.requestScrollToItem(gridState.firstVisibleItemIndex)
             lastWindow = window

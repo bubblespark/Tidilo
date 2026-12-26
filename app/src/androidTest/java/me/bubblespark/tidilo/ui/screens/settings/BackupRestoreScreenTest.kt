@@ -1,235 +1,282 @@
 package me.bubblespark.tidilo.ui.screens.settings
 
-import android.accessibilityservice.AccessibilityService
+import android.content.Context
 import android.net.Uri
-import android.view.KeyEvent
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.StateRestorationTester
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.Density
 import androidx.core.app.ActivityOptionsCompat
+import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import java.nio.file.Files
+import java.util.UUID
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
 import me.bubblespark.tidilo.R
-import me.bubblespark.tidilo.data.backup.BackupCounts
-import me.bubblespark.tidilo.data.backup.BackupPhase
-import me.bubblespark.tidilo.data.backup.BackupState
-import me.bubblespark.tidilo.data.backup.HeldBackup
-import me.bubblespark.tidilo.data.backup.RestoreFailure
-import me.bubblespark.tidilo.data.backup.RunKind
+import me.bubblespark.tidilo.config.AppConfig
+import me.bubblespark.tidilo.data.awaitNode
+import me.bubblespark.tidilo.data.backup.BackupRepository
+import me.bubblespark.tidilo.data.backup.BackupRestorer
+import me.bubblespark.tidilo.data.backup.BackupSnapshotWriter
+import me.bubblespark.tidilo.data.backup.ContentResolverBackupDestination
+import me.bubblespark.tidilo.data.backup.PreferencesBackupMarkerStore
+import me.bubblespark.tidilo.data.backup.isNoSpaceError
+import me.bubblespark.tidilo.data.browserimport.BrowserBookmarkAdder
+import me.bubblespark.tidilo.data.db.AppDatabase
+import me.bubblespark.tidilo.data.db.BookmarkCollectionCrossRef
+import me.bubblespark.tidilo.data.db.BookmarkEntity
+import me.bubblespark.tidilo.data.db.CollectionEntity
+import me.bubblespark.tidilo.data.db.EngagementEventEntity
+import me.bubblespark.tidilo.data.db.RestoreFixture.Companion.backup
+import me.bubblespark.tidilo.data.db.RestoreFixture.Companion.json
+import me.bubblespark.tidilo.data.touchNode
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
+/** Backup & restore with real files and Libraries in memory. Only the system file picker is a fake. */
 class BackupRestoreScreenTest {
-    @get:Rule val composeRule = createAndroidComposeRule<ComponentActivity>()
-    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    @get:Rule val composeRule = createComposeRule()
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val dir = Files.createTempDirectory(context.cacheDir.toPath(), "backup-test-").toFile()
+    private val file = File(dir, "backup.json")
+    private val library = TestLibrary(context, dir)
+    private val otherLibrary = TestLibrary(context, dir)
+    private var shown by mutableStateOf(library)
 
-    private fun string(id: Int, vararg args: Any) = composeRule.activity.getString(id, *args)
-    private fun onButton(id: Int) = composeRule.onNode(hasText(string(id)) and hasClickAction())
-    private fun onSwitch() = composeRule.onNode(hasText(string(R.string.backup_include_private_title)) and
-        SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
+    @After fun tearDown() {
+        library.close()
+        otherLibrary.close()
+        dir.deleteRecursively()
+    }
 
-    private var state: BackupState by mutableStateOf(BackupState.Idle)
-    private var cancelResult: RunKind? = null
-    private val calls = mutableListOf<String>()
+    private val public = BookmarkEntity("public", "Public page", "https://public.invalid/a", "Summary", note = "Saved note",
+        domain = "public.invalid", createdAt = 1, updatedAt = 1)
+    private val secret = BookmarkEntity("secret", "Secret page", "https://secret.invalid/b", "Summary", isPrivate = true,
+        domain = "secret.invalid", createdAt = 2, updatedAt = 2, lastInteractedAt = 3)
 
-    private fun showContent() = composeRule.setContent {
-        TidiloTheme(blurEnabled = false, dynamicColor = false) {
-            BackupRestoreContent(state, showPrivate = true, includePrivate = true, onIncludePrivateChange = { calls += "switch" },
-                onBackUp = { calls += "start" }, onRestore = { calls += "restore" }, onAddBrowserBookmarks = { calls += "browser" },
-                onConfirmRestore = { calls += "confirm" }, onConfirmBrowserBookmarks = { calls += "confirm-browser:$it" },
-                onCancel = { calls += "cancel"; cancelResult },
-                onResultShown = { calls += "shown" }, onClose = { calls += "close" },
-                onOpenRssSettings = { calls += "rss" }, onNavigateBack = { calls += "back" })
+    private fun saveBookmarks() = runBlocking {
+        library.db.bookmarkDao().insertAll(listOf(public, secret))
+        library.db.collectionDao().insertAll(listOf(CollectionEntity("shelf", "Shelf", "", null, null, 0, 1, 1)))
+        library.db.collectionDao().insertMemberships(listOf(BookmarkCollectionCrossRef("public", "shelf"), BookmarkCollectionCrossRef("secret", "shelf")))
+        library.db.engagementDao().insertAll(listOf(EngagementEventEntity(bookmarkId = "secret", type = 1, surface = 1, at = 3)))
+    }
+
+    @Test fun backupRestoresIntoAnotherLibrary() {
+        val file = File(dir, "backup-${"a".repeat(200)}.json")
+        saveBookmarks()
+        val mine = public.copy(id = "mine", note = "My note")
+        runBlocking { otherLibrary.db.bookmarkDao().insertAll(listOf(mine)) }
+        show(fontScale = 2f)
+
+        pressOnPage(R.string.backup_action)
+        choose(file)
+        pressInDialog(R.string.backup_saved_title, R.string.common_close)
+
+        shown = otherLibrary
+        pressOnPage(R.string.restore_action)
+        assertTrue("*/*" in acceptedTypes())
+        choose(file)
+        awaitDialog(R.string.restore_confirm_title)
+        composeRule.touchNode(hasText(string(R.string.restore_history_title)) and isToggleable())
+        pressInDialog(R.string.restore_confirm_title, R.string.restore_action)
+        pressInDialog(R.string.restore_done_title, R.string.common_close)
+        awaitPage()
+
+        assertEquals(listOf(mine, secret.copy(lastInteractedAt = null)), otherLibrary.bookmarks())
+        assertEquals(listOf(BookmarkCollectionCrossRef("secret", "shelf")), otherLibrary.memberships())
+        assertEquals("Shelf", runBlocking { otherLibrary.db.collectionDao().getById("shelf") }?.title)
+        assertEquals(emptyList<Any>(), runBlocking { otherLibrary.db.engagementDao().eventsFor("secret") })
+    }
+
+    @Test fun privateContentStaysOutWhenSwitchedOff() {
+        saveBookmarks()
+        val restoration = show()
+        composeRule.touchNode(hasText(string(R.string.backup_include_private_title)) and isToggleable())
+        pressOnPage(R.string.backup_action)
+        // Android can recreate the screen while the picker covers it.
+        restoration.emulateSavedInstanceStateRestore()
+        choose(file)
+        pressInDialog(R.string.backup_saved_title, R.string.common_close)
+
+        val saved = file.readText()
+        assertTrue(saved, "Public page" in saved)
+        assertFalse(saved, "secret" in saved.lowercase())
+    }
+
+    @Test fun browserBookmarksAreAdded() {
+        file.writeText(
+            """<!DOCTYPE NETSCAPE-Bookmark-file-1>
+            <TITLE>Bookmarks</TITLE><H1>Bookmarks</H1><DL><p>
+            <DT><H3>News</H3><DL><p><DT><A HREF="https://news.invalid/a" ADD_DATE="1700000000">Morning</A></DL><p>
+            </DL><p>"""
+        )
+        show()
+        pressOnPage(R.string.browser_bookmarks_action)
+        assertTrue("*/*" in acceptedTypes())
+        choose(file)
+        pressInDialog(R.string.browser_bookmarks_confirm_title, R.string.browser_bookmarks_confirm_action)
+        pressInDialog(R.string.browser_bookmarks_done_title, R.string.common_close)
+        awaitPage()
+
+        val added = library.bookmarks().single()
+        assertEquals("Morning" to "https://news.invalid/a", added.title to added.url)
+        val collection = runBlocking { library.db.backupDao().collections() }.single()
+        assertEquals("News", collection.title)
+        assertEquals(listOf(BookmarkCollectionCrossRef(added.id, collection.id)), library.memberships())
+    }
+
+    @Test fun cancelChangesNothing() {
+        file.writeText(backup(json("id" to "a", "url" to "https://site.invalid/a", "title" to "Saved", "isPrivate" to false, "createdAt" to 1L)).toString())
+        show()
+        // The run waits as it would for a storage app that does not answer.
+        library.ready = CompletableDeferred()
+        pressOnPage(R.string.restore_action)
+        choose(file)
+        pressInDialog(R.string.restore_phase_reading, R.string.common_cancel)
+        awaitPage()
+
+        library.ready = CompletableDeferred(Unit)
+        // The message covers the end of the page for a moment.
+        composeRule.waitUntil("no message", 8_000) { count(R.string.restore_cancelled) == 0 }
+        pressOnPage(R.string.restore_action)
+        choose(file)
+        pressInDialog(R.string.restore_confirm_title, R.string.common_cancel)
+        awaitPage()
+        assertEquals(emptyList<BookmarkEntity>(), library.bookmarks())
+    }
+
+    @Test fun failuresSaySo() {
+        show()
+        pressOnPage(R.string.backup_action)
+        choose(File(dir, "missing/backup.json"))
+        pressInDialog(R.string.backup_failed_title, R.string.common_close)
+
+        file.writeText("{}")
+        pressOnPage(R.string.restore_action)
+        choose(file)
+        pressInDialog(R.string.restore_failed_title, R.string.common_close)
+        awaitPage()
+    }
+
+    @Test fun resultMasksPrivateNames() {
+        val wasVisible = AppConfig.isPrivateContentVisible.value
+        composeRule.runOnUiThread { AppConfig.setPrivateContentVisible(false) }
+        try {
+            // Without a URL, neither can be restored.
+            file.writeText(backup(json("title" to "Secret page", "isPrivate" to true), json("title" to "Public page", "isPrivate" to false)).toString())
+            show()
+            pressOnPage(R.string.restore_action)
+            choose(file)
+            pressInDialog(R.string.restore_confirm_title, R.string.restore_action)
+            awaitDialog(R.string.restore_done_nothing_new_title)
+            for (name in listOf(string(R.string.restore_problem_masked), "Public page")) {
+                composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(name))
+                composeRule.onAllNodes(hasText("Secret page"), useUnmergedTree = true).assertCountEquals(0)
+            }
+        } finally {
+            composeRule.runOnUiThread { AppConfig.setPrivateContentVisible(wasVisible) }
         }
     }
 
-    @Test fun onlyCancelRespondsWhileRunning() {
-        state = BackupState.Running(BackupPhase.COLLECTING, 1, 2)
-        showContent()
-        composeRule.onNode(hasText(string(R.string.backup_progress_count, 1, 2))).assertExists()
-        assertEquals(1, composeRule.onAllNodes(hasClickAction() and hasAnyAncestor(isDialog())).fetchSemanticsNodes().size)
-
-        assertTrue(instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ESCAPE)
-        composeRule.waitForIdle()
-        composeRule.onNode(hasText(string(R.string.backup_phase_collecting))).assertExists()
-        assertEquals(emptyList<String>(), calls)
-
-        // Keyboard focus stays inside the dialog, so the only thing Enter can reach is Cancel.
-        repeat(6) { instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB) }
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
-        composeRule.waitForIdle()
-        assertEquals(listOf("cancel"), calls)
-    }
-
-    @Test fun resultsAreShownAndClosed() {
-        showContent()
-        state = BackupState.Finished(BackupCounts(1200, 1, 0), "tidilo-backup-20261215.json")
-        fun count(id: Int, count: Int) = composeRule.activity.resources.getQuantityString(id, count, count)
-        composeRule.onNode(hasText("tidilo-backup-20261215.json")).assertExists()
-        composeRule.onNode(hasText(listOf(count(R.plurals.backup_saved_bookmarks, 1200),
-            count(R.plurals.backup_saved_collections, 1), count(R.plurals.backup_saved_subscriptions, 0)).joinToString("\n"))).assertExists()
-        composeRule.runOnIdle { assertEquals(listOf("shown"), calls) }
-        onButton(R.string.common_close).performClick()
-        composeRule.runOnIdle { assertEquals(listOf("shown", "close"), calls) }
-
-        state = BackupState.Interrupted("tidilo-backup.json")
-        composeRule.waitForIdle()
-        assertEquals(0, composeRule.onAllNodes(isDialog()).fetchSemanticsNodes().size)
-    }
-
-    @Test fun cancelShowsMessageOnlyWhenCancelSucceeded() {
-        showContent()
-        cancelResult = RunKind.BACKUP
-        state = BackupState.Running(BackupPhase.COLLECTING, 1, 2)
-        onButton(R.string.common_cancel).performClick()
-        state = BackupState.Idle
-        composeRule.onNode(hasText(string(R.string.backup_cancelled))).assertExists()
-
-        state = BackupState.Running(BackupPhase.READING)
-        composeRule.waitForIdle()
-        assertEquals(0, composeRule.onAllNodes(hasText(string(R.string.backup_cancelled))).fetchSemanticsNodes().size)
-
-        cancelResult = RunKind.RESTORE
-        onButton(R.string.common_cancel).performClick()
-        state = BackupState.Idle
-        composeRule.onNode(hasText(string(R.string.restore_cancelled))).assertExists()
-
-        cancelResult = null
-        state = BackupState.Running(BackupPhase.RESTORING, 1, 2)
-        onButton(R.string.common_cancel).performClick()
-        composeRule.waitForIdle()
-        assertEquals(0, composeRule.onAllNodes(hasText(string(R.string.restore_cancelled))).fetchSemanticsNodes().size)
-        assertEquals(0, composeRule.onAllNodes(hasText(string(R.string.backup_cancelled))).fetchSemanticsNodes().size)
-    }
-
-    @Test fun browserRunTextsHaveTheirOwnWording() {
-        showContent()
-        for ((reason, text) in listOf(
-            RestoreFailure.NOT_BOOKMARKS to R.string.browser_bookmarks_failed_not_bookmarks,
-            RestoreFailure.TOO_LARGE to R.string.browser_bookmarks_failed_too_large,
-            RestoreFailure.UNREADABLE to R.string.restore_failed_unreadable,
-            RestoreFailure.WRITE to R.string.browser_bookmarks_failed_write
-        )) {
-            state = BackupState.RestoreFailed(reason, RunKind.BROWSER_BOOKMARKS)
-            composeRule.onNode(hasText(string(R.string.browser_bookmarks_failed_title))).assertExists()
-            composeRule.onNode(hasText(string(text))).assertExists()
-        }
-
-        state = BackupState.Running(BackupPhase.ADDING, 1, 2)
-        composeRule.onNode(hasText(string(R.string.browser_bookmarks_phase_adding))).assertExists()
-        cancelResult = RunKind.BROWSER_BOOKMARKS
-        onButton(R.string.common_cancel).performClick()
-        state = BackupState.Idle
-        composeRule.onNode(hasText(string(R.string.browser_bookmarks_cancelled))).assertExists()
-    }
-
-    private val pickers = mutableListOf<Int>()
-    private val inputs = mutableListOf<Any?>()
+    private val pickers = mutableListOf<Pair<Int, Any?>>()
     private val registryOwner = object : ActivityResultRegistryOwner {
         override val activityResultRegistry = object : ActivityResultRegistry() {
             override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) {
-                pickers += requestCode
-                inputs += input
+                pickers += requestCode to input
             }
         }
     }
 
-    private fun showScreen(backup: HeldBackup) = StateRestorationTester(composeRule).apply {
+    private fun show(fontScale: Float = 1f) = StateRestorationTester(composeRule).apply {
         setContent {
-            CompositionLocalProvider(LocalActivityResultRegistryOwner provides registryOwner) {
-                TidiloTheme(blurEnabled = false, dynamicColor = false) { BackupRestoreScreen({}, {}, backup.repository) }
+            CompositionLocalProvider(
+                LocalActivityResultRegistryOwner provides registryOwner,
+                LocalDensity provides Density(LocalDensity.current.density, fontScale)
+            ) {
+                TidiloTheme(blurEnabled = false, dynamicColor = false) {
+                    key(shown) { BackupRestoreScreen({}, {}, shown.repository) }
+                }
             }
         }
     }
 
-    private fun pickerReturns(uri: Uri?) {
-        composeRule.runOnUiThread { registryOwner.activityResultRegistry.dispatchResult(pickers.last(), uri) }
-        composeRule.waitForIdle()
+    private fun acceptedTypes() = composeRule.runOnIdle { (pickers.last().second as Array<*>).toList() }
+
+    private fun choose(file: File) {
+        composeRule.runOnIdle { registryOwner.activityResultRegistry.dispatchResult(pickers.last().first, Uri.fromFile(file)) }
     }
 
-    @Test fun switchedOffPrivateContentStaysOffWhenRecreatedBehindThePicker() = HeldBackup().use { backup ->
-        val restoration = showScreen(backup)
-        onSwitch().assertIsOn().performClick()
-        onButton(R.string.backup_action).performScrollTo().performClick()
-        composeRule.waitForIdle()
+    private fun string(id: Int) = context.getString(id)
+    private fun count(text: Int) = composeRule.onAllNodes(hasText(string(text))).fetchSemanticsNodes().size
+    private fun button(label: Int) = hasText(string(label)) and hasClickAction()
 
-        restoration.emulateSavedInstanceStateRestore()
-        onSwitch().assertIsOff()
-        pickerReturns(Uri.parse("content://test/backup"))
-        composeRule.waitUntil(5_000) { backup.includedPrivate != null }
-        assertEquals(false, backup.includedPrivate)
+    /** A test touch reaches the page even under a dialog; a finger does not. */
+    private fun awaitPage() = composeRule.waitUntil("no dialog", 8_000) { composeRule.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
+
+    private fun pressOnPage(label: Int) {
+        awaitPage()
+        composeRule.touchNode(button(label))
     }
 
-    @Test fun onlyOnePickerOpensUntilItReturns() = HeldBackup().use { backup ->
-        val restoration = showScreen(backup)
-        val backUp = onButton(R.string.backup_action).fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
-        composeRule.runOnUiThread { repeat(2) { backUp() } }
-        composeRule.waitForIdle()
-        assertEquals(1, pickers.size)
+    private fun awaitDialog(title: Int) = composeRule.awaitNode(hasText(string(title)) and hasAnyAncestor(isDialog()))
 
-        restoration.emulateSavedInstanceStateRestore()
-        onButton(R.string.backup_action).performScrollTo().performClick()
-        composeRule.runOnIdle { assertEquals(1, pickers.size) }
-
-        pickerReturns(null)
-        onButton(R.string.backup_action).performClick()
-        composeRule.runOnIdle { assertEquals(2, pickers.size) }
+    private fun pressInDialog(title: Int, label: Int) {
+        awaitDialog(title)
+        composeRule.touchNode(button(label) and hasAnyAncestor(isDialog()))
     }
 
-    @Test fun chosenFileThatCannotStartIsDiscarded() = HeldBackup().use { backup ->
-        showScreen(backup)
-        onButton(R.string.backup_action).performScrollTo().performClick()
-        composeRule.waitForIdle()
-        composeRule.runOnUiThread { assertTrue(backup.repository.start("other", includePrivate = true)) }
-        pickerReturns(Uri.parse("content://test/second"))
-        composeRule.waitUntil(5_000) { backup.deleted.isNotEmpty() }
-        assertEquals(listOf("content://test/second"), backup.deleted.toList())
-    }
+    /** The production backup code on a database of its own. */
+    private class TestLibrary(private val context: Context, dir: File) : AutoCloseable {
+        val db: AppDatabase = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+        @Volatile var ready = CompletableDeferred(Unit)
+        private val name = "backup-test-${UUID.randomUUID()}"
+        private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val repository = BackupRepository(
+            snapshot = BackupSnapshotWriter(db, "test"),
+            library = BackupRestorer(db, { ready.await() }, { it() }, { true }, {}, emptyList()),
+            destination = ContentResolverBackupDestination(context.contentResolver),
+            markers = PreferencesBackupMarkerStore(context.getSharedPreferences(name, Context.MODE_PRIVATE)),
+            tempDir = File(dir, name),
+            isNoSpace = ::isNoSpaceError,
+            scope = scope,
+            browserBookmarks = BrowserBookmarkAdder(db, { ready.await() }, { it() }, { "Untitled" }, {}, emptyList())
+        )
 
-    @Test fun browserPickerPrefersHtmlAndSharesTheOpenPicker() = HeldBackup().use { backup ->
-        showScreen(backup)
-        onButton(R.string.browser_bookmarks_action).performScrollTo().performClick()
-        composeRule.runOnIdle { assertEquals(listOf("text/html", "*/*"), (inputs.single() as Array<*>).toList()) }
-        onButton(R.string.backup_action).performScrollTo().performClick()
-        composeRule.runOnIdle { assertEquals(1, pickers.size) }
-    }
+        fun bookmarks(): List<BookmarkEntity> = runBlocking { db.backupDao().bookmarks("", includePrivate = true, limit = 10) }
+        fun memberships() = bookmarks().let { rows -> runBlocking { db.backupDao().memberships(rows.map { it.id }) } }
 
-    @Test fun restorePickerAcceptsAnyFileTypeAndDeletesNothing(): Unit = HeldBackup().use { backup ->
-        showScreen(backup)
-        onButton(R.string.restore_action).performScrollTo().performClick()
-        composeRule.runOnIdle { assertEquals(listOf("*/*"), (inputs.single() as Array<*>).toList()) }
-        composeRule.runOnUiThread { assertTrue(backup.repository.start("other", includePrivate = true)) }
-        pickerReturns(Uri.parse("content://test/refused"))
-        composeRule.runOnUiThread { backup.repository.cancel() }
-        composeRule.waitUntil(5_000) { backup.deleted.isNotEmpty() }
-        assertEquals(listOf("other"), backup.deleted.toList())
-
-        onButton(R.string.restore_action).performScrollTo().performClick()
-        pickerReturns(Uri.parse("content://test/backup"))
-        composeRule.waitUntil(5_000) { backup.repository.state.value is BackupState.Confirming }
-        composeRule.onNode(hasText(string(R.string.restore_confirm_title))).assertExists()
+        override fun close() {
+            scope.cancel()
+            db.close()
+            context.deleteSharedPreferences(name)
+        }
     }
 }

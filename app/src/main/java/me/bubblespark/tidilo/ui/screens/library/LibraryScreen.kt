@@ -730,8 +730,8 @@ internal fun PaddingValues.offsetTop(extra: Dp): PaddingValues = when {
 }
 
 /**
- * Library-layer bookmarks (§9): S plates in an adaptive grid or XS plate rows. The scroll position lives in
- * the saveable list/grid states.
+ * Runs [reset] when [value] changes from the last saved value (seeded with [initial] in `rememberSaveable`).
+ * When [skipNull] is true, changing to `null` skips [reset] but still records `null` so reopening the same value resets.
  */
 @Composable
 private fun <T> ResetScrollOnChange(
@@ -747,6 +747,10 @@ private fun <T> ResetScrollOnChange(
     }
 }
 
+/**
+ * Library-layer bookmarks (§9): S plates in an adaptive grid or XS plate rows. The scroll position lives in
+ * the saveable list/grid states.
+ */
 @Composable
 private fun LibraryPlates(
     viewMode: LibraryViewMode,

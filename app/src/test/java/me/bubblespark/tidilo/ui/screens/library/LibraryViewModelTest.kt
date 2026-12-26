@@ -58,7 +58,8 @@ class LibraryViewModelTest {
         val collectionRows = MutableStateFlow<List<CollectionWithCount>>(emptyList())
 
         var pagedBookmarkCalls = 0
-        var pagedCollectionCalls = 0
+        /** The collection and the private-content visibility of each request. */
+        val pagedCollectionCalls = mutableListOf<Pair<String, Boolean>>()
         val pagedSearchQueries = mutableListOf<String>()
         var filterModeWrites = 0
         var viewModeWrites = 0
@@ -82,7 +83,7 @@ class LibraryViewModelTest {
             return pagedFlow ?: flowOf(PagingData.empty())
         }
         override fun pagedCollectionBookmarks(collectionId: String, showPrivate: Boolean): Flow<PagingData<BookmarkItem>> {
-            pagedCollectionCalls++
+            pagedCollectionCalls += collectionId to showPrivate
             return flowOf(PagingData.empty())
         }
         override fun pagedSearchResults(query: String, showPrivate: Boolean): Flow<PagingData<BookmarkSearchResult>> {
@@ -550,10 +551,12 @@ class LibraryViewModelTest {
 
     @Test fun collectionModeUsesCollectionPaging() = runTest {
         fixture { f ->
-            val pages = f.model.libraryPages(LibraryFilterMode.COLLECTION, null, null, true, collectionId = "c1")
-            backgroundScope.launch { pages.flow.collect {} }
-            runCurrent()
-            assertEquals(1, f.store.pagedCollectionCalls)
+            for (visible in listOf(false, true)) {
+                val pages = f.model.libraryPages(LibraryFilterMode.COLLECTION, null, null, visible, collectionId = "c1")
+                backgroundScope.launch { pages.flow.collect {} }
+                runCurrent()
+            }
+            assertEquals("Private bookmarks are requested only while visible", listOf("c1" to false, "c1" to true), f.store.pagedCollectionCalls)
             assertEquals(0, f.store.pagedBookmarkCalls)
         }
     }

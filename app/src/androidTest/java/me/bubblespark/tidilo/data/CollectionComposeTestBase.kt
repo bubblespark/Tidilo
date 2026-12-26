@@ -2,7 +2,6 @@ package me.bubblespark.tidilo.data
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.*
-import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.SemanticsMatcher
@@ -17,9 +16,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import me.bubblespark.tidilo.data.db.*
-import me.bubblespark.tidilo.ui.screens.library.*
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
-import org.junit.Assert.*
 import org.junit.Rule
 
 /**
@@ -28,15 +25,15 @@ import org.junit.Rule
  * The collection sheets read the app database directly, so tests that mount them seed rows with
  * unique IDs and delete them through [cleanUp].
  */
-abstract class CollectionComposeTestBase {
-    @get:Rule val composeRule = createAndroidComposeRule<ComponentActivity>(ComposeUiTestConfig(inputMode = InputMode.Keyboard))
+abstract class CollectionComposeTestBase(config: ComposeUiTestConfig = ComposeUiTestConfig()) {
+    @get:Rule val composeRule = createAndroidComposeRule<ComponentActivity>(config)
     protected val instrumentation = InstrumentationRegistry.getInstrumentation()
     protected val context = instrumentation.targetContext
     protected val db by lazy { AppDatabase.getInstance(context) }
 
     @Composable
-    protected fun Themed(dark: Boolean = false, content: @Composable () -> Unit) =
-        TidiloTheme(darkTheme = dark, dynamicColor = false, blurEnabled = false, content = content)
+    protected fun Themed(content: @Composable () -> Unit) =
+        TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false, content = content)
 
     protected fun hasText(node: SemanticsNode, value: String) =
         node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == value } == true
@@ -78,11 +75,6 @@ abstract class CollectionComposeTestBase {
         composeRule.runOnUiThread { check(node.config[SemanticsActions.Dismiss].action?.invoke() == true) }
         composeRule.waitForIdle()
     }
-    protected fun liveRegionIds(): Set<Int> = nodes(SemanticsMatcher("polite") {
-        it.config.getOrNull(SemanticsProperties.LiveRegion) == LiveRegionMode.Polite
-    }).mapTo(mutableSetOf()) { it.id }
-    protected fun politeRegionFor(node: SemanticsNode): SemanticsNode =
-        generateSequence(node) { it.parent }.first { it.config.getOrNull(SemanticsProperties.LiveRegion) == LiveRegionMode.Polite }
 
     /** Polls a database condition at 100ms, letting the rule drive the UI between checks. */
     protected suspend fun awaitDb(condition: suspend () -> Boolean) = withTimeout(5_000) {

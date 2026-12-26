@@ -179,5 +179,8 @@ class CollectionMembershipTest {
         db.openHelper.writableDatabase.execSQL("DROP TRIGGER fail_two")
         assertNotNull(repo.createAndAssign(id, CollectionDraft("New"), ids, 9, EngagementSurface.LIBRARY_SELECTION))
         assertEquals(2, db.collectionDao().observeCount(id, true).first())
+        val orphan = java.util.UUID.randomUUID().toString()
+        assertNull(repo.createAndAssign(orphan, CollectionDraft("Orphan"), listOf("missing"), 10))
+        assertNull("Without any bookmark, no collection is created", db.collectionDao().getById(orphan))
     } }
 }

@@ -97,8 +97,10 @@ class CollectionDatabaseTest {
             repository.updateFields(id, CollectionDraft("Outdated", "Edited"), setOf(CollectionField.DESCRIPTION), 62)
             assertEquals("Only the edited field is written", "Again" to "Edited",
                 db.collectionDao().getById(id)!!.let { it.title to it.description })
-            repository.createAndAssign(id, CollectionDraft("Retried"), listOf("one"), 62)
-            assertEquals("Retried" to 50L, db.collectionDao().getById(id)!!.let { it.title to it.pinnedAt })
+            repository.createAndAssign(id, CollectionDraft("Retried"), listOf("one"), 63)
+            assertEquals("Repeating a create keeps the pin and the creation time", collection(id).copy(title = "Retried", pinnedAt = 50, updatedAt = 63),
+                db.collectionDao().getById(id))
+            assertEquals(listOf(id), db.collectionDao().observeMembershipIds("one").first())
         } finally { db.close() }
     }
 

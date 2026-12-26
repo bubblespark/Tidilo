@@ -5,9 +5,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -24,18 +23,20 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CollectionMembershipFailureTest {
-    /** Collections a, b, and c. Writes to [failing] and, while [unreadable], new reads throw. */
+    /** Collections a, b, and c. Writes to [failing] throw, and so do running and new reads while [unreadable]. */
     private class FakeStore : MembershipStore {
         val stored = MutableStateFlow(emptySet<String>())
         var failing = emptySet<String>()
-        var unreadable = false
+        val unreadable = MutableStateFlow(false)
 
         override fun observeCollections() = flowOf(listOf("a", "b", "c").map {
             CollectionWithCount(CollectionEntity(it, it, "", null, null, 0, 1, 1), 0)
         })
 
-        override fun observeMemberships(): Flow<Map<String, Boolean>> =
-            if (unreadable) flow { throw IOException() } else stored.map { ids -> ids.associateWith { true } }
+        override fun observeMemberships(): Flow<Map<String, Boolean>> = combine(stored, unreadable) { ids, broken ->
+            if (broken) throw IOException()
+            ids.associateWith { true }
+        }
 
         override suspend fun setMembership(collectionId: String, member: Boolean): Boolean {
             if (collectionId in failing) throw IOException()
@@ -68,15 +69,21 @@ class CollectionMembershipFailureTest {
         assertEquals(setOf("a", "b", "c"), state().selectedIds)
     }
 
-    @Test fun retryAlsoRestartsAFailedLoad() = membershipTest { store ->
-        store.unreadable = true
+    @Test fun retryRestartsAFailedLoadAlongWithAFailedChange() = membershipTest { store ->
         val model = CollectionMembershipViewModel(store, CollectionSort.NEWEST)
         fun state(): CollectionMembershipState { runCurrent(); return model.state.value }
+        state()
+        store.failing = setOf("a")
+        model.toggle("a")
+        assertEquals("save", state().error)
+        store.unreadable.value = true
         assertEquals("load", state().error)
-        store.unreadable = false
+        store.failing = emptySet()
+        store.unreadable.value = false
         model.retry()
         assertNull(state().error)
-        store.stored.value = setOf("b")
-        assertEquals("Later changes arrive again", setOf("b"), state().selectedIds)
+        assertEquals("The failed change is written", setOf("a"), store.stored.value)
+        store.stored.value = setOf("a", "b")
+        assertEquals("Later changes arrive again", setOf("a", "b"), state().selectedIds)
     }
 }

@@ -1,10 +1,12 @@
 package me.bubblespark.tidilo.data
 
 import android.view.KeyEvent
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.lifecycle.ViewModelProvider
 import java.util.Collections
@@ -21,7 +23,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Filing a bookmark from the Detail screen, on the app database. */
-class CollectionDetailFlowTest : CollectionComposeTestBase() {
+class CollectionDetailFlowTest : CollectionComposeTestBase(
+    // Back is pressed during an animation, so its length must not depend on the device.
+    ComposeUiTestConfig(effectContext = object : MotionDurationScale { override val scaleFactor = 1f })
+) {
     private fun row(title: String, checked: Boolean) = checkboxRow(title) and SemanticsMatcher("checked = $checked") {
         it.config.getOrNull(SemanticsProperties.ToggleableState) == if (checked) ToggleableState.On else ToggleableState.Off
     }
@@ -80,6 +85,7 @@ class CollectionDetailFlowTest : CollectionComposeTestBase() {
                     composeRule.mainClock.advanceTimeByFrame()
                     none(enabledButton("New collection"))
                 }
+                assertTrue("Back must arrive before the creator opens", none(text("New Collection")))
                 instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
             } finally { composeRule.mainClock.autoAdvance = true }
 

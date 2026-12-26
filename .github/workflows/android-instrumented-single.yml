@@ -12,8 +12,8 @@ name: Single Android Instrumented Tests
 # <Test> is a class or Class#method. A name without a package gets me.bubblespark.tidilo.data.
 # Example:
 #   /androidtest repeat=3
-#   OgImageCardTest
-#   BookmarkDetailLightingTest#detailGlowTracksTheCurrentOgPaletteAndScrolls
+#   EntityPickerDraftTest
+#   SearchSelectionTest#resultsToggleAndBackKeepsTheQuery
 #
 # issue_comment workflows run from the default branch; workflow_dispatch also works from any branch.
 

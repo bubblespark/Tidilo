@@ -70,6 +70,9 @@ internal fun deckSubtitle(title: String, subtitle: String): String? {
     return trimmed.takeUnless { it.isEmpty() || it.equals(title.trim(), ignoreCase = true) }
 }
 
+/** Strength of the accent wash in the top left corner of a Library deck, where it is strongest. */
+internal const val DECK_WASH_ALPHA = 0.28f
+
 /** Opaque [accent]-tinted fill of a count pill, so its `onSurface` count does not depend on the wash behind it. */
 internal fun ColorScheme.countPill(accent: Color): Color = accent.copy(alpha = 0.2f).compositeOver(surfaceContainerHigh)
 
@@ -294,7 +297,7 @@ private fun GalleryDeckCard(
     // Grow with the font: 166dp fits 1x; each extra 1x of font scale needs ~100dp for title, subtitle, and pill.
     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     val wash = remember(accent) {
-        Brush.linearGradient(listOf(accent.copy(alpha = 0.28f), Color.Transparent), start = Offset.Zero, end = Offset(420f, 300f))
+        Brush.linearGradient(listOf(accent.copy(alpha = DECK_WASH_ALPHA), Color.Transparent), start = Offset.Zero, end = Offset(420f, 300f))
     }
     Box(
         modifier

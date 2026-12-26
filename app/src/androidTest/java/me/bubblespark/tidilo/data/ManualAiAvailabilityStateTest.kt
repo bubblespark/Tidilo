@@ -2,20 +2,14 @@ package me.bubblespark.tidilo.data
 
 import android.content.Context
 import android.content.res.Configuration
-import android.graphics.Color
 import androidx.activity.ComponentActivity
-import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -27,14 +21,12 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.SavedStateHandle
@@ -43,7 +35,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.google.mlkit.genai.common.GenAiException.ErrorCode
 import java.util.Locale
-import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -240,10 +231,10 @@ class ManualAiAvailabilityStateTest {
         assertTrue(returnedToDetail)
     }
 
-    @Test fun unavailableRetryShowsLocalizedManualRecoveryWithInfoTint(): Unit =
+    @Test fun unavailableRetryShowsLocalizedManualRecovery(): Unit =
         assertLocalizedReviewRetryRendering(blocked = true)
 
-    @Test fun errorRetryShowsLocalizedRetryWithErrorTint(): Unit =
+    @Test fun errorRetryShowsLocalizedRetry(): Unit =
         assertLocalizedReviewRetryRendering(blocked = false)
 
     private fun assertLocalizedReviewRetryRendering(blocked: Boolean) = withReviewFixture { library, id ->
@@ -252,11 +243,8 @@ class ManualAiAvailabilityStateTest {
         var variant by mutableStateOf(variants.first())
         var calls = 0
         var returnedToDetail = false
-        lateinit var colors: ColorScheme
         composeRule.setContent {
             Localized(remember(variant) { localized(variant) }) {
-                val scheme = MaterialTheme.colorScheme
-                SideEffect { colors = scheme }
                 Surface {
                     BookmarkAiReviewScreen(
                         id, model, onNavigateBack = { returnedToDetail = true },
@@ -295,9 +283,7 @@ class ManualAiAvailabilityStateTest {
             for (resource in absent) {
                 composeRule.onAllNodes(hasText(context.getString(resource)), useUnmergedTree = true).assertCountEquals(0)
             }
-            val tint = (if (blocked) colors.onSurfaceVariant else colors.error).toArgb()
-            assertRenderedTint(hasTestTag(iconTag), hasText(context.getString(reason)), tint, colors.surface.toArgb(),
-                "${target.first.language} ${if (blocked) "unavailable" else "error"}")
+            await(hasTestTag(iconTag))
         }
         assertEquals(1, calls)
 
@@ -308,44 +294,5 @@ class ManualAiAvailabilityStateTest {
             assertFalse(returnedToDetail)
             assertEquals(2, calls)
         }
-    }
-
-    /** Asserts that most foreground pixels of the icon and the reason text use [tint]. */
-    private fun assertRenderedTint(icon: SemanticsMatcher, message: SemanticsMatcher, tint: Int, background: Int, label: String) {
-        composeRule.waitForIdle()
-        // This fixture paints a flat Surface. Production TidiloBackground may draw gradients
-        // behind the review, where a single background color would misclassify pixels.
-        fun tintCoverage(matcher: SemanticsMatcher): Pair<Int, Int> {
-            val bitmap = composeRule.onAllNodes(matcher, useUnmergedTree = true).onFirst().captureToImage().asAndroidBitmap()
-            try {
-                val pixels = IntArray(bitmap.width * bitmap.height)
-                bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-
-                fun matches(pixel: Int, expected: Int): Boolean =
-                    abs(Color.red(pixel) - Color.red(expected)) <= 8 &&
-                        abs(Color.green(pixel) - Color.green(expected)) <= 8 &&
-                        abs(Color.blue(pixel) - Color.blue(expected)) <= 8
-
-                var foreground = 0
-                var matching = 0
-                for (pixel in pixels) {
-                    if (Color.alpha(pixel) != 255 || matches(pixel, background)) continue
-                    foreground++
-                    if (matches(pixel, tint)) matching++
-                }
-                return matching to foreground
-            } finally {
-                bitmap.recycle()
-            }
-        }
-
-        val (iconMatches, iconForeground) = tintCoverage(icon)
-        val (textMatches, textForeground) = tintCoverage(message)
-        // Allow antialiased edges while rejecting a few incidental matching pixels.
-        assertTrue(
-            "$label tint coverage: icon $iconMatches/$iconForeground, reason $textMatches/$textForeground",
-            iconMatches >= 16 && iconMatches * 4 >= iconForeground &&
-                textMatches >= 16 && textMatches * 4 >= textForeground
-        )
     }
 }

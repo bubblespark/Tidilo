@@ -36,7 +36,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
@@ -438,7 +437,6 @@ private fun ProblemRow(problem: RestoreProblem, isMasked: () -> Boolean, onRevea
     val reveal = if (masked) Modifier.clickable(role = Role.Button, onClick = onReveal) else Modifier
     Row(
         Modifier
-            .testTag("restore_problem_${problem.key}")
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .then(reveal)
@@ -452,7 +450,7 @@ private fun ProblemRow(problem: RestoreProblem, isMasked: () -> Boolean, onRevea
                 imageVector = ImageVector.vectorResource(R.drawable.ic_lock),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp).testTag("restore_problem_lock_${problem.key}")
+                modifier = Modifier.size(20.dp)
             )
         }
         Column(verticalArrangement = Arrangement.Center) {

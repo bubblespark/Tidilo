@@ -348,7 +348,7 @@ internal fun KeywordsContent(state: KeywordsUiState, onNavigateBack: () -> Unit,
                     MergePill(stringResource(R.string.keywords_confirm_from), request.fromValue, emphasized = false)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(ImageVector.vectorResource(R.drawable.ic_arrow_downward), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        IconButton(onClick = actions.flipConfirm, modifier = Modifier.testTag("keywords_confirm_flip")) {
+                        IconButton(onClick = actions.flipConfirm) {
                             Icon(ImageVector.vectorResource(R.drawable.ic_swap_vert), contentDescription = stringResource(R.string.keywords_flip))
                         }
                     }
@@ -372,12 +372,10 @@ private fun KeywordsLoadingBody(contentPadding: PaddingValues) {
         contentAlignment = Alignment.Center
     ) {
         LoadingIndicator(
-            modifier = Modifier
-                .semantics {
-                    contentDescription = description
-                    liveRegion = LiveRegionMode.Polite
-                }
-                .testTag("keywords_loading")
+            modifier = Modifier.semantics {
+                contentDescription = description
+                liveRegion = LiveRegionMode.Polite
+            }
         )
     }
 }
@@ -414,7 +412,6 @@ private fun LazyListScope.suggestionsSection(
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 48.dp)
                     .semantics { stateDescription = stateLabel }
-                    .testTag(SUGGESTIONS_TOGGLE_KEY)
             ) {
                 Icon(
                     imageVector = ImageVector.vectorResource(if (expanded) R.drawable.ic_expand_less else R.drawable.ic_expand_more),
@@ -433,7 +430,7 @@ private fun LazyListScope.suggestionsSection(
 
 @Composable
 private fun SuggestionCard(row: SuggestionUi, state: KeywordsUiState, actions: KeywordsActions) {
-    SettingsGroup(Modifier.testTag("keywords_suggestion")) {
+    SettingsGroup {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("${row.from.value} → ${row.to.value}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
@@ -599,7 +596,6 @@ private fun LazyListScope.collapsibleSectionHeader(
                     heading()
                     stateDescription = stateLabel
                 }
-                .testTag(toggleKey)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -683,7 +679,7 @@ private fun SelectionBar(
     actions: KeywordsActions,
     modifier: Modifier = Modifier
 ) {
-    SelectionPanel(modifier.testTag("keywords_selection_bar")) {
+    SelectionPanel(modifier) {
         // The count and Merge share the first row so the chips get the full width below them; at large fonts Merge wraps.
         FlowRow(
             Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically

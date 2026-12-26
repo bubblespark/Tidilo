@@ -150,6 +150,8 @@ class DiscoverNavigationShellTest {
         awaitAbsent(tag("discover_list"))
         await(hasText("Older Fixture"))
         assertTrue("Detail must show only the card that was opened", nodes(hasText("Newer Fixture")).isEmpty())
+        // It would lie over the toolbar of Detail.
+        awaitAbsent(tag("floating_nav"))
 
         pressSystemBack()
         await(tag("discover_card_${prefix}older"))

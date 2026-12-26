@@ -3,6 +3,7 @@ package me.bubblespark.tidilo.data
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
@@ -143,15 +144,18 @@ class DiscoverShelvesTest {
         return composeRule.onNode(matcher)
     }
 
-    /** Scrolls the list to the node, as a user would, and returns it. */
+    /** Scrolls the node to the middle of the list, where it can be touched, and returns it. */
     private fun find(matcher: SemanticsMatcher): SemanticsNodeInteraction {
-        await(hasTestTag("discover_list")).performScrollToNode(matcher)
-        return await(matcher)
+        // Stops as soon as the node is composed, which can still be below the edge of the screen.
+        val list = await(hasTestTag("discover_list")).performScrollToNode(matcher)
+        val target = await(matcher)
+        fun middle(node: SemanticsNode) = node.positionInRoot.y + node.size.height / 2f
+        val distance = middle(target.fetchSemanticsNode()) - middle(list.fetchSemanticsNode())
+        list.performSemanticsAction(SemanticsActions.ScrollBy) { val _ = it(0f, distance) }
+        return target
     }
 
-    private fun clickButton(label: String) {
-        await(hasClickAction() and hasText(label)).performSemanticsAction(SemanticsActions.OnClick)
-    }
+    private fun clickButton(label: String) = find(hasClickAction() and hasText(label)).performClick()
 
     @Test fun emptyLibraryShowsTheWallAndSaveUrl() {
         val calls = Calls()

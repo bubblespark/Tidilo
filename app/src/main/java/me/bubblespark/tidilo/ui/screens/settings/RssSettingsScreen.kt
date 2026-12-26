@@ -108,12 +108,7 @@ fun RssSettingsScreen(
     onNavigateBack: () -> Unit,
     model: RssSettingsViewModel = viewModel(),
     isNotificationPermissionGranted: (Context) -> Boolean = ::hasPostNotificationsPermission,
-    onLaunchNotificationPermission: (() -> Unit)? = null,
-    requiresLocalNetworkPermission: Boolean = Build.VERSION.SDK_INT >= 37,
-    localNetworkRationale: (Activity) -> Boolean = {
-        ActivityCompat.shouldShowRequestPermissionRationale(it, ACCESS_LOCAL_NETWORK)
-    },
-    onOpenAppSettings: (Context) -> Unit = ::openAppDetailsSettings
+    requiresLocalNetworkPermission: Boolean = Build.VERSION.SDK_INT >= 37
 ) {
     val context = LocalContext.current
     val activity = LocalActivity.current
@@ -162,30 +157,25 @@ fun RssSettingsScreen(
         model::onNotificationPermissionResult
     )
     val localNetworkLaunchPending by model.localNetworkLaunchPending.collectAsStateWithLifecycle()
+    fun showsLocalNetworkRationale() = activity != null && ActivityCompat.shouldShowRequestPermissionRationale(activity, ACCESS_LOCAL_NETWORK)
     var rationaleBeforeLaunch by remember { mutableStateOf(false) }
     val localNetworkLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         // No rationale before or after a denial means Android suppressed the prompt; only Settings can grant it.
-        val suppressed = !granted && activity != null && !rationaleBeforeLaunch && !localNetworkRationale(activity)
-        if (suppressed) onOpenAppSettings(activity)
+        val suppressed = !granted && activity != null && !rationaleBeforeLaunch && !showsLocalNetworkRationale()
+        if (suppressed) openAppDetailsSettings(activity)
         model.onLocalNetworkPermissionResult(granted, suppressed)
     }
     var isResumed by remember { mutableStateOf(false) }
-    val currentLaunchOverride by rememberUpdatedState(onLaunchNotificationPermission)
     LaunchedEffect(permissionLaunchPending, isResumed, permissionLauncher) {
         if (permissionLaunchPending && isResumed && model.consumePermissionLaunchRequest()) {
-            val override = currentLaunchOverride
-            if (override != null) {
-                override()
-            } else {
-                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
+            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
     LaunchedEffect(localNetworkLaunchPending, isResumed, localNetworkLauncher) {
         if (localNetworkLaunchPending && isResumed && model.consumeLocalNetworkLaunchRequest()) {
             // Below API 37 local network access is implied by INTERNET.
             if (requiresLocalNetworkPermission) {
-                rationaleBeforeLaunch = activity?.let(localNetworkRationale) == true
+                rationaleBeforeLaunch = showsLocalNetworkRationale()
                 localNetworkLauncher.launch(ACCESS_LOCAL_NETWORK)
             } else model.onLocalNetworkPermissionResult(true)
         }
@@ -301,11 +291,9 @@ fun RssSettingsScreen(
 @Composable
 internal fun RssNotificationPermissionDialog(
     onAllow: () -> Unit,
-    onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    onDismiss: () -> Unit
 ) {
     TidiloAlertDialog(
-        modifier = modifier,
         containerColor = currentThemeSurfaces().resolve(SurfaceRole.DIALOG).containerColor,
         shape = currentThemeSurfaces().resolve(SurfaceRole.DIALOG).shape,
         onDismissRequest = onDismiss,

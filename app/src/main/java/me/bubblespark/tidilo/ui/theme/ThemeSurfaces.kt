@@ -16,12 +16,12 @@ import me.bubblespark.tidilo.config.AppTheme
 
 enum class SurfaceTreatment { MATERIAL, DECORATED }
 enum class SurfaceRole {
-    BOOKMARK_CARD, DECK_FRONT, DECK_BACK, SETTINGS_GROUP, STATUS_CARD,
+    BOOKMARK_CARD, SETTINGS_GROUP, STATUS_CARD,
     CLASSIFICATION_CHIP, ENTITY_CHIP, FILTER_CHIP, STATUS_BADGE,
     HEADER, FLOATING_BAR, TOOLBAR, SELECTION_PANEL, PRIMARY_ACTION, TOOLBAR_ACTION,
     LIKE_ACTION, DESTRUCTIVE_ACTION, DIALOG, SHEET, MENU, INPUT, ICON_PLATE
 }
-enum class SurfaceVariant { STANDARD, COMPACT, SUBTLE, EMPHASIZED }
+enum class SurfaceVariant { STANDARD, COMPACT, EMPHASIZED }
 enum class SurfaceTone { NORMAL, ERROR, CAUTION }
 
 @Immutable
@@ -128,21 +128,6 @@ data class ResolvedThemeSurfaces(
                 opacity = preset.cardAlpha, selfBlurRadius = preset.cardBlurRadius,
                 treatment = card.treatment, elevation = card.depth * 2
             ).decorate(isDark, card.useGradientFill, DecorationFamily.CARD)
-            SurfaceRole.DECK_FRONT -> base.copy(
-                containerColor = preset.surfacePalette.container(isDark, c.surfaceContainerHigh),
-                shape = card.shape ?: shapes.shape(if (variant == SurfaceVariant.COMPACT) ThemeCorner.CARD else ThemeCorner.DECK), opacity = preset.cardAlpha,
-                treatment = card.treatment, elevation = if (card.treatment == SurfaceTreatment.DECORATED) card.depth * 2 else 2.dp,
-                borderWidth = if (card.showAccentRim) 1.dp else 0.dp,
-                borderColor = if (accent != Color.Unspecified) accent.copy(alpha = if (variant == SurfaceVariant.COMPACT) 0.42f else 0.45f) else Color.Transparent,
-                selfBlurRadius = preset.cardBlurRadius
-            ).decorate(isDark, card.useGradientFill, DecorationFamily.CARD)
-            SurfaceRole.DECK_BACK -> base.copy(
-                containerColor = if (variant == SurfaceVariant.COMPACT || variant == SurfaceVariant.SUBTLE) c.surfaceContainerLow else c.surfaceContainer,
-                shape = shapes.shape(if (variant == SurfaceVariant.COMPACT || variant == SurfaceVariant.EMPHASIZED) ThemeCorner.CARD else ThemeCorner.DECK),
-                elevation = if (variant == SurfaceVariant.COMPACT || variant == SurfaceVariant.SUBTLE) 0.dp else 1.dp,
-                borderWidth = 1.dp,
-                borderColor = if (accent == Color.Unspecified) Color.Transparent else accent.copy(alpha = if (variant == SurfaceVariant.COMPACT || variant == SurfaceVariant.SUBTLE) 0.18f else 0.28f)
-            )
             SurfaceRole.SETTINGS_GROUP -> base.copy(
                 shape = shapes.shape(if (variant == SurfaceVariant.EMPHASIZED) ThemeCorner.PROMINENT_CARD else ThemeCorner.CARD),
                 containerColor = if (variant == SurfaceVariant.COMPACT) c.surfaceVariant.copy(alpha = if (state.enabled) 0.5f else 0.22f) else c.surfaceContainerHigh
@@ -213,7 +198,7 @@ data class ResolvedThemeSurfaces(
             )
             if (result.treatment == SurfaceTreatment.DECORATED && override.containerColor != null) {
                 val family = when (role) {
-                    SurfaceRole.BOOKMARK_CARD, SurfaceRole.DECK_FRONT -> DecorationFamily.CARD
+                    SurfaceRole.BOOKMARK_CARD -> DecorationFamily.CARD
                     SurfaceRole.CLASSIFICATION_CHIP, SurfaceRole.ENTITY_CHIP -> DecorationFamily.CHIP
                     SurfaceRole.FLOATING_BAR, SurfaceRole.TOOLBAR, SurfaceRole.SELECTION_PANEL -> DecorationFamily.BAR
                     else -> DecorationFamily.PLATE

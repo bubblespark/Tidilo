@@ -120,8 +120,6 @@ class ThemeSurfaceResolverTest {
         val theme = resolveThemeSurfaces(AppTheme.DEFAULT, false, colors)
         assertEquals(colors.primary, theme.resolve(SurfaceRole.FILTER_CHIP,
             state = ThemeSurfaceState(selected = true)).containerColor)
-        assertEquals(0.dp, theme.resolve(SurfaceRole.DECK_BACK, SurfaceVariant.COMPACT).elevation)
-        assertEquals(1.dp, theme.resolve(SurfaceRole.DECK_BACK).elevation)
     }
 
     @Test fun decorationGradientsMatchCurrentFamilies() {

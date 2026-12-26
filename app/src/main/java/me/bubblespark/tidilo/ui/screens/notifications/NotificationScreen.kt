@@ -29,7 +29,7 @@ fun NotificationScreen(viewModel: ImportViewModel, onNavigateBack: () -> Unit,
     val actionError by viewModel.notificationActionError.collectAsStateWithLifecycle()
     val unavailableMessage = stringResource(R.string.notification_bookmark_unavailable)
     val sections = remember(history, errors, feeds) { buildNotificationSections(history, errors, feeds) }
-    LaunchedEffect(Unit) { viewModel.markAllNotificationsAsRead() }
+    SideEffect(Unit) { viewModel.markAllNotificationsAsRead() }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(actionError) { actionError?.let { snackbar.showSnackbar(it); viewModel.dismissNotificationActionError() } }
     Box(modifier.fillMaxSize()) {

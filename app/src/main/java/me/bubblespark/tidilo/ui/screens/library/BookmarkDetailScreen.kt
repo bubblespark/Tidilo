@@ -275,7 +275,7 @@ internal fun DetailCollectionSheetHost(
         membershipSheetInstanceId = sheetState.membershipSheetInstanceId,
         restoredPhaseSettled = sheetState.restoredPhaseSettled
     )
-    LaunchedEffect(bookmarkId, sheetState) {
+    SideEffect(bookmarkId, sheetState) {
         if (restoration.phaseChanged) {
             sheetState.membershipSheetInstanceId = restoration.activeMembershipSheetInstanceId
             sheetState.cancelCreatorTransition = false
@@ -403,7 +403,7 @@ internal fun BookmarkDetailScreen(
     // False while the page shows a seed or retained content: nothing may be edited or recorded from it.
     val isStored = storedOnce || !detailState.loading
     var detailRecorded by rememberSaveable(bookmarkId) { mutableStateOf(false) }
-    LaunchedEffect(bookmarkId, bookmark?.id, isStored) {
+    SideEffect(bookmarkId, bookmark?.id, isStored) {
         if (bookmark != null && isStored && !detailRecorded) {
             detailRecorded = true
             viewModel.recordDetailView(bookmarkId, openSurface)
@@ -450,11 +450,11 @@ internal fun BookmarkDetailScreen(
     val noteSaveStatus by noteAutosaver.status.collectAsStateWithLifecycle()
     // Room only drives the note while the user has no unsaved edit (EditedFields model).
     // Retained content may hold a note older than the one just saved, so only Room's row counts as stored.
-    LaunchedEffect(bookmark.id, bookmark.note, isStored) {
+    SideEffect(bookmark.id, bookmark.note, isStored) {
         if (isStored) edit.onNoteStored(bookmark.note)
     }
     // A draft restored after recreation may not be stored yet.
-    LaunchedEffect(noteAutosaver) { edit.pendingNoteWrite()?.let(noteAutosaver::submit) }
+    SideEffect(noteAutosaver) { edit.pendingNoteWrite()?.let(noteAutosaver::submit) }
     DisposableEffect(noteAutosaver) {
         onDispose {
             // Owe nothing → write nothing; otherwise send the latest edit (also re-sends a failed one).
@@ -471,7 +471,7 @@ internal fun BookmarkDetailScreen(
     val tagSave = tagSaves[bookmark.id]
     // Saved still blocks the dialog until the effect below closes it, so no frame re-enables OK/Cancel.
     val isTagSaving = tagSave == TagSaveStatus.Saving || (edit.showTagEditDialog && tagSave == TagSaveStatus.Saved)
-    LaunchedEffect(bookmark.id, tagSave) {
+    SideEffect(bookmark.id, tagSave) {
         when (tagSave) {
             TagSaveStatus.Saved -> { edit.closeTagEditor(); viewModel.consumeTagSave(bookmark.id) }
             TagSaveStatus.Failed -> { edit.onTagSaveFailed(); viewModel.consumeTagSave(bookmark.id) }

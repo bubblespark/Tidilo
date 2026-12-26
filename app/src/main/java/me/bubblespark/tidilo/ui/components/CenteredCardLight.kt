@@ -4,6 +4,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -65,7 +66,7 @@ internal fun CenteredCardLight(
     val palette by AppConfig.backgroundPalette.collectAsStateWithLifecycle()
     val lighting = LocalAmbientLighting.current
     if (motion == BackgroundMotion.NONE || palette != BackgroundPalette.CARDS || reducedMotion) {
-        LaunchedEffect(lighting, ownerId) { lighting.removeAmbientColor(ownerId) }
+        SideEffect(lighting, ownerId) { lighting.removeAmbientColor(ownerId) }
         return
     }
     val currentCenter by rememberUpdatedState(centerKey)

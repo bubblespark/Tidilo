@@ -34,6 +34,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -75,7 +76,7 @@ fun PrivateSettingsScreen(
     val initializationFailure by bookmarkRepo.initializationFailure.collectAsStateWithLifecycle()
     val domains by remember(bookmarkRepo) { bookmarkRepo.observeDomains() }
         .collectAsStateWithLifecycle(initialValue = emptyList())
-    androidx.compose.runtime.LaunchedEffect(domains, domainPolicyStore) {
+    SideEffect(domains, domainPolicyStore) {
         domainPolicyStore.syncDomains(domains)
     }
 

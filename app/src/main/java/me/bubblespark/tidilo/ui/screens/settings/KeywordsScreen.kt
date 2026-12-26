@@ -78,6 +78,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -240,7 +241,7 @@ internal fun KeywordsContent(state: KeywordsUiState, onNavigateBack: () -> Unit,
     // One snackbar at a time; a new mutation dismisses it because its Undo no longer applies.
     val snackbar = remember { SnackbarHostState() }
     val snackbarScope = rememberCoroutineScope()
-    LaunchedEffect(state.busy) { if (state.busy) snackbar.currentSnackbarData?.dismiss() }
+    SideEffect(state.busy) { if (state.busy) snackbar.currentSnackbarData?.dismiss() }
     val notice = state.notice
     val noticeText = when (notice) {
         is KeywordsNotice.Merged -> stringResource(R.string.keywords_merged, notice.fromValue, notice.toValue)

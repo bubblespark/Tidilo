@@ -589,7 +589,7 @@ internal fun RssSettingsContent(
 private fun RssFetchIntervalRow(interval: RssFetchInterval, enabled: Boolean, onSelect: (RssFetchInterval) -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     // A row disabled while the menu was open (busy, settings reload) must not reopen it once enabled again.
-    LaunchedEffect(enabled) { if (!enabled) expanded = false }
+    SideEffect(enabled) { if (!enabled) expanded = false }
     val value = rssFetchIntervalLabel(interval)
     Box {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)

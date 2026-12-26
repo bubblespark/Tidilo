@@ -159,7 +159,7 @@ internal fun HeroShelf(
     val topMat = palette.topEdgeColor.takeUnless { it == Color.Transparent } ?: fallback
     val bottomMat = palette.bottomEdgeColor.takeUnless { it == Color.Transparent } ?: fallback
     val reasonLabel = reasonText(pick.reason)
-    Column(modifier.fillMaxWidth().testTag("discover_shelf_${DiscoverShelf.HERO.name}")) {
+    Column(modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().background(topMat)) { masthead() }
         Column(Modifier.fillMaxWidth().clip(HeroBottomShape).background(bottomMat).discoverCard(item, DiscoverShelf.HERO, reasonLabel, actions)) {
             // Parallax (§7.4): the plate trails the scroll and slides under the caption mat below it.
@@ -380,7 +380,7 @@ internal fun DeckShelf(deck: DeckState, actions: DiscoverActions, reducedMotion:
     }
 
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = ShelfMargin).testTag("discover_deck"),
+        Modifier.fillMaxWidth().padding(horizontal = ShelfMargin),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -982,7 +982,7 @@ internal fun MapShelf(bubbles: List<MapBubble>, actions: DiscoverActions) {
 @Composable
 internal fun HowToSaveCard(actions: DiscoverActions, modifier: Modifier = Modifier) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.extraLarge,
-        modifier = modifier.padding(horizontal = ShelfMargin).fillMaxWidth().testTag("discover_how_to_save")) {
+        modifier = modifier.padding(horizontal = ShelfMargin).fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(ImageVector.vectorResource(R.drawable.ic_lightbulb), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -1006,7 +1006,7 @@ internal const val TAGGING_CARD_KEY = "discover_tagging_session"
 @Composable
 internal fun TaggingSessionCard(count: Int, actions: DiscoverActions, modifier: Modifier = Modifier) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.extraLarge,
-        modifier = modifier.padding(horizontal = ShelfMargin).fillMaxWidth().testTag(TAGGING_CARD_KEY)) {
+        modifier = modifier.padding(horizontal = ShelfMargin).fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(ImageVector.vectorResource(R.drawable.ic_auto_awesome), contentDescription = null, tint = MaterialTheme.colorScheme.primary)

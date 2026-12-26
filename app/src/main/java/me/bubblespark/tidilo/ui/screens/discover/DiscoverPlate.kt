@@ -34,7 +34,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -193,8 +192,6 @@ internal fun DiscoverPoster(item: BookmarkItem, accent: Color, icon: ImageBitmap
     }
 }
 
-internal const val POSTER_ICON_TAG = "poster_domain_icon"
-
 private val CompactTile = 32.dp
 private val CornerTile = 36.dp
 private val CornerTileInset = 10.dp
@@ -209,7 +206,7 @@ private fun PosterIconTile(icon: ImageBitmap, size: Dp, modifier: Modifier = Mod
         icon,
         contentDescription = null,
         contentScale = ContentScale.Fit,
-        modifier = modifier.testTag(POSTER_ICON_TAG).size(size).clip(PosterIconTileShape).background(Color.White).padding(size / 8)
+        modifier = modifier.size(size).clip(PosterIconTileShape).background(Color.White).padding(size / 8)
     )
 }
 

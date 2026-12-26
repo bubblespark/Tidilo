@@ -387,7 +387,6 @@ fun DiscoverScreen(
                                     .fillMaxWidth()
                                     .entrance(playEntrance, order)
                                     .padding(start = startInset, end = endInset)
-                                    .testTag(key)
                             ) {
                                 ShelfHeader(shelf, showNewCaption = state.newShelfCaption == shelf)
                                 ShelfContent(shelf, state, actions, rowWidth, reducedMotion)

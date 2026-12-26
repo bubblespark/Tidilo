@@ -119,20 +119,9 @@ class RssSettingsViewModel internal constructor(
     private val savedState: androidx.lifecycle.SavedStateHandle,
     private val repository: RssRepository,
     private val networkStateOverride: (() -> Pair<Boolean, Boolean>)? = null,
-    private val permissionGrantedProvider: () -> Boolean = { hasPostNotificationsPermission(application) },
-    @SuppressLint("UseKtx") // KTX edit() returns Unit; this write needs the result of commit()
-    private val persistPermissionRequested: suspend () -> Boolean = {
-        application.getSharedPreferences(NOTIFICATION_PREFS_NAME, android.content.Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(KEY_NOTIFICATION_PERMISSION_REQUESTED, true)
-            .commit()
-    },
     /** Returns the id of the Fetch now request that will run, so its result can be shown even if it finishes at once. */
     private val enqueueManualFetch: suspend (Boolean) -> java.util.UUID? = { mobileAllowed ->
         RssScheduler.fetchNow(application, mobileAllowed)
-    },
-    private val initializeSettings: suspend () -> Unit = {
-        RssPreferences.getInstance(application).initialize()
     },
     private val opml: OpmlRepository = OpmlRepository.getInstance(application)
 ) : AndroidViewModel(application) {
@@ -219,7 +208,7 @@ class RssSettingsViewModel internal constructor(
 
     internal fun retrySettings() = action {
         _settingsLoad.value = StorageLoad.Loading
-        _settingsLoad.value = loadRssSettings(initializeSettings)
+        _settingsLoad.value = loadRssSettings { preferences.initialize() }
     }
 
     fun retry() {
@@ -395,6 +384,7 @@ class RssSettingsViewModel internal constructor(
         )
     }
 
+    @SuppressLint("UseKtx") // KTX edit() returns Unit; this write needs the result of commit()
     fun consumeNotificationRationale(requestPermission: Boolean = false) {
         if (!_notificationRationale.value || _consumingNotificationRationale.value) return
         _consumingNotificationRationale.value = true
@@ -402,7 +392,11 @@ class RssSettingsViewModel internal constructor(
             try {
                 rationaleMutex.withLock {
                     val committed = withContext(Dispatchers.IO + NonCancellable) {
-                        persistPermissionRequested()
+                        getApplication<Application>()
+                            .getSharedPreferences(NOTIFICATION_PREFS_NAME, android.content.Context.MODE_PRIVATE)
+                            .edit()
+                            .putBoolean(KEY_NOTIFICATION_PERMISSION_REQUESTED, true)
+                            .commit()
                     }
                     if (committed) {
                         withContext(Dispatchers.Main.immediate + NonCancellable) {
@@ -430,7 +424,7 @@ class RssSettingsViewModel internal constructor(
         viewModelScope.launch {
             rationaleMutex.withLock {
                 if (savedState.get<Boolean>("notificationRationale") != true) return@withLock
-                val permissionGranted = permissionGrantedProvider()
+                val permissionGranted = hasPostNotificationsPermission(getApplication())
                 val shouldRestore = withContext(Dispatchers.IO) {
                     val prefs = getApplication<Application>()
                         .getSharedPreferences(NOTIFICATION_PREFS_NAME, android.content.Context.MODE_PRIVATE)

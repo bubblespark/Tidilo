@@ -37,7 +37,7 @@ Start with an affected component and identify its role, variant, state, and rend
 | `wallChroma` | Share of Oklab chroma kept on the wall roles (`background`, `surface*`, `surfaceVariant`) of an inherited Dynamic Color or fallback scheme; accents, ink, and outlines are untouched. `1` keeps the scheme as is; Gallery uses `0.2`. Ignored when the preset supplies its own palette. |
 | `colorRole` | Source of the color a moving background takes from cards and of the light on Detail, including the contextual accent or a Material color role. |
 | `ambientAccentBlend` | Share of `primary` blended into the resolved ambient color (`AppThemeStyle.resolveAmbient`, read by `BackgroundLight` for a moving background in card colors). Modern uses `0.3` for its warm lighting; Gallery `0`. |
-| `cardStyle` | Treatment, depth, shape, gradient fill, and accent rim policy for the shared bookmark and front deck cards. Back deck layers have their own role. |
+| `cardStyle` | Treatment, depth, shape, gradient fill, and accent rim policy for the shared bookmark cards. |
 | `chipStyle` | Display badge treatment, depth, shape, gradient fill, category or unified color policy, category and subcategory icon tint, and light and dark neutral and content colors. Editor and filter chips have separate native role variants. |
 | `floatingBarStyle` | Treatment, depth, and gradient fill of the floating bar and toolbar roles. |
 | `iconButtonStyle` | Plate style for primary, Like, and toolbar actions, plus decorated plate depth and gradient fill. Semantic icon tints can come from the component. |
@@ -56,7 +56,7 @@ SurfaceRole.BOOKMARK_CARD to SurfaceStyleOverride(
 )
 ```
 
-This entry applies to both bookmark variants. Collection, domain, and RSS decks use separate deck roles. A change intended only for the compact grid variant belongs in variant resolution, with a check for the list variant.
+This entry applies to both bookmark variants. Collection, domain, and RSS decks use Material color-scheme roles directly, so it does not reach them. A change intended only for the compact grid variant belongs in variant resolution, with a check for the list variant.
 
 Gallery (`AppThemeStyle.Default`) inherits Dynamic Color and keeps its accents, but sets `wallChroma` so the canvas and containers read as near-neutral gallery walls (`withWallChroma` in `Theme.kt`). Discover and Library plates use Material color-scheme roles directly, so they need no Discover-specific roles.
 

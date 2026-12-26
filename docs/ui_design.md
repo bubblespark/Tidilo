@@ -158,7 +158,6 @@ Settings > Background offers None (default, a plain canvas) and five motions: Au
 | Consumer family | Theme connection | Behavior retained |
 | :--- | :--- | :--- |
 | Bookmark list/grid | `BOOKMARK_CARD`, compact grid variant | Scoped accent rim/wash/shadow, image crop, click/long press, paging keys |
-| Stacked deck (`LibraryDeckCard(gallery = false)`; Library decks use tonal layers and RSS Settings uses flat `Card`s) | `DECK_FRONT` and `DECK_BACK` | Front/back corner diffs, stack offsets, watermark, contextual wash |
 | Classification/entity badges | Shared badge resolution and Surface | Category hierarchy, Private badge tones, search-match colors |
 | Entity editor/toggle chips | `ENTITY_CHIP` / `FILTER_CHIP` compact native | Flat styling, selection/removal, animated colors, limit state |
 | Navigation, toolbar & actions | `FLOATING_BAR`, `TOOLBAR`, `PRIMARY_ACTION` | Visibility animations, ripple, input semantics |

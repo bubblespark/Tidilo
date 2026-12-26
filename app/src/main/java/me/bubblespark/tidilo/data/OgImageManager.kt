@@ -3,7 +3,6 @@ package me.bubblespark.tidilo.data
 import android.content.Context
 import android.graphics.BitmapFactory
 import androidx.annotation.VisibleForTesting
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -12,7 +11,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import me.bubblespark.tidilo.data.cache.AndroidOgImageCodec
 import me.bubblespark.tidilo.data.cache.CompressedOgImage
-import me.bubblespark.tidilo.data.cache.DetailHeroPalette
 import me.bubblespark.tidilo.data.cache.MediaCacheLayout
 import me.bubblespark.tidilo.data.cache.MediaCacheRevisionBus
 import me.bubblespark.tidilo.data.cache.MediaCacheStore
@@ -20,7 +18,7 @@ import me.bubblespark.tidilo.data.cache.OgImageStore
 import me.bubblespark.tidilo.parser.ArticleNetwork
 
 /**
- * Compatibility facade delegating OG image caching, palette extraction, and invalidation
+ * Compatibility facade delegating OG image caching and invalidation
  * to [MediaCacheStore] while preserving Part A UI / instrumentation signatures.
  */
 object OgImageManager {
@@ -41,28 +39,6 @@ object OgImageManager {
 
     val cacheClearedEvent: SharedFlow<Long>
         get() = MediaCacheStore.shared.revisionBus.cacheClearedEvent
-
-    internal suspend fun getDominantColor(domain: String, imageKey: String?, bitmap: ImageBitmap): Color? =
-        MediaCacheStore.shared.ogImages.getDominantColor(domain, imageKey, bitmap)
-
-    internal suspend fun getDetailHeroPalette(
-        domain: String,
-        imageKey: String?,
-        bitmap: ImageBitmap
-    ): DetailHeroPalette? =
-        MediaCacheStore.shared.ogImages.getDetailHeroPalette(domain, imageKey, bitmap)
-
-    internal suspend fun resolveHeroPalette(
-        identity: String,
-        extract: suspend () -> DetailHeroPalette
-    ): DetailHeroPalette? =
-        MediaCacheStore.shared.ogImages.resolveHeroPalette(identity, extract)
-
-    internal suspend fun resolveDominantColor(identity: String, extract: suspend () -> Color): Color? =
-        MediaCacheStore.shared.ogImages.resolveDominantColor(identity, extract)
-
-    internal fun invalidateDominantColors(source: String? = null) =
-        MediaCacheStore.shared.ogImages.invalidateDominantColors(source)
 
     internal suspend fun evictExpiredImage(
         context: Context,

@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.core.graphics.scale
 import androidx.collection.LruCache
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -72,7 +71,6 @@ internal interface OgImageCodec {
     fun decodeCompressedBytes(bytes: ByteArray): ImageBitmap?
     fun compressToWebp(rawBytes: ByteArray, maxDimension: Int, maxBytes: Int): CompressedOgImage?
     fun bitmapIdentity(bitmap: ImageBitmap): String
-    fun extractDominantColor(bitmap: ImageBitmap, domain: String): Color
     fun extractDetailHeroPalette(bitmap: ImageBitmap, domain: String): DetailHeroPalette
 }
 
@@ -150,9 +148,6 @@ internal object AndroidOgImageCodec : OgImageCodec {
     override fun bitmapIdentity(bitmap: ImageBitmap): String =
         bitmap.asAndroidBitmap().generationId.toString()
 
-    override fun extractDominantColor(bitmap: ImageBitmap, domain: String): Color =
-        AndroidDomainIconCodec.extractDominantColor(bitmap.asAndroidBitmap(), domain)
-
     override fun extractDetailHeroPalette(bitmap: ImageBitmap, domain: String): DetailHeroPalette =
         extractDetailHeroPalette(bitmap.asAndroidBitmap(), domain)
 
@@ -210,9 +205,8 @@ internal class OgImageStore(
         override fun sizeOf(key: String, value: ImageBitmap): Int = value.width * value.height * 4
     }
 
-    private val ogDominantColorCache = LruCache<String, Color>(128)
     private val ogHeroPaletteCache = LruCache<String, DetailHeroPalette>(128)
-    private val dominantColorLock = Any()
+    private val heroPaletteLock = Any()
 
     private class ColorSampling(val identity: String, var invalidated: Boolean = false)
 
@@ -230,11 +224,6 @@ internal class OgImageStore(
         return "$source|${codec.bitmapIdentity(bitmap)}"
     }
 
-    suspend fun getDominantColor(domain: String, imageKey: String?, bitmap: ImageBitmap): Color? =
-        resolveDominantColor(bitmapCacheIdentity(domain, imageKey, bitmap)) {
-            codec.extractDominantColor(bitmap, domain)
-        }
-
     suspend fun getDetailHeroPalette(
         domain: String,
         imageKey: String?,
@@ -247,54 +236,33 @@ internal class OgImageStore(
     suspend fun resolveHeroPalette(
         identity: String,
         extract: suspend () -> DetailHeroPalette
-    ): DetailHeroPalette? =
-        resolveSampledValue(identity, ogHeroPaletteCache, extract) { id, palette ->
-            ogHeroPaletteCache.put(id, palette)
-            ogDominantColorCache.put(id, palette.accentColor)
-        }
-
-    suspend fun resolveDominantColor(identity: String, extract: suspend () -> Color): Color? =
-        resolveSampledValue(identity, ogDominantColorCache, extract) { id, color ->
-            ogDominantColorCache.put(id, color)
-        }
-
-    private suspend fun <T : Any> resolveSampledValue(
-        identity: String,
-        cache: LruCache<String, T>,
-        extract: suspend () -> T,
-        store: (String, T) -> Unit
-    ): T? = withContext(Dispatchers.Default) {
-        val sampling = synchronized(dominantColorLock) {
-            cache.get(identity)?.let { return@withContext it }
+    ): DetailHeroPalette? = withContext(Dispatchers.Default) {
+        val sampling = synchronized(heroPaletteLock) {
+            ogHeroPaletteCache.get(identity)?.let { return@withContext it }
             ColorSampling(identity).also { activeColorSampling.add(it) }
         }
         try {
-            val value = extract()
+            val palette = extract()
             val workContext = currentCoroutineContext()
-            synchronized(dominantColorLock) {
+            synchronized(heroPaletteLock) {
                 workContext.ensureActive()
-                if (sampling.invalidated) null else value.also { store(identity, it) }
+                if (sampling.invalidated) null else palette.also { ogHeroPaletteCache.put(identity, it) }
             }
         } finally {
-            synchronized(dominantColorLock) { activeColorSampling.remove(sampling) }
+            synchronized(heroPaletteLock) { activeColorSampling.remove(sampling) }
         }
     }
 
-    fun invalidateDominantColors(source: String? = null) = synchronized(dominantColorLock) {
+    fun invalidateHeroPalettes(source: String? = null) = synchronized(heroPaletteLock) {
         activeColorSampling
             .filter { source == null || it.identity.substringBeforeLast('|') == source }
             .forEach { it.invalidated = true }
         if (source == null) {
-            ogDominantColorCache.evictAll()
             ogHeroPaletteCache.evictAll()
         } else {
-            fun <T : Any> LruCache<String, T>.removeBySource(targetSource: String) {
-                snapshot().keys
-                    .filter { it.substringBeforeLast('|') == targetSource }
-                    .forEach { remove(it) }
-            }
-            ogDominantColorCache.removeBySource(source)
-            ogHeroPaletteCache.removeBySource(source)
+            ogHeroPaletteCache.snapshot().keys
+                .filter { it.substringBeforeLast('|') == source }
+                .forEach { ogHeroPaletteCache.remove(it) }
         }
     }
 
@@ -420,8 +388,8 @@ internal class OgImageStore(
                 val _ = runCatching {
                     layout.writeAtomically("og-", layout.domainLatestOgImageFile(domain), compressed.bytes)
                 }
-                invalidateDominantColors(MediaCacheLayout.ogCacheKey(domain, imageKey))
-                invalidateDominantColors(MediaCacheLayout.ogFallbackCacheKey(domain))
+                invalidateHeroPalettes(MediaCacheLayout.ogCacheKey(domain, imageKey))
+                invalidateHeroPalettes(MediaCacheLayout.ogFallbackCacheKey(domain))
                 memoryCache.put(MediaCacheLayout.ogCacheKey(domain, imageKey), bitmap)
                 memoryCache.put(MediaCacheLayout.ogFallbackCacheKey(domain), bitmap)
                 revisionBus.notifyExactImageUpdated(domain, imageKey)
@@ -475,13 +443,13 @@ internal class OgImageStore(
                 for (domain in affectedDomains) {
                     val fallbackKey = MediaCacheLayout.ogFallbackCacheKey(domain)
                     memoryCache.remove(fallbackKey)
-                    invalidateDominantColors(fallbackKey)
+                    invalidateHeroPalettes(fallbackKey)
                     revisionBus.notifyOgImageUpdated(domain)
                 }
             } else {
                 memoryCache.snapshot().keys.filter { it.endsWith("/$filename") }.forEach {
                     memoryCache.remove(it)
-                    invalidateDominantColors(it)
+                    invalidateHeroPalettes(it)
                 }
                 for (domain in affectedDomains.ifEmpty { setOf("") }) {
                     revisionBus.notifyExactImageUpdated(domain, filename)
@@ -509,7 +477,7 @@ internal class OgImageStore(
                 if (matchesLatest) {
                     if (!latest.delete()) throw IOException("Could not remove RSS image copy")
                     val fallbackKey = MediaCacheLayout.ogFallbackCacheKey(domain)
-                    invalidateDominantColors(fallbackKey)
+                    invalidateHeroPalettes(fallbackKey)
                     memoryCache.remove(fallbackKey)
                     revisionBus.notifyOgImageUpdated(domain)
                 }
@@ -517,10 +485,10 @@ internal class OgImageStore(
             if (exact.exists() && !exact.delete()) throw IOException("Could not remove RSS image")
             memoryCache.snapshot().keys.filter { it.endsWith("/$imageKey") }.forEach {
                 memoryCache.remove(it)
-                invalidateDominantColors(it)
+                invalidateHeroPalettes(it)
             }
             for (domain in domains) {
-                invalidateDominantColors(MediaCacheLayout.ogCacheKey(domain, imageKey))
+                invalidateHeroPalettes(MediaCacheLayout.ogCacheKey(domain, imageKey))
                 revisionBus.notifyExactImageUpdated(domain, imageKey)
             }
         }
@@ -528,14 +496,14 @@ internal class OgImageStore(
 
     fun clearMemoryCache() {
         memoryCache.evictAll()
-        invalidateDominantColors()
+        invalidateHeroPalettes()
     }
 
     suspend fun clearImageCache(broadcastClear: Boolean = true) = withContext(Dispatchers.IO) {
         cacheMutex.withLock {
             coordinator.clear()
             memoryCache.evictAll()
-            invalidateDominantColors()
+            invalidateHeroPalettes()
             val dir = layout.ogImagesDir(createIfMissing = false)
             if (dir.exists()) {
                 dir.deleteRecursively()

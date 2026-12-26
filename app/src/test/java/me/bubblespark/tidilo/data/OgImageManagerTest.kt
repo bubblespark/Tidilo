@@ -6,6 +6,8 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import androidx.compose.ui.graphics.Color
+import me.bubblespark.tidilo.data.cache.DetailHeroPalette
 import me.bubblespark.tidilo.data.cache.MediaCacheLayout
 import me.bubblespark.tidilo.data.cache.MediaCacheStore
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
@@ -24,58 +26,58 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class OgImageManagerTest {
 
-    @Test fun dominantColorsAreImageSpecificAndReuseCachedResults(): Unit = runBlocking {
-        OgImageManager.clearMemoryCache()
+    private val ogImages = MediaCacheStore.shared.ogImages
+    private val amber = palette(Color(0xFFFFAA00))
+    private val cyan = palette(Color(0xFF00CCFF))
+
+    private fun palette(color: Color) = DetailHeroPalette(color, color, color)
+
+    @Test fun heroPalettesAreImageSpecificAndReuseCachedResults(): Unit = runBlocking {
+        ogImages.clearMemoryCache()
         var extractions = 0
-        suspend fun color(key: String, value: androidx.compose.ui.graphics.Color) =
-            OgImageManager.resolveDominantColor(key) { extractions++; value }
-        val amber = androidx.compose.ui.graphics.Color(0xFFFFAA00)
-        val cyan = androidx.compose.ui.graphics.Color(0xFF00CCFF)
-        assertEquals(amber, color("example/a|1", amber))
-        assertEquals(cyan, color("example/b|2", cyan))
-        assertEquals(amber, color("example/a|1", cyan))
+        suspend fun resolve(key: String, value: DetailHeroPalette) =
+            ogImages.resolveHeroPalette(key) { extractions++; value }
+        assertEquals(amber, resolve("example/a|1", amber))
+        assertEquals(cyan, resolve("example/b|2", cyan))
+        assertEquals(amber, resolve("example/a|1", cyan))
         assertEquals(2, extractions)
-        OgImageManager.invalidateDominantColors("example/a")
-        assertEquals(cyan, color("example/a|1", cyan))
+        ogImages.invalidateHeroPalettes("example/a")
+        assertEquals(cyan, resolve("example/a|1", cyan))
         assertEquals(3, extractions)
-        OgImageManager.clearMemoryCache()
+        ogImages.clearMemoryCache()
     }
 
-    @Test fun dominantColorsHaveBoundedLruAndClearWithMemoryCache(): Unit = runBlocking {
-        OgImageManager.clearMemoryCache()
-        val amber = androidx.compose.ui.graphics.Color(0xFFFFAA00)
-        val cyan = androidx.compose.ui.graphics.Color(0xFF00CCFF)
-        repeat(128) { index -> OgImageManager.resolveDominantColor("example/$index|1") { amber } }
-        assertEquals(amber, OgImageManager.resolveDominantColor("example/0|1") { cyan })
-        OgImageManager.resolveDominantColor("example/128|1") { cyan }
-        assertEquals(cyan, OgImageManager.resolveDominantColor("example/1|1") { cyan })
-        assertEquals(amber, OgImageManager.resolveDominantColor("example/0|1") { cyan })
-        OgImageManager.clearMemoryCache()
-        assertEquals(cyan, OgImageManager.resolveDominantColor("example/0|1") { cyan })
-        OgImageManager.clearMemoryCache()
+    @Test fun heroPalettesHaveBoundedLruAndClearWithMemoryCache(): Unit = runBlocking {
+        ogImages.clearMemoryCache()
+        repeat(128) { index -> ogImages.resolveHeroPalette("example/$index|1") { amber } }
+        assertEquals(amber, ogImages.resolveHeroPalette("example/0|1") { cyan })
+        ogImages.resolveHeroPalette("example/128|1") { cyan }
+        assertEquals(cyan, ogImages.resolveHeroPalette("example/1|1") { cyan })
+        assertEquals(amber, ogImages.resolveHeroPalette("example/0|1") { cyan })
+        ogImages.clearMemoryCache()
+        assertEquals(cyan, ogImages.resolveHeroPalette("example/0|1") { cyan })
+        ogImages.clearMemoryCache()
     }
 
-    @Test fun invalidationDuringExtractionCannotRepopulateColorCache(): Unit = runBlocking {
-        OgImageManager.clearMemoryCache()
+    @Test fun invalidationDuringExtractionCannotRepopulateHeroPaletteCache(): Unit = runBlocking {
+        ogImages.clearMemoryCache()
         val started = CompletableDeferred<Unit>()
         val finish = CompletableDeferred<Unit>()
-        val result = CompletableDeferred<androidx.compose.ui.graphics.Color?>()
-        val amber = androidx.compose.ui.graphics.Color(0xFFFFAA00)
-        val cyan = androidx.compose.ui.graphics.Color(0xFF00CCFF)
+        val result = CompletableDeferred<DetailHeroPalette?>()
         val job = launch {
-            result.complete(OgImageManager.resolveDominantColor("example/a|1") {
+            result.complete(ogImages.resolveHeroPalette("example/a|1") {
                 started.complete(Unit)
                 finish.await()
                 amber
             })
         }
         started.await()
-        OgImageManager.invalidateDominantColors("example/a")
+        ogImages.invalidateHeroPalettes("example/a")
         finish.complete(Unit)
         job.join()
-        assertNull("An invalidated extraction must not publish its old color to the caller", result.await())
-        assertEquals(cyan, OgImageManager.resolveDominantColor("example/a|1") { cyan })
-        OgImageManager.clearMemoryCache()
+        assertNull("An invalidated extraction must not publish its old palette to the caller", result.await())
+        assertEquals(cyan, ogImages.resolveHeroPalette("example/a|1") { cyan })
+        ogImages.clearMemoryCache()
     }
 
     @Test

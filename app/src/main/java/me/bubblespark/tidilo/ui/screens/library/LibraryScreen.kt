@@ -645,7 +645,7 @@ fun LibraryScreen(
                                 ) {
                                     if (rss) {
                                         items(items = rssFeedGroups, key = { it.feed.id }, contentType = { "rss_feed_card" }) { group ->
-                                            RssFeedCard(group, onClick = { viewModel.selectRssFeedFilter(group.feed) }, context = context, gallery = true)
+                                            RssFeedCard(group, onClick = { viewModel.selectRssFeedFilter(group.feed) }, context = context)
                                         }
                                     } else items(
                                         items = domainGroups,
@@ -657,8 +657,7 @@ fun LibraryScreen(
                                             onClick = {
                                                 viewModel.selectDomainFilter(group.domain)
                                             },
-                                            context = context,
-                                            gallery = true
+                                            context = context
                                         )
                                     }
                                 }

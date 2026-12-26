@@ -27,7 +27,7 @@ class RssLocalNetworkPermissionTest : RssSettingsTestBase() {
         }
         show()
         find(button(string(R.string.rss_local_network_permission_allow))).performClick()
-        waitFor("the blocked feed to be fetched") { feedFetches.toList() == listOf("old") && activeFeeds().single().enabled }
+        waitFor("the blocked feed to be fetched") { feedFetches.toList() == listOf("old") && activeFeeds().singleOrNull()?.enabled == true }
 
         addFeed(new)
         awaitSubscribed(old, new)

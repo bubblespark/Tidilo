@@ -8,6 +8,7 @@ import androidx.compose.ui.test.performScrollTo
 import java.io.File
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.parser.OpmlParser
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /** Moving the subscriptions from and to another feed reader. */
@@ -38,9 +39,8 @@ class RssOpmlCardTest : RssSettingsTestBase() {
             pickedFile = Uri.fromFile(target)
             find(button(string(R.string.rss_opml_save))).performClick()
             await(inDialog(string(R.string.rss_save))).performClick()
-            waitFor("both feeds in the saved file") {
-                runCatching { target.inputStream().use(OpmlParser::parse).map { it.url } }.getOrNull() == urls.take(2)
-            }
+            await(hasText(plural(R.plurals.rss_opml_saved_unnamed, 2)))
+            assertEquals(urls.take(2), target.inputStream().use(OpmlParser::parse).map { it.url })
         } finally {
             source.delete()
             target.delete()

@@ -30,6 +30,9 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.core.app.ActivityOptionsCompat
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.concurrent.CopyOnWriteArrayList
@@ -38,7 +41,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.runBlocking
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.backup.ContentResolverBackupDestination
@@ -51,29 +56,30 @@ import me.bubblespark.tidilo.data.rss.RssFetchInterval
 import me.bubblespark.tidilo.data.rss.RssHttpPage
 import me.bubblespark.tidilo.data.rss.RssPreferences
 import me.bubblespark.tidilo.data.rss.RssRepository
-import me.bubblespark.tidilo.data.rss.RssScheduler
 import me.bubblespark.tidilo.data.rss.RssSettings
 import me.bubblespark.tidilo.ui.screens.settings.RssSettingsScreen
 import me.bubblespark.tidilo.ui.screens.settings.RssSettingsViewModel
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
-import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
+import org.junit.rules.RuleChain
+import org.junit.runners.model.Statement
 
 /**
  * RSS settings with its real ViewModel and repositories, on a database in memory. The network, background work, and
  * the screens Android opens (permissions, file pickers) are replaced. Buttons are touched as a user would.
  */
 abstract class RssSettingsTestBase {
-    @get:Rule val composeRule = createAndroidComposeRule<ComponentActivity>()
+    protected val composeRule = createAndroidComposeRule<ComponentActivity>()
+    /** The Activity, and with it the ViewModel, is gone before the state below it is restored. */
+    @get:Rule val rules: RuleChain = RuleChain.outerRule { test, _ -> isolated(test) }.around(composeRule)
     protected val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
     internal val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val preferences = RssPreferences.getInstance(context)
     private val notificationPrefs = context.getSharedPreferences(NOTIFICATION_PREFS_NAME, Context.MODE_PRIVATE)
-    private var savedRequested: Boolean? = null
-    private lateinit var savedSettings: RssSettings
+    private val feeds by lazy { db.rssDao().observeFeeds().stateIn(scope, SharingStarted.Eagerly, emptyList()) }
 
     /** Answers a feed request; replaced by tests of a failing server. */
     internal var respond: (String) -> RssHttpPage = ::feedPage
@@ -88,24 +94,37 @@ abstract class RssSettingsTestBase {
     protected var pickedFile: Uri? = null
     protected val pickersOpened = AtomicInteger()
 
-    @Before fun resetSettings(): Unit = runBlocking {
-        if (notificationPrefs.contains(KEY_NOTIFICATION_PERMISSION_REQUESTED)) {
-            savedRequested = notificationPrefs.getBoolean(KEY_NOTIFICATION_PERMISSION_REQUESTED, false)
+    /** Each step is undone even if another one, or undoing it, fails. */
+    private fun isolated(test: Statement) = object : Statement() {
+        override fun evaluate() = try {
+            withTestWorkManager(context) { withDefaultSettings { withPermissionNotRequested(test::evaluate) } }
+        } finally {
+            scope.cancel()
+            db.close()
         }
-        preferences.initialize()
-        savedSettings = preferences.state.value
-        assertTrue(notificationPrefs.edit().remove(KEY_NOTIFICATION_PERMISSION_REQUESTED).commit())
-        preferences.save(RssSettings(RssFetchInterval.OFF, wifiOnly = true))
     }
 
-    @After fun restoreSettings(): Unit = runBlocking {
-        scope.cancel()
-        preferences.save(savedSettings)
-        RssScheduler.reschedule(context)
-        val restore = notificationPrefs.edit().remove(KEY_NOTIFICATION_PERMISSION_REQUESTED)
-        savedRequested?.let { restore.putBoolean(KEY_NOTIFICATION_PERMISSION_REQUESTED, it) }
-        assertTrue(restore.commit())
-        db.close()
+    private fun withDefaultSettings(block: () -> Unit) {
+        val saved = runBlocking { preferences.initialize(); preferences.state.value }
+        try {
+            runBlocking { preferences.save(RssSettings(RssFetchInterval.OFF, wifiOnly = true)) }
+            block()
+        } finally {
+            runBlocking { preferences.save(saved) }
+        }
+    }
+
+    private fun withPermissionNotRequested(block: () -> Unit) {
+        val key = KEY_NOTIFICATION_PERMISSION_REQUESTED
+        val saved = if (notificationPrefs.contains(key)) notificationPrefs.getBoolean(key, false) else null
+        try {
+            assertTrue(notificationPrefs.edit().remove(key).commit())
+            block()
+        } finally {
+            val restore = notificationPrefs.edit().remove(key)
+            saved?.let { restore.putBoolean(key, it) }
+            assertTrue(restore.commit())
+        }
     }
 
     internal fun feedPage(url: String) = RssHttpPage(200, url, "<rss version=\"2.0\"><channel><title>${title(url)}</title></channel></rss>")
@@ -135,8 +154,13 @@ abstract class RssSettingsTestBase {
             rss.register(url, enabled = enabled, anySavedCount = true, onLocked = onLocked)
         }, rss::subscribedUrls, { rss.feeds.first().filterNot { it.deleted } }, { emptySet() },
             ContentResolverBackupDestination(context.contentResolver), { false })
-        val model = RssSettingsViewModel(composeRule.activity.application, SavedStateHandle(), rss,
-            networkStateOverride = { true to onWifi }, enqueueManualFetch = { manualFetches += it; null }, opml = opml)
+        val activity = composeRule.activity
+        val model = ViewModelProvider(activity, viewModelFactory {
+            initializer {
+                RssSettingsViewModel(activity.application, SavedStateHandle(), rss,
+                    networkStateOverride = { true to onWifi }, enqueueManualFetch = { manualFetches += it; null }, opml = opml)
+            }
+        })[RssSettingsViewModel::class.java]
         composeRule.setContent {
             TidiloTheme(darkTheme = false, dynamicColor = false, blurEnabled = false) {
                 CompositionLocalProvider(LocalActivityResultRegistryOwner provides registryOwner) {
@@ -148,9 +172,15 @@ abstract class RssSettingsTestBase {
         }
     }
 
-    internal fun activeFeeds(): List<RssFeedEntity> = runBlocking { db.rssDao().activeFeeds() }
+    /** Kept current by Room, so a wait can check it on every frame without a query. */
+    internal fun activeFeeds(): List<RssFeedEntity> = feeds.value.filterNot { it.deleted }
     protected fun awaitSubscribed(vararg urls: String) = waitFor("subscribed to ${urls.toList()}") {
         activeFeeds().map { it.url }.toSet() == urls.toSet()
+    }
+
+    internal fun awaitSaved(settings: RssSettings) {
+        waitFor("$settings to be saved") { preferences.state.value == settings }
+        assertEquals(settings, runBlocking { RssPreferences(context).run { initialize(); state.value } })
     }
 
     protected fun waitFor(what: String, condition: () -> Boolean) = composeRule.waitUntil(what, 8_000, condition)

@@ -8,12 +8,12 @@ import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.room.withTransaction
 import kotlinx.coroutines.runBlocking
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.db.RssFeedEntity
 import me.bubblespark.tidilo.data.rss.RssFetchInterval
 import me.bubblespark.tidilo.data.rss.RssHttpFailure
-import me.bubblespark.tidilo.data.rss.RssPreferences
 import me.bubblespark.tidilo.data.rss.RssSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -50,13 +50,12 @@ class RssSettingsScreenTest : RssSettingsTestBase() {
     }
 
     @Test fun fetchScheduleIsSavedAndMobileDataNeedsConsent() {
-        fun saved() = runBlocking { RssPreferences(context).run { initialize(); state.value } }
         runBlocking { db.rssDao().putFeed(RssFeedEntity("feed", first, "Feed")) }
         onWifi = false
         show()
         find(button(string(R.string.rss_auto_fetch))).performClick()
         await(button(plural(R.plurals.rss_fetch_interval_hours, 6)) and hasAnyAncestor(isPopup())).performClick()
-        waitFor("the interval to be saved") { saved() == RssSettings(RssFetchInterval.HOURS_6, wifiOnly = true) }
+        awaitSaved(RssSettings(RssFetchInterval.HOURS_6, wifiOnly = true))
 
         find(button(string(R.string.rss_fetch_now))).performClick()
         val useMobileData = await(inDialog(string(R.string.rss_manual_use_mobile)))
@@ -65,13 +64,13 @@ class RssSettingsScreenTest : RssSettingsTestBase() {
         waitFor("one fetch with mobile data") { manualFetches.toList() == listOf(true) }
 
         find(button(string(R.string.rss_wifi_only)) and isToggleable()).performClick()
-        waitFor("Wi-Fi only to be off") { saved() == RssSettings(RssFetchInterval.HOURS_6, wifiOnly = false) }
+        awaitSaved(RssSettings(RssFetchInterval.HOURS_6, wifiOnly = false))
         find(button(string(R.string.rss_fetch_now))).performClick()
         waitFor("a fetch without a question") { manualFetches.size == 2 }
     }
 
     @Test fun failedActionShowsWhyInsideTheScreen() {
-        runBlocking { (1..12).forEach { db.rssDao().putFeed(RssFeedEntity("feed$it", "$first$it", "Feed $it")) } }
+        runBlocking { db.withTransaction { (1..12).forEach { db.rssDao().putFeed(RssFeedEntity("feed$it", "$first$it", "Feed $it")) } } }
         respond = { throw RssHttpFailure(404) }
         show()
         find(button(string(R.string.rss_opml_save)))
@@ -80,9 +79,9 @@ class RssSettingsScreenTest : RssSettingsTestBase() {
         val addButton = await(button(string(R.string.rss_add_feed))).fetchSemanticsNode()
         assertTrue("The whole message must be on the screen", isWhole(message))
         assertTrue("The message must not lie under the Add button", message.boundsInRoot.bottom <= addButton.boundsInRoot.top)
-        assertEquals(12, activeFeeds().size)
+        assertEquals(12, runBlocking { db.rssDao().activeFeeds() }.size)
     }
 
-    private fun isWhole(node: SemanticsNode) =
+    private fun isWhole(node: SemanticsNode) = node.size.height > 0 && node.size.width > 0 &&
         node.boundsInRoot.height >= node.size.height - 1 && node.boundsInRoot.width >= node.size.width - 1
 }

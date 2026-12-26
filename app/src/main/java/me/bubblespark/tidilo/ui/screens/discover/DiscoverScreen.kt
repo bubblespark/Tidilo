@@ -421,8 +421,7 @@ fun DiscoverScreen(
 
             StatusBarScrim(
                 visible = scrolled || hero == null,
-                modifier = Modifier.align(Alignment.TopCenter),
-                scrimTestTag = "discover_status_bar_scrim"
+                modifier = Modifier.align(Alignment.TopCenter)
             )
             SnackbarHost(
                 snackbar,

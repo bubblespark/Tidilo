@@ -92,8 +92,6 @@ class MediaCacheStoreTest {
         override fun bitmapIdentity(bitmap: ImageBitmap): String =
             (bitmap as? TestImageBitmap)?.tag ?: bitmap.hashCode().toString()
 
-        override fun extractDominantColor(bitmap: ImageBitmap, domain: String): Color = accent
-
         override fun extractDetailHeroPalette(bitmap: ImageBitmap, domain: String): DetailHeroPalette =
             DetailHeroPalette(accent, accent, accent)
     }

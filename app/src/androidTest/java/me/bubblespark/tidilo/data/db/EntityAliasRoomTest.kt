@@ -56,7 +56,7 @@ class EntityAliasRoomTest {
     }
 
     @Test fun pageTagsAreStoredAsTheTarget() = withAlias(row("holder", "Kotlin"), row("a")) { db ->
-        db.withTransaction { EntityCandidateStore(db, clock = { 5 }).collect("a", listOf("コトリン")) }
+        db.withTransaction { EntityCandidateStore(db, modelOn = false).collect("a", listOf("コトリン")) }
         // The target is already an entity elsewhere, so the resolved candidate is promoted at once.
         assertEquals(listOf("Kotlin"), db.entities("a"))
         assertEquals(emptyList<EntityCandidateEntity>(), db.entityCandidateDao().forBookmark("a"))

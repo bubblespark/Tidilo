@@ -165,7 +165,7 @@ percentage = 1 / (1 + exp(-(a + b * ln(s / (1 - s)))))
 | User removes a keyword or uses AI review (only adding keywords changes nothing) | Any | Checked |
 | Undo or Close on the card | Every bookmark of the card | Checked |
 | Tagging switched off (also for bookmarks in Trash), run of the card stopped (its bookmarks only), backup restored | Waiting | Left over |
-| Moved to Trash and back | Any | The same |
+| Moved to Trash and back, or the page saved again | Any | The same |
 
 - **Paused is not off.** While the model cannot be used (§2), bookmarks go on waiting.
 - **The card** counts active bookmarks that are Left over, and those with None that have no keyword. It replaces Tagging Sessions, which are removed in the same version; "AI review" here always means the one on Detail.
@@ -175,6 +175,7 @@ percentage = 1 / (1 + exp(-(a + b * ln(s / (1 - s)))))
 
 - A candidate has a source (page tag or model) and, from the model, its percentage. Suggestions are stored the same way; the percentage tells them apart.
 - Writing one source never deletes the rows of the other. Two exceptions, where the rows of a name go **from both sources**, because it could come back otherwise: it becomes a keyword of the bookmark, or the user turns it off in AI review.
+- **Trash deletes candidates.** A restored bookmark has its keywords and its state, but neither page tags nor names of the model that were still waiting, and a checked bookmark is not read again.
 - `pageTags` in a [library backup](backup_restore.md) holds page tags only. State and candidates of the model are optional values of their own.
 - **One write.** Keywords, aliases, candidates, and the state Checked are written in one transaction. A bookmark that was deleted, or is no longer Waiting, is skipped. The write does not change the updated time, does not count as an edit by the user, and moves the bookmark in no list.
 

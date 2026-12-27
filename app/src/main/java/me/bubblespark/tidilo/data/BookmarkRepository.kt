@@ -34,6 +34,7 @@ import me.bubblespark.tidilo.TidiloApplication
 import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.db.BookmarkDao
 import me.bubblespark.tidilo.data.db.BookmarkEntity
+import me.bubblespark.tidilo.data.db.CandidateSource
 import me.bubblespark.tidilo.data.db.LikeRow
 import me.bubblespark.tidilo.data.db.SelectedRow
 import me.bubblespark.tidilo.data.db.TrashedBookmarkEntity
@@ -89,6 +90,7 @@ class BookmarkRepository internal constructor(
     private val trashDao = database.trashDao()
     private val engagementDao = database.engagementDao()
     private val entityCandidateDao = database.entityCandidateDao()
+    private val keywordTaggingDao = database.keywordTaggingDao()
     private val relatedBookmarkDao = database.relatedBookmarkDao()
     private val selectionDao = database.bookmarkSelectionDao()
 
@@ -254,7 +256,7 @@ class BookmarkRepository internal constructor(
      * Candidates the applied [entities] adopt are deleted, and non-empty [pageTags] from the reviewed page replace the
      * candidates of a non-RSS bookmark (RSS keeps feed categories as its source) without becoming its entities here.
      * The candidates of [declined], the keywords the user turned off, are deleted, or the daily maintenance run could add
-     * them again. False when the bookmark is gone.
+     * them again. The keyword model never reads the bookmark afterwards. False when the bookmark is gone.
      */
     suspend fun applyAiProposal(
         id: String,
@@ -265,7 +267,7 @@ class BookmarkRepository internal constructor(
         pageTags: List<String> = emptyList(),
         added: List<String> = emptyList(),
         declined: List<String> = emptyList()
-    ): Boolean = applyProposal(id, description, category, subcategory, entities, pageTags, added, declined) != null
+    ): Boolean = applyProposal(id, description, category, subcategory, entities, pageTags, added, declined, isReview = true) != null
 
     private suspend fun applyProposal(
         id: String,
@@ -275,7 +277,8 @@ class BookmarkRepository internal constructor(
         entities: List<String>? = null,
         pageTags: List<String> = emptyList(),
         added: List<String> = emptyList(),
-        declined: List<String> = emptyList()
+        declined: List<String> = emptyList(),
+        isReview: Boolean = false
     ): List<String>? = withContext(NonCancellable + Dispatchers.IO) {
         transactionRunner.run {
             val current = bookmarkDao.getBookmarkById(id) ?: return@run null
@@ -289,10 +292,11 @@ class BookmarkRepository internal constructor(
             val storedEntities = bookmarkDao.getBookmarkById(id)?.entities ?: newEntities ?: current.entities
             if (newEntities != null) entityCandidateDao.deleteKeys(id, storedEntities.map(::entitySkeletonKey))
             if (current.rssFeedId == null) {
-                EntityCandidateStore(entityCandidateDao, bookmarkDao, clock).collect(id, pageTags, promoteSelf = false)
+                EntityCandidateStore(entityCandidateDao, bookmarkDao, keywordTaggingDao, modelOn = false).collect(id, pageTags, promoteSelf = false)
             }
             // After collect, which stores a declined page tag again; outside its branch, because old candidates count too.
             if (declinedKeys.isNotEmpty()) entityCandidateDao.deleteKeys(id, declinedKeys)
+            if (isReview) keywordTaggingDao.check(id)
             storedEntities
         }
     }
@@ -312,7 +316,7 @@ class BookmarkRepository internal constructor(
     /** Page tag candidates of one bookmark that have not become entities, in page order. */
     fun entityCandidates(bookmarkId: String): Flow<List<String>> =
         entityCandidateDao.observeForBookmark(bookmarkId).map { rows ->
-            rows.map { it.value }.filterNot(EntityTagPolicy::isAutomaticNoise)
+            rows.filter { it.source == CandidateSource.PAGE }.map { it.value }.filterNot(EntityTagPolicy::isAutomaticNoise)
         }
 
     /**
@@ -328,13 +332,16 @@ class BookmarkRepository internal constructor(
         updatedAt: Long = clock()
     ) = withContext(NonCancellable + Dispatchers.IO) {
         transactionRunner.run {
-            requireNotNull(bookmarkDao.getBookmarkById(id)) { "Bookmark no longer exists" }
+            val before = requireNotNull(bookmarkDao.getBookmarkById(id)) { "Bookmark no longer exists" }.entities.map(::entitySkeletonKey)
             bookmarkDao.replaceEntitySpellings(replacements, updatedAt)
             val entities = tag.entities.map { replacements[entitySkeletonKey(it)] ?: it }
             bookmarkDao.updateTagAndPrivate(id, tag.category, tag.subcategory, entities, isPrivate, updatedAt)
             // An entity matching a page tag adopts that candidate; removing the entity later never restores it.
             // Stored entities are read back because aliases may have resolved a typed spelling to its target.
-            entityCandidateDao.deleteKeys(id, storedEntityKeys(id, entities))
+            val stored = storedEntityKeys(id, entities)
+            entityCandidateDao.deleteKeys(id, stored)
+            // The keyword model must not add back what the user removed.
+            if (!stored.containsAll(before)) keywordTaggingDao.check(id)
         }
     }
 

@@ -193,7 +193,7 @@ class BookmarkSelectionRoomTest {
         db.collectionDao().insert(CollectionEntity("c", "C", "", "folder", null, 0, 1, 1))
         db.collectionDao().insertMembership(BookmarkCollectionCrossRef("one", "c"))
         db.bookmarkEnrichmentDao().insertAll(listOf(BookmarkEnrichmentEntity("one")))
-        sql("INSERT INTO entity_candidates (bookmarkId, position, value, skeletonKey) VALUES ('one', 0, 'Tag', 'tag')")
+        db.entityCandidateDao().insertAll(listOf(EntityCandidateEntity("one", 0, "Tag")))
         val trash = db.trashDao().getAllTrash()
 
         sql("CREATE TRIGGER fail_delete BEFORE DELETE ON bookmarks WHEN OLD.id = 'two' BEGIN SELECT RAISE(ABORT, 'injected'); END")

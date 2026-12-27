@@ -17,6 +17,7 @@ import me.bubblespark.tidilo.data.ImportNotificationMessages
 import me.bubblespark.tidilo.data.bodyLead
 import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.db.BookmarkEnrichmentEntity
+import me.bubblespark.tidilo.data.db.CandidateSource
 import me.bubblespark.tidilo.data.db.ImportNotificationEntity
 import me.bubblespark.tidilo.data.db.NotificationType
 import me.bubblespark.tidilo.data.rss.selectRssNetwork
@@ -111,8 +112,8 @@ internal class BookmarkEnricher(
         val pageTags = selectPageTags(page.pageTagSources)
         if (pageTags.isNotEmpty()) {
             // collect() replaces a bookmark's candidates, so the file's TAGS go first.
-            val fromFile = database.entityCandidateDao().forBookmark(id).map { it.value }
-            EntityCandidateStore(database).collect(id, fromFile + pageTags)
+            val fromFile = database.entityCandidateDao().forBookmark(id).filter { it.source == CandidateSource.PAGE }.map { it.value }
+            EntityCandidateStore(database, modelOn = false).collect(id, fromFile + pageTags)
         }
         queue.delete(id)
     }

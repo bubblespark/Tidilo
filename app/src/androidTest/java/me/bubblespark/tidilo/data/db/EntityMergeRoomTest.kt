@@ -119,17 +119,21 @@ class EntityMergeRoomTest {
     }
 
     @Test fun mergeRewritesCandidatesAndDropsDuplicates() = runBlocking {
-        seed(row("a", "Coroutines"), row("b"), row("c"))
+        seed(row("a", "Coroutines"), row("b"), row("c"), row("e"))
         db.entityCandidateDao().insertAll(listOf(
             EntityCandidateEntity("a", 0, "coroutine"),
             EntityCandidateEntity("b", 0, "Rust"), EntityCandidateEntity("b", 1, "coroutine"),
-            EntityCandidateEntity("c", 0, "coroutine"), EntityCandidateEntity("c", 1, "coroutines")
+            EntityCandidateEntity("c", 0, "coroutine"), EntityCandidateEntity("c", 1, "coroutines"),
+            EntityCandidateEntity("e", 0, "coroutines"),
+            EntityCandidateEntity("e", 0, "coroutine", source = CandidateSource.MODEL, percentage = 0.8)
         ))
         db.bookmarkDao().insertOrUpdate(row("d", "Coroutine"))
         repo.merge("coroutine", "Coroutine", "coroutines")
         assertEquals(emptyList<String>(), candidates("a"))
         assertEquals(listOf("Rust", "Coroutines"), candidates("b"))
         assertEquals(listOf("coroutines"), candidates("c"))
+        assertEquals("one row per source", listOf(0.8, null), db.entityCandidateDao().forBookmark("e").map { it.percentage })
+        assertEquals(setOf("coroutines"), db.entityCandidateDao().forBookmark("e").map { it.skeletonKey }.toSet())
     }
 
     @Test fun mergeMovesMuteAndMarksMetaStale() = runBlocking {

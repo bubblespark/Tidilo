@@ -37,6 +37,11 @@ import me.bubblespark.tidilo.data.db.RssDao
 import me.bubblespark.tidilo.data.db.RssNotificationDao
 import me.bubblespark.tidilo.data.db.TagCount
 import me.bubblespark.tidilo.data.db.TrashBookmarkRow
+import me.bubblespark.tidilo.data.db.KeywordRunAddition
+import me.bubblespark.tidilo.data.db.KeywordTaggingDao
+import me.bubblespark.tidilo.data.db.KeywordTaggingEntity
+import me.bubblespark.tidilo.data.db.TaggingState
+import me.bubblespark.tidilo.data.db.CandidateSource
 import me.bubblespark.tidilo.data.db.TrashDao
 import me.bubblespark.tidilo.data.db.TrashedBookmarkEntity
 
@@ -147,11 +152,13 @@ internal fun fakeAppDatabase(
     domainPolicyDao: DomainPolicyDao = StubDomainPolicyDao(),
     engagementDao: EngagementDao = InMemoryEngagementDao(),
     entityCandidateDao: EntityCandidateDao = InMemoryEntityCandidateDao(),
+    keywordTaggingDao: KeywordTaggingDao = InMemoryKeywordTaggingDao(),
     relatedBookmarkDao: RelatedBookmarkDao = unusedDaoProxy(),
     rssDao: RssDao = unusedDaoProxy(),
     bookmarkEnrichmentDao: BookmarkEnrichmentDao = unusedDaoProxy()
 ): AppDatabase = object : AppDatabase() {
     override fun entityCandidateDao(): EntityCandidateDao = entityCandidateDao
+    override fun keywordTaggingDao(): KeywordTaggingDao = keywordTaggingDao
     override fun engagementDao(): EngagementDao = engagementDao
     override fun collectionDao(): CollectionDao = unusedDaoProxy()
     override fun rssDao(): RssDao = rssDao
@@ -184,6 +191,9 @@ internal class InMemoryEntityCandidateDao : EntityCandidateDao {
     override suspend fun forBookmark(bookmarkId: String) = rows.value.filter { it.bookmarkId == bookmarkId }.sortedBy { it.position }
     override suspend fun insertAll(rows: List<EntityCandidateEntity>) { this.rows.value += rows }
     override suspend fun deleteForBookmark(bookmarkId: String) { rows.value = rows.value.filterNot { it.bookmarkId == bookmarkId } }
+    override suspend fun deleteSource(bookmarkId: String, source: CandidateSource) {
+        rows.value = rows.value.filterNot { it.bookmarkId == bookmarkId && it.source == source }
+    }
     override suspend fun deleteKeys(bookmarkId: String, keys: List<String>) {
         rows.value = rows.value.filterNot { it.bookmarkId == bookmarkId && it.skeletonKey in keys }
     }
@@ -192,6 +202,18 @@ internal class InMemoryEntityCandidateDao : EntityCandidateDao {
     override suspend fun keysMatchingEntities(): List<String> = emptyList()
     override suspend fun bookmarksWithKey(key: String): List<String> =
         rows.value.filter { it.skeletonKey == key }.map { it.bookmarkId }.distinct()
+}
+
+/** In-memory [KeywordTaggingDao] for the states of single bookmarks; runs and pruning are SQL and covered by instrumentation tests. */
+internal class InMemoryKeywordTaggingDao : KeywordTaggingDao by unusedDaoProxy() {
+    val rows = mutableMapOf<String, KeywordTaggingEntity>()
+    val additions = mutableListOf<KeywordRunAddition>()
+    override suspend fun find(bookmarkId: String) = rows[bookmarkId]
+    override suspend fun insertNew(rows: List<KeywordTaggingEntity>) { rows.forEach { this.rows.putIfAbsent(it.bookmarkId, it) } }
+    override suspend fun check(bookmarkId: String) {
+        rows[bookmarkId] = KeywordTaggingEntity(bookmarkId, TaggingState.CHECKED, rows[bookmarkId]?.inRun == true)
+    }
+    override suspend fun insertAdditions(rows: List<KeywordRunAddition>) { additions += rows }
 }
 
 /** In-memory [EngagementDao]; orphan pruning needs real tables and is covered by instrumentation tests. */

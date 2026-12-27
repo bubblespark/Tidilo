@@ -30,7 +30,7 @@ app/src/main/java/me/bubblespark/tidilo/
 │   ├── browserimport/                   # BrowserBookmarkParser (browser export files), BrowserBookmarkRules (collection names, dates), BrowserBookmarkAdder (adding to the library), BookmarkEnricher/Worker/Scheduler (filling in page details)
 │   ├── cache/                           # MediaCacheStore, OgImageStore, DomainIconStore, MediaColorPalette
 │   ├── changelog/                       # Changelog (bundled changelog parsing), WhatsNewNotice (whether an update still has to be shown)
-│   ├── db/                              # AppDatabase, DAOs (Backup/Bookmark/BookmarkSelection/Collection/Discover/DomainPolicy/Engagement/EntityCandidate/EntityMerge/Import*/RelatedBookmark/Rss*/TaggingSession/Trash), Entities, BookmarkQueries, Migrations
+│   ├── db/                              # AppDatabase, DAOs (Backup/Bookmark/BookmarkSelection/Collection/Discover/DomainPolicy/Engagement/EntityCandidate/EntityMerge/Import*/KeywordTagging/RelatedBookmark/Rss*/TaggingSession/Trash), Entities, BookmarkQueries, Migrations
 │   ├── debug/                           # CrashLogManager
 │   ├── discover/                        # DiscoverCodes, DiscoverRepository, engine/ (DiscoverEngine, DiscoverInput, InterestScoring, ShelfRules)
 │   ├── engagement/                      # EngagementCodes

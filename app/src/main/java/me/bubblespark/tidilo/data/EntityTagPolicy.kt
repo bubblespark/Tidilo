@@ -19,6 +19,9 @@ object EntityTagPolicy {
     const val MAX_ENTITIES = 10
     const val MAX_AUTOMATIC_ENTITY_LENGTH = 40
 
+    /** Most names of one page that are compared. Far above any real page; comparing costs names squared when most give way. */
+    private const val MAX_COMPARED_NAMES = 500
+
     private val YEAR = Regex("(19|20)\\d{2}")
     private val YEAR_BESIDE_NAME = Regex("^(?:19|20)\\d{2}年?|['’]?(?:19|20)\\d{2}年?$")
     private val BRACKET = Regex("\\([^)]*\\)")
@@ -115,9 +118,12 @@ object EntityTagPolicy {
      * without a year beside them, lowercase ASCII `key:value` tokens,
      * URLs or paths (`://`, trailing `/`, or two or more `/`), and entries longer than
      * [MAX_AUTOMATIC_ENTITY_LENGTH] code points. Of two forms of one name one stays ([dropWeakerForms]).
+     * Only the first [MAX_COMPARED_NAMES] names take part.
      */
     fun filterAutomatic(rawEntities: Iterable<String>, limit: Int = MAX_ENTITIES): List<String> =
-        dropWeakerForms(normalizeEntities(rawEntities.filterNot(::isAutomaticNoise), Int.MAX_VALUE), limit)
+        dropWeakerForms(
+            normalizeEntities(rawEntities.asSequence().filterNot(::isAutomaticNoise).asIterable(), MAX_COMPARED_NAMES), limit
+        )
 
     /**
      * The first [limit] of [names] that give way to no other name of the page. A sure name gives way only to a sure one:

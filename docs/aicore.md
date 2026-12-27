@@ -214,7 +214,7 @@ Both response paths end in one `TaggingProposal`, in which a missing value means
    - it is a URL or path (contains `://`, ends in `/`, or contains two or more `/`, such as `webassembly/spec/issues/` or `https://example.com/a`); `CI/CD` and `TCP/IP` stay;
    - it is longer than 40 code points.
 
-   Then it deduplicates and keeps one of **two forms of one name** (`EntityTagPolicy.dropWeakerForms`), before the limit of ten, so that a dropped form takes no place:
+   Then it deduplicates and keeps one of **two forms of one name** (`EntityTagPolicy.dropWeakerForms`), before the limit of ten, so that a dropped form takes no place. Only the first 500 names of a page take part, because a page may declare any number of tags:
    - The longer one stays when the shorter one is its end, after a space or colon (`Switch 2` beside `Nintendo Switch 2`) or where the text changes between Japanese and another script after a capital letter, katakana, or kanji (`ドコモ` beside `NTTドコモ`).
    - The shorter one stays when the longer one only adds a bracket at the end (`Acme 1` beside `Acme 1（AB-1）`).
    - Both stay when the shorter one is the front part (`Switch` beside `Switch 2`), or when `for`, `with`, `and`, `of`, or `kit` stands before it (`PCIe 5.0` beside `Kit for PCIe 5.0`), or when a `・` separates them (`Android` beside `iOS・Android`).

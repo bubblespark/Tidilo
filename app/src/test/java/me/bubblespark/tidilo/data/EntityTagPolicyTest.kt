@@ -311,6 +311,15 @@ class EntityTagPolicyTest {
         assertTrue("$comparisons", comparisons <= 2 * 5 * names.size)
     }
 
+    /** Tags that give way do not count towards the limit, so the number of names read needs a bound of its own. */
+    @Test
+    fun aPageWhereMostTagsGiveWayIsNotReadToTheEnd() {
+        var read = 0
+        val tags = (1..20_000).asSequence().flatMap { sequenceOf("Topic$it (x)", "Topic$it") }.onEach { read++ }.asIterable()
+        assertEquals((1..5).map { "Topic$it" }, EntityTagPolicy.filterAutomatic(tags, limit = 5))
+        assertTrue("$read", read <= 501)
+    }
+
     @Test
     fun manualNormalizationKeepsAutomaticNoise() {
         assertEquals(

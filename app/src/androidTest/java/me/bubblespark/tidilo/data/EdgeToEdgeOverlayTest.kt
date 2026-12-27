@@ -96,7 +96,8 @@ class EdgeToEdgeOverlayTest {
             check(field.config[SemanticsActions.RequestFocus].action?.invoke() == true)
             modalWindow().windowInsetsController?.show(WindowInsets.Type.ime())
         }
-        composeRule.waitUntil(5_000) {
+        // The first keyboard after the device starts has taken 7.5 s on CI.
+        composeRule.waitUntil(15_000) {
             WindowInspector.getGlobalWindowViews().any {
                 ViewCompat.getRootWindowInsets(it)?.isVisible(WindowInsetsCompat.Type.ime()) == true
             }

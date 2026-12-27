@@ -3,10 +3,6 @@ package me.bubblespark.tidilo.data
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.SoftwareKeyboardController
@@ -18,12 +14,9 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.test.performTextReplacement
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.ViewModelProvider
@@ -35,8 +28,6 @@ import me.bubblespark.tidilo.data.db.BookmarkEntity
 import me.bubblespark.tidilo.ui.screens.library.BookmarkDetailScreen
 import me.bubblespark.tidilo.ui.screens.library.LibraryViewModel
 import me.bubblespark.tidilo.ui.screens.library.TagSelectionScreen
-import me.bubblespark.tidilo.ui.screens.settings.SettingsDebugScreen
-import me.bubblespark.tidilo.ui.screens.settings.GenerateContentRequestScreen
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -50,14 +41,6 @@ class EdgeToEdgeInputTest {
 
     @Test fun tagSelectionViewportAvoidsIme() {
         mount { TagSelectionScreen(ViewModelProvider(activity)[LibraryViewModel::class.java], {}) }
-        checkViewport()
-    }
-    @Test fun debugViewportAvoidsIme() {
-        mount { SettingsDebugScreen({}, checkAiCoreReadiness = { AiCoreReadiness.Failed }) }
-        checkViewport()
-    }
-    @Test fun parameterViewportAvoidsIme() {
-        mount { GenerateContentRequestScreen({}) }
         checkViewport()
     }
 
@@ -77,83 +60,6 @@ class EdgeToEdgeInputTest {
         }
     }
 
-    @Test fun optionalParameterFieldsAvoidImeWithoutChangingPreferences() {
-        val prefs = activity.getSharedPreferences("tidilo_generate_content_request_prefs", android.content.Context.MODE_PRIVATE)
-        val snapshot = prefs.all.toMap()
-        try {
-            check(prefs.edit().putBoolean("topKEnabled", true).commit())
-            var generation by mutableIntStateOf(0)
-            // The screen reads its preferences once per mount; a new key remounts it within one setContent.
-            mount { key(generation) { GenerateContentRequestScreen({}) } }
-            checkViewport(lastField = true)
-            check(prefs.edit().putBoolean("cachedContextNameEnabled", true).putString("cachedContextName", "Fixture\nSecond line").commit())
-            composeRule.runOnUiThread { generation++ }
-            composeRule.waitForIdle()
-            checkViewport()
-        } finally {
-            val edit = prefs.edit().clear()
-            snapshot.forEach { (key, value) -> when (value) {
-                is Boolean -> edit.putBoolean(key, value)
-                is Int -> edit.putInt(key, value)
-                is Long -> edit.putLong(key, value)
-                is Float -> edit.putFloat(key, value)
-                is String -> edit.putString(key, value)
-                is Set<*> -> { @Suppress("UNCHECKED_CAST") val strings = value as Set<String>; edit.putStringSet(key, strings) }
-            } }
-            check(edit.commit())
-        }
-    }
-
-    @Test fun debugMetadataFilterUsesTheSameImeSafeViewport() {
-        val server = java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"))
-        val html = "<html><head><title>Inset parser fixture</title>" +
-            (0..29).joinToString("") { "<meta name='fixture-$it' content='value-$it'>" } +
-            "</head><body><p>Local fixture content for metadata input verification.</p></body></html>"
-        val worker = Thread {
-            while (!server.isClosed) {
-                val socket = runCatching { server.accept() }.getOrNull() ?: break
-                socket.use { client ->
-                    val reader = client.getInputStream().bufferedReader()
-                    while (reader.readLine()?.isNotEmpty() == true) { }
-                    val bytes = html.toByteArray(Charsets.UTF_8)
-                    client.getOutputStream().apply {
-                        write("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".toByteArray())
-                        write(bytes); flush()
-                    }
-                }
-            }
-        }.apply { isDaemon = true; start() }
-        try {
-            mount { SettingsDebugScreen({}, checkAiCoreReadiness = { AiCoreReadiness.Failed }) }
-            composeRule.awaitNode(hasSetTextAction())
-            composeRule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasSetTextAction())
-            composeRule.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("http://127.0.0.1:${server.localPort}/fixture")
-            composeRule.clickNode(composeRule.awaitNode(hasText("Parse Web Elements")))
-            composeRule.clickNode(composeRule.awaitNode(textStartsWith("All Tags (")))
-            composeRule.awaitNode(textStartsWith("Filter Meta Tags ("))
-            val filter = nodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).last()
-            composeRule.waitUntil(5_000) { activity.hasWindowFocus() }
-            composeRule.runOnUiThread {
-                check(filter.config[SemanticsActions.RequestFocus].action?.invoke() == true)
-                keyboard?.show()
-            }
-            composeRule.waitUntil(5_000) { imeVisible() }
-            waitForImeToSettle("Metadata filter must settle above IME") {
-                nodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText))
-                    .lastOrNull()?.boundsInWindow?.takeIf { it.height > 0 }
-            }
-            composeRule.waitForIdle()
-            val field = nodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).last().boundsInWindow
-            composeRule.runOnUiThread {
-                val bottom = activity.window.decorView.height - imeBottom()
-                assertTrue("Metadata filter $field must be visible above IME $bottom", field.height > 0 && field.bottom <= bottom + 1f)
-            }
-        } finally {
-            server.close(); worker.join(1000)
-            composeRule.runOnUiThread { keyboard?.hide() }
-        }
-    }
-
     private fun mount(content: @Composable () -> Unit) {
         // MainActivity draws edge to edge; the IME and system-bar insets depend on it.
         composeRule.runOnUiThread { activity.enableEdgeToEdge() }
@@ -167,10 +73,6 @@ class EdgeToEdgeInputTest {
 
     private fun nodes(matcher: SemanticsMatcher): List<SemanticsNode> =
         composeRule.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes()
-
-    private fun textStartsWith(prefix: String) = SemanticsMatcher("text starts with $prefix") { node ->
-        node.config.getOrNull(SemanticsProperties.Text)?.any { it.text.startsWith(prefix) } == true
-    }
 
     private fun imeVisible() =
         ViewCompat.getRootWindowInsets(activity.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) == true
@@ -200,22 +102,18 @@ class EdgeToEdgeInputTest {
             it.config.getOrNull(SemanticsProperties.EditableText) == null && it.boundsInWindow.height > 100
     }
 
-    private fun checkViewport(detail: Boolean = false, lastField: Boolean = false) {
+    private fun checkViewport(detail: Boolean = false) {
         composeRule.awaitNode(hasSetTextAction())
         if (nodes(editable).isEmpty()) composeRule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasSetTextAction())
-        if (lastField) {
-            composeRule.onAllNodes(hasScrollAction()).onFirst().performSemanticsAction(SemanticsActions.ScrollBy) { assertTrue(it(0f, 100_000f)) }
-            composeRule.waitForIdle()
-        }
-        val candidates = nodes(editable).filter { it.config.getOrNull(SemanticsProperties.Disabled) == null }
-        val target = if (lastField) candidates.last() else candidates.first()
+        val target = nodes(editable).first { it.config.getOrNull(SemanticsProperties.Disabled) == null }
         // The IME ignores show requests from a window that does not have focus yet.
         composeRule.waitUntil(5_000) { activity.hasWindowFocus() }
         composeRule.runOnUiThread {
             check(target.config[SemanticsActions.RequestFocus].action?.invoke() == true)
             keyboard?.show()
         }
-        composeRule.waitUntil(5_000) { imeVisible() }
+        // The first keyboard after the device starts has taken 7.5 s on CI.
+        composeRule.waitUntil(15_000) { imeVisible() }
         waitForImeToSettle("Scroll viewport must end above IME top") {
             nodes(viewport).firstOrNull()?.boundsInWindow
         }

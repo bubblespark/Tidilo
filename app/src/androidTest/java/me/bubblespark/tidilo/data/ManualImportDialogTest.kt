@@ -101,7 +101,8 @@ class ManualImportDialogTest {
                 it.config.getOrNull(SemanticsActions.OnImeAction) != null
             }
             composeRule.onNode(imeInputMatcher, useUnmergedTree = true).performClick()
-            composeRule.waitUntil(5000) {
+            // The first keyboard after the device starts has taken 7.5 s on CI.
+            composeRule.waitUntil(15_000) {
                 val view = hostView ?: return@waitUntil false
                 ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true
             }

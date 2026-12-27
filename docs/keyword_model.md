@@ -34,7 +34,7 @@ Model 1, measured on 2026-12-27 with the rules in this document, on 1,500 pages 
 A change to the model, the percentages, the rules for names, the words that are never a keyword, or the limits in §5 needs a new measurement on pages never used before. The app's own code has to give the same keywords as this measurement on the same pages.
 
 - **Other languages** are not measured. The vocabulary has no Hangul, Cyrillic, Arabic, or Thai letters: names in these scripts are not found, names in Latin letters inside such texts often are. There is no language check.
-- **Known weak points:** two names joined into one, the end of a name (version, edition), everyday words in a headline without a description, spelling mistakes taken over from the page. The full stop of a sentence can stay on a name ("Windows 10.", also in `marks.json`), because names such as "Inc." and "U.S.A." need theirs; it then becomes the library's spelling until the user changes it.
+- **Known weak points:** two names joined into one, the end of a name (version, edition), everyday words in a headline without a description, spelling mistakes taken over from the page. The full stop of a sentence can stay on a name ("Windows 10.", also in `marks.json`), because names such as "Inc." and "U.S.A." need theirs. It can become the library's spelling when no bookmark has the name yet (§5).
 
 ## 2. Model Files and Versions
 
@@ -167,7 +167,7 @@ percentage = 1 / (1 + exp(-(a + b * ln(s / (1 - s)))))
 | Moved to Trash and back | Any | The same |
 
 - **Paused is not off.** While the model cannot be used (§2), bookmarks go on waiting.
-- **The card** counts active bookmarks that are Left over, and those with None that have no keyword.
+- **The card** counts active bookmarks that are Left over, and those with None that have no keyword. It replaces Tagging Sessions, which are removed in the same version; "AI review" here always means the one on Detail.
 - **The job** reads bookmarks that are Waiting, outside Trash, and whose page details are not still on the way.
 
 ### Candidates

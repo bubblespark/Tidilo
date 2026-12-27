@@ -16,6 +16,7 @@ genaiPrompt = "1.0.0-beta5"
 genaiSchemaCompiler = "1.0.0-alpha2"
 jsoup = "1.24.1"
 readability4j = "1.0.8"
+onnxruntime = "1.32.0"
 androidxTestRunner = "1.7.0"
 androidxTestExtJunit = "1.3.0"
 junit = "4.13.2"
@@ -50,6 +51,7 @@ mlkit-genai-prompt = { group = "com.google.mlkit", name = "genai-prompt", versio
 mlkit-genai-schema-compiler = { group = "com.google.mlkit", name = "genai-schema-compiler", version.ref = "genaiSchemaCompiler" }
 jsoup = { group = "org.jsoup", name = "jsoup", version.ref = "jsoup" }
 readability4j = { group = "net.dankito.readability4j", name = "readability4j", version.ref = "readability4j" }
+onnxruntime-android = { group = "com.microsoft.onnxruntime", name = "onnxruntime-android", version.ref = "onnxruntime" }
 androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "androidxTestRunner" }
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxTestExtJunit" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }

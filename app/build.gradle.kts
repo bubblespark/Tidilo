@@ -33,6 +33,10 @@ androidComponents {
         val name = variant.name.replaceFirstChar(Char::uppercase)
         val copy = tasks.register<CopyChangelogs>("copy${name}Changelogs") { changelogs.from(changelogFiles) }
         variant.sources.assets?.addGeneratedSourceDirectory(copy, CopyChangelogs::outputDir)
+
+        // Only ONNX Runtime is left out. The other libraries stay for every processor, or Android refuses the update there.
+        val unusedAbis = listOf("armeabi-v7a", "x86") + if (variant.buildType == "debug") emptyList() else listOf("x86_64")
+        variant.packaging.jniLibs.excludes.addAll(unusedAbis.map { "lib/$it/libonnxruntime*.so" })
     }
 }
 
@@ -128,6 +132,7 @@ dependencies {
     implementation(libs.mlkit.genai.prompt)
     implementation(libs.jsoup)
     implementation(libs.readability4j)
+    implementation(libs.onnxruntime.android)
 
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.paging)

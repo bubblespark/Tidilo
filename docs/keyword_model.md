@@ -16,6 +16,7 @@ Title and description → marks (§3) → names with a percentage (§4) → keyw
 - **Only adds.** It never changes or removes a keyword. The one exception is the user's own Undo on the Discover card.
 - **Saving does not wait for it.** A background job tags bookmarks a little later.
 - **64-bit ARM only.** Where the running process cannot use the runtime, the feature is not shown and no job starts. Debug builds also run on x86_64 emulators.
+- **The runtime sends nothing.** Its official build reports usage to Microsoft. The app opens it only through `openKeywordModelRuntime()`, which turns this off ([Tech stack §3](tech_stack.md#3-on-device-ai--web-scraping-libraries)).
 
 ### Limits
 

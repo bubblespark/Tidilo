@@ -47,10 +47,16 @@ Overlay backdrop blur uses `dev.chrisbanes.haze:haze-blur:2.2.0` with explicit s
 
 | Library | Exact Artifact Coordinates | Purpose & Justification |
 | :--- | :--- | :--- |
-| **Google ML Kit GenAI Prompt SDK** | `com.google.mlkit:genai-prompt:1.0.0-beta5` | Directly binds to Android AICore system service to run **Gemini Nano** on-device. Zero network traffic, zero API keys required, instant response. |
+| **Google ML Kit GenAI Prompt SDK** | `com.google.mlkit:genai-prompt:1.0.0-beta5` | Binds to the Android AICore system service to run **Gemini Nano** on the device, without an API key. Reports technical data to Google (see below). |
 | **ML Kit GenAI Schema Compiler** | `com.google.mlkit:genai-schema-compiler:1.0.0-alpha2` (KSP) | Generates the schemas for `@Generable` Structured Output classes used by Detail AI review, Tagging Sessions, and Merge closed choice. |
 | **Jsoup** | `org.jsoup:jsoup:1.24.1` | High-performance HTML parsing, DOM traversal, meta tag extraction, OGP detection, and HTML sanitization. |
 | **Readability4J** | `net.dankito.readability4j:readability4j:1.0.8` | Kotlin port of Mozilla Firefox's Readability algorithm. Strips navigation bars, footers, and ads to extract clean article text. |
+| **ONNX Runtime** | `com.microsoft.onnxruntime:onnxruntime-android:1.32.0` | Runs the [keyword model](keyword_model.md). MIT licence. Its native library is in release builds for arm64-v8a only, and in debug builds also for x86_64 emulators; `app/build.gradle.kts` leaves out the others. |
+
+**Data that these libraries report**
+
+- **ML Kit** sends Google [diagnostic and usage data](https://developers.google.com/ml-kit/android-data-disclosure), such as the device model, app version, error codes, and identifiers. [According to Google](https://developers.google.com/ml-kit/terms), inputs and results are not included. There is no documented setting to turn this off.
+- **ONNX Runtime** reports usage to Microsoft in its official builds. Tidilo turns this off twice: the manifest removes the provider `ai.onnxruntime.TelemetryInitializer`, which would start it at every app start, and `openKeywordModelRuntime()` sets `ORT_DISABLE_TELEMETRY=1` before the runtime starts. When updating the version, check the merged manifest and the release notes for another way to start it.
 
 ---
 

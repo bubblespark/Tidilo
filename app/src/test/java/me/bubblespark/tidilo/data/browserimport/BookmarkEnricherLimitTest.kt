@@ -12,7 +12,7 @@ import me.bubblespark.tidilo.parser.ArticleHttpFailure
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** How many pages of added browser bookmarks are fetched at the same time. */
+/** How many pages of added browser bookmarks are fetched at the same time, and in which order. */
 class BookmarkEnricherLimitTest {
     private val rows = List(10) { BookmarkEnrichmentEntity("b$it") }.associateBy { it.bookmarkId }.toMutableMap()
 
@@ -27,10 +27,10 @@ class BookmarkEnricherLimitTest {
             BookmarkEntity(id, "Title $id", "https://$id.example/", "", createdAt = 1, updatedAt = 1)
     }
 
-    @Test fun atMostFourPagesAreFetchedAtOnce() = runTest {
+    @Test fun atMostFourPagesAreFetchedAtOnce_inTheOrderOfTheQueue() = runTest {
         var running = 0
         var most = 0
-        val fetched = mutableSetOf<String>()
+        val fetched = mutableListOf<String>()
         val database = fakeAppDatabase(bookmarkDao = bookmarks, bookmarkEnrichmentDao = queue)
 
         BookmarkEnricher(database, fetch = { url ->
@@ -43,7 +43,7 @@ class BookmarkEnricherLimitTest {
         }, clock = { 0 }).run()
 
         assertEquals(4, most)
-        assertEquals(10, fetched.size)
+        assertEquals(rows.keys.map { "https://$it.example/" }, fetched)
         assertEquals(setOf(BookmarkEnrichmentEntity.FAILED), rows.values.map { it.state }.toSet())
     }
 }

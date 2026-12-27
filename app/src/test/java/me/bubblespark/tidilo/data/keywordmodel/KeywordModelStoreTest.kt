@@ -175,8 +175,8 @@ class KeywordModelStoreTest {
 
     @Test fun aMarkThatCannotBeWrittenKeepsTheDownload() {
         put("1", "download-2")
-        // A folder in its place makes the write fail, as full storage does.
-        val mark = File(folder.root, "download-2/loading").apply { mkdirs() }
+        // A read-only file makes the write fail, as full storage does.
+        val mark = File(folder.root, "download-2/loading").apply { createNewFile(); setReadOnly() }
         var opened = 0
         val store = store(wanted = 2, previous = 1) { opened++; AutoCloseable {} }
 
@@ -184,7 +184,7 @@ class KeywordModelStoreTest {
 
         assertEquals(0, opened)
         assertEquals("download-2", content("download-2"))
-        mark.delete()
+        mark.setWritable(true)
         assertTrue(runBlocking { store.install() })
     }
 

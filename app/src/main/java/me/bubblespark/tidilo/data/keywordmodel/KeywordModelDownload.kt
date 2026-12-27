@@ -90,9 +90,10 @@ internal class KeywordModelDownloadWorker @JvmOverloads constructor(
     private fun connect(url: URL, allowMetered: Boolean): HttpURLConnection {
         val connectivity = applicationContext.getSystemService(ConnectivityManager::class.java)
         val network = connectivity.activeNetwork ?: throw IOException("No network")
+        // The capability that NetworkType.UNMETERED asks for, so the job never starts on a network that is refused here.
         val unmetered = connectivity.getNetworkCapabilities(network)
             ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
-        if (!unmetered && !allowMetered) throw IOException("Waiting for an unmetered network")
+        if (!mayDownload(unmetered, allowMetered)) throw IOException("Waiting for an unmetered network")
         return network.openConnection(url) as HttpURLConnection
     }
 
@@ -101,6 +102,8 @@ internal class KeywordModelDownloadWorker @JvmOverloads constructor(
         val oneAtATime = Mutex()
     }
 }
+
+internal fun mayDownload(unmetered: Boolean, allowMetered: Boolean) = unmetered || allowMetered
 
 private const val KEYWORD_MODEL_RELEASES = "https://github.com/bubblespark/Tidilo/releases/download"
 private const val TIMEOUT_MILLIS = 30_000

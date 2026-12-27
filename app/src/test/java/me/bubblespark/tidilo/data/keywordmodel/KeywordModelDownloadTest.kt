@@ -1,5 +1,7 @@
 package me.bubblespark.tidilo.data.keywordmodel
 
+import ai.onnxruntime.OrtException
+import android.content.ContextWrapper
 import androidx.work.NetworkType
 import java.io.File
 import java.io.IOException
@@ -181,25 +183,34 @@ class KeywordModelDownloadTest {
         assertInstalled()
     }
 
-    /** The worker refuses to connect on a metered network without the yes; see `connect` there. */
+    @Test fun aMeteredNetworkNeedsTheYes() {
+        assertFalse(mayDownload(unmetered = false, allowMetered = false))
+        assertTrue(mayDownload(unmetered = false, allowMetered = true))
+        assertTrue(mayDownload(unmetered = true, allowMetered = false))
+    }
+
     @Test fun aChangeToMobileDataWaitsWithoutTheYesAndGoesOnWithIt() {
+        fun connect(allowMetered: Boolean): (URL) -> HttpURLConnection = { url ->
+            if (!mayDownload(unmetered = false, allowMetered)) throw IOException("Waiting for an unmetered network")
+            url.openConnection() as HttpURLConnection
+        }
         assertEquals(NetworkType.UNMETERED, KeywordModelDownload.request(false).workSpec.constraints.requiredNetworkType)
         assertEquals(NetworkType.CONNECTED, KeywordModelDownload.request(true).workSpec.constraints.requiredNetworkType)
         loseConnectionAfter(100_000)
         assertThrows(IOException::class.java) { download() }
         serveAll()
 
-        assertThrows(IOException::class.java) { download { throw IOException("Waiting for an unmetered network") } }
+        assertThrows(IOException::class.java) { download(connect = connect(allowMetered = false)) }
         assertEquals(100_000L, partFile().length())
         assertEquals(2, requests.size)
 
-        assertNull(download())
+        assertNull(download(connect = connect(allowMetered = true)))
         assertInstalled()
     }
 
     @Test fun aModelThatDoesNotLoadIsDeletedAndTheOldOneStays() {
         File(root, "1").mkdirs()
-        val store = store(wanted = 2, previous = 1) { error("Broken") }
+        val store = store(wanted = 2, previous = 1) { throw OrtException("Broken") }
 
         assertEquals(KeywordModelFailure.NOT_LOADABLE, download(store))
 
@@ -251,11 +262,20 @@ class KeywordModelDownloadTest {
     }
 
     @Test fun clearingTheCacheKeepsTheModelAndAnUnfinishedDownload() = runBlocking {
-        val cache = File(folder.root, "cache").apply { mkdirs() }
-        for (name in listOf("1", "download-2")) File(root, name).mkdirs()
+        val context = object : ContextWrapper(null) {
+            override fun getCacheDir() = File(folder.root, "cache")
+            override fun getFilesDir() = File(folder.root, "files")
+            override fun getNoBackupFilesDir() = File(folder.root, "no_backup")
+        }
+        // The store that the app uses, not a folder of the test's own choice.
+        val download = KeywordModelStore.create(context).download
+        val model = File(download.parentFile, "${WANTED_KEYWORD_MODEL.number}")
+        for (file in listOf(download, model)) assertTrue(file.mkdirs())
 
-        MediaCacheStore(cache).clearCache()
+        // The app's own button, then Android's, which empties the whole folder.
+        MediaCacheStore(context.cacheDir).clearCache()
+        context.cacheDir.deleteRecursively()
 
-        assertEquals(listOf("1", "download-2"), root.list().orEmpty().sorted())
+        assertTrue(download.exists() && model.exists())
     }
 }

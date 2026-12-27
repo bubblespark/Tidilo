@@ -123,9 +123,11 @@ internal class KeywordModelStore(
         @Volatile private var instance: KeywordModelStore? = null
 
         fun getInstance(context: Context): KeywordModelStore = instance ?: synchronized(this) {
-            // Not cacheDir: clearing the cache must not remove the model.
-            instance ?: KeywordModelStore(File(context.noBackupFilesDir, "keyword-models"), WANTED_KEYWORD_MODEL,
-                PREVIOUS_KEYWORD_MODEL) { openKeywordModelRuntime().createSession(it.path) }.also { instance = it }
+            instance ?: create(context).also { instance = it }
         }
+
+        // Not cacheDir: clearing the cache must not remove the model.
+        internal fun create(context: Context) = KeywordModelStore(File(context.noBackupFilesDir, "keyword-models"),
+            WANTED_KEYWORD_MODEL, PREVIOUS_KEYWORD_MODEL) { openKeywordModelRuntime().createSession(it.path) }
     }
 }

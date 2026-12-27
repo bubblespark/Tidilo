@@ -168,12 +168,21 @@ class DiscoverNavigationShellTest {
 
         // The bar of the three system buttons. The one for gestures is so low that nothing could lie under it.
         val systemBar = with(composeRule.density) { 48.dp.roundToPx() }
+        val keyboardHeight = with(composeRule.density) { 300.dp.roundToPx() }
+        var keyboardShown = false
         val content = composeRule.activity.findViewById<View>(android.R.id.content)
         composeRule.runOnUiThread {
+            // When the real keyboard opens and closes is up to the system, so the app gets its state from the test.
             ViewCompat.setOnApplyWindowInsetsListener(content) { _, insets ->
                 WindowInsetsCompat.Builder(insets)
-                    .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, systemBar)).build()
+                    .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, systemBar))
+                    .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, if (keyboardShown) keyboardHeight else 0))
+                    .setVisible(WindowInsetsCompat.Type.ime(), keyboardShown).build()
             }
+        }
+        fun reportKeyboard(shown: Boolean) = composeRule.runOnUiThread {
+            keyboardShown = shown
+            content.requestApplyInsets()
         }
         launchShell()
         awaitDiscover()
@@ -189,7 +198,13 @@ class DiscoverNavigationShellTest {
 
         tap("floating_nav_search")
         await(text(R.string.search_header_title))
+        await(tag("floating_nav_search") and selected)
+        reportKeyboard(shown = true)
+        awaitAbsent(tag("floating_nav"))
         click(await(description(R.string.common_back)))
+        await(tag("discover_header"))
+        awaitAbsent(text(R.string.search_header_title))
+        reportKeyboard(shown = false)
         awaitDiscover()
     }
 

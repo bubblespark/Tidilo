@@ -17,3 +17,6 @@
 -keep class com.google.mlkit.common.internal.CommonComponentRegistrar {
     public <init>();
 }
+
+# ONNX Runtime: its native code finds these classes by name, and the library has no rule for them.
+-keep class ai.onnxruntime.* { *; }

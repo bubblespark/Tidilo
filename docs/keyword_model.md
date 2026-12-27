@@ -1,0 +1,200 @@
+# Keyword Model
+
+An optional on-device model that finds names in a bookmark's title and description and suggests them as keywords, without AICore and in the background.
+
+> [!NOTE]
+> **Planned for v0.7.0, not in the app yet.** This document fixes what the parts of the feature agree on: the model's files, marks, percentages, names, tagging states, and candidates. Each part describes its own screens and classes in the document of its area when it lands.
+>
+> It describes the model that the app wants now. **A new model replaces the figures here; none is added beside them.** Values that belong to one model (checksums, percentage curve) stand only in the app's list (§2).
+
+## 1. Overview
+
+Title and description → marks (§3) → names with a percentage (§4) → keyword, candidate, or suggestion (§5).
+
+- **It marks, it does not write.** Every name stands in the title or the description. It reads nothing else: no page text, no page tags, no category.
+- **Opt-in.** The model is downloaded only after the user asks for it. Nothing about the user or the library is sent.
+- **Only adds.** It never changes or removes a keyword. The one exception is the user's own Undo on the Discover card.
+- **Saving does not wait for it.** A background job tags bookmarks a little later.
+- **64-bit ARM only.** Where the running process cannot use the runtime, the feature is not shown and no job starts. Debug builds also run on x86_64 emulators.
+
+### Limits
+
+The feature ships only while all of these hold, on every phone it is measured on: at most **5% wrong keywords** among those added automatically, in Japanese and in English; 100 bookmarks within 60 s with the app closed; the model loaded within 3 s; at most 300 MB of extra memory.
+
+### Accuracy
+
+Model 1, measured on 2026-12-27 with the rules in this document, on 1,500 pages (750 per language) from 168 sites that were used neither for training nor for tuning. Three devices: a PC, a phone from 2017, and a current phone. Highest value of the three:
+
+| | Japanese | English |
+| :--- | ---: | ---: |
+| Wrong keywords | 3.1% | 1.9% |
+| The same with every doubtful name counted as wrong | 3.6% | 3.2% |
+| Pages with a keyword, library of 500 (lowest value) | 74% | 52% |
+
+A change to the model, the percentages, the rules for names, the words that are never a keyword, or the limits in §5 needs a new measurement on pages never used before. The app's own code has to give the same keywords as this measurement on the same pages.
+
+- **Other languages** are not measured. The vocabulary has no Hangul, Cyrillic, Arabic, or Thai letters: names in these scripts are not found, names in Latin letters inside such texts often are. There is no language check.
+- **Known weak points:** two names joined into one, the end of a name (version, edition), everyday words in a headline without a description, spelling mistakes taken over from the page. The full stop of a sentence can stay on a name ("Windows 10.", also in `marks.json`), because names such as "Inc." and "U.S.A." need theirs. It can become the library's spelling when no bookmark has the name yet (§5).
+
+## 2. Model Files and Versions
+
+### Release
+
+Each model has its own GitHub release, tag `keyword-model-v<n>`, marked as a pre-release so that "Latest" and app updaters stay on the app. A published release is never changed or deleted. Its files, all starting with `tidilo-keyword-model-v<n>`:
+
+- `.onnx` and `-vocab.txt`: model and vocabulary, on the phone `model.onnx` and `vocab.txt`. **They belong together:** the model knows a piece of text by its line number, so one never changes without the other.
+- `-LICENSE.txt` and `-NOTICE.md`: CC BY-SA 4.0, base model, training sources, changes. The MIT licence of this repository does not cover the model.
+
+### The app names its model
+
+A list in the app's code holds the **wanted** model and, from the second model on, the **previous** one. There is no index file and no check for updates over the network. An entry holds everything that belongs to one model: its number, size and SHA-256 of both files, `a` and `b` of the percentage (§4), the longest input, and the order of the kinds (§3).
+
+### On the phone
+
+One folder per model, named by its number, in `noBackupFilesDir`. A download gets that name only after everything in it was checked, so **a folder that exists is complete**. Numbers are compared for equality only, never for larger or smaller, so a later app version can name an earlier model again.
+
+| On the phone | State |
+| :--- | :--- |
+| No folder | Not downloaded |
+| The wanted model | Up to date |
+| The previous model | In use, update offered |
+| Any other model | Tagging paused, update needed |
+| The wanted or the previous model, but it cannot be loaded, or the app ended twice in a row while loading it | Tagging paused, download offered again |
+
+- Only the wanted model is ever downloaded.
+- A new model replaces the old one after its checksums are right, it was loaded, and it gave the expected names for one fixed input (`self-check` in `marks.json`, §7). Compare names from 95%, not scores: scores differ between processors.
+- The switch waits for a running tagging job. Afterwards every other model folder and every leftover download is deleted.
+
+## 3. From Text to Marks
+
+### Input
+
+1. **Title without the site's own ending.** An ending follows " - ", " | ", "|", "｜", " – ", " — ", " » ", or "：" (spaces around "|", "｜", and "：" are optional). It is cut when
+   - it is the stored name of the site or feed, which may itself hold such a sign, or
+   - another bookmark of the same host has the same ending. The first bookmark of a site is therefore not cut when the site has no stored name.
+
+   Endings are compared by `entitySkeletonKey`; a stored name that holds a sign itself has to match exactly. Only one ending is cut, a title is never cut to nothing, and the stored title does not change. The caller looks up the stored name and the other titles.
+2. **The stored description**, or an empty text.
+
+Together they are one text: `title + "\n" + description`. A title holds no line break.
+
+### Model format
+
+| | |
+| :--- | :--- |
+| Input `ids` | int64 `[batch, length]`: 1, pieces of the title, 2, pieces of the description, 2; cut after 256 |
+| Input `mask` | int64 `[batch, length]`: 1 for text, 0 for padding |
+| Output `logits` | float `[batch, length, 29]`: 0 = no name, `1 + 2k` = begins a name of kind k, `2 + 2k` = goes on in it |
+| Vocabulary | One line per piece, piece and score divided by a tab. Line n, counted from 0, is id n + 4. 0 padding, 1 start, 2 separator, 3 unknown |
+
+The first five kinds are keywords: product, organization, work, technology, event. The other nine (person, character, place, facility, species, food, disease, celestial, genre) exist so that such names can be told apart; they are not reported.
+
+### From text to `ids`
+
+Title and description go through these steps one by one, each on its own:
+
+1. **Normalize.** A character and the combining marks behind it (class other than 0, above U+02FF, and U+3099, U+309A, U+FF9E, U+FF9F) become NFKC together. White space becomes one space, none at the start or the end. Control, format, private, unassigned, and surrogate characters are dropped. Each resulting character remembers the range of the original text it came from. Android uses its ICU (`android.icu`) for this, because the character data of a JVM can have another Unicode version.
+2. **Split** into the vocabulary pieces with the highest sum of scores (unigram model, Viterbi), after "▁" (U+2581) was put in front and in place of every space. A character without a piece is unknown and scores 10 below the lowest piece; unknown characters side by side are one piece.
+3. **Back to the text.** A piece covers the original ranges of its characters without the leading space, counted in UTF-16 units.
+
+### Marks
+
+A mark is `[start, end, score, kind]`.
+
+- **Positions count UTF-16 units** of the one text, end not included, so `text.substring(start, end)` is the marked text.
+- `score` is the raw score of the model from 0 to 1. **It is not the percentage** (§4) and is never shown or compared with a limit of §5.
+- **From `logits`:** softmax per piece; a piece scores the sum of "begins" and "goes on" over the five kinds. Latin letters and digits without a gap are one word with the mean of its pieces. Words side by side, or with only white space between them on one line, form one mark until a word begins a new name (its first piece has at least as much "begins" as "goes on") or lies below the floor; a version number always goes on. The mark has the mean of its words, rounded to four places.
+- Marks do not overlap. They are read at a floor of 0.3, then at 0.2, 0.1, 0.05, and 0.02; a weaker mark is taken only where no stronger one lies.
+- The kind is for diagnosis only. No rule depends on it.
+- **Rounding.** On x86_64 the marks equal the stored reference (§7) up to a difference of 0.0001 in the score. ARM processors round differently: a few percent of the texts get a slightly different mark, and that is no mistake.
+
+## 4. From Marks to Names
+
+Pure functions without Android and without the library. In this order:
+
+1. **Repair or drop marks** that were cut: numbers, half words, brackets, quotation marks.
+2. **Split and trim** what holds several names or signs at its ends. A full stop at the end stays.
+3. **Drop** what is never a keyword, by `EntityTagPolicy` for every automatic source, and by the rules for weak words, tiers, and units of a company for the model alone. A weak word is English without a capital letter, or one or two kanji or hiragana; it is dropped below a **raw score** (not percentage) of 0.995.
+4. **Turn the raw score into a percentage.**
+5. **Two forms of one name on the page:** keep the longer one.
+
+**Order of strength.** Marks are worked through from the highest score down. A weaker mark never changes a name that was found with a stronger one. A name found several times has its highest score.
+
+**Percentage.** With `s` limited to 0.001 to 0.9995 and `a`, `b` of the model on the phone, never rounded before it is compared with a limit:
+
+```text
+percentage = 1 / (1 + exp(-(a + b * ln(s / (1 - s)))))
+```
+
+**Two forms.** Only names from 50% take part. A name of 95% or more gives way only to a longer one of 95% or more; otherwise a sure keyword would give way to one that still waits.
+
+## 5. From Names to Keywords
+
+| Percentage | On the bookmark |
+| :--- | :--- |
+| 95% or more | Keyword at once, from the highest percentage down |
+| 70% to below 95% | **Candidate:** becomes a keyword with support |
+| 50% to below 70% | **Suggestion:** shown in the tag editor only, never promoted, never support |
+| Below 50% | Nothing |
+
+- **Support** is the rule for page tags ([Page tags and entity candidates](bookmark_classification.md#page-tags-and-entity-candidates)): the name is a candidate on two active bookmarks, or already a keyword of an active bookmark. It is counted by `entitySkeletonKey`, after aliases.
+- **Spelling.** A keyword is written the way the library already spells it, as on every other write (`BookmarkDao.canonicalizeEntities`). Two bookmarks never get two spellings of one name.
+- **Both sources count together.** A page tag on one bookmark and a name of the model on another support each other. Both on the same bookmark count once.
+- **Private.** Private bookmarks are tagged too. A bookmark that is not Private counts only evidence that is not Private.
+- **At most 10 keywords** per bookmark (`EntityTagPolicy.MAX_ENTITIES`). What does not fit stays a candidate.
+- **Beside keywords that are there:** they stay. A shorter form is not added beside a longer one; a longer form is added beside a shorter one.
+- **Switch off:** names of the model are neither promoted nor counted as support. They stay visible in the tag editor. Page tags go on as before.
+
+## 6. Stored State
+
+### Tagging state of a bookmark
+
+| State | Meaning |
+| :--- | :--- |
+| None | Saved before the feature or while tagging was off |
+| Waiting | The job will read it |
+| Left over | Was waiting when tagging was switched off or stopped, or comes from a backup |
+| Checked | The model is done with it and **never reads it again** |
+
+| Event | From | To |
+| :--- | :--- | :--- |
+| Saved while tagging is on / off | - | Waiting / None |
+| Included in a run of the Discover card | None, Left over | Waiting |
+| Read by the model, or two attempts without a result | Waiting | Checked |
+| User removes a keyword or uses AI review (only adding keywords changes nothing) | Any | Checked |
+| Undo or Close on the card | Every bookmark of the card | Checked |
+| Tagging switched off (also for bookmarks in Trash), run of the card stopped (its bookmarks only), backup restored | Waiting | Left over |
+| Moved to Trash and back | Any | The same |
+
+- **Paused is not off.** While the model cannot be used (§2), bookmarks go on waiting.
+- **The card** counts active bookmarks that are Left over, and those with None that have no keyword. It replaces Tagging Sessions, which are removed in the same version; "AI review" here always means the one on Detail.
+- **The job** reads bookmarks that are Waiting, outside Trash, and whose page details are not still on the way.
+
+### Candidates
+
+- A candidate has a source (page tag or model) and, from the model, its percentage. Suggestions are stored the same way; the percentage tells them apart.
+- Writing one source never deletes the rows of the other. Two exceptions, where the rows of a name go **from both sources**, because it could come back otherwise: it becomes a keyword of the bookmark, or the user turns it off in AI review.
+- `pageTags` in a [library backup](backup_restore.md) holds page tags only. State and candidates of the model are optional values of their own.
+- **One write.** Keywords, aliases, candidates, and the state Checked are written in one transaction. A bookmark that was deleted, or is no longer Waiting, is skipped. The write does not change the updated time, does not count as an edit by the user, and moves the bookmark in no list.
+
+## 7. Reference Data
+
+`app/src/test/resources/keyword-model/`. Every text is made up. Marks and percentages belong to the wanted model and are made again for a new one.
+
+| File | One case holds | Checks |
+| :--- | :--- | :--- |
+| `titles.json` | `title`, `siteName`, `otherTitles` of the same host → `result` | §3, the site's ending |
+| `marks.json` | `title`, `description` → `marks` → `names`, `kept` | §3 and §4 with the real model |
+| `names.json` | `title`, `description`, `marks` → `names`, `kept` | §4, at least one case per rule |
+| `decisions.json` | `on` (the switch), `bookmarks` → `result` per bookmark | §5, small libraries |
+
+- `names` are `[name, raw score, percentage rounded to four places]`, before two forms of one name are resolved, also below 50%. `kept` are the names from 50% after that.
+- In `decisions.json`, `names` are `[name, percentage]` after §4, `keywords` and `pageTags` are there before. `result.waiting` lists candidates of the model only. All bookmarks are on the device before anything is promoted.
+- Everything except `marks` in `marks.json` can be tested on the JVM. Comparing `marks` needs the downloaded model and Android's ICU, so it is a separate run on an x86_64 emulator, not part of the automated tests.
+
+## 8. Publishing the Next Model
+
+1. Measure it on pages never used before, with the rules of the app version that will name it (§1). When the rules for names change as well, measure the previous model with them too, because phones keep using it until the user updates.
+2. Publish the release with the four files (§2). The text says that this is not the app and that Tidilo downloads it by itself, links to the latest app, and names purpose, languages, base model, INT8 format, licence, and the first app version that uses it.
+3. In the app, make the wanted entry the previous one and add the new one. Replace the accuracy here and the reference data. Check the raw score of 0.995 from which weak words are kept (§4): it was chosen for one model.
+4. Check that "Latest" still shows the app, and that the notes of the next app release are compared with the previous app version, not with the tag of the model.

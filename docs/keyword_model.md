@@ -19,14 +19,7 @@ Title and description → marks (§3) → names with a percentage (§4) → keyw
 
 ### Limits
 
-The feature ships only while all of these hold, on every phone it is measured on:
-
-| Measure | Limit |
-| :--- | ---: |
-| Wrong keywords added automatically, Japanese and English each | 5% |
-| 100 bookmarks, app closed | 60 s |
-| Loading the model | 3 s |
-| Extra memory | 300 MB |
+The feature ships only while all of these hold, on every phone it is measured on: at most **5% wrong keywords** among those added automatically, in Japanese and in English; 100 bookmarks within 60 s with the app closed; the model loaded within 3 s; at most 300 MB of extra memory.
 
 ### Accuracy
 
@@ -41,7 +34,7 @@ Model 1, measured on 2026-12-27 with the rules in this document, on 1,500 pages 
 A change to the model, the percentages, the rules for names, the words that are never a keyword, or the limits in §5 needs a new measurement on pages never used before. The app's own code has to give the same keywords as this measurement on the same pages.
 
 - **Other languages** are not measured. The vocabulary has no Hangul, Cyrillic, Arabic, or Thai letters: names in these scripts are not found, names in Latin letters inside such texts often are. There is no language check.
-- **Known weak points:** two names joined into one, the end of a name (version, edition), everyday words in a headline without a description, spelling mistakes taken over from the page.
+- **Known weak points:** two names joined into one, the end of a name (version, edition), everyday words in a headline without a description, spelling mistakes taken over from the page. The full stop of a sentence can stay on a name ("Windows 10.", also in `marks.json`), because names such as "Inc." and "U.S.A." need theirs; it then becomes the library's spelling until the user changes it.
 
 ## 2. Model Files and Versions
 
@@ -96,12 +89,21 @@ Together they are one text: `title + "\n" + description`. A title holds no line 
 
 The first five kinds are keywords: product, organization, work, technology, event. The other nine (person, character, place, facility, species, food, disease, celestial, genre) exist so that such names can be told apart; they are not reported.
 
+### From text to `ids`
+
+Title and description go through these steps one by one, each on its own:
+
+1. **Normalize.** A character and the combining marks behind it (class other than 0, above U+02FF, and U+3099, U+309A, U+FF9E, U+FF9F) become NFKC together. White space becomes one space, none at the start or the end. Control, format, private, unassigned, and surrogate characters are dropped. Each resulting character remembers the range of the original text it came from. Android uses its ICU (`android.icu`) for this, because the character data of a JVM can have another Unicode version.
+2. **Split** into the vocabulary pieces with the highest sum of scores (unigram model, Viterbi), after "▁" (U+2581) was put in front and in place of every space. A character without a piece is unknown and scores 10 below the lowest piece; unknown characters side by side are one piece.
+3. **Back to the text.** A piece covers the original ranges of its characters without the leading space, counted in UTF-16 units.
+
 ### Marks
 
 A mark is `[start, end, score, kind]`.
 
 - **Positions count UTF-16 units** of the one text, end not included, so `text.substring(start, end)` is the marked text.
 - `score` is the raw score of the model from 0 to 1. **It is not the percentage** (§4) and is never shown or compared with a limit of §5.
+- **From `logits`:** softmax per piece; a piece scores the sum of "begins" and "goes on" over the five kinds. Latin letters and digits without a gap are one word with the mean of its pieces. Words side by side, or with only white space between them on one line, form one mark until a word begins a new name (its first piece has at least as much "begins" as "goes on") or lies below the floor; a version number always goes on. The mark has the mean of its words, rounded to four places.
 - Marks do not overlap. They are read at a floor of 0.3, then at 0.2, 0.1, 0.05, and 0.02; a weaker mark is taken only where no stronger one lies.
 - The kind is for diagnosis only. No rule depends on it.
 - **Rounding.** On x86_64 the marks equal the stored reference (§7) up to a difference of 0.0001 in the score. ARM processors round differently: a few percent of the texts get a slightly different mark, and that is no mistake.
@@ -111,20 +113,18 @@ A mark is `[start, end, score, kind]`.
 Pure functions without Android and without the library. In this order:
 
 1. **Repair or drop marks** that were cut: numbers, half words, brackets, quotation marks.
-2. **Split and trim** what holds several names or signs at its ends.
-3. **Drop** what is never a keyword, by `EntityTagPolicy` for every automatic source, and by the rules for weak words, tiers, and units of a company for the model alone.
+2. **Split and trim** what holds several names or signs at its ends. A full stop at the end stays.
+3. **Drop** what is never a keyword, by `EntityTagPolicy` for every automatic source, and by the rules for weak words, tiers, and units of a company for the model alone. A weak word is English without a capital letter, or one or two kanji or hiragana; it is dropped below a **raw score** (not percentage) of 0.995.
 4. **Turn the raw score into a percentage.**
 5. **Two forms of one name on the page:** keep the longer one.
 
 **Order of strength.** Marks are worked through from the highest score down. A weaker mark never changes a name that was found with a stronger one. A name found several times has its highest score.
 
-**Percentage.** With `s` limited to 0.001 to 0.9995 and `a`, `b` of the model on the phone:
+**Percentage.** With `s` limited to 0.001 to 0.9995 and `a`, `b` of the model on the phone, never rounded before it is compared with a limit:
 
 ```text
 percentage = 1 / (1 + exp(-(a + b * ln(s / (1 - s)))))
 ```
-
-Never round before comparing with a limit.
 
 **Two forms.** Only names from 50% take part. A name of 95% or more gives way only to a longer one of 95% or more; otherwise a sure keyword would give way to one that still waits.
 
@@ -137,7 +137,8 @@ Never round before comparing with a limit.
 | 50% to below 70% | **Suggestion:** shown in the tag editor only, never promoted, never support |
 | Below 50% | Nothing |
 
-- **Support** is the rule for page tags ([Page tags and entity candidates](bookmark_classification.md#page-tags-and-entity-candidates)): the name is a candidate on two bookmarks, or already a keyword of any bookmark. It is counted by `entitySkeletonKey`, after aliases.
+- **Support** is the rule for page tags ([Page tags and entity candidates](bookmark_classification.md#page-tags-and-entity-candidates)): the name is a candidate on two active bookmarks, or already a keyword of an active bookmark. It is counted by `entitySkeletonKey`, after aliases.
+- **Spelling.** A keyword is written the way the library already spells it, as on every other write (`BookmarkDao.canonicalizeEntities`). Two bookmarks never get two spellings of one name.
 - **Both sources count together.** A page tag on one bookmark and a name of the model on another support each other. Both on the same bookmark count once.
 - **Private.** Private bookmarks are tagged too. A bookmark that is not Private counts only evidence that is not Private.
 - **At most 10 keywords** per bookmark (`EntityTagPolicy.MAX_ENTITIES`). What does not fit stays a candidate.
@@ -160,7 +161,7 @@ Never round before comparing with a limit.
 | Saved while tagging is on / off | - | Waiting / None |
 | Included in a run of the Discover card | None, Left over | Waiting |
 | Read by the model, or two attempts without a result | Waiting | Checked |
-| User removes a keyword or uses AI review (only adding keywords changes nothing) | Waiting, Left over | Checked |
+| User removes a keyword or uses AI review (only adding keywords changes nothing) | Any | Checked |
 | Undo or Close on the card | Every bookmark of the card | Checked |
 | Tagging switched off (also for bookmarks in Trash), run of the card stopped (its bookmarks only), backup restored | Waiting | Left over |
 | Moved to Trash and back | Any | The same |
@@ -172,7 +173,7 @@ Never round before comparing with a limit.
 ### Candidates
 
 - A candidate has a source (page tag or model) and, from the model, its percentage. Suggestions are stored the same way; the percentage tells them apart.
-- Writing one source never deletes the rows of the other. One exception: when a name becomes a keyword of a bookmark, its rows **from both sources** go. Otherwise a keyword that the user removes later could come back.
+- Writing one source never deletes the rows of the other. Two exceptions, where the rows of a name go **from both sources**, because it could come back otherwise: it becomes a keyword of the bookmark, or the user turns it off in AI review.
 - `pageTags` in a [library backup](backup_restore.md) holds page tags only. State and candidates of the model are optional values of their own.
 - **One write.** Keywords, aliases, candidates, and the state Checked are written in one transaction. A bookmark that was deleted, or is no longer Waiting, is skipped. The write does not change the updated time, does not count as an edit by the user, and moves the bookmark in no list.
 

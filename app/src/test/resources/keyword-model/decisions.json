@@ -15,7 +15,13 @@
     "case": "70% on two bookmarks",
     "on": true,
     "bookmarks": [{"id": "1", "private": false, "keywords": [], "pageTags": [], "names": [["Acme", 0.7]]}, {"id": "2", "private": false, "keywords": [], "pageTags": [], "names": [["ACME", 0.7]]}],
-    "result": {"1": {"keywords": ["Acme"], "waiting": [], "suggested": []}, "2": {"keywords": ["ACME"], "waiting": [], "suggested": []}}
+    "result": {"1": {"keywords": ["Acme"], "waiting": [], "suggested": []}, "2": {"keywords": ["Acme"], "waiting": [], "suggested": []}}
+  },
+  {
+    "case": "a sure name takes the spelling of the library",
+    "on": true,
+    "bookmarks": [{"id": "1", "private": false, "keywords": ["Acme"], "pageTags": [], "names": []}, {"id": "2", "private": false, "keywords": [], "pageTags": [], "names": [["ACME", 0.97]]}],
+    "result": {"1": {"keywords": ["Acme"], "waiting": [], "suggested": []}, "2": {"keywords": ["Acme"], "waiting": [], "suggested": []}}
   },
   {
     "case": "just below 70% gives and gets no support",

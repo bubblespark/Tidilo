@@ -137,7 +137,7 @@ class EdgeToEdgeInputTest {
                 check(filter.config[SemanticsActions.RequestFocus].action?.invoke() == true)
                 keyboard?.show()
             }
-            composeRule.waitUntil(5_000) { imeVisible() }
+            awaitIme()
             waitForImeToSettle("Metadata filter must settle above IME") {
                 nodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText))
                     .lastOrNull()?.boundsInWindow?.takeIf { it.height > 0 }
@@ -174,6 +174,11 @@ class EdgeToEdgeInputTest {
 
     private fun imeVisible() =
         ViewCompat.getRootWindowInsets(activity.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+
+    private fun awaitIme() {
+        // The first keyboard after the device starts has taken 7.5 s on CI.
+        composeRule.waitUntil(15_000) { imeVisible() }
+    }
 
     private fun imeBottom() =
         requireNotNull(ViewCompat.getRootWindowInsets(activity.window.decorView)).getInsets(WindowInsetsCompat.Type.ime()).bottom
@@ -215,7 +220,7 @@ class EdgeToEdgeInputTest {
             check(target.config[SemanticsActions.RequestFocus].action?.invoke() == true)
             keyboard?.show()
         }
-        composeRule.waitUntil(5_000) { imeVisible() }
+        awaitIme()
         waitForImeToSettle("Scroll viewport must end above IME top") {
             nodes(viewport).firstOrNull()?.boundsInWindow
         }

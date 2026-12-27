@@ -163,7 +163,8 @@ class KeywordsScreenTest {
             composeRule.waitUntil(5_000) { composeRule.activity.hasWindowFocus() }
             composeRule.onNodeWithTag("keywords_filter").performSemanticsAction(SemanticsActions.RequestFocus)
             composeRule.runOnUiThread { keyboard?.show() }
-            composeRule.waitUntil("IME must appear", 5_000) { imeVisible() }
+            // The first keyboard after the device starts has taken 7.5 s on CI.
+            composeRule.waitUntil("IME must appear", 15_000) { imeVisible() }
             composeRule.onNodeWithTag("keywords_filter").performTextInput("kot")
             composeRule.waitUntil("Filter must settle above IME", 5_000) {
                 var imeTop = 0

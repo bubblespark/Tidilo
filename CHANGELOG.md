@@ -4,6 +4,8 @@ What changes for users in each version of Tidilo. Earlier versions are on the [R
 
 ## [Unreleased]
 
+## [0.6.6] - 2026-12-27
+
 ### New features
 
 - **How to use Tidilo**: An illustrated guide shows how to save, find and organize pages, and explains Library, RSS, backup and other features step by step. Open it from the menu, or from Discover while your library is small.

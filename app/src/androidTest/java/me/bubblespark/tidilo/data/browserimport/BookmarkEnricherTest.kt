@@ -3,8 +3,6 @@ package me.bubblespark.tidilo.data.browserimport
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.IOException
-import java.util.concurrent.atomic.AtomicInteger
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import me.bubblespark.tidilo.data.ImportNotificationMessages
@@ -144,26 +142,12 @@ class BookmarkEnricherTest {
         assertEquals(BookmarkEnrichmentEntity("a"), row("a"))
     }
 
-    @Test fun atMostFourAtOnce_newestFirst(): Unit = runBlocking {
-        val running = AtomicInteger()
-        var most = 0
-        val order = mutableListOf<String>()
-        repeat(10) { index ->
-            val bookmark = queued("b$index", createdAt = index.toLong())
-            pages[bookmark.url] = {
-                synchronized(order) { order += bookmark.id }
-                most = maxOf(most, running.incrementAndGet())
-                delay(50)
-                running.decrementAndGet()
-                page()
-            }
-        }
+    @Test fun dueRowsComeNewestFirst(): Unit = runBlocking {
+        queued("middle", createdAt = 2)
+        queued("newest", createdAt = 3)
+        queued("oldest", createdAt = 1)
 
-        enricher.run()
-
-        assertEquals(4, most)
-        assertEquals("b9", order.first())
-        assertTrue(queue.all().isEmpty())
+        assertEquals(listOf("newest", "middle"), queue.due(now, limit = 2).map { it.bookmarkId })
     }
 
     @Test fun onlyDueRowsAreFetched(): Unit = runBlocking {

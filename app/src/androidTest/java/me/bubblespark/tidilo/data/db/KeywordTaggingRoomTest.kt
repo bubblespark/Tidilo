@@ -118,7 +118,6 @@ class KeywordTaggingRoomTest {
         val ids = states.map { it?.name ?: "NONE" }
         seed(*ids.map { row(it, "Kept") }.toTypedArray())
         tagging.insertNew(states.filterNotNull().map { KeywordTaggingEntity(it.name, it) })
-        db.entityCandidateDao().insertAll(ids.map { EntityCandidateEntity(it, 0, "Acme $it", source = CandidateSource.MODEL, percentage = 0.8) })
         suspend fun assertUnchanged() {
             assertEquals(states, ids.map { state(it) })
             assertEquals(ids.map { listOf("Kept") }, ids.map { entities(it) })
@@ -129,6 +128,8 @@ class KeywordTaggingRoomTest {
         assertEquals("the stored row was built again", "Again", db.bookmarkDao().getBookmarkById("CHECKED")!!.title)
         assertUnchanged()
 
+        db.entityCandidateDao().insertAll(ids.map { EntityCandidateEntity(it, 0, "Acme $it", source = CandidateSource.MODEL, percentage = 0.8) })
+        assertEquals(ids.map { listOf("Acme $it") }, ids.map { candidates(it) })
         for (id in ids) assertTrue(repository.moveToTrash(id))
         assertFalse(save("WAITING", "Acme" to 0.97))
         LibraryMaintenanceRepository(context, db).pruneKeywordTagging()

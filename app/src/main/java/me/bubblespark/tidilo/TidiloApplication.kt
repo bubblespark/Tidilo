@@ -69,6 +69,11 @@ class TidiloApplication : Application() {
             catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
             catch (error: Exception) { android.util.Log.w("BookmarkEnrichment", "Could not schedule page details", error) }
         }
+        applicationScope.launch {
+            try { me.bubblespark.tidilo.data.keywordmodel.KeywordModelStore.getInstance(this@TidiloApplication).cleanUp() }
+            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            catch (error: Exception) { android.util.Log.w("KeywordModel", "Could not clean up models", error) }
+        }
         nameNotificationChannels()
         NotificationCoordinator.getInstance(this).start(applicationScope)
         registerLifecycleCallbacks()

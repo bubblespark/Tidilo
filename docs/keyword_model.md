@@ -63,8 +63,20 @@ One folder per model, named by its number, in `noBackupFilesDir`. A download get
 | The wanted or the previous model, but it cannot be loaded, or the app ended twice in a row while loading it | Tagging paused, download offered again |
 
 - Only the wanted model is ever downloaded.
+- **One store.** `KeywordModelStore.getInstance()` owns the state and the lock below. Everything that shows, downloads, or uses a model takes this one.
+- **Loading** goes through `KeywordModelStore.load`. It writes a mark into the model's folder before it loads and removes it afterwards, so an end of the app is noticed at the next start. Only the runtime's own `OrtException` means that a model cannot be loaded; any other exception says nothing about it.
+- **Deleting** a model takes its number away first, so a folder with a number is never half deleted.
 - A new model replaces the old one after its checksums are right, it was loaded, and it gave the expected names for one fixed input (`self-check` in `marks.json`, §7). Compare names from 95%, not scores: scores differ between processors.
-- The switch waits for a running tagging job. Afterwards every other model folder and every leftover download is deleted.
+- The switch waits for a running tagging job, which holds the store's lock as long as it uses a model. Reading the state never waits for it. Afterwards every other model folder and every leftover download is deleted; if the app ends before that, the next start does it.
+
+### Download
+
+One unique job, `KeywordModelDownload`, started only by the user.
+
+- **Resume.** An unfinished download is in `download-<n>` beside the models. It stays when the user stops the job, and the next one goes on where it ended. Every start of the app deletes those of any other number.
+- **Tried again by itself:** a lost connection, an unexpected answer of the server, an end of the job by Android. **Ends the job** until the user starts it again: too little space, a wrong checksum, a model that cannot be loaded.
+- **Metered networks** only after the user's yes. It belongs to the one job, also when an app update in the middle changes the wanted model. Without it the job waits for an unmetered network, and a connection stays on the network it was opened on.
+- **The request** names Tidilo as its sender and nothing else. Android's own value would name the model of the phone.
 
 ## 3. From Text to Marks
 

@@ -1,0 +1,282 @@
+[
+  {
+    "id": "self-check",
+    "title": "Docker and Kubernetes on a small Ubuntu server",
+    "description": "Notes from one weekend.",
+    "marks": [[0, 6, 0.9967, "product"], [11, 21, 0.996, "product"], [33, 39, 0.9899, "product"]],
+    "names": [["Docker", 0.9967, 0.9855], ["Kubernetes", 0.996, 0.9834], ["Ubuntu", 0.9899, 0.9678]],
+    "kept": ["Docker", "Kubernetes", "Ubuntu"]
+  },
+  {
+    "id": "ja-product",
+    "title": "Nintendo Switch 2で遊ぶ週末のパズル",
+    "description": "任天堂の携帯ゲーム機で、家族と気軽に遊べるパズルを選びました。",
+    "marks": [[0, 17, 0.9993, "product"], [27, 30, 0.9908, "organization"]],
+    "names": [["Nintendo Switch 2", 0.9993, 0.9953], ["任天堂", 0.9908, 0.9698]],
+    "kept": ["Nintendo Switch 2", "任天堂"]
+  },
+  {
+    "id": "ja-tech",
+    "title": "DockerとKubernetesを自宅サーバーで試した記録",
+    "description": "小さなPCにUbuntuを入れて、コンテナを動かすまでの手順です。",
+    "marks": [[0, 6, 0.9993, "product"], [7, 17, 0.9994, "product"], [37, 43, 0.9988, "product"]],
+    "names": [["Kubernetes", 0.9994, 0.9958], ["Docker", 0.9993, 0.9953], ["Ubuntu", 0.9988, 0.993]],
+    "kept": ["Kubernetes", "Docker", "Ubuntu"]
+  },
+  {
+    "id": "ja-work",
+    "title": "『銀河鉄道の夜』を朗読で楽しむ",
+    "description": "宮沢賢治の作品を、声に出して読む会の案内です。",
+    "marks": [[1, 7, 0.9969, "work"]],
+    "names": [["銀河鉄道の夜", 0.9969, 0.9861]],
+    "kept": ["銀河鉄道の夜"]
+  },
+  {
+    "id": "ja-event",
+    "title": "コミックマーケット109の持ち物を見直す",
+    "description": "冬の会場で困らないための、小さな工夫をまとめました。",
+    "marks": [[0, 12, 0.9905, "event"]],
+    "names": [["コミックマーケット109", 0.9905, 0.9691]],
+    "kept": ["コミックマーケット109"]
+  },
+  {
+    "id": "ja-company",
+    "title": "ソニーとパナソニックの古いラジオを直す",
+    "description": "部品の探し方と、はんだ付けのこつを紹介します。",
+    "marks": [[0, 3, 0.9946, "organization"], [4, 10, 0.9973, "organization"]],
+    "names": [["パナソニック", 0.9973, 0.9874], ["ソニー", 0.9946, 0.9794]],
+    "kept": ["パナソニック", "ソニー"]
+  },
+  {
+    "id": "ja-none",
+    "title": "冬の朝に窓の結露をふく",
+    "description": "乾いた布と新聞紙だけで、すぐに終わります。",
+    "marks": [],
+    "names": [],
+    "kept": []
+  },
+  {
+    "id": "ja-count",
+    "title": "Blender 3時間で作る木の椅子",
+    "description": "はじめての人でも、形を整えるところまで進めます。",
+    "marks": [[0, 7, 0.985, "product"]],
+    "names": [["Blender", 0.985, 0.9574]],
+    "kept": ["Blender"]
+  },
+  {
+    "id": "ja-no-description",
+    "title": "Firefoxでタブを横に並べる",
+    "description": "",
+    "marks": [[0, 7, 0.9994, "product"]],
+    "names": [["Firefox", 0.9994, 0.9958]],
+    "kept": ["Firefox"]
+  },
+  {
+    "id": "ja-two-lines",
+    "title": "週末に読んだ技術記事",
+    "description": "一つ目はRustの所有権の話。\n二つ目はPostgreSQLの索引の話。",
+    "marks": [[15, 19, 0.9934, "product"], [31, 41, 0.9986, "product"]],
+    "names": [["PostgreSQL", 0.9986, 0.9922], ["Rust", 0.9934, 0.9762]],
+    "kept": ["PostgreSQL", "Rust"]
+  },
+  {
+    "id": "ja-unit",
+    "title": "ミズカゼ製作所開発部の一日",
+    "description": "ミズカゼ製作所の開発部で、朝の打ち合わせを見学しました。",
+    "marks": [[0, 7, 0.9962, "organization"], [14, 21, 0.998, "organization"]],
+    "names": [["ミズカゼ製作所", 0.998, 0.9899]],
+    "kept": ["ミズカゼ製作所"]
+  },
+  {
+    "id": "en-product",
+    "title": "A week with the Pixel Watch 5",
+    "description": "Google's new watch lasts two days, and the strap finally fits small wrists.",
+    "marks": [[16, 29, 0.9949, "product"], [30, 36, 0.9981, "organization"]],
+    "names": [["Google", 0.9981, 0.9903], ["Pixel Watch 5", 0.9949, 0.9802]],
+    "kept": ["Google", "Pixel Watch 5"]
+  },
+  {
+    "id": "en-tech",
+    "title": "Moving a small site from WordPress to Hugo",
+    "description": "Notes on themes, redirects, and a GitHub Actions workflow that builds the pages.",
+    "marks": [[25, 34, 0.999, "product"], [38, 42, 0.9938, "product"], [77, 91, 0.9989, "product"]],
+    "names": [["WordPress", 0.999, 0.9939], ["GitHub Actions", 0.9989, 0.9934], ["Hugo", 0.9938, 0.9772]],
+    "kept": ["WordPress", "GitHub Actions", "Hugo"]
+  },
+  {
+    "id": "en-work",
+    "title": "Hollow Knight: Silksong and the art of the hard boss",
+    "description": "Why losing ten times still feels fair.",
+    "marks": [[0, 14, 0.6362, "work"], [15, 23, 0.475, "work"], [48, 52, 0.036, "work"]],
+    "names": [["Hollow Knight", 0.6362, 0.6177], ["Silksong", 0.475, 0.5003]],
+    "kept": ["Hollow Knight", "Silksong"]
+  },
+  {
+    "id": "en-company",
+    "title": "Sony and Honda show a small electric van",
+    "description": "The two companies plan a test in one city first.",
+    "marks": [[0, 4, 0.9989, "organization"], [9, 14, 0.9987, "organization"]],
+    "names": [["Sony", 0.9989, 0.9934], ["Honda", 0.9987, 0.9926]],
+    "kept": ["Sony", "Honda"]
+  },
+  {
+    "id": "en-event",
+    "title": "What we saw at CES 2027",
+    "description": "Quiet vacuums, loud speakers, and one very small robot.",
+    "marks": [[15, 23, 0.9947, "event"]],
+    "names": [["CES 2027", 0.9947, 0.9796]],
+    "kept": ["CES 2027"]
+  },
+  {
+    "id": "en-none",
+    "title": "How to store winter boots in a small hallway",
+    "description": "A shelf, two hooks, and an old towel are enough.",
+    "marks": [],
+    "names": [],
+    "kept": []
+  },
+  {
+    "id": "en-trap",
+    "title": "Rust on garden tools: vinegar or sandpaper?",
+    "description": "Python eggs, apple pie, and other things that are not software.",
+    "marks": [[0, 4, 0.1016, "product"], [44, 55, 0.6315, "product"], [57, 66, 0.0712, "product"]],
+    "names": [["Python eggs", 0.6315, 0.6142], ["Rust", 0.1016, 0.1812]],
+    "kept": ["Python eggs"]
+  },
+  {
+    "id": "en-no-description",
+    "title": "Firefox 160 blocks more trackers",
+    "description": "",
+    "marks": [[0, 11, 0.733, "product"]],
+    "names": [["Firefox 160", 0.733, 0.6915]],
+    "kept": ["Firefox 160"]
+  },
+  {
+    "id": "en-list",
+    "title": "Figma, Sketch and Penpot compared",
+    "description": "Three design tools, one icon set, and a long afternoon.",
+    "marks": [[0, 5, 0.963, "product"], [7, 13, 0.9361, "product"], [18, 24, 0.9749, "product"]],
+    "names": [["Penpot", 0.9749, 0.9388], ["Figma", 0.963, 0.9198], ["Sketch", 0.9361, 0.8831]],
+    "kept": ["Penpot", "Figma", "Sketch"]
+  },
+  {
+    "id": "en-plus",
+    "title": "Notepad++ and Disney+ on an old laptop",
+    "description": "Two apps that still run on Windows 10.",
+    "marks": [[0, 9, 0.9979, "product"], [14, 21, 0.9974, "product"], [66, 77, 0.9094, "product"]],
+    "names": [["Notepad++", 0.9979, 0.9895], ["Disney+", 0.9974, 0.9878], ["Windows 10.", 0.9094, 0.8517]],
+    "kept": ["Notepad++", "Disney+", "Windows 10."]
+  },
+  {
+    "id": "emoji",
+    "title": "🎮 Nintendo Switch 2 🎉 sale ends tonight 👨\u200d👩\u200d👧",
+    "description": "🔥🔥 Mario Kart World is included 🏎\ufe0f",
+    "marks": [[3, 20, 0.9969, "product"], [56, 72, 0.9962, "work"]],
+    "names": [["Nintendo Switch 2", 0.9969, 0.9861], ["Mario Kart World", 0.9962, 0.984]],
+    "kept": ["Nintendo Switch 2", "Mario Kart World"]
+  },
+  {
+    "id": "full-width",
+    "title": "Ｐｙｔｈｏｎ\u3000３．１５の新機能",
+    "description": "ＧｉｔＨｕｂに置いた見本で試します。",
+    "marks": [[0, 11, 0.9272, "product"], [16, 22, 0.996, "product"]],
+    "names": [["ＧｉｔＨｕｂ", 0.996, 0.9834], ["Ｐｙｔｈｏｎ\u3000３．１５", 0.9272, 0.8722]],
+    "kept": ["ＧｉｔＨｕｂ", "Ｐｙｔｈｏｎ\u3000３．１５"]
+  },
+  {
+    "id": "half-width-katakana",
+    "title": "ﾆﾝﾃﾝﾄﾞｰ3DSの電池を交換",
+    "description": "ﾌﾟﾚｲｽﾃｰｼｮﾝの古い本体も一緒に点検しました。",
+    "marks": [[0, 10, 0.9998, "product"], [17, 27, 0.952, "product"]],
+    "names": [["ﾆﾝﾃﾝﾄﾞｰ3DS", 0.9998, 0.9963], ["ﾌﾟﾚｲｽﾃｰｼｮﾝ", 0.952, 0.904]],
+    "kept": ["ﾆﾝﾃﾝﾄﾞｰ3DS", "ﾌﾟﾚｲｽﾃｰｼｮﾝ"]
+  },
+  {
+    "id": "combining-marks",
+    "title": "ト\u3099ラコ\u3099ンクエストの音楽を弾く",
+    "description": "Cafe\u0301 Mu\u0308ller で小さな演奏会を開きます。",
+    "marks": [[0, 10, 0.8381, "work"], [17, 30, 0.7088, "organization"]],
+    "names": [["ト\u3099ラコ\u3099ンクエスト", 0.8381, 0.7803], ["Cafe\u0301 Mu\u0308ller", 0.7088, 0.6725]],
+    "kept": ["ト\u3099ラコ\u3099ンクエスト", "Cafe\u0301 Mu\u0308ller"]
+  },
+  {
+    "id": "invisible-characters",
+    "title": "Git\u200bHub\u00a0Copilot を試す",
+    "description": "\ufeff設定は\tVisual Studio Code\u3000だけです。",
+    "marks": [[0, 3, 0.9998, "product"], [4, 15, 0.9998, "product"], [25, 43, 0.9997, "product"]],
+    "names": [["Git", 0.9998, 0.9963], ["Hub\u00a0Copilot", 0.9998, 0.9963], ["Visual Studio Code", 0.9997, 0.9963]],
+    "kept": ["Git", "Hub\u00a0Copilot", "Visual Studio Code"]
+  },
+  {
+    "id": "rare-letters",
+    "title": "𠮷野家の新しい丼と髙島屋の催事",
+    "description": "𝓢𝓹𝓸𝓽𝓲𝓯𝔂 で聴く冬の歌もどうぞ。",
+    "marks": [[0, 4, 0.398, "organization"], [10, 13, 0.903, "organization"], [17, 31, 0.9964, "organization"]],
+    "names": [["𝓢𝓹𝓸𝓽𝓲𝓯𝔂", 0.9964, 0.9846], ["髙島屋", 0.903, 0.8447], ["𠮷野家", 0.398, 0.4436]],
+    "kept": ["𝓢𝓹𝓸𝓽𝓲𝓯𝔂", "髙島屋"]
+  },
+  {
+    "id": "long",
+    "title": "A long note about Gradle and Android Studio",
+    "description": "The team compared build times on a small laptop and wrote down every step. The team compared build times on a small laptop and wrote down every step. The team compared build times on a small laptop and wrote down every step. The team compared build times on a small laptop and wrote down every step. The team compared build times on a small laptop and wrote down every step. The team compared build times on a small laptop and wrote down every step. The team compared build times on a small laptop and wrote down every step. The team compared build times on a small laptop and wrote down every step. The team compared build times on a small laptop and wrote down every step. The team compared build times on a small laptop and wrote down every step. The team compared build times on a small laptop and wrote down every step. The team compared build times on a small laptop and wrote down every step. The team compared build times on a small laptop and wrote down every step. The team compared build times on a small laptop and wrote down every step. The team compared build times on a small laptop and wrote down every step. The team compared build times on a small laptop and wrote down every step. The team compared build times on a small laptop and wrote down every step. The team compared build times on a small laptop and wrote down every step. The team compared build times on a small laptop and wrote down every step. The team compared build times on a small laptop and wrote down every step. The team compared build times on a small laptop and wrote down every step. The team compared build times on a small laptop and wrote down every step. The team compared build times on a small laptop and wrote down every step. The team compared build times on a small laptop and wrote down every step. At the very end we also tried Bazel.",
+    "marks": [[18, 24, 0.9896, "product"], [29, 43, 0.9881, "product"]],
+    "names": [["Gradle", 0.9896, 0.9671], ["Android Studio", 0.9881, 0.9638]],
+    "kept": ["Gradle", "Android Studio"]
+  },
+  {
+    "id": "long-ja",
+    "title": "GradleとAndroid Studioの長い記録",
+    "description": "小さな計測を何度もくり返し、手順を一つずつ書き残しました。小さな計測を何度もくり返し、手順を一つずつ書き残しました。小さな計測を何度もくり返し、手順を一つずつ書き残しました。小さな計測を何度もくり返し、手順を一つずつ書き残しました。小さな計測を何度もくり返し、手順を一つずつ書き残しました。小さな計測を何度もくり返し、手順を一つずつ書き残しました。小さな計測を何度もくり返し、手順を一つずつ書き残しました。小さな計測を何度もくり返し、手順を一つずつ書き残しました。小さな計測を何度もくり返し、手順を一つずつ書き残しました。小さな計測を何度もくり返し、手順を一つずつ書き残しました。小さな計測を何度もくり返し、手順を一つずつ書き残しました。小さな計測を何度もくり返し、手順を一つずつ書き残しました。小さな計測を何度もくり返し、手順を一つずつ書き残しました。小さな計測を何度もくり返し、手順を一つずつ書き残しました。小さな計測を何度もくり返し、手順を一つずつ書き残しました。小さな計測を何度もくり返し、手順を一つずつ書き残しました。小さな計測を何度もくり返し、手順を一つずつ書き残しました。小さな計測を何度もくり返し、手順を一つずつ書き残しました。小さな計測を何度もくり返し、手順を一つずつ書き残しました。小さな計測を何度もくり返し、手順を一つずつ書き残しました。小さな計測を何度もくり返し、手順を一つずつ書き残しました。小さな計測を何度もくり返し、手順を一つずつ書き残しました。小さな計測を何度もくり返し、手順を一つずつ書き残しました。小さな計測を何度もくり返し、手順を一つずつ書き残しました。最後にBazelも試しました。",
+    "marks": [[0, 6, 0.9969, "product"], [7, 21, 0.9987, "product"]],
+    "names": [["Android Studio", 0.9987, 0.9926], ["Gradle", 0.9969, 0.9861]],
+    "kept": ["Android Studio", "Gradle"]
+  },
+  {
+    "id": "title-only-emoji",
+    "title": "🍜🍜🍜",
+    "description": "近所のラーメン店を歩いて回りました。",
+    "marks": [],
+    "names": [],
+    "kept": []
+  },
+  {
+    "id": "empty-title",
+    "title": "",
+    "description": "Spotify adds a sleep timer for podcasts.",
+    "marks": [[1, 8, 0.9983, "product"]],
+    "names": [["Spotify", 0.9983, 0.991]],
+    "kept": ["Spotify"]
+  },
+  {
+    "id": "ko",
+    "title": "닌텐도 스위치 2와 Python 입문",
+    "description": "주말에 GitHub에서 작은 게임을 만들어 보았습니다.",
+    "marks": [[0, 9, 0.0256, "product"], [11, 17, 0.6737, "product"], [21, 24, 0.0287, "product"], [25, 31, 0.7571, "product"]],
+    "names": [["GitHub", 0.7571, 0.7108], ["Python", 0.6737, 0.6457], ["주말에", 0.0287, 0.0771], ["닌텐도 스위치 2", 0.0256, 0.0712]],
+    "kept": ["GitHub", "Python"]
+  },
+  {
+    "id": "ru",
+    "title": "Как установить Docker на старый ноутбук",
+    "description": "Короткая инструкция для Ubuntu и Windows.",
+    "marks": [[4, 14, 0.0666, "product"], [15, 21, 0.7109, "product"], [60, 63, 0.0518, "product"], [64, 70, 0.895, "product"], [73, 80, 0.7573, "product"]],
+    "names": [["Ubuntu", 0.895, 0.8361], ["Windows", 0.7573, 0.7109], ["Docker", 0.7109, 0.6742], ["установить", 0.0666, 0.1367], ["для", 0.0518, 0.1154]],
+    "kept": ["Ubuntu", "Windows", "Docker"]
+  },
+  {
+    "id": "ar",
+    "title": "تجربة تطبيق Spotify على هاتف قديم",
+    "description": "ملاحظات قصيرة عن Android والبطارية.",
+    "marks": [[0, 11, 0.0348, "product"], [12, 19, 0.9845, "product"], [20, 28, 0.077, "product"], [34, 50, 0.0306, "product"], [51, 68, 0.6388, "product"]],
+    "names": [["Spotify", 0.9845, 0.9564], ["Android والبطارية", 0.6388, 0.6196], ["على هاتف", 0.077, 0.1507], ["تجربة تطبيق", 0.0348, 0.088], ["ملاحظات قصيرة عن", 0.0306, 0.0806]],
+    "kept": ["Spotify", "Android والبطارية"]
+  },
+  {
+    "id": "th",
+    "title": "ลองใช้ Raspberry Pi 5 ที่บ้าน",
+    "description": "บันทึกสั้น ๆ เกี่ยวกับ Linux และกล้อง",
+    "marks": [[0, 6, 0.0406, "product"], [7, 21, 0.989, "product"], [30, 52, 0.032, "product"], [53, 58, 0.759, "product"]],
+    "names": [["Raspberry Pi 5", 0.989, 0.9658], ["Linux", 0.759, 0.7123], ["ลองใช้", 0.0406, 0.0978], ["บันทึกสั้น ๆ เกี่ยวกับ", 0.032, 0.0831]],
+    "kept": ["Raspberry Pi 5", "Linux"]
+  }
+]

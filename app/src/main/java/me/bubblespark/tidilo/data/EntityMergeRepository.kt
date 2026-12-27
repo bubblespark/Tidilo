@@ -48,6 +48,22 @@ data class MergeTables(
 )
 
 /**
+ * One bookmark's candidates after a merge: [fromKey] becomes [toValue], or goes where the bookmark has [toKey] as a keyword
+ * ([owned]) or as a candidate of the same source. Two names of the model become one with the higher percentage.
+ */
+internal fun mergeCandidates(
+    before: List<EntityCandidateEntity>, owned: Set<String>, fromKey: String, toKey: String, toValue: String
+): List<EntityCandidateEntity> = before.mapNotNull { row ->
+    val target = before.firstOrNull { it.source == row.source && it.skeletonKey == toKey }
+    when (row.skeletonKey) {
+        fromKey -> if (toKey in owned || target != null) null else row.copy(value = toValue, skeletonKey = toKey)
+        toKey -> row.copy(percentage = before.filter { it.source == row.source && (it.skeletonKey == fromKey || it.skeletonKey == toKey) }
+            .mapNotNull { it.percentage }.maxOrNull())
+        else -> row
+    }
+}.mapIndexed { position, row -> row.copy(position = position) }
+
+/**
  * Merge suggestions, merges, Undo, aliases, and dismissals. Merge and Undo each run in one transaction under
  * Discover's snapshot lock, then ask Discover to recompute; a failed recompute leaves the stale mark for the next refresh.
  */
@@ -148,13 +164,7 @@ class EntityMergeRepository internal constructor(
         for (id in candidateDao.bookmarksWithKey(fromKey)) {
             val before = candidateDao.forBookmark(id)
             val owned = bookmarks.getBookmarkById(id)?.entities.orEmpty().mapTo(HashSet(), ::entitySkeletonKey)
-            val after = before.mapNotNull { row ->
-                when {
-                    row.skeletonKey != fromKey -> row
-                    toKey in owned || before.any { it.source == row.source && it.skeletonKey == toKey } -> null
-                    else -> row.copy(value = toValue, skeletonKey = toKey)
-                }
-            }.mapIndexed { position, row -> row.copy(position = position) }
+            val after = mergeCandidates(before, owned, fromKey, toKey, toValue)
             candidateDao.deleteForBookmark(id)
             if (after.isNotEmpty()) candidateDao.insertAll(after)
             candidates[id] = before to after

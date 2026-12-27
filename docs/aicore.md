@@ -217,7 +217,7 @@ Both response paths end in one `TaggingProposal`, in which a missing value means
    Then it deduplicates and keeps one of **two forms of one name** (`EntityTagPolicy.dropWeakerForms`), before the limit of ten, so that a dropped form takes no place:
    - The longer one stays when the shorter one is its end, after a space or colon (`Switch 2` beside `Nintendo Switch 2`) or where the text changes between Japanese and another script after a capital letter, katakana, or kanji (`ドコモ` beside `NTTドコモ`).
    - The shorter one stays when the longer one only adds a bracket at the end (`Acme 1` beside `Acme 1（AB-1）`).
-   - Both stay when the shorter one is the front part (`Switch` beside `Switch 2`), or when `for`, `with`, `and`, `of`, or `kit` stands before it (`PCIe 5.0` beside `Kit for PCIe 5.0`).
+   - Both stay when the shorter one is the front part (`Switch` beside `Switch 2`), or when `for`, `with`, `and`, `of`, or `kit` stands before it (`PCIe 5.0` beside `Kit for PCIe 5.0`), or when a `・` separates them (`Android` beside `iOS・Android`).
 
    Keywords already on the bookmark stay, and Detail AI review does not offer a weaker form of one of them. A stronger form is offered beside a weaker one.
 

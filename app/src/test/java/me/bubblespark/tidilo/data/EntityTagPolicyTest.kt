@@ -272,7 +272,7 @@ class EntityTagPolicyTest {
     fun namesThatAreNotFormsOfEachOtherBothStay() {
         val pairs = listOf("Switch 2" to "Switch", "Subnautica" to "Nautica", "スーパーマリオ" to "マリオ", "進撃の巨人" to "巨人",
             "任天堂スイッチ" to "スイッチ", "みどりのVPS" to "VPS", "iPhoneケース" to "ケース", "Tears of the Kingdom" to "Kingdom",
-            "Foo (Bar) 2" to "Foo 2") +
+            "Foo (Bar) 2" to "Foo 2", "iOS・Android" to "Android", "Foo・Bar" to "Bar", "ドコモ・NTT" to "NTT") +
             listOf("for", "with", "and", "of", "Kit").map { "Acme $it PCIe 5.0" to "PCIe 5.0" }
         for ((a, b) in pairs) assertEquals(listOf(a, b), forms(a, b))
         assertEquals("a whole word only", listOf("Android Radeon"), forms("Android Radeon", "Radeon"))

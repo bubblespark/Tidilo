@@ -149,7 +149,8 @@ object EntityTagPolicy {
             isJapanese(before) != isJapanese(short.first())
     }
 
-    private fun isKatakanaOrKanji(char: Char) = char in '\u30A0'..'\u30FF' || char in '\u4E00'..'\u9FFF'
+    /** Without the signs `゠` and `・` of the katakana block: a middle dot separates two names. */
+    private fun isKatakanaOrKanji(char: Char) = (char in '\u30A1'..'\u30FF' && char != '・') || char in '\u4E00'..'\u9FFF'
     private fun isJapanese(char: Char) = char in '\u3040'..'\u309F' || isKatakanaOrKanji(char)
 
     internal fun isAutomaticNoise(raw: String): Boolean {

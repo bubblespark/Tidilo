@@ -82,7 +82,7 @@ class EntityCandidateStore(
     suspend fun saveModelNames(bookmarkId: String, names: List<ModelName>): Boolean {
         val state = tagging.find(bookmarkId)?.takeIf { it.state == TaggingState.WAITING } ?: return false
         val bookmark = bookmarks.getBookmarkById(bookmarkId) ?: return false
-        val stored = names.filter { it.percentage >= SUGGESTION_PERCENTAGE }.sortedByDescending { it.percentage }
+        val stored = names.filter { it.percentage >= SUGGESTION_PERCENTAGE && entitySkeletonKey(it.value).isNotEmpty() }.sortedByDescending { it.percentage }
         val spellings = bookmarks.findCanonicalEntitySpellings(stored.map { entitySkeletonKey(it.value) })
         val percentages = stored.map { it.copy(value = spellings[entitySkeletonKey(it.value)] ?: it.value) }
             .distinctBy { entitySkeletonKey(it.value) }.associate { it.value to it.percentage }

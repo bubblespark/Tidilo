@@ -148,6 +148,17 @@ class KeywordDecisionsTest {
         assertEquals(emptyList<String>(), library.names("a"))
     }
 
+    /** Spaces, dots, hyphens, and underscores alone have no key. */
+    @Test fun aNameWithoutAKeyIsNeitherStoredNorPromotedNorRecorded() = runBlocking {
+        val library = Library()
+        for ((id, percentage) in listOf("a" to 0.8, "b" to 0.8, "c" to 0.99)) {
+            library.add(id, inRun = true)
+            assertTrue(library.store.saveModelNames(id, listOf(ModelName("…", percentage))))
+            assertEquals(emptyList<String>(), library.keywords(id) + library.names(id))
+        }
+        assertEquals(emptyList<KeywordRunAddition>(), library.tagging.additions)
+    }
+
     /** Keywords from before the limit are never cut. */
     @Test fun aBookmarkAboveTheLimitOnlyGetsCandidates() = runBlocking {
         val library = Library()

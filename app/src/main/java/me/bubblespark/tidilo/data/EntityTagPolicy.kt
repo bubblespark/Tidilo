@@ -136,6 +136,7 @@ object EntityTagPolicy {
     fun givesWayTo(name: String, other: String): Boolean {
         val a = Normalizer.normalize(name, Normalizer.Form.NFKC)
         val b = Normalizer.normalize(other, Normalizer.Form.NFKC)
+        if (a.isBlank() || b.isBlank()) return false
         return (a.startsWith(b, ignoreCase = true) && BRACKET.matches(a.substring(b.length).trimStart())) || isEndOf(a, b)
     }
 

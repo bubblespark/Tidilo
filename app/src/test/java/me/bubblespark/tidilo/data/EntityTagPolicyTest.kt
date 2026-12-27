@@ -269,6 +269,15 @@ class EntityTagPolicyTest {
     }
 
     @Test
+    fun aBlankNameIsNoFormOfAnother() {
+        for (blank in listOf("", " ", "　")) for (name in listOf("NTT", "(AB-1)", "Acme (AB-1)")) {
+            assertFalse(EntityTagPolicy.givesWayTo(blank, name))
+            assertFalse(EntityTagPolicy.givesWayTo(name, blank))
+            assertEquals(listOf(blank, name), forms(blank, name))
+        }
+    }
+
+    @Test
     fun namesThatAreNotFormsOfEachOtherBothStay() {
         val pairs = listOf("Switch 2" to "Switch", "Subnautica" to "Nautica", "スーパーマリオ" to "マリオ", "進撃の巨人" to "巨人",
             "任天堂スイッチ" to "スイッチ", "みどりのVPS" to "VPS", "iPhoneケース" to "ケース", "Tears of the Kingdom" to "Kingdom",

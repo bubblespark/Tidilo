@@ -21,7 +21,7 @@ class EntityCandidateStoreTest {
 
     private fun waitingAfterCollect(vararg keywords: String, pageTags: List<String>): List<String> = runBlocking {
         val candidates = InMemoryEntityCandidateDao()
-        EntityCandidateStore(candidates, OneBookmarkDao(*keywords)).collect("b", pageTags)
+        EntityCandidateStore(candidates, OneBookmarkDao(*keywords), InMemoryKeywordTaggingDao(), modelOn = false).collect("b", pageTags)
         candidates.forBookmark("b").map { it.value }
     }
 
@@ -35,7 +35,7 @@ class EntityCandidateStoreTest {
             override suspend fun entityPrivacy(key: String) = listOf(false)
         }
         val bookmarks = OneBookmarkDao(keyword, librarySpelling = librarySpelling)
-        EntityCandidateStore(candidates, bookmarks).promote(listOf(entitySkeletonKey(candidate)))
+        EntityCandidateStore(candidates, bookmarks, InMemoryKeywordTaggingDao(), modelOn = false).promote(listOf(entitySkeletonKey(candidate)))
         bookmarks.entities to rows.forBookmark("b").map { it.value }
     }
 

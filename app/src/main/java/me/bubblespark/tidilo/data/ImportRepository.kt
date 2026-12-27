@@ -130,7 +130,7 @@ private sealed class FinalSaveResult {
 private fun defaultCandidateExtractor(): EntityCandidateExtractor = EntityCandidateExtractor.default()
 
 private fun defaultPageTagCollector(database: AppDatabase?): suspend (String, List<String>) -> Unit =
-    if (database == null) { _, _ -> } else { id, tags -> EntityCandidateStore(database).collect(id, tags) }
+    if (database == null) { _, _ -> } else { id, tags -> EntityCandidateStore(database, modelOn = false).collect(id, tags) }
 
 private fun defaultTransactionRunner(database: AppDatabase?): TransactionRunner {
     val fallbackMutex = Mutex()

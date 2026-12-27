@@ -107,9 +107,17 @@ internal class LibraryMaintenanceRepository(
         }
     }
 
-    /** Promotes page tag candidates whose key has since become an entity on another bookmark. */
+    /** Deletes tagging states and run records whose bookmark is neither active nor in Trash. */
+    suspend fun pruneKeywordTagging() = withContext(Dispatchers.IO) {
+        transactionRunner.run {
+            database.keywordTaggingDao().deleteOrphanStates()
+            database.keywordTaggingDao().deleteOrphanAdditions()
+        }
+    }
+
+    /** Promotes candidates whose key has since become an entity on another bookmark. */
     suspend fun promoteEntityCandidates() = withContext(Dispatchers.IO) {
-        transactionRunner.run { EntityCandidateStore(database, nowMillis).promoteMatchingEntities() }
+        transactionRunner.run { EntityCandidateStore(database, modelOn = false).promoteMatchingEntities() }
     }
 
     suspend fun run() {
@@ -117,6 +125,7 @@ internal class LibraryMaintenanceRepository(
         expireRssBookmarks(now)
         promoteEntityCandidates()
         pruneEngagement(now)
+        pruneKeywordTagging()
         pruneDiscover(now)
         var failure: IOException? = null
         try { drainImageCleanup() } catch (e: IOException) { failure = e }

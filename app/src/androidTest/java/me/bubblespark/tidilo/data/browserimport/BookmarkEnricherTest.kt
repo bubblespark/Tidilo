@@ -11,6 +11,7 @@ import me.bubblespark.tidilo.data.db.BookmarkEnrichmentEntity
 import me.bubblespark.tidilo.data.db.BookmarkEnrichmentEntity.Companion.FAILED
 import me.bubblespark.tidilo.data.db.BookmarkEntity
 import me.bubblespark.tidilo.data.db.DiscoverSnapshotMetaEntity
+import me.bubblespark.tidilo.data.db.CandidateSource
 import me.bubblespark.tidilo.data.db.EntityCandidateEntity
 import me.bubblespark.tidilo.parser.ArticleHttpFailure
 import me.bubblespark.tidilo.parser.WebArticle
@@ -50,7 +51,8 @@ class BookmarkEnricherTest {
 
     @Test fun fillsEmptyFields_andKeepsTheRest(): Unit = runBlocking {
         val before = queued("a")
-        db.entityCandidateDao().insertAll(listOf(EntityCandidateEntity("a", 0, "Kotlin")))
+        db.entityCandidateDao().insertAll(listOf(EntityCandidateEntity("a", 0, "Kotlin"),
+            EntityCandidateEntity("a", 0, "Acme", source = CandidateSource.MODEL, percentage = 0.8)))
         val article = page()
         pages[before.url] = { article }
 
@@ -63,7 +65,9 @@ class BookmarkEnricherTest {
         assertTrue(after.category != null)
         assertEquals(before.copy(description = after.description, ogImageUrl = after.ogImageUrl, category = after.category,
             subcategory = after.subcategory).withSearchFields(), after)
-        assertEquals(listOf("Kotlin", "Compose", "Room"), db.entityCandidateDao().forBookmark("a").map { it.value })
+        val (pageTags, names) = db.entityCandidateDao().forBookmark("a").partition { it.source == CandidateSource.PAGE }
+        assertEquals(listOf("Kotlin", "Compose", "Room"), pageTags.map { it.value })
+        assertEquals(listOf("Acme"), names.map { it.value })
         assertNull(row("a"))
     }
 

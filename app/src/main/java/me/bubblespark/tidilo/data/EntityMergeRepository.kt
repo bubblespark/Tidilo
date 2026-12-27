@@ -148,11 +148,10 @@ class EntityMergeRepository internal constructor(
         for (id in candidateDao.bookmarksWithKey(fromKey)) {
             val before = candidateDao.forBookmark(id)
             val owned = bookmarks.getBookmarkById(id)?.entities.orEmpty().mapTo(HashSet(), ::entitySkeletonKey)
-            val hasTarget = toKey in owned || before.any { it.skeletonKey == toKey }
             val after = before.mapNotNull { row ->
                 when {
                     row.skeletonKey != fromKey -> row
-                    hasTarget -> null
+                    toKey in owned || before.any { it.source == row.source && it.skeletonKey == toKey } -> null
                     else -> row.copy(value = toValue, skeletonKey = toKey)
                 }
             }.mapIndexed { position, row -> row.copy(position = position) }

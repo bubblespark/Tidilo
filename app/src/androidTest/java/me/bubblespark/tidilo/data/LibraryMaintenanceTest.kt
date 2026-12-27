@@ -45,7 +45,7 @@ class LibraryMaintenanceTest {
             LibraryMaintenanceRepository(context, db, nowMillis = { 9 * day }).promoteEntityCandidates()
             val a = db.bookmarkDao().getBookmarkById("a")!!
             assertEquals(listOf("Kotlin"), a.entities)
-            assertEquals(9 * day, a.updatedAt)
+            assertEquals(day, a.updatedAt)
             assertEquals(listOf("Swift"), db.entityCandidateDao().forBookmark("a").map { it.value })
         } finally { db.close() }
     }

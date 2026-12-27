@@ -35,9 +35,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         RediscoveryTopicMuteEntity::class,
         EntityAliasEntity::class,
         EntityMergeDismissalEntity::class,
-        BookmarkEnrichmentEntity::class
+        BookmarkEnrichmentEntity::class,
+        KeywordTaggingEntity::class,
+        KeywordRunAddition::class
     ],
-    version = 29,
+    version = 30,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -48,6 +50,7 @@ abstract class AppDatabase : RoomDatabase() {
 
     abstract fun bookmarkDao(): BookmarkDao
     abstract fun entityCandidateDao(): EntityCandidateDao
+    abstract fun keywordTaggingDao(): KeywordTaggingDao
     abstract fun trashDao(): TrashDao
     abstract fun importTaskDao(): ImportTaskDao
     abstract fun importNotificationDao(): ImportNotificationDao
@@ -63,6 +66,23 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun bookmarkSelectionDao(): BookmarkSelectionDao
 
     companion object {
+        /**
+         * Adds the keyword model's tagging state and run record, and the source and percentage of a candidate. The source
+         * joins the primary key, so `entity_candidates` is built anew; every existing candidate is a page tag.
+         */
+        val MIGRATION_29_30 = object : Migration(29, 30) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `keyword_tagging` (`bookmarkId` TEXT NOT NULL, `state` TEXT NOT NULL, `inRun` INTEGER NOT NULL, PRIMARY KEY(`bookmarkId`))")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `keyword_run_additions` (`bookmarkId` TEXT NOT NULL, `skeletonKey` TEXT NOT NULL, PRIMARY KEY(`bookmarkId`, `skeletonKey`))")
+                db.execSQL("CREATE TABLE `entity_candidates_new` (`bookmarkId` TEXT NOT NULL, `position` INTEGER NOT NULL, `value` TEXT NOT NULL, `skeletonKey` TEXT NOT NULL, `source` TEXT NOT NULL, `percentage` REAL, PRIMARY KEY(`bookmarkId`, `source`, `position`), FOREIGN KEY(`bookmarkId`) REFERENCES `bookmarks`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )")
+                db.execSQL("INSERT INTO `entity_candidates_new` (`bookmarkId`, `position`, `value`, `skeletonKey`, `source`) SELECT `bookmarkId`, `position`, `value`, `skeletonKey`, 'PAGE' FROM `entity_candidates`")
+                db.execSQL("DROP TABLE `entity_candidates`")
+                db.execSQL("ALTER TABLE `entity_candidates_new` RENAME TO `entity_candidates`")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_entity_candidates_bookmarkId` ON `entity_candidates` (`bookmarkId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_entity_candidates_skeletonKey` ON `entity_candidates` (`skeletonKey`)")
+            }
+        }
+
         /** Adds the time a collection was pinned; every existing collection stays unpinned. Additive only. */
         val MIGRATION_28_29 = object : Migration(28, 29) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -364,7 +384,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30)
                     .addCallback(DERIVED_DATA_CALLBACK)
                     .build()
                     .also { INSTANCE = it }

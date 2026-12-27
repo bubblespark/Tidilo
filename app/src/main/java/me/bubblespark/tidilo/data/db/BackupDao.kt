@@ -24,7 +24,7 @@ interface BackupDao {
     @Query("SELECT * FROM bookmark_collection_cross_ref WHERE bookmarkId IN (:ids) ORDER BY bookmarkId, collectionId")
     suspend fun memberships(ids: List<String>): List<BookmarkCollectionCrossRef>
 
-    @Query("SELECT * FROM entity_candidates WHERE bookmarkId IN (:ids) ORDER BY bookmarkId, position")
+    @Query("SELECT * FROM entity_candidates WHERE bookmarkId IN (:ids) AND source = 'PAGE' ORDER BY bookmarkId, position")
     suspend fun pageTags(ids: List<String>): List<EntityCandidateEntity>
 
     @Query("SELECT * FROM engagement_events WHERE bookmarkId IN (:ids) ORDER BY bookmarkId, at, id")

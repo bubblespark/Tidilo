@@ -92,7 +92,8 @@ internal class RssIngestionStore(
             if (bookmarks.getBookmarkById(task.id) == null) {
                 bookmarks.insertOrUpdate(BookmarkEntity(task.id, article.title, article.url, article.description,
                     category = category, subcategory = subcategory,
-                    entities = actual.assignedTags.filterNot(EntityTagPolicy::isAutomaticNoise), createdAt = task.createdAt,
+                    entities = EntityTagPolicy.dropWeakerForms(actual.assignedTags.filterNot(EntityTagPolicy::isAutomaticNoise)),
+                    createdAt = task.createdAt,
                     updatedAt = System.currentTimeMillis(), isPrivate = isPrivate,
                     ogImageUrl = article.ogImageUrl, rssFeedId = feed.id, rssPublishedAt = task.rssPublishedAt))
             }

@@ -35,6 +35,11 @@ class PageTagsTest {
         )
     }
 
+    @Test fun aPageWithThousandsOfTagsKeepsTheFirstFiveNames() {
+        val head = """<meta name="keywords" content="Switch 2,Nintendo Switch 2,${(1..5000).joinToString(",") { "Topic$it" }}">"""
+        assertEquals(listOf("Nintendo Switch 2", "Topic1", "Topic2", "Topic3", "Topic4"), tagsOf(head))
+    }
+
     @Test fun techCrunchStyleArticleTagsAndParselyTags() {
         val head = """<meta property="article:tag" content="Artificial Intelligence">
             <meta property="article:tag" content="OpenAI">
@@ -52,8 +57,8 @@ class PageTagsTest {
 
     @Test fun jsonLdArrayElementsStayWholeAndStringKeywordsSplit() {
         val head = """<script type="application/ld+json">{"@context":"https://schema.org","@type":"NewsArticle","keywords":["Hello, World","Kotlin"]}</script>
-            <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","keywords":"alpha, beta"}</script>"""
-        assertEquals(listOf("Hello, World", "Kotlin", "alpha", "beta"), tagsOf(head))
+            <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","keywords":"Rust, Go"}</script>"""
+        assertEquals(listOf("Hello, World", "Kotlin", "Rust", "Go"), tagsOf(head))
     }
 
     @Test fun placeholderKeywordsGiveNoPageTag() {

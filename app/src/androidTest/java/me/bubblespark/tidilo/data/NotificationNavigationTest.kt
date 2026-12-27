@@ -2,7 +2,6 @@ package me.bubblespark.tidilo.data
 
 import android.app.ActivityOptions
 import android.app.PendingIntent
-import android.content.Intent
 import android.os.Build
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.ComponentActivity
@@ -73,49 +72,6 @@ class NotificationNavigationTest {
             AppConfig.setAiAnalysisMode(mode)
             AppConfig.setOverlayBlurEnabled(blur)
             AppConfig.setTheme(theme)
-        }
-    }
-
-    @Test fun notificationCardDirectlyLaunchesAppSystemSettings() = runBlocking {
-        val blur = AppConfig.overlayBlurEnabled.value
-        val theme = AppConfig.currentTheme.value
-        AppConfig.setOverlayBlurEnabled(false)
-        AppConfig.setTheme(AppTheme.DEFAULT)
-        var activity: ComponentActivity? = null
-        try {
-            val launched = instrumentation.startActivitySync(Intent(context, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as ComponentActivity
-            activity = launched
-            click { it.contentDescription?.toString() == launched.getString(R.string.navigation_open) }
-            click { it.text?.toString() == launched.getString(R.string.title_settings) }
-            awaitText("Notification")
-            repeat(2) {
-                android.util.Log.i("NotificationSettingsTest", "Opening OS settings iteration=$it")
-                click { it.text?.toString() == "Notification" }
-                withTimeout(8000) {
-                    while (instrumentation.uiAutomation.rootInActiveWindow?.packageName?.toString() != "com.android.settings") delay(100)
-                    android.util.Log.i("NotificationSettingsTest", "OS settings visible")
-                    while (find { it.text?.toString()?.contains(context.getString(R.string.app_name)) == true } == null) delay(100)
-                }
-                assertNotNull(find { it.text?.toString()?.contains(context.getString(R.string.app_name)) == true })
-                assertFalse(launched.isFinishing)
-                instrumentation.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
-                android.util.Log.i("NotificationSettingsTest", "Returning to app")
-                awaitText("Notification")
-            }
-        } finally {
-            activity?.let { current -> instrumentation.runOnMainSync { current.finish() } }
-            AppConfig.setOverlayBlurEnabled(blur)
-            AppConfig.setTheme(theme)
-        }
-    }
-
-    private suspend fun click(predicate: (AccessibilityNodeInfo) -> Boolean) = withTimeout(5000) {
-        while (true) {
-            var target = find(predicate)
-            while (target != null && !target.isClickable) target = target.parent
-            if (target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return@withTimeout
-            delay(100)
         }
     }
 

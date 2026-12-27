@@ -64,7 +64,8 @@ class EntityCandidateStore(
             for (id in promotionTargets(holders, candidates.entityPrivacy(key))) {
                 if (id == except) continue
                 val current = bookmarks.getBookmarkById(id) ?: continue
-                val value = holders.first { it.bookmarkId == id }.value
+                // In the spelling the write below stores: "Switch2" of the page may be the library's "Switch 2".
+                val value = bookmarks.canonicalizeEntities(listOf(holders.first { it.bookmarkId == id }.value)).single()
                 if (current.entities.any { EntityTagPolicy.givesWayTo(value, it) }) continue
                 bookmarks.updateTagAndPrivate(id, current.category, current.subcategory,
                     current.entities + value, current.isPrivate, clock())

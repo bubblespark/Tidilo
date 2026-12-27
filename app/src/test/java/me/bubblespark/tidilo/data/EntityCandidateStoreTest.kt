@@ -11,10 +11,11 @@ import org.junit.Test
 
 /** Two forms of one name on a bookmark. The SQL behind promotion is covered by `EntityCandidateRoomTest`. */
 class EntityCandidateStoreTest {
-    private class OneBookmarkDao(vararg entities: String) : StubBookmarkDao() {
+    private class OneBookmarkDao(vararg entities: String, val librarySpelling: String? = null) : StubBookmarkDao() {
         var entities = entities.toList()
         override suspend fun getBookmarkById(id: String) =
             BookmarkEntity(id, "Title", "https://example.com", "", entities = entities, createdAt = 1, updatedAt = 1)
+        override suspend fun canonicalEntityValue(skeletonKey: String) = librarySpelling?.takeIf { entitySkeletonKey(it) == skeletonKey }
         override suspend fun updateTagPrivateRow(row: BookmarkTagPrivateUpdate) { entities = row.entities }
     }
 
@@ -25,13 +26,15 @@ class EntityCandidateStoreTest {
     }
 
     /** Keywords and waiting tags of a bookmark after [candidate], which another bookmark has as a keyword, was promoted. */
-    private fun afterPromotion(keyword: String, candidate: String): Pair<List<String>, List<String>> = runBlocking {
+    private fun afterPromotion(
+        keyword: String, candidate: String, librarySpelling: String = candidate
+    ): Pair<List<String>, List<String>> = runBlocking {
         val rows = InMemoryEntityCandidateDao().apply { insertAll(listOf(EntityCandidateEntity("b", 0, candidate))) }
         val candidates = object : EntityCandidateDao by rows {
             override suspend fun holders(key: String) = listOf(CandidateHolder("b", candidate, isPrivate = false, entityCount = 1))
             override suspend fun entityPrivacy(key: String) = listOf(false)
         }
-        val bookmarks = OneBookmarkDao(keyword)
+        val bookmarks = OneBookmarkDao(keyword, librarySpelling = librarySpelling)
         EntityCandidateStore(candidates, bookmarks).promote(listOf(entitySkeletonKey(candidate)))
         bookmarks.entities to rows.forBookmark("b").map { it.value }
     }
@@ -48,6 +51,10 @@ class EntityCandidateStoreTest {
 
     @Test fun aWeakerFormOfAKeywordGoesOnWaiting() =
         assertEquals(listOf("Nintendo Switch 2") to listOf("Switch 2"), afterPromotion("Nintendo Switch 2", "Switch 2"))
+
+    /** The library's spelling is what promotion would write. */
+    @Test fun aCandidateIsComparedInTheSpellingOfTheLibrary() =
+        assertEquals(listOf("Nintendo Switch 2") to listOf("Switch2"), afterPromotion("Nintendo Switch 2", "Switch2", librarySpelling = "Switch 2"))
 
     @Test fun aLongerFormIsPromotedBesideAShorterKeyword() =
         assertEquals(listOf("Switch 2", "Nintendo Switch 2") to emptyList<String>(), afterPromotion("Switch 2", "Nintendo Switch 2"))

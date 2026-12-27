@@ -1,5 +1,6 @@
 package me.bubblespark.tidilo.data.keywordmodel
 
+import ai.onnxruntime.OrtException
 import android.content.Context
 import android.util.Log
 import java.io.File
@@ -42,7 +43,7 @@ internal class KeywordModelStore(
      * Loads the model in [folder] with [open]. Call it while holding [lock].
      *
      * Loading can end the app without an exception. A mark is written before each load and removed after it, so two
-     * marks mean that the app ended twice in a row. A load that throws leaves two marks at once.
+     * marks mean that the app ended twice in a row. A model that the runtime rejects gets two marks at once.
      */
     fun <T> load(folder: File, open: (File) -> T): T {
         val marks = File(folder, MARKS_FILE)
@@ -52,7 +53,8 @@ internal class KeywordModelStore(
             val loaded = try {
                 open(File(folder, MODEL_FILE))
             } catch (error: Exception) {
-                marks.writeBytes(ByteArray(MAX_MARKS))
+                // Any other exception, such as a cancellation, says nothing about the model.
+                if (error is OrtException) marks.writeBytes(ByteArray(MAX_MARKS)) else marks.delete()
                 throw error
             }
             marks.delete()
@@ -63,19 +65,22 @@ internal class KeywordModelStore(
         }
     }
 
-    /** Replaces every other model with the checked files in [download]. False when the model cannot be loaded. */
+    /**
+     * Replaces every other model with the checked files in [download]. False when the runtime rejects the model. Any
+     * other failure is thrown and leaves [download] as it is.
+     */
     suspend fun install(): Boolean = withContext(Dispatchers.IO) {
         lock.withLock {
             if (!canBeLoaded(download)) return@withLock false
             try {
                 load(download, open).close()
-            } catch (error: Exception) {
+            } catch (error: OrtException) {
                 val _ = runCatching { Log.w("KeywordModel", "The downloaded model cannot be loaded", error) }
                 return@withLock false
             }
             val folder = File(root, wanted.number.toString())
             // Only there when it could not be loaded any more.
-            folder.deleteRecursively()
+            delete(folder)
             if (!download.renameTo(folder)) throw IOException("Could not move the keyword model")
             publish()
             deleteAllBut(folder)
@@ -94,7 +99,15 @@ internal class KeywordModelStore(
     }
 
     private fun deleteAllBut(folder: File) {
-        root.listFiles { file -> file != folder }?.forEach { it.deleteRecursively() }
+        root.listFiles { file -> file != folder }?.forEach(::delete)
+    }
+
+    /** Takes the number away first, so that a model is never half deleted under a name that means complete. */
+    private fun delete(folder: File) {
+        val old = File(root, "${DOWNLOAD_PREFIX}old")
+        old.deleteRecursively()
+        folder.renameTo(old)
+        old.deleteRecursively()
     }
 
     /** Reading and publishing are one step, so that an older reading never replaces a newer one. */

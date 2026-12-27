@@ -1,6 +1,9 @@
 package me.bubblespark.tidilo.data.keywordmodel
 
+import ai.onnxruntime.OrtException
 import java.io.File
+import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -78,7 +81,7 @@ class KeywordModelStoreTest {
 
     @Test fun aDownloadThatDoesNotLoadLeavesTheOldModelInUse() = runBlocking {
         put("1", "download-2")
-        val store = store(wanted = 2, previous = 1) { error("Broken") }
+        val store = store(wanted = 2, previous = 1) { throw OrtException("Broken") }
 
         assertFalse(store.install())
 
@@ -102,7 +105,7 @@ class KeywordModelStoreTest {
         put("1")
         val store = store(wanted = 1)
 
-        assertThrows(IllegalStateException::class.java) { store.load(File(folder.root, "1")) { error("Broken") } }
+        assertThrows(OrtException::class.java) { store.load(File(folder.root, "1")) { throw OrtException("Broken") } }
 
         assertEquals(NOT_LOADABLE, store.state.value)
         assertEquals(NOT_LOADABLE, state(wanted = 1))
@@ -139,12 +142,61 @@ class KeywordModelStoreTest {
     @Test fun aNewDownloadReplacesTheSameModelThatCouldNotBeLoaded() = runBlocking {
         put("1", "download-1")
         val store = store(wanted = 1)
-        assertThrows(IllegalStateException::class.java) { store.load(File(folder.root, "1")) { error("Broken") } }
+        assertThrows(OrtException::class.java) { store.load(File(folder.root, "1")) { throw OrtException("Broken") } }
 
         assertTrue(store.install())
 
         assertEquals(UP_TO_DATE, store.state.value)
         assertEquals("download-1", content("1"))
+    }
+
+    /**
+     * Something in the folder of the broken model cannot be deleted, so the rest of the folder stays as after an end of
+     * the app in the middle. Windows keeps an open file, other systems the content of a read-only folder.
+     */
+    @Test fun aHalfDeletedModelIsNeverTakenForACompleteOne() {
+        put("1", "download-1")
+        assertThrows(OrtException::class.java) { store(1).load(File(folder.root, "1")) { throw OrtException("Broken") } }
+        val held = File(folder.root, "1/held").apply { mkdirs() }
+        val file = File(held, "file").apply { writeText("") }
+        try {
+            file.inputStream().use {
+                held.setWritable(false)
+                val _ = runCatching { runBlocking { store(1).install() } }
+            }
+
+            val next = state(wanted = 1)
+
+            assertEquals("download-1", content(if (next == UP_TO_DATE) "1" else "download-1"))
+        } finally {
+            folder.root.walk().filter { it.name == "held" }.forEach { it.setWritable(true) }
+        }
+    }
+
+    @Test fun aMarkThatCannotBeWrittenKeepsTheDownload() {
+        put("1", "download-2")
+        // A folder in its place makes the write fail, as full storage does.
+        val mark = File(folder.root, "download-2/loading").apply { mkdirs() }
+        var opened = 0
+        val store = store(wanted = 2, previous = 1) { opened++; AutoCloseable {} }
+
+        assertThrows(IOException::class.java) { runBlocking { store.install() } }
+
+        assertEquals(0, opened)
+        assertEquals("download-2", content("download-2"))
+        mark.delete()
+        assertTrue(runBlocking { store.install() })
+    }
+
+    @Test fun aCancellationSaysNothingAboutTheModel() {
+        put("1", "download-2")
+        repeat(2) {
+            assertThrows(CancellationException::class.java) {
+                runBlocking { store(2, 1) { throw CancellationException() }.install() }
+            }
+        }
+
+        assertTrue(runBlocking { store(2, 1).install() })
     }
 
     @Test fun theNextStartFinishesASwitch() {
@@ -163,7 +215,7 @@ class KeywordModelStoreTest {
         assertEquals(listOf("1", "download-2"), names())
 
         put("2")
-        assertThrows(IllegalStateException::class.java) { store(2).load(File(folder.root, "2")) { error("Broken") } }
+        assertThrows(OrtException::class.java) { store(2).load(File(folder.root, "2")) { throw OrtException("Broken") } }
         assertEquals(NOT_LOADABLE, state(wanted = 2, previous = 1))
         assertTrue("download-2" in names())
     }

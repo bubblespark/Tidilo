@@ -64,7 +64,8 @@ One folder per model, named by its number, in `noBackupFilesDir`. A download get
 
 - Only the wanted model is ever downloaded.
 - **One store.** `KeywordModelStore.getInstance()` owns the state and the lock below. Everything that shows, downloads, or uses a model takes this one.
-- **Loading** goes through `KeywordModelStore.load`. It writes a mark into the model's folder before it loads and removes it afterwards, so an end of the app is noticed at the next start.
+- **Loading** goes through `KeywordModelStore.load`. It writes a mark into the model's folder before it loads and removes it afterwards, so an end of the app is noticed at the next start. Only the runtime's own `OrtException` means that a model cannot be loaded; any other exception says nothing about it.
+- **Deleting** a model takes its number away first, so a folder with a number is never half deleted.
 - A new model replaces the old one after its checksums are right, it was loaded, and it gave the expected names for one fixed input (`self-check` in `marks.json`, §7). Compare names from 95%, not scores: scores differ between processors.
 - The switch waits for a running tagging job, which holds the store's lock as long as it uses a model. Reading the state never waits for it. Afterwards every other model folder and every leftover download is deleted; if the app ends before that, the next start does it.
 

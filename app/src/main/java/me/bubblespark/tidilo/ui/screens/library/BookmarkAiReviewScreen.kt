@@ -83,6 +83,7 @@ import kotlinx.coroutines.flow.update
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.Category
 import me.bubblespark.tidilo.data.AiCoreReadiness
+import me.bubblespark.tidilo.data.EntityTagPolicy
 import me.bubblespark.tidilo.data.Subcategory
 import me.bubblespark.tidilo.data.entitySkeletonKey
 import me.bubblespark.tidilo.service.AiGenerationBlocked
@@ -151,10 +152,15 @@ internal data class AiReview(
     }
 }
 
-/** Every current keyword starts selected; proposals found in the text take the places left, in order. */
+/**
+ * Every current keyword starts selected; proposals found in the text take the places left, in order. A proposal that is
+ * a weaker form of a current keyword is not offered.
+ */
 internal fun reviewOf(proposal: TaggingResult, current: Tag): AiReview {
     val currentKeys = current.entities.mapTo(mutableSetOf(), ::entitySkeletonKey)
-    val proposed = proposal.keywords.filterNot { entitySkeletonKey(it.value) in currentKeys }
+    val proposed = proposal.keywords.filterNot { keyword ->
+        entitySkeletonKey(keyword.value) in currentKeys || current.entities.any { EntityTagPolicy.givesWayTo(keyword.value, it) }
+    }
     val free = (Tag.MAX_ENTITIES - current.entities.size).coerceAtLeast(0)
     val taken = proposed.filter { it.inText }.take(free).toSet()
     return AiReview(

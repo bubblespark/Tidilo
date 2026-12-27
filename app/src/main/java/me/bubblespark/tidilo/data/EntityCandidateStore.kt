@@ -36,6 +36,7 @@ class EntityCandidateStore(
 
     /**
      * Replaces [bookmarkId]'s candidates with [rawPageTags] it does not already hold, then promotes them. Empty keeps them.
+     * Of two forms of one name only one is stored, and none that gives way to an entity of the bookmark.
      * Aliased tags are stored as their target, so promotion counts the target's evidence.
      * With [promoteSelf] false, [bookmarkId] itself gains no entity here and keeps the candidate.
      */
@@ -44,7 +45,9 @@ class EntityCandidateStore(
         val bookmark = bookmarks.getBookmarkById(bookmarkId) ?: return
         val pageTags = bookmarks.resolveAliasSpellings(rawPageTags)
         val owned = bookmark.entities.mapTo(mutableSetOf(), ::entitySkeletonKey)
-        val rows = pageTags.filter { entitySkeletonKey(it).let { key -> key.isNotEmpty() && key !in owned } }
+        val rows = EntityTagPolicy.dropWeakerForms(pageTags)
+            .filter { entitySkeletonKey(it).let { key -> key.isNotEmpty() && key !in owned } }
+            .filterNot { tag -> bookmark.entities.any { EntityTagPolicy.givesWayTo(tag, it) } }
             .distinctBy(::entitySkeletonKey)
             .mapIndexed { position, value -> EntityCandidateEntity(bookmarkId, position, value) }
         candidates.deleteForBookmark(bookmarkId)
@@ -53,7 +56,7 @@ class EntityCandidateStore(
         promote(pageTags.map(::entitySkeletonKey).filter { it.isNotEmpty() }, except = bookmarkId.takeUnless { promoteSelf })
     }
 
-    /** Promotes every corroborated holder of [keys]; promoted rows are deleted, rows skipped at the limit and rows of [except] stay. */
+    /** Promotes every corroborated holder of [keys]; promoted rows are deleted, rows skipped at the limit or beside a stronger form, and rows of [except], stay. */
     suspend fun promote(keys: Collection<String>, except: String? = null) {
         for (key in keys.distinct()) {
             val holders = candidates.holders(key).filterNot { EntityTagPolicy.isAutomaticNoise(it.value) }
@@ -61,7 +64,9 @@ class EntityCandidateStore(
             for (id in promotionTargets(holders, candidates.entityPrivacy(key))) {
                 if (id == except) continue
                 val current = bookmarks.getBookmarkById(id) ?: continue
-                val value = holders.first { it.bookmarkId == id }.value
+                // In the spelling the write below stores: "Switch2" of the page may be the library's "Switch 2".
+                val value = bookmarks.canonicalizeEntities(listOf(holders.first { it.bookmarkId == id }.value)).single()
+                if (current.entities.any { EntityTagPolicy.givesWayTo(value, it) }) continue
                 bookmarks.updateTagAndPrivate(id, current.category, current.subcategory,
                     current.entities + value, current.isPrivate, clock())
                 candidates.deleteKeys(id, listOf(key))

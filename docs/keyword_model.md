@@ -116,7 +116,7 @@ Pure functions without Android and without the library. In this order:
 2. **Split and trim** what holds several names or signs at its ends. A full stop at the end stays.
 3. **Drop** what is never a keyword, by `EntityTagPolicy` for every automatic source, and by the rules for weak words, tiers, and units of a company for the model alone. A weak word is English without a capital letter, or one or two kanji or hiragana; it is dropped below a **raw score** (not percentage) of 0.995.
 4. **Turn the raw score into a percentage.**
-5. **Two forms of one name on the page:** keep the longer one.
+5. **Two forms of one name on the page:** keep the longer one. Only when it adds nothing but a bracket at the end, keep the shorter one ("Acme 1", not "Acme 1（AB-1）").
 
 **Order of strength.** Marks are worked through from the highest score down. A weaker mark never changes a name that was found with a stronger one. A name found several times has its highest score.
 
@@ -126,7 +126,7 @@ Pure functions without Android and without the library. In this order:
 percentage = 1 / (1 + exp(-(a + b * ln(s / (1 - s)))))
 ```
 
-**Two forms.** Only names from 50% take part. A name of 95% or more gives way only to a longer one of 95% or more; otherwise a sure keyword would give way to one that still waits.
+**Two forms.** Only names from 50% take part. A name of 95% or more gives way only to another one of 95% or more; otherwise a sure keyword would give way to one that still waits.
 
 ## 5. From Names to Keywords
 
@@ -142,7 +142,7 @@ percentage = 1 / (1 + exp(-(a + b * ln(s / (1 - s)))))
 - **Both sources count together.** A page tag on one bookmark and a name of the model on another support each other. Both on the same bookmark count once.
 - **Private.** Private bookmarks are tagged too. A bookmark that is not Private counts only evidence that is not Private.
 - **At most 10 keywords** per bookmark (`EntityTagPolicy.MAX_ENTITIES`). What does not fit stays a candidate.
-- **Beside keywords that are there:** they stay. A shorter form is not added beside a longer one; a longer form is added beside a shorter one.
+- **Beside keywords that are there:** they stay. A shorter form is not added beside a longer one; a longer form is added beside a shorter one. With a bracket it is the other way round: "Acme 1（AB-1）" is not added beside "Acme 1", and "Acme 1" is added beside "Acme 1（AB-1）".
 - **Switch off:** names of the model are neither promoted nor counted as support. They stay visible in the tag editor. Page tags go on as before.
 
 ## 6. Stored State

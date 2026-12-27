@@ -5,7 +5,6 @@ import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.file.Files
-import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -13,24 +12,16 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 
 /** A repository that touches neither the library nor a storage app. A run works until [counts] completes. */
-internal class HeldBackup(
-    initialMarker: BackupMarker? = null,
-    private val onReadMarker: () -> Unit = {}
-) : AutoCloseable {
+internal class HeldBackup(initialMarker: BackupMarker? = null) : AutoCloseable {
     val counts = CompletableDeferred<BackupCounts>()
     /** Completes a confirmed restore. */
     val restored = CompletableDeferred<RestoreResult>()
-    @Volatile var includedPrivate: Boolean? = null
     @Volatile var marker: BackupMarker? = initialMarker
-    val deleted = CopyOnWriteArrayList<String>()
     private val tempDir = Files.createTempDirectory("held-backup").toFile()
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     val repository = BackupRepository(
-        snapshot = { _, includePrivate, _ ->
-            includedPrivate = includePrivate
-            counts.await()
-        },
+        snapshot = { _, _, _ -> counts.await() },
         library = object : LibraryRestore {
             override suspend fun inspect(file: File) = InspectedBackup(
                 RestorePreview(0, bookmarks = 1, collections = 0, subscriptions = 0, newBookmarks = 1, existingBookmarks = 0, reassignable = 0),
@@ -45,13 +36,10 @@ internal class HeldBackup(
             override fun isEmpty(target: String) = true
             override fun open(target: String): OutputStream = ByteArrayOutputStream()
             override fun read(target: String): InputStream = ByteArray(0).inputStream()
-            override fun delete(target: String) { deleted += target }
+            override fun delete(target: String) = Unit
         },
         markers = object : BackupMarkerStore {
-            override fun read(): BackupMarker? {
-                onReadMarker()
-                return marker
-            }
+            override fun read() = marker
             override fun write(marker: BackupMarker) { this@HeldBackup.marker = marker }
             override fun clear() { marker = null }
         },

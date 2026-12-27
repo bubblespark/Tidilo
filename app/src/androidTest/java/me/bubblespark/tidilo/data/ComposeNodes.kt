@@ -6,6 +6,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 
 internal fun ComposeTestRule.awaitNode(matcher: SemanticsMatcher): SemanticsNode {
     waitUntil(8_000) { onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
@@ -31,4 +33,13 @@ internal fun ComposeTestRule.clickNode(node: SemanticsNode) {
     val click = generateSequence(node) { it.parent }.firstNotNullOf { it.config.getOrNull(SemanticsActions.OnClick)?.action }
     runOnUiThread { check(click()) }
     waitForIdle()
+}
+
+/** Waits for the only node that matches, scrolls to it where it can be scrolled, and touches it as a user would. */
+internal fun ComposeTestRule.touchNode(matcher: SemanticsMatcher) {
+    waitUntil("one ${matcher.description}", 8_000) { onAllNodes(matcher).fetchSemanticsNodes().size == 1 }
+    val target = onNode(matcher)
+    val scrolls = generateSequence(target.fetchSemanticsNode()) { it.parent }.any { SemanticsActions.ScrollBy in it.config }
+    if (scrolls) target.performScrollTo()
+    target.performClick()
 }

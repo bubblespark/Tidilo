@@ -35,7 +35,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
@@ -69,12 +68,6 @@ import me.bubblespark.tidilo.ui.screens.library.openBookmarkInBrowser
 import me.bubblespark.tidilo.ui.theme.SurfaceRole
 import me.bubblespark.tidilo.ui.util.TimeFormatter
 import me.bubblespark.tidilo.ui.util.currentAppLocale
-
-internal const val TAGGING_PAGE_TAG = "tagging_page"
-internal const val TAGGING_SKIP_TAG = "tagging_skip"
-internal const val TAGGING_ACCEPT_TAG = "tagging_accept"
-internal const val TAGGING_DONE_TAG = "tagging_done"
-internal const val TAGGING_CONTINUE_TAG = "tagging_continue"
 
 internal class TaggingSessionActions(
     val onBack: () -> Unit,
@@ -146,7 +139,7 @@ internal fun TaggingSessionContent(
                 label = "tagging_page"
             ) { shown ->
                 Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp).testTag(TAGGING_PAGE_TAG),
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     val card = shown.card
@@ -403,14 +396,14 @@ private fun ActionBar(state: TaggingSessionUiState, actions: TaggingSessionActio
                 itemVerticalAlignment = Alignment.CenterVertically
             ) {
                 if (nextBatch > 0) {
-                    OutlinedButton(onClick = actions.onBack, modifier = Modifier.testTag(TAGGING_DONE_TAG)) {
+                    OutlinedButton(onClick = actions.onBack) {
                         Text(stringResource(R.string.tagging_done))
                     }
-                    Button(onClick = actions.onContinue, modifier = Modifier.testTag(TAGGING_CONTINUE_TAG)) {
+                    Button(onClick = actions.onContinue) {
                         Text(stringResource(R.string.tagging_review_more, nextBatch))
                     }
                 } else {
-                    Button(onClick = actions.onBack, modifier = Modifier.testTag(TAGGING_DONE_TAG)) {
+                    Button(onClick = actions.onBack) {
                         Text(stringResource(R.string.tagging_done))
                     }
                 }
@@ -434,13 +427,11 @@ private fun ActionBar(state: TaggingSessionUiState, actions: TaggingSessionActio
                         val ready = card as? SessionCard.Ready
                         OutlinedButton(
                             onClick = actions.onSkip,
-                            enabled = ready != null && !state.committing,
-                            modifier = Modifier.testTag(TAGGING_SKIP_TAG)
+                            enabled = ready != null && !state.committing
                         ) { Text(stringResource(R.string.tagging_skip)) }
                         Button(
                             onClick = actions.onAccept,
-                            enabled = ready?.hasSelection == true && !state.committing,
-                            modifier = Modifier.testTag(TAGGING_ACCEPT_TAG)
+                            enabled = ready?.hasSelection == true && !state.committing
                         ) { Text(stringResource(R.string.tagging_accept)) }
                     }
                 }

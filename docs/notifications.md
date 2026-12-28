@@ -44,6 +44,10 @@ For a saved duplicate or an RSS promotion, Notification history offers **Open sa
 
 Manual AI review reports generation errors inside the review screen.
 
+## New keyword model
+
+When the app wants another [keyword model](keyword_model.md) than the one on the phone, its start adds one unread row to the Notification history, once per wanted model (`announceKeywordModelUpdate`). There is no OS notification. The row is stored in `import_notifications` with `type = INFO`, empty `url` and `domain`, and the message `Keyword model update`. It shows no URL and has the button **Open Keyword model**.
+
 ## Page details of added browser bookmarks
 
 Filling in the page details of added browser bookmarks ([backup_restore.md](backup_restore.md) §9) reports failures once, not per bookmark, and posts no OS notification. When nothing waits any more, one `import_notifications` row is written with `type = INFO`, empty `url` and `domain`, and the stored message `Browser bookmark details failed: <count>`. History shows it with the heading "Browser bookmarks", the text "Page details could not be fetched for N bookmarks" (plural, localized), and its time, without a URL line and without **Open saved page**.

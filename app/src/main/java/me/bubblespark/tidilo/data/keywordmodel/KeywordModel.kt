@@ -18,6 +18,9 @@ internal class KeywordModel(
     /** The kinds that become keywords, in the order of the model's output. */
     val kinds: List<String>
 ) {
+    /** Both files together, which is what a download needs. */
+    val bytes: Long get() = model.bytes + vocab.bytes
+
     /** The percentage, from 0 to 1, for the raw [score] of a mark. Never round it before comparing it with a limit. */
     fun percentage(score: Double): Double {
         val s = score.coerceIn(0.001, 0.9995)

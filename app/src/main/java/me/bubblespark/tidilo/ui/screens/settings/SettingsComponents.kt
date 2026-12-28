@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import me.bubblespark.tidilo.ui.components.TidiloSurface
 import me.bubblespark.tidilo.ui.theme.SurfaceRole
@@ -23,6 +24,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -61,17 +63,18 @@ internal fun SettingsDivider() {
     HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
 }
 
+/** Without [onClick] the row only looks as if it opens something: its target does not exist yet. */
 @Composable
 internal fun SettingsNavigationRow(
     title: String,
-    subtitle: String,
+    subtitle: String?,
     icon: ImageVector?,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
     Row(modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
-        .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+        .then(if (onClick == null) Modifier else Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick))
         .alpha(if (enabled) 1f else 0.38f).padding(20.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) {
@@ -85,6 +88,17 @@ internal fun SettingsNavigationRow(
     }
 }
 
+/** The whole row is the switch. */
+@Composable
+internal fun SettingsSwitchRow(title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onCheckedChange).padding(20.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        SettingsRowText(title, subtitle, Modifier.weight(1f))
+        Spacer(Modifier.width(16.dp))
+        Switch(checked = checked, onCheckedChange = null)
+    }
+}
+
 @Composable
 internal fun SettingsIcon(icon: ImageVector) {
     TidiloSurface(role = SurfaceRole.ICON_PLATE, modifier = Modifier.size(40.dp)) {
@@ -95,11 +109,13 @@ internal fun SettingsIcon(icon: ImageVector) {
 }
 
 @Composable
-internal fun SettingsRowText(title: String, subtitle: String, modifier: Modifier = Modifier) {
+internal fun SettingsRowText(title: String, subtitle: String?, modifier: Modifier = Modifier) {
     Column(modifier) {
         Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(2.dp))
-        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (subtitle != null) {
+            Spacer(Modifier.height(2.dp))
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

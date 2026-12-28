@@ -157,12 +157,17 @@ private fun FailureDiagnostic(key: String, itemTitle: String, text: String) {
 
 @Composable
 internal fun HistoryRow(row: NotificationListItem.History, zone: ZoneId,
-    onOpenSavedPage: (NotificationListItem.History) -> Unit) {
+    onOpenSavedPage: (NotificationListItem.History) -> Unit, onOpenKeywordModel: () -> Unit) {
     val notification = row.notification
     val kind = remember(notification.message) { historyKind(notification.message) }
     val failedDetails = ImportNotificationMessages.browserDetailsFailedCount(notification.message)
     Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(if (failedDetails != null) stringResource(R.string.browser_bookmarks_section) else notification.domain,
+        Text(
+            when {
+                failedDetails != null -> stringResource(R.string.browser_bookmarks_section)
+                kind == HistoryKind.KEYWORD_MODEL_UPDATE -> stringResource(R.string.keyword_model_title)
+                else -> notification.domain
+            },
             style = MaterialTheme.typography.titleSmall)
         Text(
             when {
@@ -171,10 +176,12 @@ internal fun HistoryRow(row: NotificationListItem.History, zone: ZoneId,
                 else -> kind.messageRes?.let { stringResource(it) } ?: notification.message
             },
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-        // The summary of a fill stands for many bookmarks, so it has no URL.
-        NotificationMetadata(notification.url.takeIf { failedDetails == null }, row.createdAt, zone)
+        // The summary of a fill stands for many bookmarks and the model for none, so they have no URL.
+        NotificationMetadata(notification.url.takeIf { failedDetails == null && kind != HistoryKind.KEYWORD_MODEL_UPDATE }, row.createdAt, zone)
         if (kind.opensSavedPage) {
             TextButton(onClick = { onOpenSavedPage(row) }) { Text(stringResource(R.string.import_open_saved_page)) }
+        } else if (kind == HistoryKind.KEYWORD_MODEL_UPDATE) {
+            TextButton(onClick = onOpenKeywordModel) { Text(stringResource(R.string.keyword_model_open)) }
         }
     }
 }

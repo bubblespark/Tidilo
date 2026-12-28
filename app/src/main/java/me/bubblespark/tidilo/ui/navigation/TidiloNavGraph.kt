@@ -47,7 +47,9 @@ import me.bubblespark.tidilo.ui.screens.library.BookmarkAiReviewScreen
 import me.bubblespark.tidilo.ui.screens.library.BookmarkDetailScreen
 import me.bubblespark.tidilo.ui.screens.settings.SettingsScreen
 import me.bubblespark.tidilo.data.backup.BackupRepository
+import me.bubblespark.tidilo.data.keywordmodel.isKeywordModelRuntimeAvailable
 import me.bubblespark.tidilo.ui.screens.settings.AiAnalysisScreen
+import me.bubblespark.tidilo.ui.screens.settings.KeywordModelScreen
 import me.bubblespark.tidilo.ui.screens.settings.BackupRestoreScreen
 import androidx.lifecycle.compose.dropUnlessResumed
 import me.bubblespark.tidilo.ui.screens.settings.SettingsDebugScreen
@@ -323,8 +325,14 @@ fun TidiloNavGraph(
                     },
                     onStartTagging = dropUnlessResumed {
                         navController.navigate(Screen.TaggingSession.route) { launchSingleTop = true }
-                    }
+                    },
+                    onNavigateToKeywordModel = if (isKeywordModelRuntimeAvailable()) {
+                        { navController.navigateIfCurrent(backStackEntry, Screen.KeywordModel.route) }
+                    } else null
                 )
+            }
+            composable(Screen.KeywordModel.route) { backStackEntry ->
+                KeywordModelScreen(onNavigateBack = { navController.popBackStackIfCurrent(backStackEntry) })
             }
             composable(Screen.TaggingSession.route) {
                 TaggingSessionScreen(onNavigateBack = dropUnlessResumed { navController.popBackStack() })
@@ -348,7 +356,8 @@ fun TidiloNavGraph(
             }
             composable(Screen.Storage.route) { backStackEntry ->
                 me.bubblespark.tidilo.ui.screens.settings.StorageScreen(
-                    onNavigateBack = { navController.popBackStackIfCurrent(backStackEntry) }
+                    onNavigateBack = { navController.popBackStackIfCurrent(backStackEntry) },
+                    onNavigateToKeywordModel = { navController.navigateIfCurrent(backStackEntry, Screen.KeywordModel.route) }
                 )
             }
             composable(Screen.BackupRestore.route) { backStackEntry ->
@@ -424,7 +433,8 @@ fun TidiloNavGraph(
                         navController.navigate(Screen.BookmarkDetail.createRoute(bookmarkId)) {
                             launchSingleTop = true
                         }
-                    }
+                    },
+                    onOpenKeywordModel = { navController.navigateIfCurrent(backStackEntry, Screen.KeywordModel.route) }
                 )
             }
             composable(Screen.Trash.route) {

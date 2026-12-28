@@ -10,12 +10,14 @@ class NotificationHistoryMessageTest {
         assertEquals(HistoryKind.DUPLICATE_IN_LIBRARY, historyKind("Duplicate URL (Already in Library)"))
         assertEquals(HistoryKind.DUPLICATE_IN_QUEUE, historyKind("Duplicate URL (Already in Queue)"))
         assertEquals(HistoryKind.PROMOTED_TO_LIBRARY, historyKind("Promoted from RSS to Library"))
+        assertEquals(HistoryKind.KEYWORD_MODEL_UPDATE, historyKind("Keyword model update"))
     }
 
     @Test fun constantsKeepStoredValues() {
         assertEquals("Duplicate URL (Already in Library)", ImportNotificationMessages.DUPLICATE_IN_LIBRARY)
         assertEquals("Duplicate URL (Already in Queue)", ImportNotificationMessages.DUPLICATE_IN_QUEUE)
         assertEquals("Promoted from RSS to Library", ImportNotificationMessages.PROMOTED_TO_LIBRARY)
+        assertEquals("Keyword model update", ImportNotificationMessages.KEYWORD_MODEL_UPDATE)
     }
 
     @Test fun browserDetailsSummaryCarriesItsCount() {

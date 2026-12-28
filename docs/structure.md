@@ -34,7 +34,7 @@ app/src/main/java/me/bubblespark/tidilo/
 │   ├── debug/                           # CrashLogManager
 │   ├── discover/                        # DiscoverCodes, DiscoverRepository, engine/ (DiscoverEngine, DiscoverInput, InterestScoring, ShelfRules)
 │   ├── engagement/                      # EngagementCodes
-│   ├── keywordmodel/                    # KeywordModelRuntime (whether this process can use ONNX Runtime, opening it), KeywordModel (the list of models), KeywordModelStore (models on the phone, their state, the switch), KeywordModelDownload (the download job), KeywordTagger (runs the model), KeywordTokenizer (text to pieces), KeywordMarks (output to marks)
+│   ├── keywordmodel/                    # KeywordModelRuntime (whether this process can use ONNX Runtime, opening it), KeywordModel (the list of models), KeywordModelStore (models on the phone, their state, the switch), KeywordModelDownload (the download job), KeywordModelNotice (the notice of a new model), KeywordTagger (runs the model), KeywordTokenizer (text to pieces), KeywordMarks (output to marks)
 │   ├── maintenance/                     # RetentionPolicy, LibraryMaintenanceRepository, Scheduler, Worker
 │   ├── notifications/                   # NotificationCoordinator, NotificationErrorDetail, NotificationPermissionPolicy, RssNotificationRunPolicy
 │   └── rss/                             # RssRepository, RssIngestionStore, RssFeedFetcher, RssFetchWorker, RssHttpClient, RssPolicy, RssPreferences, RssScheduler, OpmlRepository, OpmlWriter
@@ -75,7 +75,7 @@ app/src/main/java/me/bubblespark/tidilo/
     │   ├── importscreen/                # ImportUrlDialog.kt, ImportViewModel.kt
     │   ├── library/                     # LibraryScreen, LibraryViewModel, SearchScreen, BookmarkDetailScreen, RelatedBookmarksSection, BookmarkAiReviewScreen, BookmarkCard, BookmarkItem, BookmarkTagEditDialog, EntityTagPickerBottomSheet, CollectionCard, CollectionEditorBottomSheet, CollectionMembershipBottomSheet, DomainCard, LibraryPlateCards, RssFeedCard, TagSelectionScreen, PagingFeedback
     │   ├── notifications/               # NotificationListItem.kt, NotificationScreen.kt
-    │   ├── settings/                    # SettingsScreen, AiAnalysisScreen, BackgroundSettingsScreen, PrivateSettingsScreen, RssSettingsScreen, RssOpmlCard, StorageScreen, BackupRestoreScreen, RestoreDialogs, KeywordsScreen, GenerateContentRequestScreen, SettingsDebugScreen, SettingsComponents, NotificationSettingsDialog, ThemeBlurSetting
+    │   ├── settings/                    # SettingsScreen, AiAnalysisScreen, KeywordModelScreen, KeywordModelViewModel, BackgroundSettingsScreen, PrivateSettingsScreen, RssSettingsScreen, RssOpmlCard, StorageScreen, BackupRestoreScreen, RestoreDialogs, KeywordsScreen, GenerateContentRequestScreen, SettingsDebugScreen, SettingsComponents, NotificationSettingsDialog, ThemeBlurSetting
     │   ├── share/                       # SavedCard.kt, ShareSaveViewModel.kt (window over the app a page is shared from)
     │   ├── tagging/                     # TaggingSessionScreen.kt, TaggingSessionViewModel.kt (foreground Tagging Session)
     │   └── trash/                       # TrashScreen.kt, TrashUiState.kt, TrashViewModel.kt

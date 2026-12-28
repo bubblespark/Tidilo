@@ -12,6 +12,7 @@
   - **About Tidilo**: **Changelog**, with the installed version as its subtitle. Opens the list of past versions ([changelog.md](changelog.md#5-in-the-app)).
   - **Debug**: Web Parser, Prompt Test, etc.
 - **Layout**: The scrolling list stays full window inside the scaffold's system/cutout padding; its groups are capped at `840.dp` and centered on wider windows, keeping compact margins unchanged. Foldable hinge avoidance is not applied yet.
+- **AI Analysis line**: names everything that is on (`aiAnalysisSummary`): **AICore**, **AICore, Keyword model**, **Keyword model**, or **Disable**. The keyword model counts as on while its switch is on and a model is on the phone, also while tagging is paused ([Keyword model §2](keyword_model.md#on-the-phone)). The line is empty until this is known.
 - **Section Titles**: `SettingsSectionTitle` renders an emphasized `labelLarge` `primary` label exposed as a heading (`semantics { heading() }`); row titles keep `titleMedium`. AI Analysis shares the same section title.
 - **Language & Theme Dialogs**: Both call sites pass the `SurfaceRole.DIALOG` shape and container color to `TidiloAlertDialog`, whose own `shape` default stays `AlertDialogDefaults.shape`. Each body scrolls vertically between the title and the fixed Close action, so every option and the Theme dialog's Blur effects switch stay reachable at large font scales and in short windows. Selecting a language or theme applies it and dismisses the dialog; Blur effects persists and keeps Theme open.
 - **Language**: **System default**, English, or Japanese. Android keeps the choice as Tidilo's app language (`LocaleManager`, `AppLanguage.kt`), so Android's own settings for Tidilo show and change the same one, and choosing a language recreates the Activity. **System default** is the initial value. It follows the device: Japanese when Android picks Japanese for the app, and English otherwise. On a device in any other language, dates and the layout direction are English too (`currentAppLocale()`, `localeFilters`, `supportsRtl="false"`). `AppConfig.handOverLegacyLanguage` passes a language chosen in version 0.6.5 or earlier to Android once. If `MainActivity` started that process, it can miss the new language, so `TidiloApplication` then sets it again.
@@ -42,11 +43,34 @@
 
 ## 3. AI Analysis Settings (`SettingsScreen` -> `AI Analysis`)
 
-- **Sections**: `Using AI Model`, `Gemini Nano model`, and conditional `AICore parameters` inside a fixed-header secondary page. This destination can also be opened from Bookmark Detail.
+- **Sections**: `Using AI Model`, `Gemini Nano model`, conditional `AICore parameters`, and `Keyword model` inside a fixed-header secondary page. This destination can also be opened from Bookmark Detail.
 - **Model Selector**: Inline `AICore` and `Disable` radio rows (`>= 48.dp` high). Fresh installs default to `AICore` only when initial readiness returns `AVAILABLE` (else `Disable`). Changing mode requires an explicit selection. `AICore` can be selected only when the model is ready. `Disable` stops manual AI generation from Bookmark Detail.
 - **Gemini Nano Model**: Status distinguishes checking, ready, download required, downloading, unavailable, and a failed check. Opening a new Settings entry or choosing **Check again** checks readiness. Activity recreation preserves the current result and any in-flight download. A downloadable model offers an explicit download, including while the saved mode is `Disable`. The page reports progress and rechecks after a download attempt. If AICore reports that downloading continues, the page shows the ongoing download. Setup preserves the selected mode. Returning to Bookmark Detail requires a new generation request.
 - **Tagging session**: Shown only while AI is ready (mode `AICORE` and the remembered status `AVAILABLE`). "Start a tagging session" opens the full-screen Tagging Session ([AICore](aicore.md#tagging-session)); with no eligible bookmarks the row is disabled and reads "No bookmarks need keywords".
+- **Keyword model**: the last section, below everything about AICore. Its one row, **Manage model**, opens the Keyword model screen (§3.1), in every mode and AICore status. Hidden where the phone cannot run the model (`isKeywordModelRuntimeAvailable()`).
 - **Conditional Section**: `AICore parameters` appears only when `AICore` is selected. It enters with `defaultSpatialSpec` slide and expansion and a `defaultEffectsSpec` fade. Switching to `Disable` animates it out (sliding upward 1/3 height, fading, shrinking vertically, all with `defaultEffectsSpec`) while preserving saved preferences; rows expand cleanly on large fonts above navigation clearance.
+
+### 3.1 Keyword Model (`KeywordModelScreen.kt`)
+
+Downloads, switches, updates, and deletes the [keyword model](keyword_model.md) (`Screen.KeywordModel`, route `settings_keyword_model`). Opened from AI Analysis, Storage, and the Notification history. One scrolling column, capped at `SettingsContentMaxWidth`, always in this order: card, switch, model on the phone, licence.
+
+- **Card** (`KeywordModelCard`, decided by `keywordModelCard`), only when there is something to do:
+
+  | Card | Shown | Actions |
+  | :--- | :--- | :--- |
+  | Offer | Nothing is under way: what the model does, a new model, an update that is needed, or a model that cannot be loaded | Download, Update, or Download again, with the size |
+  | Downloading, Checking | From the tap on; Checking once everything was received | Stop |
+  | Waiting | The present connection does not meet the condition of the job | Continue on mobile data (only while it waits for Wi-Fi), Stop |
+  | Retrying | The connection is there, but the last attempt failed | Stop |
+  | Stopped | An unfinished download is on the phone | Resume, Delete partial data |
+  | Failed | Too little space, a damaged file, or a model that cannot be loaded | Try again, Delete partial data if there is any |
+
+- **Paused tagging**: while an update is needed or the model cannot be loaded, every card also says that no keywords are added. That pages saved in the meantime get theirs later is said only while the switch is on.
+- **Metered network**: Download, Update, Resume, and Try again ask first and name what is still missing. **Wait for Wi-Fi** queues the job, **Download** allows a metered network for this one download, and leaving the dialog starts nothing.
+- **Switch, model, and Delete model** are there whenever a model is on the phone, also when it cannot be loaded. Delete model asks first and is disabled while a download is under way. Deleting partial data does not ask, because it can be downloaded again.
+- **Progress** is a `LinearWavyProgressIndicator`, indeterminate while checking. Sizes are decimal (`keywordModelSize`), so the model has 49 MB here, in Storage, and in its release.
+- **TalkBack**: the title of the card is the pane title of the content, so each change of the state is announced, also the end of a download. The progress is not.
+- **Licence**: the row opens nothing yet, because there is no Licenses page.
 
 ---
 

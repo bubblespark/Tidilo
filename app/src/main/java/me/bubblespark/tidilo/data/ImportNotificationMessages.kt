@@ -11,6 +11,9 @@ object ImportNotificationMessages {
     const val DUPLICATE_IN_QUEUE = "Duplicate URL (Already in Queue)"
     const val PROMOTED_TO_LIBRARY = "Promoted from RSS to Library"
 
+    /** The app wants another keyword model than the one on the phone. A row without URL. */
+    const val KEYWORD_MODEL_UPDATE = "Keyword model update"
+
     /** Followed by the number of added browser bookmarks whose page details could not be fetched. */
     const val BROWSER_DETAILS_FAILED_PREFIX = "Browser bookmark details failed: "
 

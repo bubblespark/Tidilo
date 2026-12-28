@@ -44,6 +44,7 @@ cd Tidilo
 | [library_navigation.md](library_navigation.md) | Top-level layers and floating toolbar, modal navigation rail, header actions, and manual import dialog. |
 | [library_maintenance.md](library_maintenance.md) | Daily network-independent RSS bookmark expiration and orphan cache cleanup. |
 | [aicore.md](aicore.md) | Optional AI Analysis: AICore integration, prompt design, output parsing, quota handling, fallback. |
+| [keyword_model.md](keyword_model.md) | Planned for v0.7.0: on-device keyword model without AICore, its files, marks, percentages, tagging states, and reference data. |
 | [notifications.md](notifications.md) | Android notification channels and import/RSS result reporting. |
 | [og_image_cache.md](og_image_cache.md) | Preview image cache and card image priority. |
 | [domain_icon_cache.md](domain_icon_cache.md) | Domain icon recovery and caching. |
@@ -58,7 +59,7 @@ cd Tidilo
 | :--- | :--- |
 | [coding_conventions.md](coding_conventions.md) | Naming, Compose performance, localization, coroutines, error handling. |
 | [changelog.md](changelog.md) | What to record in `CHANGELOG.md` and `CHANGELOG.ja.md`, entry format, and release steps. |
-| [testing_conventions.md](testing_conventions.md) | Test tier placement, JVM standards, Room testing, instrumentation render/host/sync budgets, fixture isolation, order/shard/environment independence, test seams, and warnings. |
+| [testing_conventions.md](testing_conventions.md) | Test admission and tier placement, JVM standards, Room testing, instrumentation render/host/sync budgets, fixture isolation, order/shard/environment independence, test seams, and warnings. |
 | [ui_design.md](ui_design.md) | Material 3 Expressive foundation: color, typography, shape, motion, insets, chrome, theme surfaces. |
 | [theme_development.md](theme_development.md) | Multi-theme surface tokens, preset authoring, and Haze backdrop blur integration. |
 | [chrome_blur_performance.md](chrome_blur_performance.md) | Backdrop blur frame timings and GPU performance metrics. |
@@ -90,7 +91,7 @@ cd Tidilo
 
 ## Core Principles
 
-1. **Local-first**: Bookmarks, tags and usage data are stored on the device. There is no account, analytics SDK or sync server. Network access is limited to fetching the pages and feeds the user adds.
+1. **Local-first**: Bookmarks, tags and usage data are stored on the device. There is no account and no sync server, and Tidilo itself does not report how it is used. Network access is limited to fetching the pages and feeds the user adds, and to the technical data that ML Kit reports to Google ([Tech stack §3](tech_stack.md#3-on-device-ai--web-scraping-libraries)).
 2. **AI is optional**: Every feature must work with AI Analysis disabled. AI enriches a bookmark with a summary, tags and keywords but is never required to save, find or read one.
 3. **Opt-in external services**: Any future cloud AI must be off by default, use the user's own API key, and send data only after explicit consent.
 4. **Material 3 Expressive UI**: Expressive shapes, spring motion, tonal surfaces, dynamic color and full edge-to-edge layout.

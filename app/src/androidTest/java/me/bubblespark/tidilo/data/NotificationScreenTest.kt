@@ -21,7 +21,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.db.BookmarkEntity
@@ -59,6 +61,7 @@ class NotificationScreenTest {
             val repository = ImportRepository(taskDao = database.importTaskDao(), bookmarkDao = bookmarks,
                 notificationDao = history, database = database, repositoryScope = CoroutineScope(coroutineContext + job))
             val viewModel = ImportViewModel(repository)
+            assertEquals(1, history.observeUnreadCount().first())
             composeRule.setContent {
                 TidiloTheme(blurEnabled = false, dynamicColor = false) {
                     NotificationScreen(viewModel, {}, { opened.value = it })
@@ -67,6 +70,8 @@ class NotificationScreenTest {
             val open = openSavedPage()
             open.performClick()
             composeRule.waitUntil(5_000) { opened.value == bookmark.id }
+            // Opening the screen marks the history as read. Suspend, because the repository runs on this thread.
+            withTimeout(5_000) { history.observeUnreadCount().first { it == 0 } }
             bookmarks.deleteById(bookmark.id)
             bookmarks.insertOrUpdate(bookmark.copy(id = "replacement-id"))
             open.performClick()

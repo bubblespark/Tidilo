@@ -14,13 +14,13 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import me.bubblespark.tidilo.R
@@ -126,7 +126,7 @@ fun TidiloPageHeader(
         onTitleClick = onTitleClick,
         navigationIcon = {
             IconButton(onNavigateBack, Modifier.padding(end = HeaderDefaults.NavigationTrailingGap).size(48.dp)) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back),
+                Icon(ImageVector.vectorResource(R.drawable.ic_arrow_back), stringResource(R.string.common_back),
                     tint = MaterialTheme.colorScheme.onBackground)
             }
         },

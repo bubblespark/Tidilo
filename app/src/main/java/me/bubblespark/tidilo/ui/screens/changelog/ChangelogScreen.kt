@@ -15,18 +15,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.io.IOException
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.bubblespark.tidilo.R
-import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.data.changelog.ChangelogRelease
 import me.bubblespark.tidilo.data.changelog.parseChangelog
 import me.bubblespark.tidilo.data.changelog.readChangelog
@@ -35,12 +32,14 @@ import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
 import me.bubblespark.tidilo.ui.screens.settings.SettingsContentMaxWidth
 import me.bubblespark.tidilo.ui.screens.settings.SettingsNavigationRow
+import me.bubblespark.tidilo.ui.util.currentAppLanguage
+import me.bubblespark.tidilo.ui.util.currentAppLocale
 
 /** Released versions, each opening its changes. */
 @Composable
 fun ChangelogScreen(onNavigateBack: () -> Unit) {
     val context = LocalContext.current
-    val language by AppConfig.currentLanguage.collectAsStateWithLifecycle()
+    val language = currentAppLanguage()
     val releases by produceState<List<ChangelogRelease>?>(null, context, language) {
         value = withContext(Dispatchers.IO) {
             try {
@@ -57,7 +56,7 @@ fun ChangelogScreen(onNavigateBack: () -> Unit) {
 @Composable
 internal fun ChangelogContent(releases: List<ChangelogRelease>?, onNavigateBack: () -> Unit) {
     var openVersion by rememberSaveable { mutableStateOf<String?>(null) }
-    val locale = LocalConfiguration.current.locales[0]
+    val locale = currentAppLocale()
     val dateFormat = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale) }
 
     TidiloScreenScaffold(contentWindowInsets = screenSystemInsets(), header = {

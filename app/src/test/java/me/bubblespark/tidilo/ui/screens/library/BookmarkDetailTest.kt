@@ -1,5 +1,6 @@
 package me.bubblespark.tidilo.ui.screens.library
 
+import me.bubblespark.tidilo.data.cache.MediaColorPalette
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
@@ -11,6 +12,8 @@ import me.bubblespark.tidilo.ui.theme.OnSurfaceDark
 import me.bubblespark.tidilo.ui.theme.OnSurfaceLight
 import me.bubblespark.tidilo.ui.theme.OnSurfaceVariantDark
 import me.bubblespark.tidilo.ui.theme.OnSurfaceVariantLight
+import me.bubblespark.tidilo.ui.theme.contrastRatio
+import me.bubblespark.tidilo.ui.theme.themeCases
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -145,8 +148,7 @@ class BookmarkDetailTest {
 
         assertNull("Failed fetch should produce null bitmap", state.bitmap)
         assertTrue("State must be resolved after failure to prevent hiding watermark", state.resolved)
-        assertTrue("Fallback must be active after fetch failure", state.shouldShowFallback)
-        assertTrue("Watermark fallback must be active", state.shouldShowDomainWatermarkFallback)
+        assertTrue("Watermark fallback must be active after fetch failure", state.shouldShowFallback)
     }
 
     @Test
@@ -158,8 +160,7 @@ class BookmarkDetailTest {
         assertNotNull("Successful fetch must produce non-null bitmap", state.bitmap)
         assertEquals(dummy, state.bitmap)
         assertTrue("State must be marked resolved", state.resolved)
-        assertFalse("Fallback must not be active when image is present", state.shouldShowFallback)
-        assertFalse("Watermark fallback must not be active when image is present", state.shouldShowDomainWatermarkFallback)
+        assertFalse("Watermark fallback must not be active when image is present", state.shouldShowFallback)
     }
 
     @Test
@@ -170,7 +171,6 @@ class BookmarkDetailTest {
         assertNull("No bitmap yet while pending", state.bitmap)
         assertFalse("Pending state must not be resolved yet", state.resolved)
         assertFalse("Watermark fallback must not appear while fetch is in progress", state.shouldShowFallback)
-        assertFalse("DomainWatermark must be hidden while fetch is pending", state.shouldShowDomainWatermarkFallback)
     }
 
     @Test
@@ -180,8 +180,7 @@ class BookmarkDetailTest {
 
         assertNull("No bitmap available", state.bitmap)
         assertTrue("State must be immediately resolved when no OG file exists", state.resolved)
-        assertTrue("Fallback must be shown immediately", state.shouldShowFallback)
-        assertTrue("DomainWatermark must be shown immediately", state.shouldShowDomainWatermarkFallback)
+        assertTrue("DomainWatermark must be shown immediately", state.shouldShowFallback)
     }
 
     @Test
@@ -193,8 +192,7 @@ class BookmarkDetailTest {
         assertNotNull("Cached bitmap must be preserved", state.bitmap)
         assertEquals(dummy, state.bitmap)
         assertTrue("State must be immediately resolved when cache hit occurs", state.resolved)
-        assertFalse("Fallback must not be shown on cache hit", state.shouldShowFallback)
-        assertFalse("DomainWatermark must not be shown on cache hit", state.shouldShowDomainWatermarkFallback)
+        assertFalse("DomainWatermark must not be shown on cache hit", state.shouldShowFallback)
     }
 
     @Test
@@ -211,7 +209,7 @@ class BookmarkDetailTest {
             }
         }
 
-        val palette = extractDetailHeroPaletteFromPixels(pixels, width, height, "example.com")
+        val palette = MediaColorPalette.extractDetailHeroPaletteFromPixels(pixels, width, height, "example.com")
 
         assertTrue("Top edge color should be warm amber (red > blue)", palette.topEdgeColor.red > palette.topEdgeColor.blue + 0.3f)
         assertTrue("Bottom edge color should be cool cyan (blue > red)", palette.bottomEdgeColor.blue > palette.bottomEdgeColor.red + 0.3f)
@@ -232,7 +230,7 @@ class BookmarkDetailTest {
             }
         }
 
-        val rawPalette = extractDetailHeroPaletteFromPixels(pixels, width, height, "example.com")
+        val rawPalette = MediaColorPalette.extractDetailHeroPaletteFromPixels(pixels, width, height, "example.com")
         val darkTop = calibrateDetailEdgeColor(rawPalette.topEdgeColor, isDark = true, isTopEdge = true)
         val darkBottom = calibrateDetailEdgeColor(rawPalette.bottomEdgeColor, isDark = true, isTopEdge = false)
         val lightBottom = calibrateDetailEdgeColor(rawPalette.bottomEdgeColor, isDark = false, isTopEdge = false)
@@ -367,27 +365,15 @@ class BookmarkDetailTest {
         val maxBannerHeightPx = 600f
         val aspectRatio = 2.0f // bannerHeight = 1080 / 2 = 540f (< 600f)
 
-        // At scroll = 0, center X is middle of container, center Y is statusBarTop + bannerHeight / 2
-        val centerScroll0 = calculateAmbientLightCenter(
+        // Center X is middle of container, center Y is statusBarTop + bannerHeight / 2
+        val center = calculateAmbientLightCenter(
             bannerAspectRatio = aspectRatio,
             statusBarTopPx = statusBarTopPx,
             containerWidth = containerWidth,
-            scrollY = 0f,
             maxBannerHeightPx = maxBannerHeightPx
         )
-        assertEquals(540f, centerScroll0.x, 0.001f)
-        assertEquals(370f, centerScroll0.y, 0.001f)
-
-        // As user scrolls down by 120px, light center shifts upward by 120px
-        val centerScroll120 = calculateAmbientLightCenter(
-            bannerAspectRatio = aspectRatio,
-            statusBarTopPx = statusBarTopPx,
-            containerWidth = containerWidth,
-            scrollY = 120f,
-            maxBannerHeightPx = maxBannerHeightPx
-        )
-        assertEquals(540f, centerScroll120.x, 0.001f)
-        assertEquals(250f, centerScroll120.y, 0.001f)
+        assertEquals(540f, center.x, 0.001f)
+        assertEquals(370f, center.y, 0.001f)
     }
 
     @Test
@@ -401,7 +387,6 @@ class BookmarkDetailTest {
             bannerAspectRatio = aspectRatio,
             statusBarTopPx = statusBarTopPx,
             containerWidth = containerWidth,
-            scrollY = 0f,
             maxBannerHeightPx = maxBannerHeightPx
         )
         // bannerHeight = 600f -> center Y = 100f + 300f = 400f
@@ -414,27 +399,15 @@ class BookmarkDetailTest {
         val containerWidth = 1080f
         val statusBarTopPx = 100f
 
-        // At scroll = 0, fallback light originates at top right (width, 0)
-        val centerScroll0 = calculateAmbientLightCenter(
+        // The fallback light originates at top right (width, 0)
+        val center = calculateAmbientLightCenter(
             bannerAspectRatio = null,
             statusBarTopPx = statusBarTopPx,
             containerWidth = containerWidth,
-            scrollY = 0f,
             maxBannerHeightPx = 600f
         )
-        assertEquals(1080f, centerScroll0.x, 0.001f)
-        assertEquals(0f, centerScroll0.y, 0.001f)
-
-        // When scrolling down by 80px, fallback origin moves up with scroll
-        val centerScroll80 = calculateAmbientLightCenter(
-            bannerAspectRatio = null,
-            statusBarTopPx = statusBarTopPx,
-            containerWidth = containerWidth,
-            scrollY = 80f,
-            maxBannerHeightPx = 600f
-        )
-        assertEquals(1080f, centerScroll80.x, 0.001f)
-        assertEquals(-80f, centerScroll80.y, 0.001f)
+        assertEquals(1080f, center.x, 0.001f)
+        assertEquals(0f, center.y, 0.001f)
     }
 
     @Test
@@ -548,6 +521,44 @@ class BookmarkDetailTest {
         assertEquals("col-1", restored.focusedCollectionId)
         assertTrue(restored.cancelCreatorTransition)
         assertFalse(restored.restoredPhaseSettled)
+    }
+
+    @Test
+    fun detailLightKeepsTextReadable() {
+        val accents = (0 until 360 step 15).flatMap { hue ->
+            listOf(0.2f, 0.4f, 0.6f, 0.8f, 1f).flatMap { saturation ->
+                listOf(0.2f, 0.5f, 0.75f, 1f).map { value ->
+                    MediaColorPalette.ensureDarkThemeLegibility(Color.hsv(hue.toFloat(), saturation, value))
+                }
+            }
+        } + MediaColorPalette.PLATINUM_WHITE + MediaColorPalette.SLATE_GRAY
+        for (theme in themeCases) for (showFallback in listOf(false, true)) with(theme) {
+            for (accent in accents) {
+                val color = style.resolveColor(scheme, accent)
+                val behind = color.copy(alpha = detailDownwashAlpha(dark, showFallback))
+                    .compositeOver(color.copy(alpha = detailBloomAlpha(dark, showFallback)).compositeOver(canvas))
+                val text = contrastRatio(scheme.onSurfaceVariant, behind)
+                val largeText = contrastRatio(scheme.primary, behind)
+                val errorIcon = contrastRatio(scheme.error, behind)
+                assertTrue("$theme noImage=$showFallback $accent: $text, $largeText, $errorIcon",
+                    text >= 4.5f && largeText >= 3f && errorIcon >= 3f)
+            }
+        }
+    }
+
+    /**
+     * Black and white bound every image and every page that scrolls under the buttons. The blur of the shadow does not
+     * run here: 0.18 is what one shadow covers right next to the icon, measured on screenshots.
+     */
+    @Test
+    fun floatingButtonIconIsReadableOverAnyImage() {
+        for (dark in listOf(true, false)) for (behind in listOf(Color.Black, Color.White)) {
+            val look = detailButtonLook(dark)
+            var edge = look.tint.compositeOver(behind)
+            repeat(look.shadows) { edge = look.tint.copy(alpha = 0.18f).compositeOver(edge) }
+            val contrast = contrastRatio(look.icon, edge)
+            assertTrue("dark=$dark over $behind has contrast $contrast", contrast >= 3f)
+        }
     }
 }
 

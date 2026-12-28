@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -37,10 +35,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -198,7 +198,7 @@ internal fun BackupRestoreContent(
             Column(Modifier.widthIn(max = SettingsContentMaxWidth).fillMaxWidth()) {
                 SettingsSectionTitle(stringResource(R.string.backup_section))
                 PrivateOptionCard(
-                    icon = Icons.Default.Lock,
+                    icon = ImageVector.vectorResource(R.drawable.ic_lock),
                     title = stringResource(R.string.backup_include_private_title),
                     subtitle = stringResource(R.string.backup_include_private_subtitle),
                     checked = includePrivate,

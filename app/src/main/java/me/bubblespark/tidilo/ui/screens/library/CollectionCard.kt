@@ -1,11 +1,11 @@
 package me.bubblespark.tidilo.ui.screens.library
 
+import androidx.annotation.DrawableRes
 import me.bubblespark.tidilo.ui.theme.ThemeCorner
 import me.bubblespark.tidilo.ui.theme.themeCorner
 import me.bubblespark.tidilo.ui.theme.CollectionColorPalette
 import me.bubblespark.tidilo.data.db.CollectionWithCount
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -22,18 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.Code
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Lightbulb
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -59,6 +47,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -69,15 +58,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.bubblespark.tidilo.R
 
-enum class CollectionPresetIcon(val id: String, val icon: ImageVector) {
-    FOLDER("folder", Icons.Default.Folder),
-    SCHEDULE("schedule", Icons.Default.Schedule),
-    STAR("star", Icons.Default.Star),
-    WORK("work", Icons.Default.Work),
-    CODE("code", Icons.Default.Code),
-    LIGHTBULB("lightbulb", Icons.Default.Lightbulb),
-    PALETTE("palette", Icons.Default.Palette),
-    FAVORITE("favorite", Icons.Default.Favorite);
+enum class CollectionPresetIcon(val id: String, @DrawableRes val icon: Int) {
+    FOLDER("folder", R.drawable.ic_folder),
+    SCHEDULE("schedule", R.drawable.ic_schedule),
+    STAR("star", R.drawable.ic_star),
+    WORK("work", R.drawable.ic_work),
+    CODE("code", R.drawable.ic_code),
+    LIGHTBULB("lightbulb", R.drawable.ic_lightbulb),
+    PALETTE("palette", R.drawable.ic_palette),
+    FAVORITE("favorite", R.drawable.ic_favorite);
 
     companion object {
         private val byId = entries.associateBy { it.id }
@@ -108,7 +97,6 @@ data class CollectionGroupItem(
  * - Top-right: Specified icon or Emoji / 1-character symbol with subtle background watermark glow.
  * - Long-press supported for quick editing.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CollectionCardVisual(
     item: CollectionGroupItem,
@@ -127,7 +115,6 @@ private fun CollectionCardVisual(
         )
     }
     val symbol = item.customSymbol?.takeIf { it.isNotBlank() }
-    val presetIcon = remember(item.presetIconId) { CollectionPresetIcon.fromId(item.presetIconId).icon }
 
     Box(
         modifier = modifier
@@ -211,7 +198,7 @@ private fun CollectionCardVisual(
                         )
                     } else {
                         Icon(
-                            imageVector = presetIcon,
+                            imageVector = ImageVector.vectorResource(CollectionPresetIcon.fromId(item.presetIconId).icon),
                             contentDescription = null,
                             tint = dominantColor,
                             modifier = Modifier.size(92.dp)
@@ -273,7 +260,7 @@ private fun CollectionCardVisual(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Bookmark,
+                                    imageVector = ImageVector.vectorResource(R.drawable.ic_bookmark),
                                     contentDescription = null,
                                     modifier = Modifier.size(11.dp)
                                 )
@@ -285,7 +272,7 @@ private fun CollectionCardVisual(
                             }
                         }
                         if (item.pinned) Icon(
-                            imageVector = Icons.Default.PushPin,
+                            imageVector = ImageVector.vectorResource(R.drawable.ic_push_pin_filled),
                             contentDescription = stringResource(R.string.collection_pinned),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp)
@@ -341,7 +328,7 @@ fun AddCollectionDummyCard(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.Default.Add,
+                        imageVector = ImageVector.vectorResource(R.drawable.ic_add),
                         contentDescription = stringResource(R.string.collection_create_title),
                         tint = primaryColor,
                         modifier = Modifier.size(36.dp)
@@ -370,7 +357,6 @@ fun CollectionCard(
  * One layer of the collection deck (P5-Q4): a tonal container (`surfaceContainerLow` → `High` by [depth]) with
  * an accent hairline.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CollectionLayer(
     depth: Int,

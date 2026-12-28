@@ -6,13 +6,37 @@ What changes for users in each version of Tidilo. Earlier versions are on the [R
 
 ### New features
 
-- **How to use Tidilo**: An illustrated guide shows how to save, find and organize pages, and explains Library, RSS, backup and other features step by step. Open it from the menu, or from Discover while your library is small.
 - **Confirmation after sharing**: When you share a page to Tidilo, an indicator shows while the page is being saved, then turns into a check mark. It also tells you when the page was already saved or could not be saved. You can turn this off in Settings > Notification.
 
 ### Other changes
 
-- **Empty start**: A new library no longer starts with a sample bookmark. A sample already in your library stays after the update, but restoring a backup can remove one you never edited.
 - **Fewer error notifications**: Sharing or adding a page that is already saved no longer sends an Import Errors notification while the result is shown on screen.
+- **Buttons on the detail page**: The Back and Close all details buttons over the image are lighter, so more of the image shows through.
+- **Automatic keywords**: Words that say little on their own, such as "Release", "Beta" or "Sale", are no longer added or suggested as keywords. When a page gives two forms of one name, such as "Nintendo Switch 2" and "Switch 2", only one is used. Keywords you already have, and those you type yourself, do not change.
+- **Updated date**: The "Updated" date on a bookmark's detail page no longer changes when Tidilo adds a keyword by itself.
+
+## [0.6.6] - 2026-12-27
+
+### New features
+
+- **How to use Tidilo**: An illustrated guide shows how to save, find and organize pages, and explains Library, RSS, backup and other features step by step. Open it from the menu, or from Discover while your library is small.
+
+### Bug fixes
+
+- **Language of notifications**: Notifications about RSS now use the language of the app, also when Tidilo was closed. The titles, and the names in Android's notification settings, are translated too.
+- **Text over the background**: Small text on Discover, Library and Search, such as the reasons for suggestions and the counts, is now easier to read over every background. So are the words that match your search, and the text on a bookmark's detail page where the color of the site shines behind it.
+- **Faint text**: Supporting text across the app, such as the URL and dates at the end of a bookmark's detail page, the character count of a note, and hints in Settings, is now easier to read. So are the tags on search results in the dark theme on Android 17. In the Gallery theme, a tag that matches your search now has a border.
+- **Error messages**: Notifications about pages that could not be saved, and errors about RSS feeds, now explain the problem in the language of the app instead of showing a technical message in English. Adding an address that is not a feed says so.
+- **RSS page errors**: Errors when adding or deleting RSS feeds, or changing RSS settings, now appear at the bottom of the screen instead of hiding behind the header or off-screen.
+
+### Other changes
+
+- **Japanese names of screens**: In Japanese, screens and features that kept an English name, such as Library, Search and Settings, now have Japanese names everywhere. Nothing changes in English.
+- **Icons**: Icons across the app now share one outlined style. An icon that shows something is on, such as a like or the open tab, stays filled.
+- **Language**: Until you choose a language, Tidilo now follows your device: Japanese on a Japanese device, and English on any other. If you never chose one, Tidilo may change to Japanese with this update. A language you chose stays. You can change it in Settings > Language or in Android's settings for Tidilo.
+- **Empty start**: A new library no longer starts with a sample bookmark. A sample already in your library stays after the update, but restoring a backup can remove one you never edited.
+- **Copying a URL**: Copying a bookmark's URL from its detail page now shows only Android's own confirmation, not a second message on top of it.
+- **Background**: With Settings > Background set to None, Discover and an opened site, feed or collection in Library now have a plain background, without the colored light from the top right. To add color, choose a moving background.
 
 ## [0.6.5] - 2026-12-23
 

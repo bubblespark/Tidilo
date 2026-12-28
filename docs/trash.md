@@ -22,6 +22,8 @@ Restore re-reads the selected row and checks active URL and ID ownership in the 
 
 A successful restoration inserts the saved ID using the canonical bookmark DAO, rebuilds derived search/tag fields, and removes its Trash row atomically. It never invokes URL replacement, HTML acquisition, or AI analysis. Failed inserts/deletes roll back. Stale actions and concurrent Restore/Delete cannot remove an active bookmark.
 
+Keywords come back with the bookmark. [Page tags and names of the keyword model](bookmark_classification.md#page-tags-and-entity-candidates) that were still waiting to become keywords do not: moving to Trash deletes them. The model's [tagging state](keyword_model.md#6-stored-state) is kept.
+
 The saved content, note, classification, entity identities, Private setting, original times, engagement counters, last interaction, image references and RSS metadata are preserved. Entity display spelling follows the existing canonical persistence policy. Like remains false and Collection memberships are not restored because the existing Trash producer clears them. RSS ownership is retained even for disabled/deleted feeds; restoration does not reactivate subscriptions or reset article age. Subsequent RSS retention still applies.
 
 Permanent deletion removes only the selected Trash row and does not delete shared cache files or matching active bookmarks. Existing independent cache maintenance remains responsible for unused files.

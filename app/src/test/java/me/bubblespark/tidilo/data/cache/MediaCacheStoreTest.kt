@@ -92,8 +92,6 @@ class MediaCacheStoreTest {
         override fun bitmapIdentity(bitmap: ImageBitmap): String =
             (bitmap as? TestImageBitmap)?.tag ?: bitmap.hashCode().toString()
 
-        override fun extractDominantColor(bitmap: ImageBitmap, domain: String): Color = accent
-
         override fun extractDetailHeroPalette(bitmap: ImageBitmap, domain: String): DetailHeroPalette =
             DetailHeroPalette(accent, accent, accent)
     }
@@ -515,6 +513,7 @@ class MediaCacheStoreTest {
                 override fun rssDao(): RssDao = rssDao
                 override fun bookmarkDao() = baseDb.bookmarkDao()
                 override fun entityCandidateDao() = baseDb.entityCandidateDao()
+                override fun keywordTaggingDao() = baseDb.keywordTaggingDao()
                 override fun trashDao() = baseDb.trashDao()
                 override fun importTaskDao() = baseDb.importTaskDao()
                 override fun importNotificationDao() = baseDb.importNotificationDao()

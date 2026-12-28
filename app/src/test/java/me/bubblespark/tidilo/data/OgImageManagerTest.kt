@@ -6,72 +6,78 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import androidx.compose.ui.graphics.Color
+import me.bubblespark.tidilo.data.cache.DetailHeroPalette
 import me.bubblespark.tidilo.data.cache.MediaCacheLayout
 import me.bubblespark.tidilo.data.cache.MediaCacheStore
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
 import me.bubblespark.tidilo.ui.screens.library.Tag
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class OgImageManagerTest {
 
-    @Test fun dominantColorsAreImageSpecificAndReuseCachedResults(): Unit = runBlocking {
-        OgImageManager.clearMemoryCache()
+    private val ogImages = MediaCacheStore.shared.ogImages
+    private val amber = palette(Color(0xFFFFAA00))
+    private val cyan = palette(Color(0xFF00CCFF))
+
+    private fun palette(color: Color) = DetailHeroPalette(color, color, color)
+
+    @Test fun heroPalettesAreImageSpecificAndReuseCachedResults(): Unit = runBlocking {
+        ogImages.clearMemoryCache()
         var extractions = 0
-        suspend fun color(key: String, value: androidx.compose.ui.graphics.Color) =
-            OgImageManager.resolveDominantColor(key) { extractions++; value }
-        val amber = androidx.compose.ui.graphics.Color(0xFFFFAA00)
-        val cyan = androidx.compose.ui.graphics.Color(0xFF00CCFF)
-        assertEquals(amber, color("example/a|1", amber))
-        assertEquals(cyan, color("example/b|2", cyan))
-        assertEquals(amber, color("example/a|1", cyan))
+        suspend fun resolve(key: String, value: DetailHeroPalette) =
+            ogImages.resolveHeroPalette(key) { extractions++; value }
+        assertEquals(amber, resolve("example/a|1", amber))
+        assertEquals(cyan, resolve("example/b|2", cyan))
+        assertEquals(amber, resolve("example/a|1", cyan))
         assertEquals(2, extractions)
-        OgImageManager.invalidateDominantColors("example/a")
-        assertEquals(cyan, color("example/a|1", cyan))
+        ogImages.invalidateHeroPalettes("example/a")
+        assertEquals(cyan, resolve("example/a|1", cyan))
         assertEquals(3, extractions)
-        OgImageManager.clearMemoryCache()
+        ogImages.clearMemoryCache()
     }
 
-    @Test fun dominantColorsHaveBoundedLruAndClearWithMemoryCache(): Unit = runBlocking {
-        OgImageManager.clearMemoryCache()
-        val amber = androidx.compose.ui.graphics.Color(0xFFFFAA00)
-        val cyan = androidx.compose.ui.graphics.Color(0xFF00CCFF)
-        repeat(128) { index -> OgImageManager.resolveDominantColor("example/$index|1") { amber } }
-        assertEquals(amber, OgImageManager.resolveDominantColor("example/0|1") { cyan })
-        OgImageManager.resolveDominantColor("example/128|1") { cyan }
-        assertEquals(cyan, OgImageManager.resolveDominantColor("example/1|1") { cyan })
-        assertEquals(amber, OgImageManager.resolveDominantColor("example/0|1") { cyan })
-        OgImageManager.clearMemoryCache()
-        assertEquals(cyan, OgImageManager.resolveDominantColor("example/0|1") { cyan })
-        OgImageManager.clearMemoryCache()
+    @Test fun heroPalettesHaveBoundedLruAndClearWithMemoryCache(): Unit = runBlocking {
+        ogImages.clearMemoryCache()
+        repeat(128) { index -> ogImages.resolveHeroPalette("example/$index|1") { amber } }
+        assertEquals(amber, ogImages.resolveHeroPalette("example/0|1") { cyan })
+        ogImages.resolveHeroPalette("example/128|1") { cyan }
+        assertEquals(cyan, ogImages.resolveHeroPalette("example/1|1") { cyan })
+        assertEquals(amber, ogImages.resolveHeroPalette("example/0|1") { cyan })
+        ogImages.clearMemoryCache()
+        assertEquals(cyan, ogImages.resolveHeroPalette("example/0|1") { cyan })
+        ogImages.clearMemoryCache()
     }
 
-    @Test fun invalidationDuringExtractionCannotRepopulateColorCache(): Unit = runBlocking {
-        OgImageManager.clearMemoryCache()
+    @Test fun invalidationDuringExtractionCannotRepopulateHeroPaletteCache(): Unit = runBlocking {
+        ogImages.clearMemoryCache()
         val started = CompletableDeferred<Unit>()
         val finish = CompletableDeferred<Unit>()
-        val result = CompletableDeferred<androidx.compose.ui.graphics.Color?>()
-        val amber = androidx.compose.ui.graphics.Color(0xFFFFAA00)
-        val cyan = androidx.compose.ui.graphics.Color(0xFF00CCFF)
+        val result = CompletableDeferred<DetailHeroPalette?>()
         val job = launch {
-            result.complete(OgImageManager.resolveDominantColor("example/a|1") {
+            result.complete(ogImages.resolveHeroPalette("example/a|1") {
                 started.complete(Unit)
                 finish.await()
                 amber
             })
         }
         started.await()
-        OgImageManager.invalidateDominantColors("example/a")
+        ogImages.invalidateHeroPalettes("example/a")
         finish.complete(Unit)
         job.join()
-        assertNull("An invalidated extraction must not publish its old color to the caller", result.await())
-        assertEquals(cyan, OgImageManager.resolveDominantColor("example/a|1") { cyan })
-        OgImageManager.clearMemoryCache()
+        assertNull("An invalidated extraction must not publish its old palette to the caller", result.await())
+        assertEquals(cyan, ogImages.resolveHeroPalette("example/a|1") { cyan })
+        ogImages.clearMemoryCache()
     }
 
     @Test
@@ -277,125 +283,118 @@ class OgImageManagerTest {
     }
 
     @Test
-    fun testOgImageScopedObservationFiltersCorrectly(): Unit = runBlocking {
+    fun testOgImageScopedObservationFiltersCorrectly() = runTest {
         val receivedForDomainA = mutableListOf<Long>()
         val receivedForDomainB = mutableListOf<Long>()
 
-        val jobA = launch {
+        backgroundScope.launch {
             OgImageManager.observeOgImageUpdates("domain-a.com").collect {
                 receivedForDomainA.add(it)
             }
         }
-        val jobB = launch {
+        backgroundScope.launch {
             OgImageManager.observeOgImageUpdates("domain-b.com").collect {
                 receivedForDomainB.add(it)
             }
         }
-        delay(50)
+        runCurrent()
         OgImageManager.notifyOgImageUpdated("domain-a.com")
-        delay(50)
+        runCurrent()
 
         assertEquals(2, receivedForDomainA.size)
         assertTrue(receivedForDomainA[1] > receivedForDomainA[0])
         assertEquals(1, receivedForDomainB.size)
-
-        jobA.cancel()
-        jobB.cancel()
     }
 
     @Test
-    fun testOgImageSuccessiveUpdatesAndClearEmitDistinctRevisions(): Unit = runBlocking {
+    fun testOgImageSuccessiveUpdatesAndClearEmitDistinctRevisions() = runTest {
         val tempDir = java.nio.file.Files.createTempDirectory("og_distinct_test").toFile()
         try {
             val fakeContext = object : android.content.ContextWrapper(null) {
                 override fun getCacheDir(): java.io.File = java.io.File(tempDir, "cache").apply { mkdirs() }
             }
             val emissions = mutableListOf<Long>()
-            val job = launch {
+            backgroundScope.launch {
                 OgImageManager.observeOgImageUpdates("distinct-og.com").collect {
                     emissions.add(it)
                 }
             }
-            delay(50)
+            runCurrent()
 
             // Successive update 1
             OgImageManager.notifyOgImageUpdated("distinct-og.com")
-            delay(50)
+            runCurrent()
 
             // Successive update 2
             OgImageManager.notifyOgImageUpdated("distinct-og.com")
-            delay(50)
+            runCurrent()
 
             // Full cache clear
             OgImageManager.clearImageCache(fakeContext)
-            delay(50)
+            runCurrent()
 
             assertEquals(4, emissions.size)
             assertEquals(emissions.size, emissions.distinct().size)
-
-            job.cancel()
         } finally {
             tempDir.deleteRecursively()
         }
     }
 
     @Test
-    fun testOgImageResumingCollectionObservesLatestRevision(): Unit = runBlocking {
+    fun testOgImageResumingCollectionObservesLatestRevision() = runTest {
         val domain = "resuming-og.com"
+        val revisionBeforeUpdate = OgImageManager.getDomainRevision(domain)
         OgImageManager.notifyOgImageUpdated(domain)
 
         val emissions = mutableListOf<Long>()
-        val job = launch {
+        backgroundScope.launch {
             OgImageManager.observeOgImageUpdates(domain).collect {
                 emissions.add(it)
             }
         }
-        delay(50)
+        runCurrent()
 
         assertTrue("Resuming collection must receive latest revision immediately", emissions.isNotEmpty())
-        assertTrue("Latest revision must be non-zero", emissions.first() > 0L)
-        job.cancel()
+        // An earlier cache clear makes every revision non-zero, so compare with the one before the update.
+        assertTrue("Latest revision must include the update", emissions.first() > revisionBeforeUpdate)
     }
 
     @Test
-    fun observeOgImageUpdates_returnsEmptyFlowForBlankDomain(): Unit = runBlocking {
+    fun observeOgImageUpdates_returnsEmptyFlowForBlankDomain() = runTest {
         val received = mutableListOf<Long>()
-        val job = launch {
+        backgroundScope.launch {
             OgImageManager.observeOgImageUpdates("   ").collect {
                 received.add(it)
             }
         }
-        delay(50)
+        runCurrent()
         OgImageManager.notifyOgImageUpdated("example.com")
-        delay(50)
+        runCurrent()
         assertTrue(received.isEmpty())
-        job.cancel()
     }
 
     @Test
-    fun testObserveExactImageUpdatesFiltersByKey(): Unit = runBlocking {
+    fun testObserveExactImageUpdatesFiltersByKey() = runTest {
         val targetKey = "target-key"
         val otherKey = "other-key"
         val received = mutableListOf<String>()
 
-        val job = launch {
+        backgroundScope.launch {
             OgImageManager.observeExactImageUpdates(targetKey).collect {
                 received.add(it)
             }
         }
-        delay(50)
+        runCurrent()
 
         // Emitting update for a different key should not trigger the observer
         OgImageManager.notifyExactImageUpdatedForTesting("example.com", otherKey)
-        delay(50)
+        runCurrent()
         assertTrue(received.isEmpty())
 
         // Emitting update for the target key should trigger the observer
         OgImageManager.notifyExactImageUpdatedForTesting("example.com", targetKey)
-        delay(50)
+        runCurrent()
         assertEquals(listOf(targetKey), received)
-
-        job.cancel()
     }
 
     @Test

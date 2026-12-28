@@ -1,0 +1,107 @@
+[
+  {
+    "case": "equal to the stored name",
+    "title": "窓の拭き方 | みどり工房",
+    "siteName": "みどり工房",
+    "otherTitles": [],
+    "result": "窓の拭き方"
+  },
+  {
+    "case": "no stored name, another bookmark has the same ending",
+    "title": "Fixing a chair - Green Bench",
+    "siteName": "",
+    "otherTitles": ["Sharpening a plane - Green Bench"],
+    "result": "Fixing a chair"
+  },
+  {
+    "case": "no stored name, first page of the site",
+    "title": "Fixing a chair - Green Bench",
+    "siteName": "",
+    "otherTitles": [],
+    "result": "Fixing a chair - Green Bench"
+  },
+  {
+    "case": "another bookmark has another ending",
+    "title": "Fixing a chair - Part 2",
+    "siteName": "",
+    "otherTitles": ["Fixing a chair - Part 1"],
+    "result": "Fixing a chair - Part 2"
+  },
+  {
+    "case": "spaces and case do not matter",
+    "title": "Fixing a chair – GREENBENCH",
+    "siteName": "Green Bench",
+    "otherTitles": [],
+    "result": "Fixing a chair"
+  },
+  {
+    "case": "a stored name that holds a sign itself",
+    "title": "椅子を直す - Midori Tech Blog - みどり工房",
+    "siteName": "Midori Tech Blog - みどり工房",
+    "otherTitles": [],
+    "result": "椅子を直す"
+  },
+  {
+    "case": "only one ending goes",
+    "title": "Fixing a chair | Repair | Green Bench",
+    "siteName": "Green Bench",
+    "otherTitles": [],
+    "result": "Fixing a chair | Repair"
+  },
+  {
+    "case": "sign without spaces",
+    "title": "椅子を直す｜みどり工房",
+    "siteName": "みどり工房",
+    "otherTitles": [],
+    "result": "椅子を直す"
+  },
+  {
+    "case": "full-width colon",
+    "title": "椅子を直す：みどり工房",
+    "siteName": "みどり工房",
+    "otherTitles": [],
+    "result": "椅子を直す"
+  },
+  {
+    "case": "double arrow",
+    "title": "Fixing a chair » Green Bench",
+    "siteName": "Green Bench",
+    "otherTitles": [],
+    "result": "Fixing a chair"
+  },
+  {
+    "case": "long dash",
+    "title": "Fixing a chair — Green Bench",
+    "siteName": "Green Bench",
+    "otherTitles": [],
+    "result": "Fixing a chair"
+  },
+  {
+    "case": "a hyphen without spaces is no sign",
+    "title": "Fixing a chair-Green Bench",
+    "siteName": "Green Bench",
+    "otherTitles": [],
+    "result": "Fixing a chair-Green Bench"
+  },
+  {
+    "case": "never cut to nothing",
+    "title": "Green Bench",
+    "siteName": "Green Bench",
+    "otherTitles": [],
+    "result": "Green Bench"
+  },
+  {
+    "case": "the name without a sign before it stays",
+    "title": "A day at Green Bench",
+    "siteName": "Green Bench",
+    "otherTitles": [],
+    "result": "A day at Green Bench"
+  },
+  {
+    "case": "a name in front stays",
+    "title": "Green Bench | Fixing a chair",
+    "siteName": "Green Bench",
+    "otherTitles": [],
+    "result": "Green Bench | Fixing a chair"
+  }
+]

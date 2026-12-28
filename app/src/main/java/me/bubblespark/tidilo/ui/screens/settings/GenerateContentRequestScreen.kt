@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
 import me.bubblespark.tidilo.ui.components.TidiloAlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -107,7 +106,7 @@ fun GenerateContentRequestScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 // 1. cachedContextName: String, null, Text fields
-                item(key = "cachedContextName") {
+                item(key = "cachedContextName", contentType = "text-parameter") {
                     ParameterCard(
                         enabled = state.cachedContextNameEnabled,
                         onEnabledChange = { viewModel.setCachedContextNameEnabled(it) },
@@ -138,7 +137,7 @@ fun GenerateContentRequestScreen(
                 }
 
                 // 2. candidateCount: Int, 1, Text fields (numeric digits only)
-                item(key = "candidateCount") {
+                item(key = "candidateCount", contentType = "text-parameter") {
                     ParameterCard(
                         enabled = state.candidateCountEnabled,
                         onEnabledChange = { viewModel.setCandidateCountEnabled(it) },
@@ -175,7 +174,7 @@ fun GenerateContentRequestScreen(
                 }
 
                 // 3. enableThinking: Boolean, false, Switch(on/off)
-                item(key = "enableThinking") {
+                item(key = "enableThinking", contentType = "switch-parameter") {
                     ParameterCard(
                         enabled = state.enableThinkingEnabled,
                         onEnabledChange = { viewModel.setEnableThinkingEnabled(it) },
@@ -196,7 +195,7 @@ fun GenerateContentRequestScreen(
                 }
 
                 // 4. maxOutputTokens: Int, 4096, Text fields (numeric digits only)
-                item(key = "maxOutputTokens") {
+                item(key = "maxOutputTokens", contentType = "text-parameter") {
                     ParameterCard(
                         enabled = state.maxOutputTokensEnabled,
                         onEnabledChange = { viewModel.setMaxOutputTokensEnabled(it) },
@@ -233,7 +232,7 @@ fun GenerateContentRequestScreen(
                 }
 
                 // 5. seed: Int, 0, Text fields (numeric digits only)
-                item(key = "seed") {
+                item(key = "seed", contentType = "text-parameter") {
                     ParameterCard(
                         enabled = state.seedEnabled,
                         onEnabledChange = { viewModel.setSeedEnabled(it) },
@@ -270,7 +269,7 @@ fun GenerateContentRequestScreen(
                 }
 
                 // 6. temperature: Float, 0.0f, Horizontal Slider (Standard) 0.1 step, 0.0-1.0 (center-aligned)
-                item(key = "temperature") {
+                item(key = "temperature", contentType = "slider-parameter") {
                     ParameterCard(
                         enabled = state.temperatureEnabled,
                         onEnabledChange = { viewModel.setTemperatureEnabled(it) },
@@ -299,7 +298,7 @@ fun GenerateContentRequestScreen(
                 }
 
                 // 7. topK: Int, 3, Text fields (numeric digits only)
-                item(key = "topK") {
+                item(key = "topK", contentType = "text-parameter") {
                     ParameterCard(
                         enabled = state.topKEnabled,
                         onEnabledChange = { viewModel.setTopKEnabled(it) },
@@ -335,7 +334,7 @@ fun GenerateContentRequestScreen(
                     }
                 }
 
-                item(key = "bottomSpacer") {
+                item(key = "bottomSpacer", contentType = "spacer") {
                     Spacer(modifier = Modifier.height(28.dp))
                 }
             }
@@ -378,10 +377,7 @@ fun GenerateContentRequestScreen(
                 TextButton(
                     onClick = { showResetConfirmDialog = false }
                 ) {
-                    Text(
-                        text = stringResource(R.string.common_cancel),
-                        color = MaterialTheme.colorScheme.outline
-                    )
+                    Text(stringResource(R.string.common_cancel))
                 }
             },
             shape = themeCorner(ThemeCorner.PROMINENT_CARD)

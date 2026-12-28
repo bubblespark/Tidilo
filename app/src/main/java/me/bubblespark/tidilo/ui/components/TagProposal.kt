@@ -1,13 +1,8 @@
 package me.bubblespark.tidilo.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -17,8 +12,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -49,10 +46,11 @@ internal fun List<TagChip>.toggled(value: String): List<TagChip> {
     return map { chip -> if (chip.value != value || (full && !chip.selected)) chip else chip.copy(selected = !chip.selected) }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun KeywordChips(chips: List<TagChip>, enabled: Boolean, onToggle: (String) -> Unit) {
     val fromPage = stringResource(R.string.tagging_from_page)
+    val checkIcon = ImageVector.vectorResource(R.drawable.ic_check)
+    val pageIcon = ImageVector.vectorResource(R.drawable.ic_public)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         chips.forEach { chip ->
             FilterChip(
@@ -61,8 +59,8 @@ internal fun KeywordChips(chips: List<TagChip>, enabled: Boolean, onToggle: (Str
                 enabled = enabled,
                 label = { Text(chip.value) },
                 leadingIcon = when {
-                    chip.selected -> { { Icon(Icons.Filled.Check, null, Modifier.size(FilterChipDefaults.IconSize)) } }
-                    chip.fromPage -> { { Icon(Icons.Outlined.Public, null, Modifier.size(FilterChipDefaults.IconSize)) } }
+                    chip.selected -> { { Icon(checkIcon, null, Modifier.size(FilterChipDefaults.IconSize)) } }
+                    chip.fromPage -> { { Icon(pageIcon, null, Modifier.size(FilterChipDefaults.IconSize)) } }
                     else -> null
                 },
                 modifier = if (chip.fromPage) Modifier.semantics { contentDescription = "${chip.value}, $fromPage" } else Modifier
@@ -73,7 +71,6 @@ internal fun KeywordChips(chips: List<TagChip>, enabled: Boolean, onToggle: (Str
 
 /** One classification axis: the stored value, then the proposal the user can take, if [axis] holds one. */
 @Composable
-@OptIn(ExperimentalLayoutApi::class)
 internal fun AxisRow(label: String, stored: String?, axis: AxisChoice?, labelOf: (String) -> Int?, enabled: Boolean, onToggle: () -> Unit) {
     val resources = LocalResources.current
     fun display(value: String) = labelOf(value)?.let(resources::getString) ?: value
@@ -85,13 +82,13 @@ internal fun AxisRow(label: String, stored: String?, axis: AxisChoice?, labelOf:
         if (axis != null) {
             val proposed = display(axis.value)
             val description = stringResource(R.string.tagging_axis_change, proposed, current)
-            Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(ImageVector.vectorResource(R.drawable.ic_arrow_forward), null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             FilterChip(
                 selected = axis.selected,
                 onClick = onToggle,
                 enabled = enabled,
                 label = { Text(proposed) },
-                leadingIcon = if (axis.selected) { { Icon(Icons.Filled.Check, null, Modifier.size(FilterChipDefaults.IconSize)) } } else null,
+                leadingIcon = if (axis.selected) { { Icon(ImageVector.vectorResource(R.drawable.ic_check), null, Modifier.size(FilterChipDefaults.IconSize)) } } else null,
                 modifier = Modifier.semantics { contentDescription = description }
             )
         }

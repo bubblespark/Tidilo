@@ -59,7 +59,8 @@ class SearchInputNavigationTest {
     }
 
     private fun ComposeUiTest.awaitIme(hostView: () -> View?, visible: Boolean) {
-        waitUntil(timeoutMillis = 5000) {
+        // The first keyboard after the device starts has taken 7.5 s on CI.
+        waitUntil(timeoutMillis = 15_000) {
             val view = hostView() ?: return@waitUntil false
             ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == visible
         }

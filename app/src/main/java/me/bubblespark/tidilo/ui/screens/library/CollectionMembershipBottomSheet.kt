@@ -9,7 +9,6 @@ import me.bubblespark.tidilo.ui.theme.modernRaisedTextStyle
 import androidx.activity.compose.BackHandler
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -17,8 +16,6 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.triStateToggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -26,12 +23,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.state.ToggleableState
@@ -43,8 +41,6 @@ import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.data.CollectionRepository
 import me.bubblespark.tidilo.data.db.AppDatabase
 import java.util.UUID
-
-internal val CollectionMembershipSheetInstanceId = SemanticsPropertyKey<Int>("CollectionMembershipSheetInstanceId")
 
 @Composable
 fun CollectionMembershipBottomSheet(
@@ -74,7 +70,7 @@ fun CollectionMembershipBottomSheet(
         onRetry = resolvedModel::retry,
         onDismiss = onDismiss,
         onNewCollection = onNewCollection,
-        modifier = modifier.semantics { this[CollectionMembershipSheetInstanceId] = sheetInstanceId },
+        modifier = modifier,
         scrollState = scrollState,
         focusedCollectionId = focusedCollectionId,
         onFocusHandled = onFocusHandled,
@@ -140,7 +136,7 @@ internal fun CollectionMembershipSheet(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CollectionMembershipContent(
     state: CollectionMembershipState, onToggle: (String) -> Unit,
@@ -208,7 +204,7 @@ internal fun CollectionMembershipContent(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Add,
+                        imageVector = ImageVector.vectorResource(R.drawable.ic_add),
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )

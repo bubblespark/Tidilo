@@ -46,8 +46,11 @@ class BackgroundSettingsScreenTest {
             row(R.string.background_motion_none).assertIsSelected()
             row(R.string.background_palette_forest).assertIsNotEnabled()
 
-            choose(R.string.background_motion_water)
-            assertEquals(BackgroundMotion.WATER, AppConfig.backgroundMotion.value)
+            // The preview compiles the shader of the chosen motion. One that does not compile crashes the app at every start.
+            for (choice in BackgroundMotion.entries - BackgroundMotion.NONE) {
+                choose(choice.labelRes)
+                assertEquals(choice, AppConfig.backgroundMotion.value)
+            }
 
             choose(R.string.background_palette_forest)
             assertEquals(BackgroundPalette.FOREST, AppConfig.backgroundPalette.value)

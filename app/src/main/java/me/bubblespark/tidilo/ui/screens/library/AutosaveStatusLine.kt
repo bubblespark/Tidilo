@@ -3,6 +3,9 @@ package me.bubblespark.tidilo.ui.screens.library
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -14,7 +17,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -58,18 +63,23 @@ internal fun AutosaveStatusLine(
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (text != null) {
+            // The error color is too faint for small text on Detail, so an icon carries it.
+            if (isError) {
+                Icon(ImageVector.vectorResource(R.drawable.ic_error), contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error, modifier = Modifier.padding(end = 4.dp).size(16.dp))
+            }
             // Weighted without filling, so wrapped text at large font scales never pushes Retry off-screen.
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelSmall,
-                color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+                color = if (isError) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.End,
                 modifier = Modifier.weight(1f, fill = false)
             )
         }
         if (status == AutosaveStatus.Failed) {
             TextButton(onClick = onRetry) {
-                Text(stringResource(R.string.common_retry))
+                Text(stringResource(R.string.common_retry), color = MaterialTheme.colorScheme.onSurface)
             }
         }
     }

@@ -4,6 +4,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -45,7 +46,7 @@ internal fun centeredCardLight(accent: Color?, empty: Boolean): Color =
 
 /**
  * Publishes the color of the card at [centerKey] for [ownerId], for a moving background in card colors.
- * Otherwise it removes the owner's color: these lists have no light of their own, and with [reducedMotion] the
+ * Otherwise it removes the owner's color: nothing else shows it, and with [reducedMotion] the
  * background does not follow cards, as on Discover. [empty] says that no card is shown.
  *
  * Neighboring cards rarely share a color, so following every card flickers. The light changes only once
@@ -65,7 +66,7 @@ internal fun CenteredCardLight(
     val palette by AppConfig.backgroundPalette.collectAsStateWithLifecycle()
     val lighting = LocalAmbientLighting.current
     if (motion == BackgroundMotion.NONE || palette != BackgroundPalette.CARDS || reducedMotion) {
-        LaunchedEffect(lighting, ownerId) { lighting.removeAmbientColor(ownerId) }
+        SideEffect(lighting, ownerId) { lighting.removeAmbientColor(ownerId) }
         return
     }
     val currentCenter by rememberUpdatedState(centerKey)

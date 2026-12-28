@@ -25,11 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.paddingFromBaseline
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.LockOpen
-import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -288,14 +283,14 @@ private fun panelActions(selection: BookmarkSelection, actions: SelectionActions
             ImageVector.vectorResource(R.drawable.ic_star), colors.onSurfaceVariant, "selection_collections", actions.collections),
         PanelAction(stringResource(if (liked) R.string.bookmark_unlike else R.string.bookmark_like),
             counted(if (liked) R.plurals.selection_unlike_description else R.plurals.selection_like_description, count),
-            if (liked) Icons.Filled.Favorite else ImageVector.vectorResource(R.drawable.ic_favorite),
+            ImageVector.vectorResource(if (liked) R.drawable.ic_favorite_filled else R.drawable.ic_favorite),
             if (liked) colors.error else colors.onSurfaceVariant, "selection_like") { actions.setLiked(!liked) },
         PanelAction(stringResource(if (private) R.string.selection_not_private else R.string.selection_private),
             counted(if (private) R.plurals.selection_not_private_description else R.plurals.selection_private_description, count),
-            if (private) Icons.Default.LockOpen else Icons.Default.Lock, colors.onSurfaceVariant, "selection_private") { actions.setPrivate(!private) },
+            ImageVector.vectorResource(if (private) R.drawable.ic_lock_open else R.drawable.ic_lock), colors.onSurfaceVariant, "selection_private") { actions.setPrivate(!private) },
         if (selection.filter.collectionId == null) null
         else PanelAction(stringResource(R.string.selection_remove), counted(R.plurals.selection_remove_description, count),
-            Icons.Default.RemoveCircleOutline, colors.onSurfaceVariant, "selection_remove", actions.remove)
+            ImageVector.vectorResource(R.drawable.ic_do_not_disturb_on), colors.onSurfaceVariant, "selection_remove", actions.remove)
     )
 }
 

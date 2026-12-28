@@ -15,7 +15,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,15 +26,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ButtonDefaults
 import me.bubblespark.tidilo.ui.components.TidiloDropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,7 +38,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,7 +47,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -93,7 +84,6 @@ internal fun compareEntityNames(a: String, b: String): Int {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TagSelectionScreen(
     viewModel: LibraryViewModel,
@@ -102,7 +92,6 @@ fun TagSelectionScreen(
 ) {
     val initializationFailure by viewModel.initializationFailure.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val localConfig = LocalConfiguration.current
 
     // Normalize initial tags selected in search bar into canonical IDs (English ID or Entity name)
     val initialSelectedTags = remember(viewModel) {
@@ -245,7 +234,7 @@ fun TagSelectionScreen(
                             .size(48.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            imageVector = ImageVector.vectorResource(R.drawable.ic_arrow_back),
                             contentDescription = stringResource(R.string.tag_selection_back_and_apply),
                             tint = MaterialTheme.colorScheme.onBackground
                         )
@@ -298,7 +287,7 @@ fun TagSelectionScreen(
                 },
                 leadingIcon = {
                     Icon(
-                        imageVector = Icons.Default.Search,
+                        imageVector = ImageVector.vectorResource(R.drawable.ic_search),
                         contentDescription = stringResource(R.string.tag_selection_search_content_desc),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -307,7 +296,7 @@ fun TagSelectionScreen(
                     if (tagSearchQuery.isNotEmpty()) {
                         IconButton(onClick = { tagSearchQuery = "" }) {
                             Icon(
-                                imageVector = Icons.Default.Clear,
+                                imageVector = ImageVector.vectorResource(R.drawable.ic_close),
                                 contentDescription = stringResource(R.string.common_clear),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -396,60 +385,55 @@ fun TagSelectionScreen(
                             containerColor = currentThemeSurfaces().resolve(SurfaceRole.MENU).containerColor,
                             tonalElevation = currentThemeSurfaces().resolve(SurfaceRole.MENU).tonalElevation
                         ) {
-                            CompositionLocalProvider(
-                                LocalContext provides context,
-                                LocalConfiguration provides localConfig
-                            ) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = stringResource(R.string.tag_sort_count),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = if (entitySortMode == EntitySortMode.COUNT) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (entitySortMode == EntitySortMode.COUNT) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = stringResource(R.string.tag_sort_count),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = if (entitySortMode == EntitySortMode.COUNT) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (entitySortMode == EntitySortMode.COUNT) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                },
+                                onClick = {
+                                    entitySortMode = EntitySortMode.COUNT
+                                    isSortMenuExpanded = false
+                                },
+                                trailingIcon = if (entitySortMode == EntitySortMode.COUNT) {
+                                    {
+                                        Icon(
+                                            imageVector = ImageVector.vectorResource(R.drawable.ic_check),
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(20.dp)
                                         )
-                                    },
-                                    onClick = {
-                                        entitySortMode = EntitySortMode.COUNT
-                                        isSortMenuExpanded = false
-                                    },
-                                    trailingIcon = if (entitySortMode == EntitySortMode.COUNT) {
-                                        {
-                                            Icon(
-                                                imageVector = Icons.Default.Check,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                        }
-                                    } else null
-                                )
+                                    }
+                                } else null
+                            )
 
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = stringResource(R.string.tag_sort_name),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = if (entitySortMode == EntitySortMode.NAME) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (entitySortMode == EntitySortMode.NAME) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = stringResource(R.string.tag_sort_name),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = if (entitySortMode == EntitySortMode.NAME) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (entitySortMode == EntitySortMode.NAME) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                },
+                                onClick = {
+                                    entitySortMode = EntitySortMode.NAME
+                                    isSortMenuExpanded = false
+                                },
+                                trailingIcon = if (entitySortMode == EntitySortMode.NAME) {
+                                    {
+                                        Icon(
+                                            imageVector = ImageVector.vectorResource(R.drawable.ic_check),
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(20.dp)
                                         )
-                                    },
-                                    onClick = {
-                                        entitySortMode = EntitySortMode.NAME
-                                        isSortMenuExpanded = false
-                                    },
-                                    trailingIcon = if (entitySortMode == EntitySortMode.NAME) {
-                                        {
-                                            Icon(
-                                                imageVector = Icons.Default.Check,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                        }
-                                    } else null
-                                )
-                            }
+                                    }
+                                } else null
+                            )
                         }
                     }
                 }
@@ -463,7 +447,6 @@ fun TagSelectionScreen(
 /**
  * Tag group section (title, optional trailing header slot, and FlowRow chips layout).
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TagGroupSection(
     title: String,
@@ -503,7 +486,7 @@ private fun TagGroupSection(
                 Text(
                     text = stringResource(R.string.tag_empty_group),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.outline,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(14.dp)
                 )
             }

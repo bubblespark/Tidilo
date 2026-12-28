@@ -216,7 +216,7 @@ internal class OpmlRepository(
 
     /** As backup does: a file this call emptied, or a new one the picker just created, is removed when possible. */
     private fun deleteUnfinished(target: String, opened: Boolean) {
-        runCatching { if (opened || storage.isEmpty(target)) storage.delete(target) }
+        val _ = runCatching { if (opened || storage.isEmpty(target)) storage.delete(target) }
     }
 
     private inline fun updatePreview(change: (OpmlPreview) -> OpmlPreview): Unit = synchronized(lock) {

@@ -1,6 +1,8 @@
 package me.bubblespark.tidilo.ui.navigation
 
 import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -109,6 +111,29 @@ fun TidiloNavGraph(
     val plate = PlateNavTransitions(motion.defaultEffectsSpec(), reducedMotion)
     fun AnimatedContentTransitionScope<androidx.navigation.NavBackStackEntry>.isPlateSwitch(): Boolean =
         isPlateOpen() || isPlateReturn()
+    // Back looks the same from the button and the gesture.
+    fun AnimatedContentTransitionScope<androidx.navigation.NavBackStackEntry>.popEnter(): EnterTransition =
+        if (isPlateSwitch()) {
+            plate.enter
+        } else if (isTopLevelSwitch()) {
+            fadeIn(animationSpec = screenFadeSpec) + slideInVertically(animationSpec = screenSlideSpec) { topLevelSlideOffsetPx }
+        } else {
+            slideIntoContainer(
+                towards = AnimatedContentTransitionScope.SlideDirection.End,
+                animationSpec = screenSlideSpec
+            )
+        }
+    fun AnimatedContentTransitionScope<androidx.navigation.NavBackStackEntry>.popExit(): ExitTransition =
+        if (isPlateSwitch()) {
+            plate.popExit
+        } else if (isTopLevelSwitch()) {
+            fadeOut(animationSpec = screenFadeSpec)
+        } else {
+            slideOutOfContainer(
+                towards = AnimatedContentTransitionScope.SlideDirection.End,
+                animationSpec = screenSlideSpec
+            )
+        }
 
     // The only collector, so a failure shows one Toast even while two screens share a transition.
     LaunchedEffect(libraryViewModel) {
@@ -155,54 +180,10 @@ fun TidiloNavGraph(
                     )
                 }
             },
-            popEnterTransition = {
-                if (isPlateSwitch()) {
-                    plate.enter
-                } else if (isTopLevelSwitch()) {
-                    fadeIn(animationSpec = screenFadeSpec) + slideInVertically(animationSpec = screenSlideSpec) { topLevelSlideOffsetPx }
-                } else {
-                    slideIntoContainer(
-                        towards = AnimatedContentTransitionScope.SlideDirection.End,
-                        animationSpec = screenSlideSpec
-                    )
-                }
-            },
-            popExitTransition = {
-                if (isPlateSwitch()) {
-                    plate.popExit
-                } else if (isTopLevelSwitch()) {
-                    fadeOut(animationSpec = screenFadeSpec)
-                } else {
-                    slideOutOfContainer(
-                        towards = AnimatedContentTransitionScope.SlideDirection.End,
-                        animationSpec = screenSlideSpec
-                    )
-                }
-            },
-            predictivePopEnterTransition = { _ ->
-                if (isPlateSwitch()) {
-                    plate.enter
-                } else if (isTopLevelSwitch()) {
-                    fadeIn(animationSpec = screenFadeSpec) + slideInVertically(animationSpec = screenSlideSpec) { topLevelSlideOffsetPx }
-                } else {
-                    slideIntoContainer(
-                        towards = AnimatedContentTransitionScope.SlideDirection.End,
-                        animationSpec = screenSlideSpec
-                    )
-                }
-            },
-            predictivePopExitTransition = { _ ->
-                if (isPlateSwitch()) {
-                    plate.popExit
-                } else if (isTopLevelSwitch()) {
-                    fadeOut(animationSpec = screenFadeSpec)
-                } else {
-                    slideOutOfContainer(
-                        towards = AnimatedContentTransitionScope.SlideDirection.End,
-                        animationSpec = screenSlideSpec
-                    )
-                }
-            }
+            popEnterTransition = { popEnter() },
+            popExitTransition = { popExit() },
+            predictivePopEnterTransition = { _ -> popEnter() },
+            predictivePopExitTransition = { _ -> popExit() }
         ) {
             composable(Screen.Discover.route) { backStackEntry ->
                 BackgroundPage(BackgroundPlace.DISCOVER)

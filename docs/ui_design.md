@@ -22,8 +22,27 @@ Supports **Material You Dynamic Color** (Android 12+) with fallback M3 Expressiv
 - **Tertiary (`0xFF525E7D` Light / `0xFFBAC6EA` Dark)**: Entity tags, metadata pills, completed states.
 - **Background / Surface (`0xFFF8FAF9` Light / `0xFF0E1415` Dark)**: Base canvas.
 - **Surface Containers**: `surfaceContainerHighest` (floating pills), `surfaceContainerHigh` (cards), `surfaceVariant` (unfocused inputs, subtle washes).
-- **Accent Tag Tokens**: Derived dynamically from `MaterialTheme.colorScheme` via `resolveChipColors` (`ThemeModifiers.kt`, `ThemeSurfaces.kt`).
-- **Warning Colors (Semantic Amber/Gold)**: `WarningLight` (`0xFFB87700`), `WarningDark` (`0xFFFFBA28`), and `WarningColor.textOrIcon` (resolves via `isSystemInDarkTheme()`).
+- **Accent Tag Tokens**: Derived dynamically from `MaterialTheme.colorScheme` via `tagChipColors` (`ThemeModifiers.kt`, `ThemeSurfaces.kt`).
+
+**Readability requirement**: Every screen is readable in both the light and the dark theme, as the [Android core app quality guidelines](https://developer.android.com/docs/quality-guidelines/core-app-quality) ask of all apps.
+- Text has a contrast of at least 4.5:1 against its background. Large text (from 18sp, or from 14sp in bold) and graphics that are needed to understand or operate the screen have at least 3:1. Disabled controls and decoration, such as watermarks, washes, and hairlines, are exempt.
+- This covers Gallery and Modern, light and dark, every Dynamic Color palette, and every background motion and color, with blur on or off.
+- Pick text and necessary icons from this table. These combinations keep 4.5:1, so a screen needs no contrast check of its own:
+
+  | Behind the text | Text and necessary icons |
+  | :--- | :--- |
+  | `background`, `surface`, `surfaceContainerLowest` to `surfaceContainerHigh` | `onSurface`, `onSurfaceVariant`, `primary`, `secondary`, `tertiary`, `error` |
+  | `surfaceContainerHighest`, `surfaceVariant` | `onSurface`, `onSurfaceVariant` |
+  | An accent or container color `X` | `onX` |
+  | The page itself on Discover, Library, Search, and Detail, where a moving background or light can show | `onSurface`, `onSurfaceVariant`; `primary` (3:1) only for large text and icons |
+  | An image, or a color taken from one | A color calibrated for it: `posterInk`, `calibrateDetailEdgeColor` |
+
+- A translucent container is safe for a text color that is safe both on the container color and on what is behind it.
+- `onBackground` can stand in for `onSurface`; the tests hold it to the same minimum.
+- `outline` and `outlineVariant` are for borders and dividers, not for text.
+- An error on the page of Detail is `onSurface` text after an `ic_error` icon in `error`, because `error` text falls below 4.5:1 over the light there. The icon needs only 3:1.
+- When nothing fits, use `onSurface`, or put the text in a container with its own content color, such as `ReasonChip`.
+- `TextContrastTest`, `ThemeModifiersTest`, `BackgroundColorsTest`, `BookmarkDetailTest`, and `DeckTextContrastTest` guarantee these combinations for every case in `themeCases`. A new preset joins it through `AppTheme.entries`. A test cannot reach every Dynamic Color palette, so the list holds the Material baseline, which has the tones of Android 14, and palettes captured from Android 17, where `onSurfaceVariant` is fainter. When a new Android version changes the tones, add its palettes. A new background lowers its strength with `legibleStrength` and joins `BackgroundColorsTest`.
 
 ---
 
@@ -43,6 +62,8 @@ Supports **Material You Dynamic Color** (Android 12+) with fallback M3 Expressiv
 | **labelMedium** *(M3 default)* | 12sp / 16sp | Medium | Counters, status pills, Detail breadcrumbs |
 | **labelSmall** | 11sp / 16sp | Medium | Badges, tag chips, metadata footers |
 
+**Font scale requirement**: Every control can be reached and operated at a font scale of 200%, the [maximum since Android 14](https://developer.android.com/about/versions/14/features#non-linear-font-scaling). Specify text sizes and line heights in `sp`.
+
 ---
 
 ## 3. Shape Hierarchy (`ui/theme/Shape.kt`)
@@ -53,6 +74,13 @@ Supports **Material You Dynamic Color** (Android 12+) with fallback M3 Expressiv
 - **Large (`28dp` in `Shape.kt`; `24dp` via `ThemeCorner.PROMINENT_CARD`)**: `BookmarkItemCard`, sheets, dialogs, parameter cards.
 - **ExtraLarge / Pill (`CircleShape` / `36dp`)**: FAB-style pills and primary action buttons.
 
+### Icons
+
+- **Source**: Icons are [Material Symbols](https://fonts.google.com/icons) in the Outlined style at the default weight (400) and 24dp, stored as `res/drawable/ic_<name>.xml` with the name from Material Symbols. Do not add an icon library; `material-icons-extended` is no longer maintained.
+- **Fill**: Use the unfilled version. The filled one (`ic_<name>_filled.xml`) shows that something is on, such as a like, a pin, or the selected tab. `ic_play_arrow_filled` is the exception, because the thin outline is hard to see.
+- **Adding one**: Download the Android vector and remove its `android:tint`, which refers to an AppCompat attribute. `Icon` sets the color.
+- **In code**: Load with `ImageVector.vectorResource(R.drawable.ic_<name>)`. Enums and other static lists hold the `@DrawableRes` ID. Each call reads the file again, so when the items of a loop repeat an icon, load it once above the loop and pass it to the composable that draws the item. The items of a lazy list may load their own icons, because only the visible ones are composed.
+
 ---
 
 ## 4. Motion & Animation Physics
@@ -61,7 +89,7 @@ Supports **Material You Dynamic Color** (Android 12+) with fallback M3 Expressiv
   - **Spatial specs** (`fast` / `default` / `slowSpatialSpec`) animate position, size, scale, and shape. They may overshoot slightly.
   - **Effects specs** (`fast` / `default` / `slowEffectsSpec`) animate alpha, color, and elevation without overshoot. Use `fastEffectsSpec` for small component color changes such as chip selection and `defaultEffectsSpec` for fades and crossfades.
   - **Collapse exits**: An in-page `AnimatedVisibility` exit that shrinks or slides a section away uses effects specs, so the collapse cannot overshoot past zero height.
-  - **Retained tweens**: Ambient lighting (`350ms`, below), the parent blur fade (`300ms`, [ui_bookmark_detail.md](ui_bookmark_detail.md)), Discover flip, flick, and heart-burst choreography ([ui_discover.md](ui_discover.md)), and the looping pictures of the guide ([how_to_guide.md](how_to_guide.md)) keep fixed durations.
+  - **Retained tweens**: Color changes of the moving background (`350ms`, or `900ms` on Library and Search, §7.2), the parent blur fade (`300ms`, [ui_bookmark_detail.md](ui_bookmark_detail.md)), Discover flip, flick, and heart-burst choreography ([ui_discover.md](ui_discover.md)), the looping pictures of the guide ([how_to_guide.md](how_to_guide.md)), and the share window ([library_navigation.md](library_navigation.md)) keep fixed durations.
   - Non-composable lambdas such as `NavHost` transitions and `AnimatedContent.transitionSpec` use specs resolved in the enclosing composable.
 - **Top-Level Header Scroll-Away**: Discover, Library (including `LibraryTabs`), and Search render a background-free `TidiloHeaderRow` that translates 1:1 upward with scroll (no mid-scroll re-entry), protecting system icons with `StatusBarScrim` once scrolled past `8.dp`. Secondary screens keep pinned `TidiloFrostedHeader` / `TidiloPageHeader` inside `FrostedHeaderContainer`.
 - **Screen Navigation (`TidiloNavGraph.kt`)**:
@@ -90,7 +118,7 @@ Supports **Material You Dynamic Color** (Android 12+) with fallback M3 Expressiv
 - **`FrostedHeaderContainer` & Neutral Dissolve**: Uses stationary canvas + screen body source masked once via a remembered `ShaderBrush` (14-stop quintic smootherstep, `contentAlpha = 0.85f`, neutral tint only—no colored overlay) over `HeaderDefaults` (`80.dp` standard row height or baseline + `8.dp` at large fonts, `decayOverlap = 6.dp`, `fadeHeight = 18.dp`). Resting body content starts `6.dp` below (`statusBarTop + 104.dp` normally).
 - **Hit Handling & Scroll Forwarding**: The non-interactive dissolve spacer passes pointer events through; the header body consumes taps (`detectTapGestures`) so obscured cards cannot trigger and forwards vertical drags/flings to the active `ScrollableState`.
 - **Title Bar Standardization (`TidiloHeaderRow`, `TidiloFrostedHeader`, `TidiloPageHeader`)**:
-  - `TidiloHeaderRow` is the single geometry source of truth: `48.dp` interactive navigation/action slots sit at `8.dp` optical edge padding (`HeaderDefaults.ActionEdgePadding`) so 24dp glyphs align with the `20.dp` body margin (`4.dp` trailing spacing -> `60.dp` title start when leading button exists, `20.dp` when absent; `8.dp` end padding with trailing actions, `20.dp` when absent); `headlineMedium` Bold (`onBackground`); `Icons.AutoMirrored.Filled.ArrowBack`.
+  - `TidiloHeaderRow` is the single geometry source of truth: `48.dp` interactive navigation/action slots sit at `8.dp` optical edge padding (`HeaderDefaults.ActionEdgePadding`) so 24dp glyphs align with the `20.dp` body margin (`4.dp` trailing spacing -> `60.dp` title start when leading button exists, `20.dp` when absent; `8.dp` end padding with trailing actions, `20.dp` when absent); `headlineMedium` Bold (`onBackground`); `ic_arrow_back`.
   - Optional `onTitleClick` (`TextHandleMove` haptic, no ripple) on the weighted title column; Library scrolls the active list/grid to `0` and cancels pending scrolls on state changes.
   - Secondary screens (`Notification`, `BookmarkDetailScreen`, `TagSelectionScreen`, `TrashScreen`, `SettingsScreen`, `AiAnalysisScreen`, `PrivateSettingsScreen`, `SettingsDebugScreen`, `GenerateContentRequestScreen`, `StorageScreen`, `BackupRestoreScreen`, `RssSettingsScreen`, `BackgroundSettingsScreen`, `KeywordsScreen`, `ChangelogScreen`, `HowToScreen`, `HowToPageScreen`, `BookmarkAiReviewScreen`, `TaggingSessionScreen`) keep pinned `TidiloFrostedHeader` / `TidiloPageHeader` inside `FrostedHeaderContainer` (`headerScrollState = null`, reserving `FadeHeight` in top clearance).
 - **Visibility & Draw Order**: Draw content first, header second, overlays last. Top-level Library and Search pass `headerScrollState` to `TidiloScreenScaffold` so `TidiloHeaderRow` translates 1:1 upward in the layout phase without `FadeHeight` clearance and draws `StatusBarScrim` above the header; header scroll-away never collapses body top clearance.
@@ -102,15 +130,17 @@ Supports **Material You Dynamic Color** (Android 12+) with fallback M3 Expressiv
 ### 7.1 Centralized Stationary Background (`TidiloBackground.kt`)
 Anchored beneath `TidiloNavGraph` in `MainActivity.kt` so route transitions slide only foreground chrome/content.
 
-### 7.2 Ambient Lighting (`LocalAmbientLighting`, `RememberAmbientLighting`)
-- **Owners**: Discover (`discover`) and the Library drill-downs (`library_drilldown`) publish a color through `AmbientLightingEffect`. `MainActivity` maps each page to the owner it may show (`TidiloBackground(lightOwners)`), so a request kept for a page on the back stack never lights another one.
-- **Fade with the page**: Discover, Library, and Search report how far their own navigation transition has shown them (`BackgroundPage` in `TidiloNavGraph`, `BackgroundPresence`), and the light is as strong as that. It follows a held back swipe, which changes no route until it is released, and crossfades with the light Detail paints inside its page. Color changes on a lit page crossfade in 350 ms (`EaseInOutCubic`).
+### 7.2 Ambient Lighting (`LocalAmbientLighting`, `AmbientLightingEffect`)
+The canvas is plain until a moving background is selected. In Card colors, that background takes its color from here.
+
+- **Owners**: Discover (`discover`) and the Library drill-downs (`library_drilldown`) publish a color through `AmbientLightingEffect`. `MainActivity` maps each page to the owner it may show (`TidiloBackground(lightOwners)`), so a request kept for a page on the back stack never colors another one.
+- **Fade with the page**: Discover, Library, and Search report how far their own navigation transition has shown them (`BackgroundPage` in `TidiloNavGraph`, `BackgroundPresence`), and the background is as strong as that. It follows a held back swipe, which changes no route until it is released, and crossfades with the light Detail paints inside its page. Color changes on a shown page crossfade in 350 ms, or 900 ms on Library and Search (`EaseInOutCubic`).
 
 #### Moving Background (`AnimatedBackground.kt`)
-Settings > Background offers None (default, the light above) and five motions: Aurora, Liquid, Water, Stardust, and Light rays. A motion takes the place of the light on Discover, Library, and Search. Detail and all other screens stay as they are.
+Settings > Background offers None (default, a plain canvas) and five motions: Aurora, Liquid, Water, Stardust, and Light rays. A motion shows on Discover, Library, and Search. Detail and all other screens stay as they are.
 
 - **Colors**: Card colors (default) uses the color the page publishes and the hues 45 degrees to each side. Library's newest list, its Domain, RSS, and Collection overviews, and Search publish the color that the card nearest the viewport center shows (`CenteredCardLight`, owners `library_root` and `search`), only while a motion in card colors is selected. Neighboring cards rarely share a color, so these views publish 300 ms after scrolling stops and the change fades over 900 ms. An empty view and Search's history publish no color, and removed animations clear it. Without a card color, `primary` is used. Random shift turns three random hues into three new ones every 7 seconds (`RandomBackgroundColors`), on the background's own clock, so the colors rest when the motion does. Sunset, Deep sea, Forest, and Polar lights are fixed sets of three.
-- **Strength**: strongest on Discover, calmest on Search. `legibleStrength` lowers it until `onSurfaceVariant` keeps 4.5:1 and `primary` keeps 3:1 on every color the background can reach.
+- **Strength**: strongest on Discover, calmest on Search. `legibleStrength` lowers it until `onSurfaceVariant` keeps 4.5:1 and `primary` keeps 3:1 on every color the background can reach. 3:1 is enough for large text and icons only, so small text there never uses `primary` (§1).
 - **Time**: `BackgroundMotionClock` runs for 27 seconds after a touch, a page change, or a return to the app, then eases to a stop by 30 seconds and asks for no more frames. It updates at most 30 times a second. Battery Saver and removed animations hold a still picture.
 - **Drawing**: one AGSL program per motion (`BackgroundShaders.kt`), drawn into an offscreen layer at a quarter of the screen size (half for Stardust) and scaled up. At full size a phone misses frames. Time, colors, and strength are read in the draw phase only. The noise uses whole-number arithmetic that a float holds exactly; a hash that rounds shows hard edges on some GPUs.
 
@@ -119,7 +149,7 @@ Settings > Background offers None (default, the light above) and five motions: A
 
 `TidiloTheme` resolves Material colors, Material shapes, and `LocalThemeSurfaces` together per `AppTheme` (`default` / `modern`) without recreating navigation, scroll, or editor state:
 - `AppThemeStyle` defines optional light/dark palettes (preserving Dynamic Color when unspecified), `ThemeShapeScale` (`6/8/10/12/14/16/20/22/24/28/32/36dp`), and per-role `SurfaceStyleOverride` values.
-- `ResolvedThemeSurfaces.resolve` enforces full foreground/container/edge/shadow tokens; semantic error, matched chip, and selected filter pairs supersede neutral overrides.
+- `ResolvedThemeSurfaces.resolve` enforces full foreground/container/edge/shadow tokens; semantic error, matched chip, and selected filter pairs supersede neutral overrides. A matched chip also gets a `2.dp` border in its content color, because in Gallery its container is the same as without a match. Modern keeps its bevel and changes the container instead.
 - `SurfaceTreatment` selects native vs. decorated drawing independently of elevation (`TidiloSurface` places shadows outside content/ripple clips; individual screens do not force containers transparent).
 - Clickable `TidiloSurface` exposes `Role.Button` on its click node with or without a long-press action. A role set through the caller's `Modifier.semantics` takes precedence.
 
@@ -128,7 +158,6 @@ Settings > Background offers None (default, the light above) and five motions: A
 | Consumer family | Theme connection | Behavior retained |
 | :--- | :--- | :--- |
 | Bookmark list/grid | `BOOKMARK_CARD`, compact grid variant | Scoped accent rim/wash/shadow, image crop, click/long press, paging keys |
-| Stacked deck (`LibraryDeckCard(gallery = false)`; Library decks use tonal layers and RSS Settings uses flat `Card`s) | `DECK_FRONT` and `DECK_BACK` | Front/back corner diffs, stack offsets, watermark, contextual wash |
 | Classification/entity badges | Shared badge resolution and Surface | Category hierarchy, Private badge tones, search-match colors |
 | Entity editor/toggle chips | `ENTITY_CHIP` / `FILTER_CHIP` compact native | Flat styling, selection/removal, animated colors, limit state |
 | Navigation, toolbar & actions | `FLOATING_BAR`, `TOOLBAR`, `PRIMARY_ACTION` | Visibility animations, ripple, input semantics |
@@ -145,6 +174,6 @@ Native Material consumers inherit palette and shape defaults without supporting 
 
 ### 7.5 Gallery & Modern Presets, Haze Backdrop Blur & Verification
 - **Gallery (`default`)**: Dynamic Color with near-neutral walls: the wall roles keep 20% of their Oklab chroma (`wallChroma = 0.2`) at unchanged lightness, while `primary` and the other accents stay wallpaper-derived for the FAB, selection, and focus.
-- **Modern Fixed Palettes**: Dark (`#1D1F20` canvas, `#2B2C2D` containers, `#D4B06B` accent); Light (`#F5F1E9` canvas, `#FFFAF2` containers, `#886225` accent). Retains `3.dp` tactile depth, `26.dp` card / `12.dp` badge corners, and optional `1.dp` downward shadow on selected nav/screen/primary labels. Ambient light is blended 30% toward `primary` (gold) for warm lighting (`ambientAccentBlend = 0.3`).
-- **Backdrop Blur (Haze 2.2.0)**: Defaults ON with theme-policy override without mutating saved preference. Two isolated graphs avoid feedback: an app-wide modal source (`TidiloAlertDialog`, `TidiloModalBottomSheet`, `TidiloDropdownMenu`, `LibraryNavigationRail`) and per-screen chrome sources (`FrostedHeaderContainer`, Detail toolbar/browser jump). Each consumer uses its ordinary background when blur is OFF or unsupported.
+- **Modern Fixed Palettes**: Dark (`#1D1F20` canvas, `#2B2C2D` containers, `#D4B06B` accent); Light (`#F5F1E9` canvas, `#FFFAF2` containers, `#886225` accent). Retains `3.dp` tactile depth, `26.dp` card / `12.dp` badge corners, and optional `1.dp` downward shadow on selected nav/screen/primary labels. Card colors of the moving background are blended 30% toward `primary` (gold) for warm lighting (`ambientAccentBlend = 0.3`).
+- **Backdrop Blur (Haze 2.3.0)**: Defaults ON with theme-policy override without mutating saved preference. Two isolated graphs avoid feedback: an app-wide modal source (`TidiloAlertDialog`, `TidiloModalBottomSheet`, `TidiloDropdownMenu`, `LibraryNavigationRail`) and per-screen chrome sources (`FrostedHeaderContainer`, Detail toolbar/browser jump/floating buttons). Each consumer uses its ordinary background when blur is OFF or unsupported, except the Detail floating buttons, which use an 85% tint ([Detail](ui_bookmark_detail.md)).
 

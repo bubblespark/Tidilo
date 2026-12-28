@@ -33,7 +33,11 @@ import me.bubblespark.tidilo.data.notifications.NOTIFICATION_PREFS_NAME
 import me.bubblespark.tidilo.data.notifications.NotificationCoordinator
 import me.bubblespark.tidilo.data.notifications.hasPostNotificationsPermission
 import me.bubblespark.tidilo.data.notifications.shouldOfferNotificationPermissionRationale
+import me.bubblespark.tidilo.data.notifications.FailureText
+import me.bubblespark.tidilo.data.notifications.failureText
 import me.bubblespark.tidilo.data.notifications.shouldPromptNotificationPermissionOnRssEvent
+import me.bubblespark.tidilo.data.rss.RssAlreadySubscribed
+import me.bubblespark.tidilo.data.rss.RssInvalidFeedUrl
 import me.bubblespark.tidilo.data.rss.RssPreferences
 import me.bubblespark.tidilo.data.rss.RssRepository
 import me.bubblespark.tidilo.data.rss.OpmlRepository
@@ -45,6 +49,10 @@ import me.bubblespark.tidilo.data.browserimport.BookmarkEnrichmentScheduler
 import me.bubblespark.tidilo.data.rss.RssScheduler
 import me.bubblespark.tidilo.data.rss.MANUAL_SAVED_COUNT
 import me.bubblespark.tidilo.data.rss.RssSettings
+import me.bubblespark.tidilo.data.rss.RssSubscriptionChanged
+import me.bubblespark.tidilo.data.rss.rssErrorDetail
+import me.bubblespark.tidilo.data.rss.savingRegistration
+import me.bubblespark.tidilo.data.rss.validatedNetworkCapabilities
 import me.bubblespark.tidilo.data.rss.RssRegistrationSnapshot
 import me.bubblespark.tidilo.data.rss.RssRegistrationConfirmationRequired
 import me.bubblespark.tidilo.data.rss.RssLocalNetworkPermissionRequired
@@ -111,20 +119,9 @@ class RssSettingsViewModel internal constructor(
     private val savedState: androidx.lifecycle.SavedStateHandle,
     private val repository: RssRepository,
     private val networkStateOverride: (() -> Pair<Boolean, Boolean>)? = null,
-    private val permissionGrantedProvider: () -> Boolean = { hasPostNotificationsPermission(application) },
-    @SuppressLint("UseKtx") // KTX edit() returns Unit; this write needs the result of commit()
-    private val persistPermissionRequested: suspend () -> Boolean = {
-        application.getSharedPreferences(NOTIFICATION_PREFS_NAME, android.content.Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(KEY_NOTIFICATION_PERMISSION_REQUESTED, true)
-            .commit()
-    },
     /** Returns the id of the Fetch now request that will run, so its result can be shown even if it finishes at once. */
     private val enqueueManualFetch: suspend (Boolean) -> java.util.UUID? = { mobileAllowed ->
         RssScheduler.fetchNow(application, mobileAllowed)
-    },
-    private val initializeSettings: suspend () -> Unit = {
-        RssPreferences.getInstance(application).initialize()
     },
     private val opml: OpmlRepository = OpmlRepository.getInstance(application)
 ) : AndroidViewModel(application) {
@@ -211,7 +208,7 @@ class RssSettingsViewModel internal constructor(
 
     internal fun retrySettings() = action {
         _settingsLoad.value = StorageLoad.Loading
-        _settingsLoad.value = loadRssSettings(initializeSettings)
+        _settingsLoad.value = loadRssSettings { preferences.initialize() }
     }
 
     fun retry() {
@@ -239,15 +236,11 @@ class RssSettingsViewModel internal constructor(
         _online.value = null
     }
 
-    @Suppress("DEPRECATION")
     private fun updateNetwork(): RssConnectivity {
         val connection = networkStateOverride?.invoke()?.let { (online, wifi) ->
             RssConnectivity(online, wifi, mobile = online && !wifi)
         } ?: run {
-            val validated = connectivity.allNetworks.mapNotNull(connectivity::getNetworkCapabilities).filter {
-                it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-                    it.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-            }
+            val validated = validatedNetworkCapabilities(connectivity).map { (_, caps) -> caps }
             RssConnectivity(
                 online = validated.isNotEmpty(),
                 wifi = validated.any { it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) },
@@ -280,14 +273,14 @@ class RssSettingsViewModel internal constructor(
         saveFeed(original, url, null)
 
     private fun saveFeed(original: RssFeedEntity?, url: String,
-        confirmed: RssRegistrationSnapshot?) = action {
+        confirmed: RssRegistrationSnapshot?) = action(::registrationErrorText) {
         try {
             if (original == null) offerInitialFetch(repository.register(url, confirmed))
             else if (original.url == url.trim()) Unit
             else {
                 // Validate/create the replacement first; an invalid new URL leaves the old feed intact.
                 val id = repository.register(url, confirmed)
-                repository.delete(original.id)
+                savingRegistration { repository.delete(original.id) }
                 offerInitialFetch(id)
             }
         } catch (required: RssRegistrationConfirmationRequired) {
@@ -362,6 +355,7 @@ class RssSettingsViewModel internal constructor(
         val hadInitial = _initialFetch.value != null
         savedState["initialFeed"] = null
         _initialFetch.value = null
+        _error.value = null
         if (hadInitial) {
             viewModelScope.launch {
                 evaluateNotificationRationale(
@@ -377,7 +371,8 @@ class RssSettingsViewModel internal constructor(
     ) = action {
         val id = _initialFetch.value ?: return@action
         val connection = updateNetwork()
-        check(connection.online) { "No validated Internet connection is available" }
+        // updateNetwork() sets online=false so RssInitialFetchDialog shows rss_initial_offline directly.
+        if (!connection.online) return@action
         val requiresOverride = settings.value.wifiOnly && !connection.wifi
         // A connection change must first make the warning visible before cellular is authorized.
         if (requiresOverride && !mobileConsent) return@action
@@ -389,6 +384,7 @@ class RssSettingsViewModel internal constructor(
         )
     }
 
+    @SuppressLint("UseKtx") // KTX edit() returns Unit; this write needs the result of commit()
     fun consumeNotificationRationale(requestPermission: Boolean = false) {
         if (!_notificationRationale.value || _consumingNotificationRationale.value) return
         _consumingNotificationRationale.value = true
@@ -396,7 +392,11 @@ class RssSettingsViewModel internal constructor(
             try {
                 rationaleMutex.withLock {
                     val committed = withContext(Dispatchers.IO + NonCancellable) {
-                        persistPermissionRequested()
+                        getApplication<Application>()
+                            .getSharedPreferences(NOTIFICATION_PREFS_NAME, android.content.Context.MODE_PRIVATE)
+                            .edit()
+                            .putBoolean(KEY_NOTIFICATION_PERMISSION_REQUESTED, true)
+                            .commit()
                     }
                     if (committed) {
                         withContext(Dispatchers.Main.immediate + NonCancellable) {
@@ -424,7 +424,7 @@ class RssSettingsViewModel internal constructor(
         viewModelScope.launch {
             rationaleMutex.withLock {
                 if (savedState.get<Boolean>("notificationRationale") != true) return@withLock
-                val permissionGranted = permissionGrantedProvider()
+                val permissionGranted = hasPostNotificationsPermission(getApplication())
                 val shouldRestore = withContext(Dispatchers.IO) {
                     val prefs = getApplication<Application>()
                         .getSharedPreferences(NOTIFICATION_PREFS_NAME, android.content.Context.MODE_PRIVATE)
@@ -513,6 +513,7 @@ class RssSettingsViewModel internal constructor(
 
     internal fun dismissManualFetchPrompt() {
         savedState["manualMobilePrompt"] = false
+        _error.value = null
     }
     fun clearError() { _error.value = null }
 
@@ -566,17 +567,26 @@ class RssSettingsViewModel internal constructor(
         }
     }
 
-    private fun action(block: suspend () -> Unit) {
+    private fun action(errorText: (Exception) -> FailureText = { FailureText(R.string.common_action_failed) },
+        block: suspend () -> Unit) {
         if (_busy.value) return
         _busy.value = true
         _error.value = null
         viewModelScope.launch {
             try { withContext(Dispatchers.IO) { block() } }
             catch (cancelled: CancellationException) { throw cancelled }
-            catch (error: Exception) { _error.value = error.message ?: "Could not update RSS settings" }
+            catch (error: Exception) { _error.value = errorText(error).resolve(getApplication<Application>().resources) }
             finally { _busy.value = false }
         }
     }
 
     override fun onCleared() { stopListening() }
+}
+
+/** Why a feed could not be registered; [rssErrorDetail] tells a local failure from one of the feed's site. */
+internal fun registrationErrorText(error: Exception): FailureText = when (error) {
+    is RssAlreadySubscribed -> FailureText(R.string.rss_error_already_registered)
+    is RssInvalidFeedUrl -> FailureText(R.string.rss_error_invalid_url)
+    is RssSubscriptionChanged -> FailureText(R.string.common_action_failed)
+    else -> failureText(rssErrorDetail(error))
 }

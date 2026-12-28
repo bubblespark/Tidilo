@@ -1,0 +1,122 @@
+[
+  {
+    "case": "95% is a keyword at once",
+    "on": true,
+    "bookmarks": [{"id": "1", "private": false, "keywords": [], "pageTags": [], "names": [["Acme", 0.95]]}],
+    "result": {"1": {"keywords": ["Acme"], "waiting": [], "suggested": []}}
+  },
+  {
+    "case": "just below 95% waits",
+    "on": true,
+    "bookmarks": [{"id": "1", "private": false, "keywords": [], "pageTags": [], "names": [["Acme", 0.9499]]}],
+    "result": {"1": {"keywords": [], "waiting": ["Acme"], "suggested": []}}
+  },
+  {
+    "case": "70% on two bookmarks",
+    "on": true,
+    "bookmarks": [{"id": "1", "private": false, "keywords": [], "pageTags": [], "names": [["Acme", 0.7]]}, {"id": "2", "private": false, "keywords": [], "pageTags": [], "names": [["ACME", 0.7]]}],
+    "result": {"1": {"keywords": ["Acme"], "waiting": [], "suggested": []}, "2": {"keywords": ["Acme"], "waiting": [], "suggested": []}}
+  },
+  {
+    "case": "a sure name takes the spelling of the library",
+    "on": true,
+    "bookmarks": [{"id": "1", "private": false, "keywords": ["Acme"], "pageTags": [], "names": []}, {"id": "2", "private": false, "keywords": [], "pageTags": [], "names": [["ACME", 0.97]]}],
+    "result": {"1": {"keywords": ["Acme"], "waiting": [], "suggested": []}, "2": {"keywords": ["Acme"], "waiting": [], "suggested": []}}
+  },
+  {
+    "case": "just below 70% gives and gets no support",
+    "on": true,
+    "bookmarks": [{"id": "1", "private": false, "keywords": [], "pageTags": [], "names": [["Acme", 0.6999]]}, {"id": "2", "private": false, "keywords": [], "pageTags": [], "names": [["Acme", 0.8]]}],
+    "result": {"1": {"keywords": [], "waiting": [], "suggested": ["Acme"]}, "2": {"keywords": [], "waiting": ["Acme"], "suggested": []}}
+  },
+  {
+    "case": "below 50% is nothing",
+    "on": true,
+    "bookmarks": [{"id": "1", "private": false, "keywords": [], "pageTags": [], "names": [["Acme", 0.4999], ["Foo", 0.5]]}],
+    "result": {"1": {"keywords": [], "waiting": [], "suggested": ["Foo"]}}
+  },
+  {
+    "case": "a sure name on another bookmark is support",
+    "on": true,
+    "bookmarks": [{"id": "1", "private": false, "keywords": [], "pageTags": [], "names": [["Acme", 0.75]]}, {"id": "2", "private": false, "keywords": [], "pageTags": [], "names": [["Acme", 0.97]]}],
+    "result": {"1": {"keywords": ["Acme"], "waiting": [], "suggested": []}, "2": {"keywords": ["Acme"], "waiting": [], "suggested": []}}
+  },
+  {
+    "case": "a keyword by hand is support",
+    "on": true,
+    "bookmarks": [{"id": "1", "private": false, "keywords": [], "pageTags": [], "names": [["Acme", 0.75]]}, {"id": "2", "private": false, "keywords": ["Acme"], "pageTags": [], "names": []}],
+    "result": {"1": {"keywords": ["Acme"], "waiting": [], "suggested": []}, "2": {"keywords": ["Acme"], "waiting": [], "suggested": []}}
+  },
+  {
+    "case": "a keyword does not lift a name below 70%",
+    "on": true,
+    "bookmarks": [{"id": "1", "private": false, "keywords": [], "pageTags": [], "names": [["Acme", 0.65]]}, {"id": "2", "private": false, "keywords": ["Acme"], "pageTags": [], "names": []}],
+    "result": {"1": {"keywords": [], "waiting": [], "suggested": ["Acme"]}, "2": {"keywords": ["Acme"], "waiting": [], "suggested": []}}
+  },
+  {
+    "case": "a page tag on another bookmark is support, both ways",
+    "on": true,
+    "bookmarks": [{"id": "1", "private": false, "keywords": [], "pageTags": [], "names": [["Acme", 0.75]]}, {"id": "2", "private": false, "keywords": [], "pageTags": ["Acme"], "names": []}],
+    "result": {"1": {"keywords": ["Acme"], "waiting": [], "suggested": []}, "2": {"keywords": ["Acme"], "waiting": [], "suggested": []}}
+  },
+  {
+    "case": "page tag and model on one bookmark count once",
+    "on": true,
+    "bookmarks": [{"id": "1", "private": false, "keywords": [], "pageTags": ["Acme"], "names": [["Acme", 0.75]]}],
+    "result": {"1": {"keywords": [], "waiting": ["Acme"], "suggested": []}}
+  },
+  {
+    "case": "a public bookmark counts no private evidence",
+    "on": true,
+    "bookmarks": [{"id": "1", "private": false, "keywords": [], "pageTags": [], "names": [["Acme", 0.75]]}, {"id": "2", "private": true, "keywords": [], "pageTags": [], "names": [["Acme", 0.75]]}],
+    "result": {"1": {"keywords": [], "waiting": ["Acme"], "suggested": []}, "2": {"keywords": ["Acme"], "waiting": [], "suggested": []}}
+  },
+  {
+    "case": "a private keyword does not support a public bookmark",
+    "on": true,
+    "bookmarks": [{"id": "1", "private": false, "keywords": [], "pageTags": [], "names": [["Acme", 0.75]]}, {"id": "2", "private": true, "keywords": ["Acme"], "pageTags": [], "names": []}],
+    "result": {"1": {"keywords": [], "waiting": ["Acme"], "suggested": []}, "2": {"keywords": ["Acme"], "waiting": [], "suggested": []}}
+  },
+  {
+    "case": "at most 10, the highest percentage first",
+    "on": true,
+    "bookmarks": [{"id": "1", "private": false, "keywords": ["Name A", "Name B", "Name C", "Name D", "Name E", "Name F", "Name G", "Name H", "Name I"], "pageTags": [], "names": [["Low", 0.96], ["High", 0.98]]}],
+    "result": {"1": {"keywords": ["Name A", "Name B", "Name C", "Name D", "Name E", "Name F", "Name G", "Name H", "Name I", "High"], "waiting": ["Low"], "suggested": []}}
+  },
+  {
+    "case": "a full bookmark keeps its waiting name",
+    "on": true,
+    "bookmarks": [{"id": "1", "private": false, "keywords": ["Name A", "Name B", "Name C", "Name D", "Name E", "Name F", "Name G", "Name H", "Name I", "Name J"], "pageTags": [], "names": [["Acme", 0.8]]}, {"id": "2", "private": false, "keywords": ["Acme"], "pageTags": [], "names": []}],
+    "result": {"1": {"keywords": ["Name A", "Name B", "Name C", "Name D", "Name E", "Name F", "Name G", "Name H", "Name I", "Name J"], "waiting": ["Acme"], "suggested": []}, "2": {"keywords": ["Acme"], "waiting": [], "suggested": []}}
+  },
+  {
+    "case": "a keyword that is there is not added again",
+    "on": true,
+    "bookmarks": [{"id": "1", "private": false, "keywords": ["acme"], "pageTags": [], "names": [["Acme", 0.97]]}],
+    "result": {"1": {"keywords": ["acme"], "waiting": [], "suggested": []}}
+  },
+  {
+    "case": "no shorter form beside a longer keyword",
+    "on": true,
+    "bookmarks": [{"id": "1", "private": false, "keywords": ["Nintendo Switch 2"], "pageTags": [], "names": [["Switch 2", 0.97]]}],
+    "result": {"1": {"keywords": ["Nintendo Switch 2"], "waiting": [], "suggested": []}}
+  },
+  {
+    "case": "a longer form beside a shorter keyword",
+    "on": true,
+    "bookmarks": [{"id": "1", "private": false, "keywords": ["Switch 2"], "pageTags": [], "names": [["Nintendo Switch 2", 0.97]]}],
+    "result": {"1": {"keywords": ["Switch 2", "Nintendo Switch 2"], "waiting": [], "suggested": []}}
+  },
+  {
+    "case": "switch off: names of the model wait and give no support",
+    "on": false,
+    "bookmarks": [{"id": "1", "private": false, "keywords": [], "pageTags": [], "names": [["Acme", 0.75]]}, {"id": "2", "private": false, "keywords": [], "pageTags": [], "names": [["Acme", 0.75]]}, {"id": "3", "private": false, "keywords": [], "pageTags": ["Acme"], "names": []}],
+    "result": {"1": {"keywords": [], "waiting": ["Acme"], "suggested": []}, "2": {"keywords": [], "waiting": ["Acme"], "suggested": []}, "3": {"keywords": [], "waiting": [], "suggested": []}}
+  },
+  {
+    "case": "switch off: page tags go on as before",
+    "on": false,
+    "bookmarks": [{"id": "1", "private": false, "keywords": [], "pageTags": ["Acme"], "names": []}, {"id": "2", "private": false, "keywords": [], "pageTags": ["Acme"], "names": []}],
+    "result": {"1": {"keywords": ["Acme"], "waiting": [], "suggested": []}, "2": {"keywords": ["Acme"], "waiting": [], "suggested": []}}
+  }
+]

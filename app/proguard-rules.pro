@@ -1,10 +1,5 @@
 # Proguard rules for Tidilo
 
-# Room Database & Entities
--keep class * extends androidx.room.RoomDatabase
--dontwarn androidx.room.paging.**
--keep class me.bubblespark.tidilo.data.db.** { *; }
-
 # Jsoup HTML Parser
 -dontwarn org.jsoup.**
 
@@ -23,8 +18,5 @@
     public <init>();
 }
 
-# ViewModels & SavedState Factories
--keepclassmembers class * extends androidx.lifecycle.ViewModel {
-    <init>(...);
-}
--keep class * extends androidx.lifecycle.ViewModel
+# ONNX Runtime: its native code finds these classes by name, and the library has no rule for them.
+-keep class ai.onnxruntime.* { *; }

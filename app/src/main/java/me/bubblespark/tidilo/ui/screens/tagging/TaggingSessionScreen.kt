@@ -11,7 +11,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,10 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -38,10 +33,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -71,12 +67,7 @@ import me.bubblespark.tidilo.ui.screens.library.Tag
 import me.bubblespark.tidilo.ui.screens.library.openBookmarkInBrowser
 import me.bubblespark.tidilo.ui.theme.SurfaceRole
 import me.bubblespark.tidilo.ui.util.TimeFormatter
-
-internal const val TAGGING_PAGE_TAG = "tagging_page"
-internal const val TAGGING_SKIP_TAG = "tagging_skip"
-internal const val TAGGING_ACCEPT_TAG = "tagging_accept"
-internal const val TAGGING_DONE_TAG = "tagging_done"
-internal const val TAGGING_CONTINUE_TAG = "tagging_continue"
+import me.bubblespark.tidilo.ui.util.currentAppLocale
 
 internal class TaggingSessionActions(
     val onBack: () -> Unit,
@@ -148,7 +139,7 @@ internal fun TaggingSessionContent(
                 label = "tagging_page"
             ) { shown ->
                 Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp).testTag(TAGGING_PAGE_TAG),
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     val card = shown.card
@@ -203,7 +194,7 @@ private fun ArticleSection(bookmark: SessionBookmarkRow, excerpt: String?, actio
                 maxLines = 5, overflow = TextOverflow.Ellipsis)
         }
         TextButton(onClick = { actions.onOpenPage(bookmark.url) }) {
-            Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(18.dp))
+            Icon(ImageVector.vectorResource(R.drawable.ic_open_in_new), null, Modifier.size(18.dp))
             Text(stringResource(R.string.bookmark_open_in_browser), Modifier.padding(start = 8.dp))
         }
     }
@@ -257,7 +248,7 @@ private fun Suggestions(card: SessionCard.Ready, actions: TaggingSessionActions,
             KeywordChips(card.chips, enabled, actions.onToggleChip)
             if (card.chips.any { it.fromPage }) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Outlined.Public, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(ImageVector.vectorResource(R.drawable.ic_public), null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(stringResource(R.string.tagging_from_page_legend), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -282,7 +273,7 @@ private fun Suggestions(card: SessionCard.Ready, actions: TaggingSessionActions,
 @Composable
 private fun FailedBody(reason: CardFailure) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Icon(Icons.Outlined.ErrorOutline, null, tint = MaterialTheme.colorScheme.error)
+        Icon(ImageVector.vectorResource(R.drawable.ic_error), null, tint = MaterialTheme.colorScheme.error)
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 stringResource(
@@ -304,7 +295,6 @@ private fun FailedBody(reason: CardFailure) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EndBody(end: SessionEnd, summary: SessionSummary, sessionReviewed: Int) {
     Text(stringResource(R.string.tagging_end_title), style = MaterialTheme.typography.titleLarge,
@@ -348,9 +338,11 @@ private fun EndBody(end: SessionEnd, summary: SessionSummary, sessionReviewed: I
         is SessionEnd.TooManyFailures -> stringResource(R.string.tagging_end_failures)
         is SessionEnd.Quota -> {
             val context = LocalContext.current
-            val resume = remember(end.resumeAt) {
-                val pattern = if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a"
-                TimeFormatter.formatResumeTime(end.resumeAt, Instant.now(), ZoneId.systemDefault(), DateTimeFormatter.ofPattern(pattern))
+            val locale = currentAppLocale()
+            val pattern = if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a"
+            val resume = remember(end.resumeAt, pattern, locale) {
+                val format = DateTimeFormatter.ofPattern(pattern, locale)
+                TimeFormatter.formatResumeTime(end.resumeAt, Instant.now(), ZoneId.systemDefault(), format)
             }
             stringResource(if (resume.tomorrow) R.string.tagging_end_quota_tomorrow else R.string.tagging_end_quota, resume.time)
         }
@@ -387,7 +379,6 @@ private fun EndBody(end: SessionEnd, summary: SessionSummary, sessionReviewed: I
 }
 
 /** Fixed bar: session progress and the actions of the bookmark shown above. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ActionBar(state: TaggingSessionUiState, actions: TaggingSessionActions) {
     val card = state.card
@@ -405,14 +396,14 @@ private fun ActionBar(state: TaggingSessionUiState, actions: TaggingSessionActio
                 itemVerticalAlignment = Alignment.CenterVertically
             ) {
                 if (nextBatch > 0) {
-                    OutlinedButton(onClick = actions.onBack, modifier = Modifier.testTag(TAGGING_DONE_TAG)) {
+                    OutlinedButton(onClick = actions.onBack) {
                         Text(stringResource(R.string.tagging_done))
                     }
-                    Button(onClick = actions.onContinue, modifier = Modifier.testTag(TAGGING_CONTINUE_TAG)) {
+                    Button(onClick = actions.onContinue) {
                         Text(stringResource(R.string.tagging_review_more, nextBatch))
                     }
                 } else {
-                    Button(onClick = actions.onBack, modifier = Modifier.testTag(TAGGING_DONE_TAG)) {
+                    Button(onClick = actions.onBack) {
                         Text(stringResource(R.string.tagging_done))
                     }
                 }
@@ -436,13 +427,11 @@ private fun ActionBar(state: TaggingSessionUiState, actions: TaggingSessionActio
                         val ready = card as? SessionCard.Ready
                         OutlinedButton(
                             onClick = actions.onSkip,
-                            enabled = ready != null && !state.committing,
-                            modifier = Modifier.testTag(TAGGING_SKIP_TAG)
+                            enabled = ready != null && !state.committing
                         ) { Text(stringResource(R.string.tagging_skip)) }
                         Button(
                             onClick = actions.onAccept,
-                            enabled = ready?.hasSelection == true && !state.committing,
-                            modifier = Modifier.testTag(TAGGING_ACCEPT_TAG)
+                            enabled = ready?.hasSelection == true && !state.committing
                         ) { Text(stringResource(R.string.tagging_accept)) }
                     }
                 }

@@ -1,12 +1,14 @@
 # Android OS Notifications
 
-Tidilo registers three independently configurable Android notification channels. Settings > Notification uses `ic_notifications` in the standard circular card icon container and opens a dialog ([ui_settings.md](ui_settings.md#1-settings-root-settingsscreenkt)) whose button opens the app's system notification settings. It launches from the host view's Activity context rather than the localized Compose resource context, preserving Back navigation to Tidilo; non-Activity hosts use `FLAG_ACTIVITY_NEW_TASK`. `MainActivity` does not request `POST_NOTIFICATIONS` on cold launch or during manual URL import; instead, `RssSettingsScreen` offers a one-time contextual explanation dialog when **Automatic fetch** moves from Off to an interval or after completing initial feed registration (`RssInitialFetchDialog`), requesting `POST_NOTIFICATIONS` only upon confirmation and recording completion (`tidilo_notifications.permission_requested`) on either confirmation or dismissal. Denial, dismissal, or a blocked channel never prevents RSS scheduling, fetching, or URL ingestion.
+Tidilo registers three independently configurable Android notification channels. Settings > Notification uses `ic_notifications` in the standard circular card icon container and opens a dialog ([ui_settings.md](ui_settings.md#1-settings-root-settingsscreenkt)) whose button opens the app's system notification settings. It launches from the Activity, preserving Back navigation to Tidilo; non-Activity hosts use `FLAG_ACTIVITY_NEW_TASK`. `MainActivity` does not request `POST_NOTIFICATIONS` on cold launch or during manual URL import; instead, `RssSettingsScreen` offers a one-time contextual explanation dialog when **Automatic fetch** moves from Off to an interval or after completing initial feed registration (`RssInitialFetchDialog`), requesting `POST_NOTIFICATIONS` only upon confirmation and recording completion (`tidilo_notifications.permission_requested`) on either confirmation or dismissal. Denial, dismissal, or a blocked channel never prevents RSS scheduling, fetching, or URL ingestion.
 
 | Channel | Event | Tap destination |
 | --- | --- | --- |
 | Import Errors | Manual import failure, or aggregated RSS article acquisition failures | Notification |
 | RSS Scheduled Updates | An automatic fetch completes having saved at least one article | Library |
 | RSS Errors | Feed XML acquisition/parsing failure disables a subscription | RSS Settings |
+
+The channel names (shown above in English) are also the titles of their notifications. Titles, texts, and channel names use the [language of the app](ui_settings.md#1-settings-root-settingsscreenkt), also when a worker starts the process without a screen. Error reasons inside a text stay as reported, mostly in English. A change of language renames the channels (`TidiloApplication.onConfigurationChanged`); notifications already shown keep their text.
 
 Startup cancels legacy AI-waiting and AICore error notifications and removes their channels. An unpublished RSS summary waits for eligible prepared legacy AI items to leave the recovery queue. A successful recovery records its direct save in the same transaction.
 
@@ -25,7 +27,7 @@ RSS import completed.
 Saved directly: N items.
 ```
 
-The worker publishes one Import Errors notification for all outstanding article errors in the operation, even for hundreds of articles. It includes the failed-article count and up to three distinct detailed reasons. Article errors retain the existing retry behavior and do not disable the subscription. XML errors produce one RSS Errors notification with:
+The worker publishes one Import Errors notification for all outstanding article errors in the operation, even for hundreds of articles. It includes the failed-article count and up to three distinct reasons in the app language (`failureText`); the stored diagnostic does not change. A shared URL that could not be added is described the same way (`importErrorText`), including one without a web address, already in Library, or already being saved. Article errors retain the existing retry behavior and do not disable the subscription. XML errors produce one RSS Errors notification with:
 
 ```text
 Some RSS feeds have been disabled because they failed to import.

@@ -30,7 +30,7 @@ The database schema and persisted `ogImageUrl` are unchanged. No page metadata i
 
 ## Verification
 
-JVM tests cover the four-worker limit, deduplication, disk-load/publication races keeping one bitmap instance, partial/all caller cancellation, queued cancellation, transient failure expiry, permanent suppression, and generation reset. Android integration tests exercise actual bitmap decoding, WebP encoding, disk recovery, import/UI sharing, strict-key isolation, invalid-data suppression, and stale-generation rejection. A Compose card integration test (`OgImageCardTest`) verifies sibling completion does not restart another card's request and that the no-image poster fallback renders.
+JVM tests cover the four-worker limit, deduplication, disk-load/publication races keeping one bitmap instance, partial/all caller cancellation, queued cancellation, transient failure expiry, permanent suppression, and generation reset. Android integration tests exercise actual bitmap decoding, WebP encoding, disk recovery, import/UI sharing, strict-key isolation, invalid-data suppression, and stale-generation rejection.
 
 ## RSS acquisition context
 

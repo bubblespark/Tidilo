@@ -16,8 +16,7 @@ internal fun RssFeedCard(
     group: RssFeedGroup,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    context: Context = LocalContext.current,
-    gallery: Boolean = false
+    context: Context = LocalContext.current
 ) {
     val visualSource = LocalCacheVisualSource.current
     val icon by rememberFeedVisual(group.feed, context = context, source = visualSource)
@@ -29,8 +28,7 @@ internal fun RssFeedCard(
         ),
         icon.color,
         onClick,
-        modifier,
-        gallery
+        modifier
     ) { watermarkModifier ->
         IconWatermark(icon.bitmap, modifier = watermarkModifier)
     }

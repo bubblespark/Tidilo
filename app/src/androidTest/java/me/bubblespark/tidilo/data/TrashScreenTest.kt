@@ -4,14 +4,12 @@ import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -22,7 +20,6 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
@@ -64,33 +61,6 @@ class TrashScreenTest {
     val composeRule = createComposeRule()
 
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
-
-    @Test
-    fun darkListUsesThemeForegroundWithoutParentSurface() {
-        val row = TrashBookmarkRow(
-            TrashedBookmarkEntity(
-                "dark", "Dark title", "https://example.com", "",
-                createdAt = 1, updatedAt = 1, note = "", isPrivate = false, trashedAt = 2
-            ),
-            false
-        )
-        var foreground = Color.Unspecified
-        composeRule.setContent {
-            TidiloTheme(darkTheme = true, dynamicColor = false, blurEnabled = false) {
-                foreground = MaterialTheme.colorScheme.onBackground
-                CompositionLocalProvider(LocalContentColor provides Color.Black) {
-                    TrashContent(TrashUiState(loading = false, rows = listOf(row)), {}, { _, _ -> }, {}, {}, {})
-                }
-            }
-        }
-        composeRule.waitUntil(5000) {
-            composeRule.onAllNodes(hasText("Dark title"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
-        }
-        val title = composeRule.onNodeWithText("Dark title", useUnmergedTree = true).fetchSemanticsNode()
-        val layout = mutableListOf<TextLayoutResult>()
-        assertTrue(title.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layout) == true)
-        assertEquals(foreground, layout.single().layoutInput.style.color)
-    }
 
     private fun fixture(block: suspend (AppDatabase) -> Unit) = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()

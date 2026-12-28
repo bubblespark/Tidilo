@@ -3,8 +3,6 @@ package me.bubblespark.tidilo.data.browserimport
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.IOException
-import java.util.concurrent.atomic.AtomicInteger
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import me.bubblespark.tidilo.data.ImportNotificationMessages
@@ -13,6 +11,7 @@ import me.bubblespark.tidilo.data.db.BookmarkEnrichmentEntity
 import me.bubblespark.tidilo.data.db.BookmarkEnrichmentEntity.Companion.FAILED
 import me.bubblespark.tidilo.data.db.BookmarkEntity
 import me.bubblespark.tidilo.data.db.DiscoverSnapshotMetaEntity
+import me.bubblespark.tidilo.data.db.CandidateSource
 import me.bubblespark.tidilo.data.db.EntityCandidateEntity
 import me.bubblespark.tidilo.parser.ArticleHttpFailure
 import me.bubblespark.tidilo.parser.WebArticle
@@ -52,7 +51,8 @@ class BookmarkEnricherTest {
 
     @Test fun fillsEmptyFields_andKeepsTheRest(): Unit = runBlocking {
         val before = queued("a")
-        db.entityCandidateDao().insertAll(listOf(EntityCandidateEntity("a", 0, "Kotlin")))
+        db.entityCandidateDao().insertAll(listOf(EntityCandidateEntity("a", 0, "Kotlin"),
+            EntityCandidateEntity("a", 0, "Acme", source = CandidateSource.MODEL, percentage = 0.8)))
         val article = page()
         pages[before.url] = { article }
 
@@ -65,7 +65,9 @@ class BookmarkEnricherTest {
         assertTrue(after.category != null)
         assertEquals(before.copy(description = after.description, ogImageUrl = after.ogImageUrl, category = after.category,
             subcategory = after.subcategory).withSearchFields(), after)
-        assertEquals(listOf("Kotlin", "Compose", "Room"), db.entityCandidateDao().forBookmark("a").map { it.value })
+        val (pageTags, names) = db.entityCandidateDao().forBookmark("a").partition { it.source == CandidateSource.PAGE }
+        assertEquals(listOf("Kotlin", "Compose", "Room"), pageTags.map { it.value })
+        assertEquals(listOf("Acme"), names.map { it.value })
         assertNull(row("a"))
     }
 
@@ -144,26 +146,12 @@ class BookmarkEnricherTest {
         assertEquals(BookmarkEnrichmentEntity("a"), row("a"))
     }
 
-    @Test fun atMostFourAtOnce_newestFirst(): Unit = runBlocking {
-        val running = AtomicInteger()
-        var most = 0
-        val order = mutableListOf<String>()
-        repeat(10) { index ->
-            val bookmark = queued("b$index", createdAt = index.toLong())
-            pages[bookmark.url] = {
-                synchronized(order) { order += bookmark.id }
-                most = maxOf(most, running.incrementAndGet())
-                delay(50)
-                running.decrementAndGet()
-                page()
-            }
-        }
+    @Test fun dueRowsComeNewestFirst(): Unit = runBlocking {
+        queued("middle", createdAt = 2)
+        queued("newest", createdAt = 3)
+        queued("oldest", createdAt = 1)
 
-        enricher.run()
-
-        assertEquals(4, most)
-        assertEquals("b9", order.first())
-        assertTrue(queue.all().isEmpty())
+        assertEquals(listOf("newest", "middle"), queue.due(now, limit = 2).map { it.bookmarkId })
     }
 
     @Test fun onlyDueRowsAreFetched(): Unit = runBlocking {

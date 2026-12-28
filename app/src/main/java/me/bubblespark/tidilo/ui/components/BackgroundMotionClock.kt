@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -85,9 +86,8 @@ internal fun BackgroundMotionEffect(clock: BackgroundMotionClock, enabled: Boole
             clock.run()
         }
     }
-    DisposableEffect(clock, wakeKey) {
+    SideEffect(clock, wakeKey) {
         clock.wake()
-        onDispose {}
     }
 }
 

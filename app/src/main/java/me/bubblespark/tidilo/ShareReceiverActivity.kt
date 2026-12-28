@@ -1,6 +1,5 @@
 package me.bubblespark.tidilo
 
-import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.Gravity
@@ -13,20 +12,20 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import me.bubblespark.tidilo.config.AppConfig
-import me.bubblespark.tidilo.config.withAppLanguage
 import me.bubblespark.tidilo.data.ImportRepository
+import me.bubblespark.tidilo.data.InvalidImportUrlException
 import me.bubblespark.tidilo.data.notifications.NotificationCoordinator
 import me.bubblespark.tidilo.ui.screens.share.SavedCard
 import me.bubblespark.tidilo.ui.screens.share.ShareCardTravel
@@ -50,8 +49,6 @@ class ShareReceiverActivity : ComponentActivity() {
         }
     }
 
-    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(newBase.withAppLanguage())
-
     override fun onCreate(savedInstanceState: Bundle?) {
         disableActivityTransitions()
         super.onCreate(savedInstanceState)
@@ -72,8 +69,8 @@ class ShareReceiverActivity : ComponentActivity() {
             finish()
         }
         setContent {
-            val state by model.state.collectAsState()
-            val theme by AppConfig.currentTheme.collectAsState()
+            val state by model.state.collectAsStateWithLifecycle()
+            val theme by AppConfig.currentTheme.collectAsStateWithLifecycle()
             TidiloTheme(theme = theme, blurEnabled = false) {
                 Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = ShareCardTravel), Alignment.Center) {
                     SavedCard((state as? ShareState.Done)?.result, animate = isNew, onDone = model::close)
@@ -120,11 +117,10 @@ class ShareReceiverActivity : ComponentActivity() {
     private fun saveInBackground() {
         val url = sharedUrl()
         if (url != null) ImportRepository.getInstance(applicationContext).importUrl(url)
-        else NotificationCoordinator.getInstance(applicationContext).importError(IllegalArgumentException(
-            if (isTextShare()) "Shared text does not contain a valid HTTP/HTTPS URL" else "Expected a shared text URL"))
+        else NotificationCoordinator.getInstance(applicationContext).importError(InvalidImportUrlException())
     }
 }
 
 private fun showToast(app: TidiloApplication, result: ShareResult) = ContextCompat.getMainExecutor(app).execute {
-    Toast.makeText(app, app.withAppLanguage().getString(result.text), Toast.LENGTH_SHORT).show()
+    Toast.makeText(app, app.getString(result.text), Toast.LENGTH_SHORT).show()
 }

@@ -63,7 +63,7 @@ internal object OpmlParser {
         }
         val reader = SAXParserFactory.newInstance().newSAXParser().xmlReader
         // Where the platform reports DTDs, refusing at startDTD stops before any entity declaration is read.
-        runCatching { reader.setProperty("http://xml.org/sax/properties/lexical-handler", handler) }
+        val _ = runCatching { reader.setProperty("http://xml.org/sax/properties/lexical-handler", handler) }
         reader.entityResolver = handler
         reader.contentHandler = handler
         reader.errorHandler = handler

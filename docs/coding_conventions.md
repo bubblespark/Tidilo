@@ -14,7 +14,7 @@ This document defines the strict engineering standards, naming conventions, Comp
 ## 2. Jetpack Compose Best Practices
 
 ### 2.1 State Observation & `CompositionLocal` Scoping
-- **Always use `collectAsStateWithLifecycle()`**: Never use standard `collectAsState()` for observing ViewModel or global state flows in UI composables. `collectAsStateWithLifecycle()` automatically cancels flow collection when the app is in the background, conserving battery and system memory.
+- **Always use `collectAsStateWithLifecycle()`**: Never use standard `collectAsState()` for observing ViewModel or global state flows in UI composables. `collectAsStateWithLifecycle()` automatically cancels flow collection when the app is in the background, conserving battery and system memory. This is the standard on purpose, although it costs slightly more than `collectAsState()`: once the screen stops, `SharingStarted.WhileSubscribed(5000)` flows ([§3.3](#33-stateflow-sharing-bounded-buffers--input-debouncing)) lose their subscriber and their Room queries stop.
 - **State Hoisting & Producer Consolidation**: Keep reusable and row-level components stateless by passing immutable values and event callbacks (`() -> Unit` or `(T) -> Unit`) rather than ViewModel, repository, `DomainPolicyStore`, `CoroutineScope`, or `Context` instances (e.g., for `Toast` feedback). Additionally, when multiple UI consumers in the same screen or card depend on the same asynchronous visual key (e.g., domain artwork for a watermark and its dominant accent color for lighting), hoist a single state producer in the common parent scope and share the resolved immutable value object and already-read `CompositionLocal` instances downward instead of opening duplicate observers inside child helpers.
 - **Compound Toggle & Selection Rows (Accessibility)**: For settings or list rows combining descriptive text with a trailing `Switch` or `Checkbox`, attach `Modifier.toggleable(value = ..., role = Role.Switch, onValueChange = ...)` (or `Role.Checkbox`) to the enclosing `Row` and set `onCheckedChange = null` on the trailing control. Never wire `onCheckedChange` solely to the trailing `Switch` when descriptive labels live in sibling `Text` nodes; the enclosing `Row` owns the semantics and full-width touch target. Let `toggleable` own the row's single focus target and direct programmatic focus to it. When changing row focus, verify one Tab stop per enabled row, no stop on disabled rows, and toggling the focused row with Space and Enter.
 - **Localize High-Frequency State & `CompositionLocal` Reads**: Never read frequently changing scroll state or toggling `CompositionLocal` values at the root of large screen composables (`DiscoverScreen`, `LibraryScreen`, `SearchScreen`), as this invalidates and recomposes the entire screen on every scroll delta or frame. Encapsulate those reads inside narrow child composables (such as `ScaffoldHeaderLayer`) or defer them to layout/draw lambdas.
@@ -23,13 +23,15 @@ This document defines the strict engineering standards, naming conventions, Comp
 - **Mandatory `key`**: Every `items(...)` call in `LazyColumn`, `LazyRow`, or `LazyVerticalGrid` must provide a unique, stable key (e.g., `key = { it.id }` or `bookmarks.itemKey { it.id }`).
 - **Mandatory `contentType`**: Every lazy list must provide a `contentType` lambda (e.g., `contentType = { "bookmark_card" }`) to enable item composition recycling across scroll boundaries.
 - **Fixed items**: Single `item { ... }` blocks inside lazy lists should also specify explicit keys and `contentType` values when mixed with dynamic sections.
-- **Fast-Path In-Memory Cache Hits in Lazy Items**: When loading bitmaps or icons inside lazy cards (`rememberOgImage`, `rememberDomainIcon`), check the synchronous in-memory `LruCache` first (`cached != null`). When a memory cache hit occurs, skip launching `Dispatchers.IO` fetch coroutines and only subscribe to invalidation/update signals.
+- **Fast-Path In-Memory Cache Hits in Lazy Items**: When loading bitmaps or icons inside lazy cards (`rememberOgImage`, `rememberDomainVisual`), check the synchronous in-memory `LruCache` first (`cached != null`). When a memory cache hit occurs, skip launching `Dispatchers.IO` fetch coroutines and only subscribe to invalidation/update signals.
 - **No SubcomposeLayout / Lazy Layouts inside Intrinsic Measurement Containers**: Never place `LazyColumn`, `LazyRow`, or other `SubcomposeLayout`-based composables inside containers that enforce intrinsic measurement (such as `DropdownMenu`, which applies `Modifier.width(IntrinsicSize.Max)`). Doing so throws `IllegalStateException: Asking for intrinsic measurements of SubcomposeLayout layouts is not supported`. Use `Column` with `Modifier.verticalScroll(rememberScrollState())` for popups and menus.
 
 ### 2.3 Recomposition, 3-Phase Optimization, & Draw Caching
 - **Remember & Derived State**:
   - Use `remember(key1, key2) { ... }` for computationally non-trivial operations (e.g., list filtering/partitioning, localized label resolution, or token parsing).
-  - Use `derivedStateOf` when calculating a discrete boolean or enum state (e.g., swipe threshold crossed, scroll direction) from a high-frequency continuous source (e.g., `Animatable`, `LazyListState`).
+  - Use `computedStateOf` when calculating a discrete boolean or enum state (e.g., swipe threshold crossed, scroll direction) from a high-frequency continuous source (e.g., `Animatable`, `LazyListState`). Use `derivedStateOf` when the calculation is expensive enough that its result should be cached.
+- **Keyed `SideEffect`**: For synchronous work that runs when a value changes, use `SideEffect(key) { ... }` (Compose 1.12+; e.g., ending a selection when the route changes in `MainActivity.kt`) instead of a `LaunchedEffect` that never suspends or a `DisposableEffect` with an empty `onDispose`.
+- **Viewport Checks With `Modifier.onVisibilityChanged`**: Use it for impressions and for work that depends on an item being on screen. It calls back only when visibility changes, while `onGloballyPositioned` runs on every scroll frame.
 - **Defer Continuous Animation Reads to Layout / Draw Phases**:
   - Never pass continuously animating `Dp` or `Float` values directly to value-based modifiers (❌ `Modifier.offset(x = animatedDp)`), and never read `Animatable.value` in a parent composition scope when only used for visual translation or drawing.
   - Retain `State<Dp>` / `State<Float>` or pass lambda providers (`() -> Float`) and read the value exclusively inside layout or draw lambdas:
@@ -39,6 +41,8 @@ This document defines the strict engineering standards, naming conventions, Comp
 - **Cache Brushes & Shaders with `Modifier.drawWithCache`**:
   - Never allocate `Brush` instances (`Brush.linearGradient`, `Brush.verticalGradient`, `Brush.radialGradient`), `Shader`s, or color-stop arrays inside `Modifier.drawBehind`, which executes on every draw frame.
   - Always use `Modifier.drawWithCache { val brush = ...; onDrawBehind { drawRect(brush) } }` so gradient objects are allocated only when layout dimensions or color dependencies change, and hoist static curve tables (such as `SMOOTHERSTEP_CURVE`) to top-level constants.
+  - When the cache block needs only part of a composite `State` (e.g., one color of an animated palette), narrow it with a remembered `computedStateOf`, so changes to the other parts do not rebuild the brush.
+  - When nothing is drawn (e.g., the color is `Color.Transparent`), return early with `return@drawWithCache onDrawBehind {}` before allocating the `Brush`.
 - **Keyword Precomputation**: In `SearchScreen`, word tokens and tag tokens are parsed once at the screen level using `remember(searchQuery)` and passed down as immutable lists, completely eliminating per-item tokenization during scroll.
 
 ### 2.4 Paging 3 Load State & Scope Lifecycle
@@ -51,8 +55,15 @@ This document defines the strict engineering standards, naming conventions, Comp
 ### 2.6 Localization
 - **Both Languages Together**: Add or revise the English default (`values`) and Japanese (`values-ja`) text in the same change, and remove unused strings from both.
 - **Matching Arguments & Plurals**: Keep format arguments the same in both languages, and use `plurals` for counts.
-- **Natural Japanese**: Match the terms already used on nearby screens. When Japanese keeps an English name on purpose, use the same name everywhere it appears.
+- **Natural Japanese**: Match the terms already used on nearby screens. When Japanese keeps an English name on purpose, use the same name everywhere it appears, and add the string to `JapaneseStringsTest`.
+- **Errors**: Never show `Throwable.message` or a stored diagnostic as the explanation. Map it to a string resource, with `failureText` (`data/notifications/FailureReason.kt`) for network, feed, and article failures. The original text may follow as a detail, as on the Notifications screen.
+- **Language Comes From Android**: Read texts from the `Context`, `LocalContext`, or `stringResource` as they are; never build a localized `Context` or `Configuration` in the app. Notifications are the exception (`Context.inChosenLanguage()`), because they can be posted before Android has delivered a new language to the process. Use `currentAppLocale()` for dates and `currentAppLanguage()` for content that differs by language. See [Settings](ui_settings.md#1-settings-root-settingsscreenkt).
 - **Changelog**: Record changes users can notice in both languages. See [Changelog](changelog.md).
+
+### 2.7 Platform & Library Defaults
+- **Non-Negative `PaddingValues`**: `PaddingValues(...)` throws for negative values. For an offset that can be negative, branch on its sign and use `PaddingValues.plus` or `PaddingValues.minus` with the absolute value (e.g., `offsetTop` in `LibraryScreen.kt`).
+- **Clipboard Confirmation**: Android confirms a copy itself on every supported version (`minSdk 34`), so show no Toast or Snackbar for it.
+- **Standard APIs Over Custom Code**: Use Material 3 `nonInteractiveScrollbar` for scrollbars. Use `LifecycleEventEffect` for one-off lifecycle events, and `LifecycleStartEffect` / `LifecycleResumeEffect` when the effect needs cleanup.
 
 ---
 
@@ -122,7 +133,7 @@ This document defines the strict engineering standards, naming conventions, Comp
 - **Constant-Time Enum Resolution**: Use pre-built case-insensitive lookup `Map`s in enum `companion object`s (`Category.fromId`, `Subcategory.fromId` with `.trim().lowercase()`) instead of linear `entries.firstOrNull` scans.
 
 ### 4.3 Release Build Shrinking & Local-First Backup Policy
-- **R8 Minification & Resource Shrinking**: Keep `isMinifyEnabled = true` and `isShrinkResources = true` enabled in `buildTypes.release` (`app/build.gradle.kts`). In `proguard-rules.pro`, avoid broad package-wide `-keep class org.jsoup.** { *; }` rules on non-reflective libraries so R8 tree-shaking can strip unused classes and `material-icons-extended` vectors.
+- **R8 Minification & Resource Shrinking**: Keep `optimization { enable = true }` in `buildTypes.release` (`app/build.gradle.kts`); it turns on code and resource shrinking and applies the default Android rules. In `proguard-rules.pro`, keep only what is reached by reflection or by name from native code and not covered by a library's own rules. Room and Lifecycle ship rules for `RoomDatabase` and for ViewModel constructors, so add none for them, and avoid package-wide rules such as `-keep class org.jsoup.** { *; }`, which stop R8 from stripping unused classes. Keep the ML Kit rules, and run `python tools/verify_mlkit_release.py` on the release APK after changing the rules ([AICore §9](aicore.md#release-sdk-initialization-and-shrinking)).
 - **Strict Local-First Backup Hardening**: Keep both `android:allowBackup="false"` and `android:dataExtractionRules="@xml/data_extraction_rules"` on `<application>` in `AndroidManifest.xml` so private local SQLite databases (`bookmarks`, `import_tasks`, `rss_feeds`) and domain Private policies are never uploaded or transferred. On Android 12+ (API 31+), `android:allowBackup="false"` disables cloud backup only, while device-to-device transfer ignores it; `res/xml/data_extraction_rules.xml` is what excludes both cloud backup and device-to-device transfer.
 
 ### 4.4 Lint Suppression Policy
@@ -156,7 +167,11 @@ Use standard Conventional Commits in English:
 - `refactor(<scope>)`: Code refactoring without behavior change.
 - `docs(<scope>)`: Documentation and specification changes.
 - `test(<scope>)`: Unit or instrumentation tests.
-- `chore(<scope>)`: Maintenance, Gradle scripts, or configuration tweaks.
+- `build(<scope>)`: Gradle, dependencies, SDK and toolchain, or Room schema configuration.
+- `ci(<scope>)`: GitHub Actions workflows.
+- `chore(<scope>)`: Maintenance that fits no other type.
+
+Keep commit messages and PR titles about the change itself: what changed, why, and related public Issue or PR numbers. Leave out tool-specific trailers, private session URLs, local paths, and links to unmerged branches.
 
 ### 6.2 File-Backed Test Fixtures
 

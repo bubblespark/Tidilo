@@ -19,8 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.navigation.NavBackStackEntry
 import me.bubblespark.tidilo.ui.screens.discover.rememberReducedMotion
@@ -44,6 +43,9 @@ internal class PlateTransition(
     private val scope: SharedTransitionScope,
     private val animatedScope: AnimatedVisibilityScope
 ) {
+    /** True for the whole page transition, not only while a hero is shared. */
+    val isRunning: Boolean get() = scope.isTransitionActive || animatedScope.transition.isRunning
+
     @Composable
     fun Modifier.sharedPlate(key: PlateKey): Modifier = with(scope) {
         val motion = MaterialTheme.motionScheme
@@ -64,11 +66,11 @@ internal class PlateTransition(
     fun Modifier.aboveSharedPlate(): Modifier = with(scope) {
         val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
         with(animatedScope) {
-            // For the whole page transition, not only while a hero is shared: inside the fading page the
-            // chrome's own fade would compound with the page's (posters share nothing).
+            // Also when no hero is shared (posters share nothing): inside the fading page the chrome's own fade
+            // would compound with the page's.
             renderInSharedTransitionScopeOverlay(
                 zIndexInOverlay = 1f,
-                renderInOverlay = { isTransitionActive || animatedScope.transition.isRunning }
+                renderInOverlay = { isRunning }
             )
                 .animateEnterExit(enter = fadeIn(effects), exit = fadeOut(effects))
         }
@@ -99,8 +101,9 @@ internal fun Modifier.sharedPlate(transition: PlateTransition?, key: PlateKey): 
  */
 @Composable
 internal fun Modifier.sharedPlateWhileVisible(transition: PlateTransition?, key: PlateKey): Modifier {
+    if (transition == null) return this
     var visible by remember { mutableStateOf(false) }
-    return onGloballyPositioned { visible = !it.boundsInWindow().isEmpty }
+    return onVisibilityChanged(minFractionVisible = 0.001f) { visible = it }
         .then(if (visible) Modifier.sharedPlate(transition, key) else Modifier)
 }
 

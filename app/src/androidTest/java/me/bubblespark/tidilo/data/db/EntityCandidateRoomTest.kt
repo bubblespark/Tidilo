@@ -27,7 +27,7 @@ class EntityCandidateRoomTest {
         val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
         try {
             db.bookmarkDao().insertAll(rows.toList())
-            block(db, EntityCandidateStore(db, clock = { 50 }))
+            block(db, EntityCandidateStore(db, modelOn = false))
         } finally { db.close() }
     }
 
@@ -52,7 +52,7 @@ class EntityCandidateRoomTest {
         assertEquals(listOf("Kotlin"), db.entities("b"))
         assertEquals(listOf("Rust"), db.candidates("a"))
         assertEquals(emptyList<String>(), db.candidates("b"))
-        assertEquals(50L, db.bookmarkDao().getBookmarkById("a")!!.updatedAt)
+        assertEquals(1L, db.bookmarkDao().getBookmarkById("a")!!.updatedAt)
     }
 
     @Test fun pageTagTheCollectingBookmarkOwnsStillPromotesOtherHolders() = withDatabase(row("a"), row("b", "Kotlin")) { db, store ->

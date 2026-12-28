@@ -25,7 +25,7 @@ class NotificationPolicyTest {
     }
     @Test fun errorDetailUsesConcreteCauseAndHasSafeLength() {
         assertEquals("HTTP 404", notificationErrorDetail(IllegalStateException("HTTP 404")))
-        assertEquals("Import failed", notificationErrorDetail(Exception()))
+        assertEquals("", notificationErrorDetail(Exception()))
         assertTrue(notificationErrorDetail(Exception("x".repeat(2000))).length <= 500)
     }
 

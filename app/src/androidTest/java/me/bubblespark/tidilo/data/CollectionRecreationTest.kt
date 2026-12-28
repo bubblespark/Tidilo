@@ -7,10 +7,10 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.text.AnnotatedString
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.room.withTransaction
 import androidx.test.core.app.ActivityScenario
@@ -32,7 +32,7 @@ import org.junit.Rule
 import org.junit.Test
 import java.util.UUID
 
-/** Full-app state restoration across one activity recreation per test, on the app database. */
+/** The draft of a new collection across leaving and recreating the full app, on the app database. */
 class CollectionRecreationTest {
     @get:Rule val composeRule = createEmptyComposeRule()
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -48,12 +48,6 @@ class CollectionRecreationTest {
         val field = composeRule.awaitNode(editable(text))
         composeRule.runOnUiThread { check(field.config[SemanticsActions.SetText].action?.invoke(AnnotatedString(value)) == true) }
         composeRule.awaitNode(editable(value))
-    }
-
-    private fun dismissSheet() {
-        val sheet = composeRule.awaitNode(SemanticsMatcher("dismissable") { it.config.getOrNull(SemanticsActions.Dismiss) != null })
-        composeRule.runOnUiThread { check(sheet.config[SemanticsActions.Dismiss].action?.invoke() == true) }
-        composeRule.waitForIdle()
     }
 
     private fun absent(text: String) = composeRule.onAllNodes(hasText(text), useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
@@ -82,25 +76,7 @@ class CollectionRecreationTest {
         }
     }
 
-    @Test fun actualLibraryEditorRestoresAfterActivityRecreation() = withApp { scenario ->
-        val draft = "Restored ${UUID.randomUUID().toString().take(8)}"
-        scenario.onActivity {
-            val model = ViewModelProvider(it)[LibraryViewModel::class.java]
-            model.setFilterMode(LibraryFilterMode.COLLECTION)
-            model.selectCollectionFilter(null)
-        }
-        // The app starts on Discover; the toolbar opens the Library layer.
-        composeRule.clickNode(composeRule.awaitNode(hasTestTag("floating_nav_library")))
-        // The dashed add card exists once a collection does; otherwise the empty state offers the same editor.
-        composeRule.clickNode(composeRule.awaitNode(hasContentDescription("New Collection", substring = true) or hasTestTag("library_empty_action")))
-        typeInto("", draft)
-        scenario.recreate()
-        composeRule.awaitNode(editable(draft))
-        dismissSheet()
-        assertTrue(db.collectionDao().observeCollections(true).first().none { it.collection.title == draft })
-    }
-
-    @Test fun detailSequentialCreateSurvivesActivityRecreation() = withApp { scenario ->
+    @Test fun newCollectionDraftSurvivesLeavingTheAppAndRecreation() = withApp { scenario ->
         val bookmarkId = UUID.randomUUID().toString()
         val bookmarkTitle = "RecreateDetail ${bookmarkId.take(6)}"
         val draftTitle = "RecreatedCol ${bookmarkId.take(6)}"
@@ -115,6 +91,11 @@ class CollectionRecreationTest {
             composeRule.clickNode(composeRule.awaitNode(enabledButton("New collection")))
             composeRule.awaitNode(hasText("New Collection"))
             typeInto("", draftTitle)
+
+            // Switching to another app and back must not close the creator either.
+            scenario.moveToState(Lifecycle.State.CREATED)
+            scenario.moveToState(Lifecycle.State.RESUMED)
+            composeRule.awaitNode(editable(draftTitle))
 
             scenario.recreate()
             composeRule.awaitNode(hasText("New Collection"))

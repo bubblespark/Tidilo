@@ -109,7 +109,10 @@ class ImportViewModel(
         viewModelScope.launch {
             try { action() }
             catch (cancelled: CancellationException) { throw cancelled }
-            catch (error: Exception) { _notificationActionError.value = error.message ?: TidiloApplication.instance.getString(me.bubblespark.tidilo.R.string.notification_action_failed) }
+            catch (_: Exception) {
+                _notificationActionError.value =
+                    TidiloApplication.instance.getString(me.bubblespark.tidilo.R.string.common_action_failed)
+            }
             finally { _notificationBusyKeys.update { it - key } }
         }
     }
@@ -167,20 +170,6 @@ class ImportViewModel(
      */
     fun retryError(taskId: String) {
         repository.retryErrorTask(taskId)
-    }
-
-    /**
-     * Deletes an Error task (returns previous state for Undo).
-     */
-    fun deleteErrorTask(taskId: String): Pair<ImportTask, Int>? {
-        return repository.removeErrorTask(taskId)
-    }
-
-    /**
-     * Restores a deleted Error task.
-     */
-    fun restoreErrorTask(task: ImportTask, index: Int = 0) {
-        repository.restoreErrorTask(task, index)
     }
 
     companion object {

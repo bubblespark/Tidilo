@@ -75,6 +75,37 @@ class AppConfigPreferenceMigrationTest {
         assertFalse(prefs.contains("private_content_visible"))
     }
 
+    @Test
+    fun handOverLegacyLanguage_passesTheChosenLanguageOnce() {
+        for ((code, language) in listOf("ja" to AppLanguage.JAPANESE, "en" to AppLanguage.ENGLISH)) {
+            val prefs = InMemorySharedPreferences(mutableMapOf("app_language" to code, "app_theme" to "modern"))
+            val chosen = mutableListOf<AppLanguage>()
+
+            repeat(2) { AppConfig.handOverLegacyLanguage(prefs) { chosen += it } }
+
+            assertEquals(listOf(language), chosen)
+            assertEquals(mapOf("app_theme" to "modern"), prefs.all)
+        }
+    }
+
+    @Test
+    fun handOverLegacyLanguage_choosesNothingWithoutAStoredLanguage() {
+        val chosen = mutableListOf<AppLanguage>()
+
+        AppConfig.handOverLegacyLanguage(InMemorySharedPreferences()) { chosen += it }
+
+        assertEquals(emptyList<AppLanguage>(), chosen)
+    }
+
+    @Test
+    fun handOverLegacyLanguage_keepsTheChoiceWhenPassingItFails() {
+        val prefs = InMemorySharedPreferences(mutableMapOf("app_language" to "ja"))
+
+        val _ = runCatching { AppConfig.handOverLegacyLanguage(prefs) { error("Android refused") } }
+
+        assertEquals("ja", prefs.getString("app_language", null))
+    }
+
     private class InMemorySharedPreferences(
         private val data: MutableMap<String, Any?> = mutableMapOf()
     ) : SharedPreferences {

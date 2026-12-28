@@ -25,10 +25,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -38,6 +34,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -47,6 +44,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,7 +76,7 @@ fun PrivateSettingsScreen(
     val initializationFailure by bookmarkRepo.initializationFailure.collectAsStateWithLifecycle()
     val domains by remember(bookmarkRepo) { bookmarkRepo.observeDomains() }
         .collectAsStateWithLifecycle(initialValue = emptyList())
-    androidx.compose.runtime.LaunchedEffect(domains, domainPolicyStore) {
+    SideEffect(domains, domainPolicyStore) {
         domainPolicyStore.syncDomains(domains)
     }
 
@@ -101,7 +99,7 @@ fun PrivateSettingsScreen(
             initializationFailure?.let { me.bubblespark.tidilo.ui.screens.library.PagingFeedback(androidx.paging.LoadState.Error(it), bookmarkRepo::retryInitialization) }
             // 1. Option: Show Private Content (Default ON)
             PrivateOptionCard(
-                icon = Icons.Default.Visibility,
+                icon = ImageVector.vectorResource(R.drawable.ic_visibility),
                 title = stringResource(R.string.private_show_content_title),
                 subtitle = stringResource(R.string.private_show_content_subtitle),
                 checked = isPrivateVisible,
@@ -112,7 +110,7 @@ fun PrivateSettingsScreen(
 
             // 2. Option: Bookmark Private Content (Default ON)
             PrivateOptionCard(
-                icon = Icons.Default.Bookmark,
+                icon = ImageVector.vectorResource(R.drawable.ic_bookmark),
                 title = stringResource(R.string.private_bookmark_content_title),
                 subtitle = stringResource(R.string.private_bookmark_content_subtitle),
                 checked = isPrivateBookmarkable,
@@ -133,7 +131,7 @@ fun PrivateSettingsScreen(
             Text(
                 text = stringResource(R.string.private_domain_management_subtitle),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.outline,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 4.dp, bottom = 12.dp)
             )
 
@@ -154,7 +152,7 @@ fun PrivateSettingsScreen(
                         Text(
                             text = stringResource(R.string.private_no_domains),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.outline
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -169,9 +167,11 @@ fun PrivateSettingsScreen(
                     Column(
                         modifier = Modifier.padding(vertical = 8.dp)
                     ) {
+                        val fallbackIcon = ImageVector.vectorResource(R.drawable.ic_language)
                         policies.forEachIndexed { index, policy ->
                             PrivateDomainPolicyItem(
                                 policy = policy,
+                                fallbackIcon = fallbackIcon,
                                 context = context,
                                 onCheckedChange = { checked ->
                                     persistenceScope.launch {
@@ -260,7 +260,7 @@ internal fun PrivateOptionCard(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.outline
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))
@@ -275,6 +275,7 @@ internal fun PrivateOptionCard(
 @Composable
 private fun PrivateDomainPolicyItem(
     policy: DomainPolicy,
+    fallbackIcon: ImageVector,
     context: Context,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
@@ -310,7 +311,7 @@ private fun PrivateDomainPolicyItem(
             Spacer(modifier = Modifier.width(12.dp))
         } else {
             Icon(
-                imageVector = Icons.Default.Language,
+                imageVector = fallbackIcon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.outline,
                 modifier = Modifier.size(22.dp)

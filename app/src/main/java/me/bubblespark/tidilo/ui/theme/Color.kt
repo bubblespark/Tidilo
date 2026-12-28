@@ -1,7 +1,5 @@
 package me.bubblespark.tidilo.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 // Expressive M3 Light Colors
@@ -56,16 +54,6 @@ val OutlineDark = Color(0xFF899294)
 object DestructiveActionColors {
     val container: Color = Color(0xFFBA1A1A)
     val content: Color = Color(0xFFFFFFFF)
-}
-
-// Warning Colors (Semantic Amber/Gold for AI Skipped / Warnings)
-val WarningLight = Color(0xFFB87700)
-val WarningDark = Color(0xFFFFBA28)
-
-object WarningColor {
-    val textOrIcon: Color
-        @Composable
-        get() = if (isSystemInDarkTheme()) WarningDark else WarningLight
 }
 
 // Launcher icon colors, for pictures of the app. They stay the same in every theme.

@@ -1,4 +1,4 @@
 package me.bubblespark.tidilo.data.notifications
 
-fun notificationErrorDetail(error: Throwable): String =
-    error.message?.takeIf { it.isNotBlank() }?.take(500) ?: "Import failed"
+/** The diagnostic stored for a failed article; [failureText] turns it into the text a notification shows. */
+fun notificationErrorDetail(error: Throwable): String = error.message?.trim()?.take(500).orEmpty()

@@ -66,7 +66,8 @@ class BackupSnapshotRoomTest {
             BookmarkEntity("b", "Plain", "https://b.example/b", "", createdAt = 30, updatedAt = 31)
         ))
         db.collectionDao().insertMemberships(listOf(BookmarkCollectionCrossRef("a", "c")))
-        db.entityCandidateDao().insertAll(listOf(EntityCandidateEntity("a", 0, "Compose")))
+        db.entityCandidateDao().insertAll(listOf(EntityCandidateEntity("a", 0, "Compose"),
+            EntityCandidateEntity("a", 0, "FromTheModel", source = CandidateSource.MODEL, percentage = 0.8)))
         db.engagementDao().insertAll(listOf(
             EngagementEventEntity(bookmarkId = "a", type = 2, surface = 1, at = 22),
             EngagementEventEntity(bookmarkId = "a", type = 3, surface = 2, at = 21)

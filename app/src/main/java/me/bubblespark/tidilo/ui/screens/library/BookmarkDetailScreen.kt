@@ -13,11 +13,13 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
 import kotlinx.coroutines.ensureActive
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import me.bubblespark.tidilo.ui.theme.collectionMembershipColor
 import me.bubblespark.tidilo.ui.components.TidiloClassificationContent
+import me.bubblespark.tidilo.ui.components.ChromeBlurBackground
+import me.bubblespark.tidilo.ui.components.rememberScreenBackdropInput
 import me.bubblespark.tidilo.ui.components.TidiloSurface
 import me.bubblespark.tidilo.ui.components.TidiloIconButton
 import me.bubblespark.tidilo.ui.components.TidiloIconToggleButton
@@ -35,14 +37,12 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.text.style.TextAlign
 
 import android.widget.Toast
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -58,19 +58,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.automirrored.filled.Label
-import androidx.compose.material.icons.filled.Tag
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.EditNote
 import me.bubblespark.tidilo.ui.theme.modernRaisedTextStyle
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.platform.testTag
 import me.bubblespark.tidilo.ui.navigation.PlateKey
+import me.bubblespark.tidilo.ui.navigation.PlateTransition
 import me.bubblespark.tidilo.ui.navigation.aboveSharedPlate
 import me.bubblespark.tidilo.ui.navigation.rememberPlateTransition
 import me.bubblespark.tidilo.ui.navigation.sharedPlate
@@ -79,6 +71,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -111,13 +105,14 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.viewModelScope
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -131,11 +126,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -288,7 +285,7 @@ internal fun DetailCollectionSheetHost(
         membershipSheetInstanceId = sheetState.membershipSheetInstanceId,
         restoredPhaseSettled = sheetState.restoredPhaseSettled
     )
-    LaunchedEffect(bookmarkId, sheetState) {
+    SideEffect(bookmarkId, sheetState) {
         if (restoration.phaseChanged) {
             sheetState.membershipSheetInstanceId = restoration.activeMembershipSheetInstanceId
             sheetState.cancelCreatorTransition = false
@@ -372,7 +369,6 @@ internal fun DetailCollectionSheetHost(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun BookmarkDetailScreen(
     bookmarkId: String,
@@ -417,7 +413,7 @@ internal fun BookmarkDetailScreen(
     // False while the page shows a seed or retained content: nothing may be edited or recorded from it.
     val isStored = storedOnce || !detailState.loading
     var detailRecorded by rememberSaveable(bookmarkId) { mutableStateOf(false) }
-    LaunchedEffect(bookmarkId, bookmark?.id, isStored) {
+    SideEffect(bookmarkId, bookmark?.id, isStored) {
         if (bookmark != null && isStored && !detailRecorded) {
             detailRecorded = true
             viewModel.recordDetailView(bookmarkId, openSurface)
@@ -436,7 +432,7 @@ internal fun BookmarkDetailScreen(
                     detailState.error != null -> PagingFeedback(
                         androidx.paging.LoadState.Error(requireNotNull(detailState.error)), { detailRetry++ }
                     )
-                    else -> Text(stringResource(R.string.detail_item_not_found), color = MaterialTheme.colorScheme.outline)
+                    else -> Text(stringResource(R.string.detail_item_not_found), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -464,11 +460,11 @@ internal fun BookmarkDetailScreen(
     val noteSaveStatus by noteAutosaver.status.collectAsStateWithLifecycle()
     // Room only drives the note while the user has no unsaved edit (EditedFields model).
     // Retained content may hold a note older than the one just saved, so only Room's row counts as stored.
-    LaunchedEffect(bookmark.id, bookmark.note, isStored) {
+    SideEffect(bookmark.id, bookmark.note, isStored) {
         if (isStored) edit.onNoteStored(bookmark.note)
     }
     // A draft restored after recreation may not be stored yet.
-    LaunchedEffect(noteAutosaver) { edit.pendingNoteWrite()?.let(noteAutosaver::submit) }
+    SideEffect(noteAutosaver) { edit.pendingNoteWrite()?.let(noteAutosaver::submit) }
     DisposableEffect(noteAutosaver) {
         onDispose {
             // Owe nothing → write nothing; otherwise send the latest edit (also re-sends a failed one).
@@ -485,7 +481,7 @@ internal fun BookmarkDetailScreen(
     val tagSave = tagSaves[bookmark.id]
     // Saved still blocks the dialog until the effect below closes it, so no frame re-enables OK/Cancel.
     val isTagSaving = tagSave == TagSaveStatus.Saving || (edit.showTagEditDialog && tagSave == TagSaveStatus.Saved)
-    LaunchedEffect(bookmark.id, tagSave) {
+    SideEffect(bookmark.id, tagSave) {
         when (tagSave) {
             TagSaveStatus.Saved -> { edit.closeTagEditor(); viewModel.consumeTagSave(bookmark.id) }
             TagSaveStatus.Failed -> { edit.onTagSaveFailed(); viewModel.consumeTagSave(bookmark.id) }
@@ -595,7 +591,10 @@ internal fun BookmarkDetailScreen(
         showFallback = ogState.shouldShowFallback,
         fallbackVisual = fallbackDomainVisual
     )
-    val detailAccent = remember(heroPaletteState) { derivedStateOf { heroPaletteState.value.accentColor } }
+    // Each gradient follows only its own color, so another color's animation does not rebuild its brush.
+    val detailAccent = remember(heroPaletteState) { computedStateOf { heroPaletteState.value.accentColor } }
+    val detailTopEdge = remember(heroPaletteState) { computedStateOf { heroPaletteState.value.topEdgeColor } }
+    val detailBottomEdge = remember(heroPaletteState) { computedStateOf { heroPaletteState.value.bottomEdgeColor } }
     val statusBarTopPadding = screenSystemInsets().asPaddingValues().calculateTopPadding()
     val surfaces = currentThemeSurfaces()
     val darkLighting = surfaces.isDark
@@ -628,7 +627,7 @@ internal fun BookmarkDetailScreen(
                 onBackClick = onNavigateBack,
                 onCloseAllClick = closeAll,
                 topScrimColorProvider = {
-                    val topEdge = heroPaletteState.value.topEdgeColor
+                    val topEdge = detailTopEdge.value
                     if (ogBitmap != null && topEdge != Color.Transparent) {
                         topEdge
                     } else {
@@ -686,7 +685,7 @@ internal fun BookmarkDetailScreen(
                                 },
                                 modifier = Modifier.size(HeaderDefaults.DetailActionSize).semantics { selected = hasCollection }
                             ) {
-                                Icon(if (hasCollection) Icons.Filled.Star else ImageVector.vectorResource(R.drawable.ic_star),
+                                Icon(ImageVector.vectorResource(if (hasCollection) R.drawable.ic_star_filled else R.drawable.ic_star),
                                     contentDescription = stringResource(R.string.bookmark_collection_action),
                                     tint = if (hasCollection) collectionMembershipColor(MaterialTheme.colorScheme.surfaceContainerHighest)
                                         else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -697,7 +696,7 @@ internal fun BookmarkDetailScreen(
                                 if (isStored) viewModel.toggleLike(bookmark.id, EngagementSurface.DETAIL)
                             }, modifier = Modifier.size(HeaderDefaults.DetailActionSize)) {
                                 Icon(
-                                    imageVector = if (bookmark.isLiked) Icons.Filled.Favorite else ImageVector.vectorResource(R.drawable.ic_favorite),
+                                    imageVector = ImageVector.vectorResource(if (bookmark.isLiked) R.drawable.ic_favorite_filled else R.drawable.ic_favorite),
                                     contentDescription = stringResource(if (bookmark.isLiked) R.string.bookmark_unlike else R.string.bookmark_like),
                                     tint = if (bookmark.isLiked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(22.dp)
@@ -873,7 +872,7 @@ internal fun BookmarkDetailScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 // Upper right domain watermark (rendered only when og:image is unavailable and resolution completed)
-                if (ogState.shouldShowDomainWatermarkFallback) {
+                if (ogState.shouldShowFallback) {
                     DomainWatermark(
                         visual = fallbackDomainVisual,
                         modifier = Modifier.align(Alignment.TopEnd)
@@ -890,27 +889,16 @@ internal fun BookmarkDetailScreen(
                                     .fillMaxWidth()
                                     .height(statusBarTopPadding)
                                     .drawWithCache {
-                                        var cachedTopColor = Color.Unspecified
-                                        var cachedBrush: Brush? = null
-                                        onDrawBehind {
-                                            val topEdge = heroPaletteState.value.topEdgeColor
-                                            if (topEdge != Color.Transparent) {
-                                                val existing = cachedBrush
-                                                val brush = if (topEdge != cachedTopColor || existing == null) {
-                                                    cachedTopColor = topEdge
-                                                    Brush.verticalGradient(
-                                                        colorStops = arrayOf(
-                                                            0.0f to Color.Transparent,
-                                                            0.45f to topEdge.copy(alpha = 0.50f),
-                                                            1.0f to topEdge
-                                                        )
-                                                    ).also { cachedBrush = it }
-                                                } else {
-                                                    existing
-                                                }
-                                                drawRect(brush = brush)
-                                            }
-                                        }
+                                        val topEdge = detailTopEdge.value
+                                        if (topEdge == Color.Transparent) return@drawWithCache onDrawBehind {}
+                                        val brush = Brush.verticalGradient(
+                                            colorStops = arrayOf(
+                                                0.0f to Color.Transparent,
+                                                0.45f to topEdge.copy(alpha = 0.50f),
+                                                1.0f to topEdge
+                                            )
+                                        )
+                                        onDrawBehind { drawRect(brush = brush) }
                                     }
                             )
                         }
@@ -937,48 +925,35 @@ internal fun BookmarkDetailScreen(
                                         val topFeatherPx = minOf(12.dp.toPx(), size.height * 0.08f)
                                         val bottomFeatherPx = minOf(14.dp.toPx(), size.height * 0.10f)
                                         val bottomStartY = size.height - bottomFeatherPx
-                                        var cachedTopColor = Color.Unspecified
-                                        var cachedTopBrush: Brush? = null
-                                        var cachedBottomColor = Color.Unspecified
-                                        var cachedBottomBrush: Brush? = null
+                                        val topEdge = detailTopEdge.value.takeIf { it != Color.Transparent } ?: canvasColor
+                                        val bottomEdge = detailBottomEdge.value
+                                        val topBrush = if (topFeatherPx > 0f && topEdge != Color.Transparent) {
+                                            Brush.verticalGradient(
+                                                colors = listOf(topEdge, Color.Transparent),
+                                                startY = 0f,
+                                                endY = topFeatherPx
+                                            )
+                                        } else {
+                                            null
+                                        }
+                                        val bottomBrush = if (bottomFeatherPx > 0f && bottomEdge != Color.Transparent) {
+                                            Brush.verticalGradient(
+                                                colors = listOf(Color.Transparent, bottomEdge),
+                                                startY = bottomStartY,
+                                                endY = size.height
+                                            )
+                                        } else {
+                                            null
+                                        }
                                         onDrawWithContent {
                                             drawContent()
-                                            val palette = heroPaletteState.value
-                                            val topEdge = if (palette.topEdgeColor != Color.Transparent) {
-                                                palette.topEdgeColor
-                                            } else {
-                                                canvasColor
-                                            }
-                                            if (topFeatherPx > 0f && topEdge != Color.Transparent) {
-                                                val existingTop = cachedTopBrush
-                                                val topBrush = if (topEdge != cachedTopColor || existingTop == null) {
-                                                    cachedTopColor = topEdge
-                                                    Brush.verticalGradient(
-                                                        colors = listOf(topEdge, Color.Transparent),
-                                                        startY = 0f,
-                                                        endY = topFeatherPx
-                                                    ).also { cachedTopBrush = it }
-                                                } else {
-                                                    existingTop
-                                                }
+                                            if (topBrush != null) {
                                                 drawRect(
                                                     brush = topBrush,
                                                     size = Size(size.width, topFeatherPx)
                                                 )
                                             }
-                                            val bottomEdge = palette.bottomEdgeColor
-                                            if (bottomFeatherPx > 0f && bottomEdge != Color.Transparent) {
-                                                val existingBottom = cachedBottomBrush
-                                                val bottomBrush = if (bottomEdge != cachedBottomColor || existingBottom == null) {
-                                                    cachedBottomColor = bottomEdge
-                                                    Brush.verticalGradient(
-                                                        colors = listOf(Color.Transparent, bottomEdge),
-                                                        startY = bottomStartY,
-                                                        endY = size.height
-                                                    ).also { cachedBottomBrush = it }
-                                                } else {
-                                                    existingBottom
-                                                }
+                                            if (bottomBrush != null) {
                                                 drawRect(
                                                     brush = bottomBrush,
                                                     topLeft = Offset(0f, bottomStartY),
@@ -999,27 +974,16 @@ internal fun BookmarkDetailScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .drawWithCache {
-                                var cachedBottomColor = Color.Unspecified
-                                var cachedBrush: Brush? = null
-                                onDrawBehind {
-                                    val bottomEdge = heroPaletteState.value.bottomEdgeColor
-                                    if (ogBitmap != null && bottomEdge != Color.Transparent) {
-                                        val existing = cachedBrush
-                                        val brush = if (bottomEdge != cachedBottomColor || existing == null) {
-                                            cachedBottomColor = bottomEdge
-                                            Brush.verticalGradient(
-                                                colorStops = arrayOf(
-                                                    0.0f to bottomEdge,
-                                                    0.55f to bottomEdge.copy(alpha = 0.35f),
-                                                    1.0f to Color.Transparent
-                                                )
-                                            ).also { cachedBrush = it }
-                                        } else {
-                                            existing
-                                        }
-                                        drawRect(brush = brush)
-                                    }
-                                }
+                                val bottomEdge = detailBottomEdge.value
+                                if (ogBitmap == null || bottomEdge == Color.Transparent) return@drawWithCache onDrawBehind {}
+                                val brush = Brush.verticalGradient(
+                                    colorStops = arrayOf(
+                                        0.0f to bottomEdge,
+                                        0.55f to bottomEdge.copy(alpha = 0.35f),
+                                        1.0f to Color.Transparent
+                                    )
+                                )
+                                onDrawBehind { drawRect(brush = brush) }
                             }
                             .padding(screenSystemInsets().only(WindowInsetsSides.Horizontal).asPaddingValues())
                             .padding(
@@ -1097,13 +1061,14 @@ internal fun BookmarkDetailScreen(
                                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                                             verticalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
+                                            val tagIcon = ImageVector.vectorResource(R.drawable.ic_tag)
                                             storedTag.entities.forEach { entity ->
                                                 AssistChip(
                                                     onClick = {},
                                                     label = { Text(entity) },
                                                     leadingIcon = {
                                                         Icon(
-                                                            imageVector = Icons.Default.Tag,
+                                                            imageVector = tagIcon,
                                                             contentDescription = null,
                                                             modifier = Modifier.size(14.dp)
                                                         )
@@ -1143,7 +1108,7 @@ internal fun BookmarkDetailScreen(
                             modifier = Modifier.size(28.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.Edit,
+                                imageVector = ImageVector.vectorResource(R.drawable.ic_edit),
                                 contentDescription = stringResource(R.string.detail_edit_tags),
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(20.dp)
@@ -1234,7 +1199,7 @@ internal fun BookmarkDetailScreen(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                imageVector = Icons.Outlined.EditNote,
+                                imageVector = ImageVector.vectorResource(R.drawable.ic_edit_note),
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp)
@@ -1251,8 +1216,8 @@ internal fun BookmarkDetailScreen(
                         Text(
                             text = "${noteText.length}/200",
                             style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = if (noteText.length >= 200) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline
+                            fontWeight = if (noteText.length >= 200) FontWeight.Bold else FontWeight.Medium,
+                            color = if (noteText.length >= 200) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
 
@@ -1269,8 +1234,7 @@ internal fun BookmarkDetailScreen(
                         placeholder = {
                             Text(
                                 text = stringResource(R.string.detail_note_placeholder),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
+                                style = MaterialTheme.typography.bodyMedium
                             )
                         },
                         modifier = Modifier
@@ -1318,21 +1282,14 @@ internal fun BookmarkDetailScreen(
                 Spacer(modifier = Modifier.height(28.dp))
 
                 // 8. Footer Metadata: Full URL + Date watermark (Created / Updated)
-                val copyUrlToClipboard = {
+                // Android shows its own confirmation for a copy.
+                val copyUrlToClipboard: () -> Unit = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     coroutineScope.launch {
                         val clipData = ClipData.newPlainText("URL", bookmark.url)
                         clipboard.setClipEntry(clipData.toClipEntry())
                     }
-                    Toast
-                        .makeText(
-                            context,
-                            resources.getString(R.string.detail_url_copied),
-                            Toast.LENGTH_SHORT
-                        )
-                        .show()
                 }
-                @OptIn(ExperimentalFoundationApi::class)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1342,7 +1299,7 @@ internal fun BookmarkDetailScreen(
                     Text(
                         text = bookmark.url,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.End,
                         modifier = Modifier
                             .clip(themeCorner(ThemeCorner.SMALL))
@@ -1356,13 +1313,13 @@ internal fun BookmarkDetailScreen(
                     Text(
                         text = stringResource(R.string.detail_created_at, formattedCreatedAt),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = stringResource(R.string.detail_updated_at, formattedUpdatedAt),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             } // End of below-title body Column
@@ -1390,37 +1347,28 @@ private fun DetailFloatingHeaderOverlay(
     val surfaces = currentThemeSurfaces()
     val fallbackScrimColor = surfaces.canvasColor
     val statusBarHeight = screenSystemInsets().asPaddingValues().calculateTopPadding()
-    Box(modifier = Modifier.fillMaxWidth().aboveSharedPlate(rememberPlateTransition())) {
+    val transition = rememberPlateTransition()
+    Box(modifier = Modifier.fillMaxWidth().aboveSharedPlate(transition)) {
         // Permanent top status-bar protection gradient scrim (confined to the status bar + 8dp soft edge)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(statusBarHeight + 8.dp)
                 .drawWithCache {
-                    var cachedScrimBase = Color.Unspecified
-                    var cachedBrush: Brush? = null
-                    onDrawBehind {
-                        val provided = topScrimColorProvider()
-                        val scrimBase = if (provided != Color.Unspecified && provided != Color.Transparent) {
-                            provided
-                        } else {
-                            fallbackScrimColor
-                        }
-                        val existing = cachedBrush
-                        val brush = if (scrimBase != cachedScrimBase || existing == null) {
-                            cachedScrimBase = scrimBase
-                            Brush.verticalGradient(
-                                colorStops = arrayOf(
-                                    0.0f to scrimBase.copy(alpha = 0.68f),
-                                    0.72f to scrimBase.copy(alpha = 0.24f),
-                                    1.0f to Color.Transparent
-                                )
-                            ).also { cachedBrush = it }
-                        } else {
-                            existing
-                        }
-                        drawRect(brush = brush)
+                    val provided = topScrimColorProvider()
+                    val scrimBase = if (provided != Color.Unspecified && provided != Color.Transparent) {
+                        provided
+                    } else {
+                        fallbackScrimColor
                     }
+                    val brush = Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0.0f to scrimBase.copy(alpha = 0.68f),
+                            0.72f to scrimBase.copy(alpha = 0.24f),
+                            1.0f to Color.Transparent
+                        )
+                    )
+                    onDrawBehind { drawRect(brush = brush) }
                 }
         )
 
@@ -1437,32 +1385,63 @@ private fun DetailFloatingHeaderOverlay(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            DetailHeaderButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back), "detail_back", onBackClick)
+            DetailHeaderButton(ImageVector.vectorResource(R.drawable.ic_arrow_back), stringResource(R.string.common_back), "detail_back", transition, onBackClick)
             onCloseAllClick?.let {
-                DetailHeaderButton(Icons.Filled.Close, stringResource(R.string.detail_close_all), "detail_close_all", it)
+                DetailHeaderButton(ImageVector.vectorResource(R.drawable.ic_close), stringResource(R.string.detail_close_all), "detail_close_all", transition, it)
             }
         }
     }
 }
 
 @Composable
-private fun DetailHeaderButton(icon: ImageVector, label: String, tag: String, onClick: () -> Unit) {
-    TidiloSurface(
-        onClick = onClick,
-        role = SurfaceRole.FLOATING_BAR,
-        blurBackground = true,
-        modifier = Modifier.size(48.dp).testTag(tag)
+private fun DetailHeaderButton(icon: ImageVector, label: String, tag: String, transition: PlateTransition?, onClick: () -> Unit) {
+    val surfaces = currentThemeSurfaces()
+    val look = detailButtonLook(surfaces.isDark)
+    val backdrop = rememberScreenBackdropInput()
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .testTag(tag)
+            .clip(CircleShape)
+            .clickable(interactionSource = null, indication = ripple(color = look.icon), role = Role.Button, onClick = onClick)
+            .border(1.dp, surfaces.floatingOutline, CircleShape),
+        contentAlignment = Alignment.Center
     ) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        ChromeBlurBackground(
+            shape = CircleShape,
+            containerColor = look.tint.copy(alpha = 1f),
+            // The moving hero is drawn in the overlay, outside the blur source: a blurred button would hide it.
+            // Decided while drawing, because a recomposition comes one frame late.
+            modifier = Modifier.matchParentSize().drawWithContent {
+                if (backdrop != null && transition?.isRunning == true) drawRect(look.tint) else drawContent()
+            },
+            outline = false,
+            // Without blur, sharp text and icons of the page would mix with the icon at the lighter tint.
+            unavailableColor = look.tint.copy(alpha = 0.85f),
+            tintAlpha = look.tint.alpha,
+            // The default radius averages a button this small to one flat color.
+            radius = 8.dp,
+            input = backdrop
+        )
+        repeat(look.shadows) {
             Icon(
                 imageVector = icon,
-                contentDescription = label,
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(22.dp)
+                contentDescription = null,
+                tint = look.tint.copy(alpha = 1f),
+                modifier = Modifier.size(22.dp).blur(3.dp, BlurredEdgeTreatment.Unbounded)
             )
         }
+        Icon(imageVector = icon, contentDescription = label, tint = look.icon, modifier = Modifier.size(22.dp))
     }
 }
+
+/** [shadows] is how many blurred copies of the icon, in the tint color, lie behind it. */
+internal class DetailButtonLook(val tint: Color, val icon: Color, val shadows: Int)
+
+/** Pure black and white allow the lightest tint. The tint alone is below 3:1 over the worst image; the shadow makes up for it. */
+internal fun detailButtonLook(isDark: Boolean): DetailButtonLook =
+    if (isDark) DetailButtonLook(Color.Black.copy(alpha = 0.25f), Color.White, shadows = 2)
+    else DetailButtonLook(Color.White.copy(alpha = 0.30f), Color.Black, shadows = 1)
 
 /** Disposes the lookup with its editors and resets the snapshot on reopen or retry. */
 @Composable

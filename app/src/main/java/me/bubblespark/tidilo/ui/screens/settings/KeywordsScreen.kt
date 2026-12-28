@@ -17,16 +17,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.automirrored.filled.CallMerge
-import androidx.compose.material.icons.automirrored.filled.CallSplit
-import androidx.compose.material.icons.automirrored.filled.HelpOutline
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.InputChip
@@ -59,7 +49,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -71,8 +60,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -91,6 +78,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -105,6 +93,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -252,7 +241,7 @@ internal fun KeywordsContent(state: KeywordsUiState, onNavigateBack: () -> Unit,
     // One snackbar at a time; a new mutation dismisses it because its Undo no longer applies.
     val snackbar = remember { SnackbarHostState() }
     val snackbarScope = rememberCoroutineScope()
-    LaunchedEffect(state.busy) { if (state.busy) snackbar.currentSnackbarData?.dismiss() }
+    SideEffect(state.busy) { if (state.busy) snackbar.currentSnackbarData?.dismiss() }
     val notice = state.notice
     val noticeText = when (notice) {
         is KeywordsNotice.Merged -> stringResource(R.string.keywords_merged, notice.fromValue, notice.toValue)
@@ -359,9 +348,9 @@ internal fun KeywordsContent(state: KeywordsUiState, onNavigateBack: () -> Unit,
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     MergePill(stringResource(R.string.keywords_confirm_from), request.fromValue, emphasized = false)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.ArrowDownward, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        IconButton(onClick = actions.flipConfirm, modifier = Modifier.testTag("keywords_confirm_flip")) {
-                            Icon(Icons.Default.SwapVert, contentDescription = stringResource(R.string.keywords_flip))
+                        Icon(ImageVector.vectorResource(R.drawable.ic_arrow_downward), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        IconButton(onClick = actions.flipConfirm) {
+                            Icon(ImageVector.vectorResource(R.drawable.ic_swap_vert), contentDescription = stringResource(R.string.keywords_flip))
                         }
                     }
                     MergePill(stringResource(R.string.keywords_confirm_into), request.toValue, emphasized = true)
@@ -384,12 +373,10 @@ private fun KeywordsLoadingBody(contentPadding: PaddingValues) {
         contentAlignment = Alignment.Center
     ) {
         LoadingIndicator(
-            modifier = Modifier
-                .semantics {
-                    contentDescription = description
-                    liveRegion = LiveRegionMode.Polite
-                }
-                .testTag("keywords_loading")
+            modifier = Modifier.semantics {
+                contentDescription = description
+                liveRegion = LiveRegionMode.Polite
+            }
         )
     }
 }
@@ -426,10 +413,9 @@ private fun LazyListScope.suggestionsSection(
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 48.dp)
                     .semantics { stateDescription = stateLabel }
-                    .testTag(SUGGESTIONS_TOGGLE_KEY)
             ) {
                 Icon(
-                    imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    imageVector = ImageVector.vectorResource(if (expanded) R.drawable.ic_expand_less else R.drawable.ic_expand_more),
                     contentDescription = null,
                     modifier = Modifier.size(ButtonDefaults.IconSize)
                 )
@@ -443,16 +429,15 @@ private fun LazyListScope.suggestionsSection(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SuggestionCard(row: SuggestionUi, state: KeywordsUiState, actions: KeywordsActions) {
-    SettingsGroup(Modifier.testTag("keywords_suggestion")) {
+    SettingsGroup {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("${row.from.value} → ${row.to.value}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold)
                 IconButton(onClick = { actions.flip(row) }, enabled = !state.busy && row.ai != AiCheck.Running) {
-                    Icon(Icons.Default.SwapVert, contentDescription = stringResource(R.string.keywords_flip))
+                    Icon(ImageVector.vectorResource(R.drawable.ic_swap_vert), contentDescription = stringResource(R.string.keywords_flip))
                 }
             }
             Text(
@@ -497,7 +482,7 @@ private fun AiRow(row: SuggestionUi, canAsk: Boolean, onAsk: () -> Unit) {
     ) { ai ->
         when (ai) {
             AiCheck.Idle -> FilledTonalButton(onClick = onAsk, enabled = canAsk, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
-                Icon(Icons.Default.AutoAwesome, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
+                Icon(ImageVector.vectorResource(R.drawable.ic_auto_awesome), contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                 Text(stringResource(R.string.keywords_ai_check))
             }
@@ -510,11 +495,11 @@ private fun AiRow(row: SuggestionUi, canAsk: Boolean, onAsk: () -> Unit) {
                 AiStatusText(stringResource(R.string.keywords_ai_failed), Modifier.weight(1f))
                 TextButton(onClick = onAsk, enabled = canAsk) { Text(stringResource(R.string.common_retry)) }
             }
-            is AiCheck.Same -> AiAnswer(Icons.AutoMirrored.Filled.CallMerge,
+            is AiCheck.Same -> AiAnswer(ImageVector.vectorResource(R.drawable.ic_call_merge),
                 stringResource(R.string.keywords_ai_same, row.side(ai.keptKey).value), colors.primaryContainer, colors.onPrimaryContainer)
-            AiCheck.Different -> AiAnswer(Icons.AutoMirrored.Filled.CallSplit,
+            AiCheck.Different -> AiAnswer(ImageVector.vectorResource(R.drawable.ic_call_split),
                 stringResource(R.string.keywords_ai_different), colors.tertiaryContainer, colors.onTertiaryContainer)
-            AiCheck.Undecided -> AiAnswer(Icons.AutoMirrored.Filled.HelpOutline,
+            AiCheck.Undecided -> AiAnswer(ImageVector.vectorResource(R.drawable.ic_help),
                 stringResource(R.string.keywords_ai_undecided), colors.surfaceContainerHighest, colors.onSurface)
         }
     }
@@ -612,7 +597,6 @@ private fun LazyListScope.collapsibleSectionHeader(
                     heading()
                     stateDescription = stateLabel
                 }
-                .testTag(toggleKey)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -621,7 +605,7 @@ private fun LazyListScope.collapsibleSectionHeader(
             Text(count.toString(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.width(4.dp))
             Icon(
-                imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                imageVector = ImageVector.vectorResource(if (expanded) R.drawable.ic_expand_less else R.drawable.ic_expand_more),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -638,7 +622,7 @@ private fun LazyListScope.aliasesSection(aliases: List<AliasRow>, expanded: Bool
             Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("${row.fromValue} → ${row.toValue}", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 IconButton(onClick = { actions.deleteAlias(row.fromKey) }) {
-                    Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.keywords_delete_alias))
+                    Icon(ImageVector.vectorResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.keywords_delete_alias))
                 }
             }
         }
@@ -696,7 +680,7 @@ private fun SelectionBar(
     actions: KeywordsActions,
     modifier: Modifier = Modifier
 ) {
-    SelectionPanel(modifier.testTag("keywords_selection_bar")) {
+    SelectionPanel(modifier) {
         // The count and Merge share the first row so the chips get the full width below them; at large fonts Merge wraps.
         FlowRow(
             Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically
@@ -708,13 +692,14 @@ private fun SelectionBar(
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val closeIcon = ImageVector.vectorResource(R.drawable.ic_close)
             for (row in rows) {
                 val remove = stringResource(R.string.keywords_unselect, row.value)
                 InputChip(
                     selected = false,
                     onClick = { actions.toggleSelection(row.key) },
                     label = { Text(row.value, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    trailingIcon = { Icon(Icons.Default.Close, contentDescription = null, Modifier.size(18.dp)) },
+                    trailingIcon = { Icon(closeIcon, contentDescription = null, Modifier.size(18.dp)) },
                     modifier = Modifier.semantics { contentDescription = remove }
                 )
             }
@@ -722,6 +707,7 @@ private fun SelectionBar(
         if (partners.isNotEmpty()) {
             val colors = MaterialTheme.colorScheme
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val addIcon = ImageVector.vectorResource(R.drawable.ic_add)
                 for (partner in partners) {
                     AssistChip(
                         onClick = { actions.toggleSelection(partner.key) },
@@ -729,7 +715,7 @@ private fun SelectionBar(
                             Text(stringResource(R.string.keywords_add_partner, partner.value),
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                         },
-                        leadingIcon = { Icon(Icons.Default.Add, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
+                        leadingIcon = { Icon(addIcon, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
                         colors = AssistChipDefaults.assistChipColors(
                             containerColor = colors.secondaryContainer,
                             labelColor = colors.onSecondaryContainer,

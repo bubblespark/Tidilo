@@ -100,7 +100,6 @@ internal interface ImportMediaCacheAdapter {
 internal interface ImportRssAdapter {
     suspend fun resumeAcquisitions()
     suspend fun retryAcquisition(taskId: String)
-    suspend fun restoreTask(entity: ImportTaskEntity)
     suspend fun validateRssWrite(url: String, bookmarkId: String, feedId: String, isPrivate: Boolean)
     suspend fun recordRecoveredDirectSave(taskId: String)
 }
@@ -131,7 +130,7 @@ private sealed class FinalSaveResult {
 private fun defaultCandidateExtractor(): EntityCandidateExtractor = EntityCandidateExtractor.default()
 
 private fun defaultPageTagCollector(database: AppDatabase?): suspend (String, List<String>) -> Unit =
-    if (database == null) { _, _ -> } else { id, tags -> EntityCandidateStore(database).collect(id, tags) }
+    if (database == null) { _, _ -> } else { id, tags -> EntityCandidateStore(database, modelOn = false).collect(id, tags) }
 
 private fun defaultTransactionRunner(database: AppDatabase?): TransactionRunner {
     val fallbackMutex = Mutex()
@@ -147,11 +146,9 @@ private fun defaultTransactionRunner(database: AppDatabase?): TransactionRunner 
 
 private fun defaultRssAdapter(
     database: AppDatabase?,
-    taskDao: ImportTaskDao,
     isPrivateContentBookmarkable: () -> Boolean,
     onResumeAcquisitions: suspend () -> Unit = {},
-    onRetryAcquisition: suspend (String) -> Unit = {},
-    onRestoreTask: (suspend (ImportTaskEntity) -> Unit)? = null
+    onRetryAcquisition: suspend (String) -> Unit = {}
 ): ImportRssAdapter = object : ImportRssAdapter {
     override suspend fun resumeAcquisitions() {
         onResumeAcquisitions()
@@ -159,16 +156,6 @@ private fun defaultRssAdapter(
 
     override suspend fun retryAcquisition(taskId: String) {
         onRetryAcquisition(taskId)
-    }
-
-    override suspend fun restoreTask(entity: ImportTaskEntity) {
-        if (onRestoreTask != null) {
-            onRestoreTask(entity)
-        } else if (database != null) {
-            me.bubblespark.tidilo.data.rss.RssIngestionStore(database).restoreTask(entity)
-        } else {
-            taskDao.insertOrUpdate(entity)
-        }
     }
 
     override suspend fun validateRssWrite(url: String, bookmarkId: String, feedId: String, isPrivate: Boolean) {
@@ -202,7 +189,7 @@ class ImportRepository internal constructor(
     private val domainPolicyAdapter: ImportDomainPolicyAdapter = ImportDomainPolicyAdapter.NO_OP,
     private val mediaCacheAdapter: ImportMediaCacheAdapter = ImportMediaCacheAdapter.NO_OP,
     private val isPrivateContentBookmarkable: () -> Boolean = { true },
-    private val rssAdapter: ImportRssAdapter = defaultRssAdapter(database, taskDao, isPrivateContentBookmarkable),
+    private val rssAdapter: ImportRssAdapter = defaultRssAdapter(database, isPrivateContentBookmarkable),
     private val notificationAdapter: ImportNotificationAdapter = ImportNotificationAdapter.NO_OP,
     private val reportImportError: (Throwable) -> Unit = { error -> notificationAdapter.importError(error) },
     private val legacyQueuePrefsProvider: () -> SharedPreferences? = { null },
@@ -440,7 +427,7 @@ class ImportRepository internal constructor(
         val trimmed = rawUrl.trim()
         val normalized = WebPageParser.normalizeUrl(trimmed)
         if (normalized == null || !isValidHttpUrl(normalized)) {
-            val ex = IllegalArgumentException("Invalid HTTP/HTTPS URL")
+            val ex = InvalidImportUrlException()
             reportOutcome(Result.failure(ex))
             return Result.failure(ex)
         }
@@ -542,6 +529,8 @@ class ImportRepository internal constructor(
                 duplicateOutcome = null
             }
             var pendingSaveTarget: ImportTask? = null
+            // Only a failure while the page is fetched is about the site; everything else here is local storage.
+            var fetching = false
             try {
                 domainPolicyAdapter.awaitReady()
                 // Pre-Fetch Check (Primary Gate) - atomic duplicate check & mutation in database transaction
@@ -568,7 +557,9 @@ class ImportRepository internal constructor(
                 }
 
                 // 1. Fetch & parse HTML, extract metadata, OGP, and Readability body snippet
+                fetching = true
                 val parsed = acquireDirectArticle(normalized)
+                fetching = false
                 val prepared = parsed.article
                 val classification = parsed.classification
 
@@ -686,26 +677,28 @@ class ImportRepository internal constructor(
                     duplicateOutcome = null
                     val failedSaveTarget = pendingSaveTarget
                     if (failedSaveTarget != null) {
+                        val failure = ImportSaveException(e)
                         // A failed flat Room transaction rolls back cleanly. Recover only after rollback.
                         val retryId = runInDbOrLock(failedSaveTarget.url) {
                             val existingTask = taskDao.getTaskByUrl(failedSaveTarget.url)
                             if (bookmarkDao?.getBookmarkByUrl(failedSaveTarget.url) == null &&
                                 (existingTask == null || existingTask.id == failedSaveTarget.id)) {
-                                retainDirectSaveError(failedSaveTarget, e)
+                                retainDirectSaveError(failedSaveTarget, failure)
                                 failedSaveTarget.id
                             } else existingTask?.takeIf { it.status == "ERROR" }?.id
                         }
-                        finish(Result.failure(e), retryId)
+                        finish(Result.failure(failure), retryId)
                         return@launch
                     }
+                    val failure = if (fetching) e else ImportSaveException(e)
                     // Fallback: If network/parsing throws, create fallback task with basic details
                     val domain = DomainIconManager.extractDomain(normalized)
                     var fallbackItem = ImportTask(
                         url = normalized,
                         title = title?.trim()?.takeIf { it.isNotBlank() } ?: extractHostOrTitle(normalized),
                         status = TaskStatus.ERROR,
-                        statusText = "Article acquisition failed",
-                        errorMessage = e.message
+                        statusText = if (fetching) "Article acquisition failed" else "Save failed",
+                        errorMessage = failure.message
                     )
                     val retryId = runInDbOrLock(normalized) {
                         // Read here: a restore this write waited for may have made the domain Private.
@@ -726,11 +719,11 @@ class ImportRepository internal constructor(
                     if (retryId == null) {
                         return@launch
                     }
-                    finish(Result.failure(e), retryId)
+                    finish(Result.failure(failure), retryId)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (storageError: Exception) {
-                    finish(Result.failure(storageError))
+                    finish(Result.failure(ImportSaveException(storageError)))
                 }
             } finally {
                 onEnteringFinalization?.invoke(importing.id)
@@ -794,7 +787,7 @@ class ImportRepository internal constructor(
                         val task = taskDao.getTaskById(taskId) ?: return@runInDbOrLock null
                         if (task.status == "ERROR") return@runInDbOrLock task.id
                         if (!admitted || task.status !in ACTIVE_QUEUE_STATUSES) return@runInDbOrLock null
-                        taskDao.updateStatus(task.id, "ERROR", "Save failed", error.message)
+                        taskDao.updateStatus(task.id, "ERROR", "Save failed", ImportSaveException(error).message)
                         task.id
                     }
                 } catch (cancelled: CancellationException) {
@@ -837,38 +830,6 @@ class ImportRepository internal constructor(
     suspend fun deleteErrorTaskAndAwait(taskId: String) = withContext(Dispatchers.IO) {
         runInDbOrLock {
             if (taskDao.getTaskById(taskId)?.status == "ERROR") taskDao.deleteById(taskId)
-        }
-    }
-
-    /**
-     * Removes the specified Error task, returning the removed task and its original index (for Undo).
-     */
-    fun removeErrorTask(taskId: String): Pair<ImportTask, Int>? {
-        val current = _errorTasks.value
-        val index = current.indexOfFirst { it.id == taskId }
-        if (index == -1) return null
-        val target = current[index]
-        repositoryScope.launch {
-            taskDao.deleteById(taskId)
-        }
-        return target to index
-    }
-
-    /**
-     * Restores a previously removed Error task.
-     */
-    fun restoreErrorTask(task: ImportTask, index: Int = 0) {
-        repositoryScope.launch {
-            restoreTask(task)
-        }
-    }
-
-    private suspend fun restoreTask(task: ImportTask) {
-        val entity = ImportTaskEntity.fromImportTask(task)
-        if (task.rssFeedId != null) {
-            rssAdapter.restoreTask(entity)
-        } else {
-            taskDao.insertOrUpdate(entity)
         }
     }
 
@@ -998,10 +959,10 @@ class ImportRepository internal constructor(
         )
 
     /** Runs in the caller's transaction, so the stored Private flag follows the committed domain settings. */
-    private suspend fun retainDirectSaveError(target: ImportTask, error: Throwable) {
+    private suspend fun retainDirectSaveError(target: ImportTask, failure: ImportSaveException) {
         val isPrivate = target.isPrivate || domainPolicyAdapter.isPrivateDomainCommitted(DomainIconManager.extractDomain(target.url))
         taskDao.insertOrUpdate(ImportTaskEntity.fromImportTask(target.copy(status = TaskStatus.ERROR, isPrivate = isPrivate,
-            statusText = "Save failed", errorMessage = "${ImportTaskErrorMessages.SAVE_FAILURE_PREFIX}: ${error.message.orEmpty()}")))
+            statusText = "Save failed", errorMessage = failure.message)))
     }
 
     private suspend fun processDirectTask(taskId: String): ImportOutcome? {
@@ -1024,7 +985,7 @@ class ImportRepository internal constructor(
         } catch (e: Exception) {
             runInDbOrLock(target.url) {
                 if (taskDao.getTaskById(target.id)?.status == "PROCESSING") {
-                    retainDirectSaveError(target, e)
+                    retainDirectSaveError(target, ImportSaveException(e))
                 }
             }
             return ImportOutcome.Failed(target.url, taskId.takeIf { taskDao.getTaskById(it)?.status == "ERROR" })
@@ -1067,7 +1028,8 @@ class ImportRepository internal constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            taskDao.updateStatus(target.id, "ERROR", "Article acquisition failed", e.message)
+            if (acquiredParsed == null) taskDao.updateStatus(target.id, "ERROR", "Article acquisition failed", e.message)
+            else taskDao.updateStatus(target.id, "ERROR", "Save failed", ImportSaveException(e).message)
             return ImportOutcome.Failed(target.url, taskId.takeIf { taskDao.getTaskById(it)?.status == "ERROR" })
         }
         var savedBookmark: BookmarkItem? = null
@@ -1096,7 +1058,7 @@ class ImportRepository internal constructor(
         } catch (e: Exception) {
             runInDbOrLock(target.url) {
                 if (taskDao.getTaskById(target.id)?.status == "PROCESSING") {
-                    retainDirectSaveError(target, e)
+                    retainDirectSaveError(target, ImportSaveException(e))
                 }
             }
             return ImportOutcome.Failed(target.url, taskId.takeIf { taskDao.getTaskById(it)?.status == "ERROR" })
@@ -1261,16 +1223,12 @@ class ImportRepository internal constructor(
                 isPrivateContentBookmarkable = isPrivateBookmarkable,
                 rssAdapter = defaultRssAdapter(
                     database = db,
-                    taskDao = db.importTaskDao(),
                     isPrivateContentBookmarkable = isPrivateBookmarkable,
                     onResumeAcquisitions = {
                         me.bubblespark.tidilo.data.rss.RssRepository.getInstance(appContext).resumeAcquisitions()
                     },
                     onRetryAcquisition = { taskId ->
                         me.bubblespark.tidilo.data.rss.RssRepository.getInstance(appContext).retryAcquisition(taskId)
-                    },
-                    onRestoreTask = { entity ->
-                        me.bubblespark.tidilo.data.rss.RssIngestionStore(db).restoreTask(entity)
                     }
                 ),
                 notificationAdapter = object : ImportNotificationAdapter {
@@ -1334,6 +1292,12 @@ class ImportRepository internal constructor(
 
     }
 }
+
+class InvalidImportUrlException : IllegalArgumentException("Invalid HTTP/HTTPS URL")
+
+/** The page could not be stored on this device. Its message is what the failed task keeps. */
+class ImportSaveException(cause: Throwable) :
+    Exception("${ImportTaskErrorMessages.SAVE_FAILURE_PREFIX}: ${cause.message.orEmpty()}", cause)
 
 class DuplicateUrlException(message: String, internal val outcome: ImportOutcome? = null) : Exception(message)
 

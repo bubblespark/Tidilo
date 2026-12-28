@@ -111,7 +111,7 @@ class NotificationSystemTest {
         manager.createNotificationChannel(android.app.NotificationChannel("ready_ai_analysis", "Legacy AI waiting", NotificationManager.IMPORTANCE_DEFAULT))
         coordinator.createChannels()
         assertNull(manager.getNotificationChannel("ready_ai_analysis"))
-        assertEquals(listOf("Import Errors", "RSS Scheduled Updates", "RSS Errors"),
+        assertEquals(NotificationCategory.entries.map { context.getString(it.titleRes) },
             NotificationCategory.entries.map { manager.getNotificationChannel(it.channelId).name.toString() })
         for (category in NotificationCategory.entries) {
             val notification = coordinator.buildNotification(category, "First line\nSecond line")

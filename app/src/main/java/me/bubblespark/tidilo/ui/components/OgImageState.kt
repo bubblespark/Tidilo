@@ -43,12 +43,6 @@ data class OgImageState(
      */
     val shouldShowFallback: Boolean
         get() = bitmap == null && resolved
-
-    /**
-     * Explicit alias for [shouldShowFallback] in the context of domain watermark display.
-     */
-    val shouldShowDomainWatermarkFallback: Boolean
-        get() = shouldShowFallback
 }
 
 /**

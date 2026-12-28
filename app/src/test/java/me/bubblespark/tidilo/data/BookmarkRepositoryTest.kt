@@ -16,6 +16,8 @@ import me.bubblespark.tidilo.data.engagement.EngagementSurface
 import me.bubblespark.tidilo.data.engagement.EngagementType
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
 import me.bubblespark.tidilo.data.db.EntityCandidateEntity
+import me.bubblespark.tidilo.data.db.KeywordTaggingEntity
+import me.bubblespark.tidilo.data.db.TaggingState
 import me.bubblespark.tidilo.ui.screens.library.Tag
 import me.bubblespark.tidilo.ui.screens.library.TrashedBookmarkItem
 import me.bubblespark.tidilo.service.ProposedKeyword
@@ -363,10 +365,11 @@ class BookmarkRepositoryTest {
         engagementDao: InMemoryEngagementDao = InMemoryEngagementDao(),
         clock: () -> Long = System::currentTimeMillis,
         candidateDao: InMemoryEntityCandidateDao = InMemoryEntityCandidateDao(),
-        legacyAdapter: LegacyBookmarkAdapter? = null
+        legacyAdapter: LegacyBookmarkAdapter? = null,
+        taggingDao: InMemoryKeywordTaggingDao = InMemoryKeywordTaggingDao()
     ): BookmarkRepository = BookmarkRepository(
         database = fakeAppDatabase(bookmarkDao = bookmarkDao, trashDao = trashDao, engagementDao = engagementDao,
-            entityCandidateDao = candidateDao),
+            entityCandidateDao = candidateDao, keywordTaggingDao = taggingDao),
         legacyAdapter = legacyAdapter,
         clock = clock,
         transactionRunner = transactionRunner,
@@ -663,6 +666,39 @@ class BookmarkRepositoryTest {
                 testRepository(bookmarkDao, InMemoryTrashDao(), scope, candidateDao = candidates)
                     .applyAiProposal("b1", pageTags = pageTags, declined = listOf("kotlin"))
                 assertEquals("rssFeedId=$feedId", listOf("Rust"), candidates.forBookmark("b1").map { it.value })
+            } finally {
+                scope.coroutineContext[Job]?.cancelAndJoin()
+            }
+        }
+    }
+
+    /** "Added" and "removed" are about names: a respelling, or a new category, tells the model nothing. */
+    @Test
+    fun removingAKeywordAndAiReviewStopTheKeywordModel() = runBlocking {
+        val old = listOf("Kotlin", "Android")
+        suspend fun BookmarkRepository.edit(vararg entities: String, replacements: Map<String, String> = emptyMap()) =
+            updateBookmarkTags("b1", Tag("Tool", "Tech", entities.toList()), isPrivate = false, replacements = replacements)
+        val edits = mapOf<String, Pair<Boolean, suspend BookmarkRepository.() -> Unit>>(
+            "category only" to (false to { edit("Kotlin", "Android") }),
+            "added" to (false to { edit("Kotlin", "Android", "Rust") }),
+            "respelled" to (false to { edit("KOTLIN", "Android", replacements = mapOf("kotlin" to "KOTLIN")) }),
+            "removed" to (true to { edit("Kotlin") }),
+            "swapped" to (true to { edit("Kotlin", "Rust") }),
+            "last one removed" to (true to { edit() }),
+            "review, summary only" to (true to { applyAiProposal("b1", description = "New") }),
+            "tagging session" to (false to { acceptTaggingProposal("b1", listOf("Kotlin", "Android", "Rust"), null, null) })
+        )
+        for ((name, case) in edits) for (before in listOf(null, TaggingState.WAITING, TaggingState.LEFT_OVER, TaggingState.CHECKED)) {
+            val (stops, edit) = case
+            val bookmarkDao = InMemoryBookmarkDao()
+            val tagging = InMemoryKeywordTaggingDao()
+            val scope = CoroutineScope(coroutineContext + SupervisorJob())
+            try {
+                bookmarkDao.insertAll(listOf(BookmarkEntity(id = "b1", title = "One", url = "https://example.com/1", description = "",
+                    entities = old, createdAt = 1L, updatedAt = 1L)))
+                if (before != null) tagging.insertNew(listOf(KeywordTaggingEntity("b1", before)))
+                testRepository(bookmarkDao, InMemoryTrashDao(), scope, taggingDao = tagging).edit()
+                assertEquals("$name from $before", if (stops) TaggingState.CHECKED else before, tagging.find("b1")?.state)
             } finally {
                 scope.coroutineContext[Job]?.cancelAndJoin()
             }

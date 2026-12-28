@@ -9,10 +9,8 @@ import me.bubblespark.tidilo.ui.components.screenSystemInsets
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
 
 import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,14 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.BugReport
-import androidx.compose.material.icons.filled.LocalOffer
-import androidx.compose.material.icons.filled.Memory
-import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
 import me.bubblespark.tidilo.ui.components.TidiloAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -57,9 +47,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -105,8 +98,8 @@ internal fun SettingsDebugScreen(
 ) {
     val context = LocalContext.current
     val appContext = remember(context) { context.applicationContext ?: context }
-    val resources = LocalResources.current
     val coroutineScope = rememberCoroutineScope()
+    val clipboard = LocalClipboard.current
     val applicationInfo = context.applicationInfo
     var readiness by remember { mutableStateOf<AiCoreReadiness?>(null) }
     var statusRequest by remember { mutableIntStateOf(0) }
@@ -165,7 +158,7 @@ internal fun SettingsDebugScreen(
                 Column(modifier = Modifier.padding(20.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = Icons.Default.PhoneAndroid,
+                            imageVector = ImageVector.vectorResource(R.drawable.ic_phone_android),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary
                         )
@@ -221,7 +214,7 @@ internal fun SettingsDebugScreen(
                 Column(modifier = Modifier.padding(20.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = Icons.Default.Memory,
+                            imageVector = ImageVector.vectorResource(R.drawable.ic_memory),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.tertiary
                         )
@@ -267,7 +260,7 @@ internal fun SettingsDebugScreen(
                         enabled = result != null,
                         shape = themeCorner(ThemeCorner.FIELD)
                     ) {
-                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(ImageVector.vectorResource(R.drawable.ic_refresh), contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(stringResource(R.string.debug_prompt_api_check_status))
                     }
@@ -288,7 +281,7 @@ internal fun SettingsDebugScreen(
                 Column(modifier = Modifier.padding(20.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = Icons.Default.AutoAwesome,
+                            imageVector = ImageVector.vectorResource(R.drawable.ic_auto_awesome),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary
                         )
@@ -329,7 +322,7 @@ internal fun SettingsDebugScreen(
                         )
                     ) {
                         Icon(
-                            imageVector = Icons.Default.PlayArrow,
+                            imageVector = ImageVector.vectorResource(R.drawable.ic_play_arrow_filled),
                             contentDescription = null,
                             modifier = Modifier.size(16.dp)
                         )
@@ -345,7 +338,7 @@ internal fun SettingsDebugScreen(
                             Text(
                                 text = stringResource(R.string.debug_prompt_api_test_hint),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.outline
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         is GenAiTestState.Loading -> {
@@ -369,7 +362,7 @@ internal fun SettingsDebugScreen(
                         is GenAiTestState.InferenceResult -> {
                             Surface(
                                 shape = themeCorner(ThemeCorner.FIELD),
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                                color = MaterialTheme.colorScheme.primaryContainer,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(12.dp)) {
@@ -377,7 +370,7 @@ internal fun SettingsDebugScreen(
                                         text = "AICore Response (${state.latencyMs} ms):",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
@@ -392,7 +385,7 @@ internal fun SettingsDebugScreen(
                         is GenAiTestState.Error -> {
                             Surface(
                                 shape = themeCorner(ThemeCorner.FIELD),
-                                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f),
+                                color = MaterialTheme.colorScheme.errorContainer,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(12.dp)) {
@@ -400,7 +393,7 @@ internal fun SettingsDebugScreen(
                                         text = "Error:",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.error
+                                        color = MaterialTheme.colorScheme.onErrorContainer
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
@@ -497,14 +490,9 @@ internal fun SettingsDebugScreen(
             onDismiss = { selectedLog = null },
             onCopy = {
                 val formatted = CrashLogUiFormatter.formatForClipboard(entry)
-                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                val clip = ClipData.newPlainText("Crash Log", formatted)
-                clipboard?.setPrimaryClip(clip)
-                Toast.makeText(
-                    context,
-                    resources.getString(R.string.debug_crash_logs_copied),
-                    Toast.LENGTH_SHORT
-                ).show()
+                coroutineScope.launch {
+                    clipboard.setClipEntry(ClipData.newPlainText("Crash Log", formatted).toClipEntry())
+                }
             }
         )
     }
@@ -559,13 +547,13 @@ internal fun CrashLogDetailsContent(
             text = entry.exceptionClass,
             style = MaterialTheme.typography.labelSmall,
             fontFamily = FontFamily.Monospace,
-            color = MaterialTheme.colorScheme.outline
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = "App: ${entry.appVersion} | ${entry.deviceModel} (${entry.osVersion})",
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.outline
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
@@ -628,7 +616,7 @@ internal fun CrashLogsSection(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = Icons.Default.BugReport,
+                        imageVector = ImageVector.vectorResource(R.drawable.ic_bug_report),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.error
                     )
@@ -662,7 +650,7 @@ internal fun CrashLogsSection(
                     Text(
                         text = stringResource(R.string.debug_crash_logs_empty),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.outline,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(16.dp)
                     )
                 }
@@ -711,7 +699,7 @@ private fun CrashLogItemCard(
                 Text(
                     text = stringResource(R.string.debug_crash_logs_thread, entry.threadName),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
@@ -730,7 +718,7 @@ private fun CrashLogItemCard(
                 Text(
                     text = entry.message,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.85f),
+                    color = MaterialTheme.colorScheme.error,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -806,7 +794,7 @@ internal fun VocabularyHealthCard(
         Column(modifier = Modifier.padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    imageVector = Icons.Default.LocalOffer,
+                    imageVector = ImageVector.vectorResource(R.drawable.ic_sell),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.tertiary
                 )

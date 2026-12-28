@@ -33,14 +33,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.outlined.EditNote
-import androidx.compose.material.icons.outlined.Info
 import me.bubblespark.tidilo.ui.components.TidiloAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -65,10 +57,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -87,10 +81,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import me.bubblespark.tidilo.R
-import me.bubblespark.tidilo.config.AppTheme
-import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.data.Category
 import me.bubblespark.tidilo.data.AiCoreReadiness
+import me.bubblespark.tidilo.data.EntityTagPolicy
 import me.bubblespark.tidilo.data.Subcategory
 import me.bubblespark.tidilo.data.entitySkeletonKey
 import me.bubblespark.tidilo.service.AiGenerationBlocked
@@ -105,6 +98,7 @@ import me.bubblespark.tidilo.ui.components.TagChip
 import me.bubblespark.tidilo.ui.components.aiCoreStatusText
 import me.bubblespark.tidilo.ui.components.axisChoice
 import me.bubblespark.tidilo.ui.components.toggled
+import me.bubblespark.tidilo.ui.util.currentAppLanguage
 
 internal const val AI_REVIEW_STATUS_INFO_TAG = "ai_review_status_info"
 internal const val AI_REVIEW_STATUS_ERROR_TAG = "ai_review_status_error"
@@ -158,10 +152,15 @@ internal data class AiReview(
     }
 }
 
-/** Every current keyword starts selected; proposals found in the text take the places left, in order. */
+/**
+ * Every current keyword starts selected; proposals found in the text take the places left, in order. A proposal that is
+ * a weaker form of a current keyword is not offered.
+ */
 internal fun reviewOf(proposal: TaggingResult, current: Tag): AiReview {
     val currentKeys = current.entities.mapTo(mutableSetOf(), ::entitySkeletonKey)
-    val proposed = proposal.keywords.filterNot { entitySkeletonKey(it.value) in currentKeys }
+    val proposed = proposal.keywords.filterNot { keyword ->
+        entitySkeletonKey(keyword.value) in currentKeys || current.entities.any { EntityTagPolicy.givesWayTo(keyword.value, it) }
+    }
     val free = (Tag.MAX_ENTITIES - current.entities.size).coerceAtLeast(0)
     val taken = proposed.filter { it.inText }.take(free).toSet()
     return AiReview(
@@ -237,7 +236,7 @@ fun BookmarkAiReviewScreen(
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
-    val currentLanguage by AppConfig.currentLanguage.collectAsStateWithLifecycle()
+    val currentLanguage = currentAppLanguage()
     var isSaving by remember { mutableStateOf(false) }
     val persistenceScope = androidx.compose.runtime.rememberCoroutineScope()
     var detailRetry by remember(bookmarkId) { mutableIntStateOf(0) }
@@ -255,7 +254,7 @@ fun BookmarkAiReviewScreen(
                     detailState.error != null -> PagingFeedback(
                         androidx.paging.LoadState.Error(requireNotNull(detailState.error)), { detailRetry++ }
                     )
-                    else -> Text(stringResource(R.string.detail_item_not_found), color = MaterialTheme.colorScheme.outline)
+                    else -> Text(stringResource(R.string.detail_item_not_found), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -305,7 +304,7 @@ fun BookmarkAiReviewScreen(
                             .size(48.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            imageVector = ImageVector.vectorResource(R.drawable.ic_arrow_back),
                             contentDescription = stringResource(R.string.common_back),
                             tint = MaterialTheme.colorScheme.onBackground
                         )
@@ -370,7 +369,7 @@ fun BookmarkAiReviewScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Check,
+                                imageVector = ImageVector.vectorResource(R.drawable.ic_check),
                                 contentDescription = stringResource(R.string.ai_review_apply_changes),
                                 modifier = Modifier.size(40.dp)
                             )
@@ -409,8 +408,8 @@ fun BookmarkAiReviewScreen(
                         if (loading) {
                             CircularProgressIndicator(modifier = Modifier.size(48.dp), strokeWidth = 4.dp)
                         } else if (!restored) {
-                            val (image, tag) = if (blocked) Icons.Outlined.Info to AI_REVIEW_STATUS_INFO_TAG
-                            else Icons.Default.ErrorOutline to AI_REVIEW_STATUS_ERROR_TAG
+                            val (image, tag) = if (blocked) ImageVector.vectorResource(R.drawable.ic_info) to AI_REVIEW_STATUS_INFO_TAG
+                            else ImageVector.vectorResource(R.drawable.ic_error) to AI_REVIEW_STATUS_ERROR_TAG
                             Icon(
                                 imageVector = image,
                                 contentDescription = null,
@@ -505,7 +504,7 @@ fun BookmarkAiReviewScreen(
                             Text(
                                 text = bookmark.url,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.outline,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -519,7 +518,7 @@ fun BookmarkAiReviewScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.Default.AutoAwesome,
+                            imageVector = ImageVector.vectorResource(R.drawable.ic_auto_awesome),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp)
@@ -535,7 +534,7 @@ fun BookmarkAiReviewScreen(
                     Text(
                         text = stringResource(R.string.ai_review_select_summary),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.outline,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 2.dp, bottom = 10.dp)
                     )
 
@@ -570,7 +569,7 @@ fun BookmarkAiReviewScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Folder,
+                            imageVector = ImageVector.vectorResource(R.drawable.ic_folder),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp)
@@ -586,7 +585,7 @@ fun BookmarkAiReviewScreen(
                     Text(
                         text = stringResource(R.string.ai_review_select_tags),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.outline,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 2.dp, bottom = 10.dp)
                     )
 
@@ -611,16 +610,16 @@ fun BookmarkAiReviewScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.EditNote,
+                            imageVector = ImageVector.vectorResource(R.drawable.ic_edit_note),
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.outline,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = stringResource(R.string.ai_review_note_notice),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.outline
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
 
@@ -744,7 +743,7 @@ private fun KeywordSelection(review: AiReview, enabled: Boolean, onToggle: (Stri
             Text(
                 text = stringResource(R.string.detail_entity_picker_empty),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.outline
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         KeywordGroup(R.string.ai_review_current_badge, isAi = false, review.currentChips, enabled, AI_REVIEW_CURRENT_KEYWORDS_TAG, onToggle)
@@ -766,20 +765,11 @@ private fun KeywordGroup(
 @Composable
 private fun ComparisonLabel(title: String, isAi: Boolean, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    val useFixedAccentPair = isAi && currentThemeSurfaces().preset.theme == AppTheme.MODERN
     Surface(
         modifier = modifier,
         shape = themeCorner(ThemeCorner.LINE),
-        color = when {
-            useFixedAccentPair -> colors.primaryContainer
-            isAi -> colors.primary.copy(alpha = 0.15f)
-            else -> colors.surfaceContainerHighest
-        },
-        contentColor = when {
-            useFixedAccentPair -> colors.onPrimaryContainer
-            isAi -> colors.primary
-            else -> colors.onSurfaceVariant
-        }
+        color = if (isAi) colors.primaryContainer else colors.surfaceContainerHighest,
+        contentColor = if (isAi) colors.onPrimaryContainer else colors.onSurfaceVariant
     ) {
         Text(
             text = title,

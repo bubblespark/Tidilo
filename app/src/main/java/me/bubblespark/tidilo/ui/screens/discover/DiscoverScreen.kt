@@ -1,12 +1,12 @@
 package me.bubblespark.tidilo.ui.screens.discover
 
+import androidx.lifecycle.compose.LifecycleEventEffect
 import android.text.format.DateFormat
 import me.bubblespark.tidilo.ui.navigation.rememberPlateTransition
 import me.bubblespark.tidilo.ui.navigation.LocalNavAnimatedScope
 import androidx.compose.animation.EnterExitState
 import androidx.compose.ui.unit.IntOffset
 import android.os.SystemClock
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -21,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import kotlinx.coroutines.flow.drop
@@ -44,15 +45,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -61,20 +61,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LifecycleStartEffect
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.time.Duration
 import java.time.LocalDate
 import java.time.ZonedDateTime
@@ -92,6 +90,7 @@ import me.bubblespark.tidilo.ui.components.TidiloHeaderRow
 import me.bubblespark.tidilo.ui.components.isScrolledPast
 import me.bubblespark.tidilo.ui.components.screenBackdropSource
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
+import me.bubblespark.tidilo.ui.util.currentAppLocale
 
 internal fun millisUntilNextLocalDay(now: ZonedDateTime): Long {
     val nextDayStart = now.toLocalDate().plusDays(1).atStartOfDay(now.zone)
@@ -106,7 +105,6 @@ internal fun createDiscoverDateFormatter(pattern: String, locale: Locale): DateT
  * space. Card taps, entity taps, saves, and likes go through the callbacks so the nav graph owns navigation.
  * Pull down re-deals the daily shelves; a long-press opens the Peek sheet (§6).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DiscoverScreen(
     onOpenNavigation: () -> Unit,
@@ -189,7 +187,7 @@ fun DiscoverScreen(
     val endInset = systemPadding.calculateEndPadding(layoutDirection)
     val scrimThresholdPx = with(density) { HeaderDefaults.ScrimThreshold.toPx() }
     val scrolled by remember(listState, scrimThresholdPx) {
-        derivedStateOf { listState.isScrolledPast(scrimThresholdPx) }
+        computedStateOf { listState.isScrolledPast(scrimThresholdPx) }
     }
     val shelfPlacement = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>().takeUnless { reducedMotion }
     val shelfFadeOut = MaterialTheme.motionScheme.defaultEffectsSpec<Float>().takeUnless { reducedMotion }
@@ -232,7 +230,7 @@ fun DiscoverScreen(
                         .size(48.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Menu,
+                        imageVector = ImageVector.vectorResource(R.drawable.ic_menu),
                         contentDescription = stringResource(R.string.navigation_open),
                         tint = MaterialTheme.colorScheme.onSurface
                     )
@@ -245,9 +243,9 @@ fun DiscoverScreen(
         )
     }
 
-    // Ambient bleed (§7.1): the shelf nearest the viewport center lights the background. The background
-    // layer crossfades and reads the color in its draw phase; reduced motion turns the bleed off.
-    // The request is kept while Detail covers Discover, so the light comes back with the page instead of
+    // Ambient color (§7.1): the shelf nearest the viewport center gives a moving background in card colors its
+    // color. The background crossfades between them; reduced motion turns this off.
+    // The request is kept while Detail covers Discover, so the color comes back with the page instead of
     // after Discover lays out again; Unspecified (list not laid out yet) keeps it until the real color is known.
     val ambient = remember { DiscoverAmbient() }
     val leadIds = rememberUpdatedState(remember(state) { state.leadIds() })
@@ -266,12 +264,12 @@ fun DiscoverScreen(
 
     // Re-deal flip (§7.3): snapshot cards turn face-down while the re-deal runs, then deal in.
     val dealFlip = remember { DealFlipState() }
-    LaunchedEffect(state.reDealing) {
+    SideEffect(state.reDealing) {
         if (dealFlip.reDealing && !state.reDealing) dealFlip.dealtAt = SystemClock.uptimeMillis()
         dealFlip.reDealing = state.reDealing
     }
     val playEntrance = state.playEntrance && !reducedMotion
-    LaunchedEffect(state.playEntrance) { if (state.playEntrance) viewModel.entranceShown() }
+    SideEffect(state.playEntrance) { if (state.playEntrance) viewModel.entranceShown() }
     val parallaxCap = with(density) { 200.dp.toPx() }
     val parallax: () -> Float = remember(listState, reducedMotion, parallaxCap) {
         if (reducedMotion) {
@@ -390,7 +388,6 @@ fun DiscoverScreen(
                                     .fillMaxWidth()
                                     .entrance(playEntrance, order)
                                     .padding(start = startInset, end = endInset)
-                                    .testTag(key)
                             ) {
                                 ShelfHeader(shelf, showNewCaption = state.newShelfCaption == shelf)
                                 ShelfContent(shelf, state, actions, rowWidth, reducedMotion)
@@ -424,8 +421,7 @@ fun DiscoverScreen(
 
             StatusBarScrim(
                 visible = scrolled || hero == null,
-                modifier = Modifier.align(Alignment.TopCenter),
-                scrimTestTag = "discover_status_bar_scrim"
+                modifier = Modifier.align(Alignment.TopCenter)
             )
             SnackbarHost(
                 snackbar,
@@ -481,7 +477,7 @@ private fun ShelfMotion(flip: DealFlipState?, order: Int, content: @Composable (
     CompositionLocalProvider(LocalDealFlip provides dealFlip, content = content)
 }
 
-/** The first card of each shelf, keyed like the list items; its plate's color lights the shelf (§7.1). */
+/** The first card of each shelf, keyed like the list items; its plate's color is the shelf's (§7.1). */
 internal fun DiscoverUiState.leadIds(): Map<Any, String> = buildMap {
     hero?.let { put(HERO_KEY, it.item.id) }
     fun lead(shelf: DiscoverShelf, id: String?) { if (id != null) put("discover_shelf_${shelf.name}", id) }
@@ -509,28 +505,16 @@ private fun ShelfContent(shelf: DiscoverShelf, state: DiscoverUiState, actions: 
     }
 }
 
-/** "Sunday, November 23" in the user's locale; refreshed at local midnight and on resume. */
+/** "Sunday, November 23" in the language of the screen; refreshed at local midnight and on resume. */
 @Composable
 private fun rememberDiscoverDateText(): String {
-    val configuration = LocalConfiguration.current
-    val locale = remember(configuration) {
-        configuration.locales.takeIf { !it.isEmpty }?.get(0) ?: Locale.getDefault()
-    }
+    val locale = currentAppLocale()
     val dateFormatter = remember(locale) {
         val pattern = DateFormat.getBestDateTimePattern(locale, "EEEEMMMMd")
         createDiscoverDateFormatter(pattern, locale)
     }
     var currentDate by remember { mutableStateOf(LocalDate.now()) }
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                currentDate = LocalDate.now()
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { currentDate = LocalDate.now() }
     LaunchedEffect(Unit) {
         while (true) {
             val now = ZonedDateTime.now()

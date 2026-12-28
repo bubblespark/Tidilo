@@ -12,7 +12,6 @@ app/src/main/java/me/bubblespark/tidilo/
 │
 ├── config/                              # Global preferences, theme & AI mode settings
 │   ├── AiAnalysisMode.kt / AiAnalysisPreference.kt
-│   ├── AppLanguageContext.kt            # Context.withAppLanguage(): resources in the language chosen in the app
 │   └── AppConfig.kt / AppTheme.kt / BackgroundStyle.kt
 │
 ├── data/                                # Data layer, repositories & local persistence
@@ -31,10 +30,11 @@ app/src/main/java/me/bubblespark/tidilo/
 │   ├── browserimport/                   # BrowserBookmarkParser (browser export files), BrowserBookmarkRules (collection names, dates), BrowserBookmarkAdder (adding to the library), BookmarkEnricher/Worker/Scheduler (filling in page details)
 │   ├── cache/                           # MediaCacheStore, OgImageStore, DomainIconStore, MediaColorPalette
 │   ├── changelog/                       # Changelog (bundled changelog parsing), WhatsNewNotice (whether an update still has to be shown)
-│   ├── db/                              # AppDatabase, DAOs (Backup/Bookmark/BookmarkSelection/Collection/Discover/DomainPolicy/Engagement/EntityCandidate/EntityMerge/Import*/RelatedBookmark/Rss*/TaggingSession/Trash), Entities, BookmarkQueries, Migrations
+│   ├── db/                              # AppDatabase, DAOs (Backup/Bookmark/BookmarkSelection/Collection/Discover/DomainPolicy/Engagement/EntityCandidate/EntityMerge/Import*/KeywordTagging/RelatedBookmark/Rss*/TaggingSession/Trash), Entities, BookmarkQueries, Migrations
 │   ├── debug/                           # CrashLogManager
 │   ├── discover/                        # DiscoverCodes, DiscoverRepository, engine/ (DiscoverEngine, DiscoverInput, InterestScoring, ShelfRules)
 │   ├── engagement/                      # EngagementCodes
+│   ├── keywordmodel/                    # KeywordModelRuntime (whether this process can use ONNX Runtime, opening it), KeywordModel (the list of models), KeywordModelStore (models on the phone, their state, the switch), KeywordModelDownload (the download job)
 │   ├── maintenance/                     # RetentionPolicy, LibraryMaintenanceRepository, Scheduler, Worker
 │   ├── notifications/                   # NotificationCoordinator, NotificationErrorDetail, NotificationPermissionPolicy, RssNotificationRunPolicy
 │   └── rss/                             # RssRepository, RssIngestionStore, RssFeedFetcher, RssFetchWorker, RssHttpClient, RssPolicy, RssPreferences, RssScheduler, OpmlRepository, OpmlWriter
@@ -60,7 +60,7 @@ app/src/main/java/me/bubblespark/tidilo/
     │   ├── TidiloSurface.kt / TidiloBackground.kt / AnimatedBackground.kt / BackgroundShaders.kt / BackgroundMotionClock.kt / BackgroundPresence.kt / CenteredCardLight.kt / ScreenBackdrop.kt / AmbientLighting.kt
     │   ├── TidiloChip.kt / TidiloIconButton.kt / TidiloAlertDialog.kt / TidiloDropdownMenu.kt / TidiloModalBottomSheet.kt / ClosingSheetController.kt / SelectionPanel.kt
     │   ├── AiCoreStatusText.kt / TagProposal.kt  # AICore status text; keyword chips and classification rows of Tagging Sessions and Detail AI review
-    │   ├── ChromeBlurBackground.kt / OverlayBlurBackground.kt / OverlayBlurHost.kt / OverlayLayerRegistry.kt / NativeOverlayModifier.kt / ScreenInsets.kt
+    │   ├── ChromeBlurBackground.kt / OverlayBlurBackground.kt / OverlayBlurHost.kt / NativeOverlayModifier.kt / ScreenInsets.kt
     │   ├── PlateCarousel.kt                # Plate card row with width fit, end-edge depth, and page dots
     │   └── CacheVisualSource.kt / DomainWatermark.kt / DomainIconState.kt / FeedIconState.kt / OgImageState.kt
     │
@@ -84,7 +84,7 @@ app/src/main/java/me/bubblespark/tidilo/
     │   ├── AppThemeStyle.kt / BackgroundColors.kt / CollectionColors.kt / Color.kt / ColorContrast.kt / ModernColors.kt / OverlayBlurPolicy.kt
     │   └── Shape.kt / Theme.kt / ThemeModifiers.kt / ThemeShapeScale.kt / ThemeSurfaces.kt / ThemeTextDepth.kt / Type.kt
     │
-    └── util/                            # TimeFormatter.kt
+    └── util/                            # AppLocale.kt, TimeFormatter.kt
 ```
 
 ## 2. Package Responsibilities
@@ -114,7 +114,7 @@ app/src/main/java/me/bubblespark/tidilo/
 - Responsible for all user-facing UI and interaction:
   - `components/` & `navigation/`: Shared scaffolds (`TidiloScreenScaffold`), headers (`TidiloFrostedHeader`), surfaces (`TidiloSurface`, `TidiloChip`, `TidiloIconButton`), backdrop blur layers, feed/domain artwork observers (`FeedIconState`, `DomainIconState`), `TidiloNavGraph`, the floating toolbar (`TidiloFloatingNavigation`), the plate shared-element transition, and the modal navigation rail.
   - `screens/`: Feature modules (`discover/` owns the Discover home shelves, deck, peek sheet, and ViewModel; `library/` owns bookmark/domain/collection/RSS views, selection, detail/AI review, and collection sheets; `tagging/` owns foreground Tagging Sessions; `changelog/` owns What's New & Changelog; `howto/` owns the illustrated guide; `trash/` owns the Trash list with no Trash Detail route; `importscreen/`, `notifications/`, `settings/`, `debug/`).
-  - `theme/`: `ThemeSurfaces`, `ThemeShapeScale`, `AppThemeStyle`, and `Theme` coordinate Material and extended surface tokens (`BookmarkCardStyle.kt` holds only scoped accent input). Theme rendering and consumer checks live in Android test sources; see [UI design](ui_design.md#73-resolved-theme-and-shared-surface-contract) and [Developing app themes](theme_development.md).
+  - `theme/`: `ThemeSurfaces`, `ThemeShapeScale`, `AppThemeStyle`, and `Theme` coordinate Material and extended surface tokens (`BookmarkCardStyle.kt` holds only scoped accent input). Resolved theme values are checked in JVM tests, and rendering is checked by eye; see [UI design](ui_design.md#73-resolved-theme-and-shared-surface-contract) and [Developing app themes](theme_development.md).
 
 ## 3. Component Creation Rules
 

@@ -33,6 +33,16 @@ class BookmarkAiReviewViewModelTest {
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
     @After fun tearDown() = Dispatchers.resetMain()
 
+    @Test fun aWeakerFormOfACurrentKeywordIsNotOffered() {
+        fun offered(current: String, vararg proposed: String) = reviewOf(
+            TaggingResult(null, null, null, proposed.map { ProposedKeyword(it, inText = true) }), tag.copy(entities = listOf(current))
+        ).proposedChips.map { it.value }
+        assertEquals(listOf("Rust"), offered("Nintendo Switch 2", "Switch 2", "Rust"))
+        assertEquals(listOf("Nintendo Switch 2"), offered("Switch 2", "Nintendo Switch 2"))
+        assertEquals(emptyList<String>(), offered("Acme 1", "Acme 1（AB-1）"))
+        assertEquals(listOf("Acme 1"), offered("Acme 1（AB-1）", "Acme 1"))
+    }
+
     @Test fun restoredAttemptWaitsForAnExplicitRetry() = runTest {
         val model = BookmarkAiReviewViewModel(SavedStateHandle(mapOf("attemptStarted" to true)))
         val proposal = TaggingResult("Summary", null, null)

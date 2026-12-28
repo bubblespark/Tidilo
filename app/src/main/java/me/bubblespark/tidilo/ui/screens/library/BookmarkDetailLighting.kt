@@ -1,6 +1,6 @@
 package me.bubblespark.tidilo.ui.screens.library
 
-import android.graphics.Bitmap
+import me.bubblespark.tidilo.data.cache.DetailHeroPalette
 import me.bubblespark.tidilo.ui.theme.BackgroundDark
 import me.bubblespark.tidilo.ui.theme.BackgroundLight
 import me.bubblespark.tidilo.ui.theme.ModernDarkColorScheme
@@ -11,7 +11,6 @@ import me.bubblespark.tidilo.ui.theme.currentThemeSurfaces
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -21,26 +20,19 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import me.bubblespark.tidilo.data.cache.MediaColorPalette
 import me.bubblespark.tidilo.ui.components.DomainIconVisual
 import me.bubblespark.tidilo.ui.components.LocalCacheVisualSource
-import kotlin.math.ceil
-
-typealias DetailHeroPalette = me.bubblespark.tidilo.data.DetailHeroPalette
 
 internal val DETAIL_HERO_MAX_BANNER_HEIGHT = 300.dp
 
@@ -73,23 +65,6 @@ fun formatClassificationBreadcrumb(
         else -> null
     }
 }
-
-/**
- * Samples representative top-edge (~15%), bottom-edge (~15%), and overall dominant accent colors from [bitmap].
- */
-internal fun extractDetailHeroPalette(bitmap: Bitmap, domain: String): DetailHeroPalette =
-    me.bubblespark.tidilo.data.extractDetailHeroPalette(bitmap, domain)
-
-/**
- * Pure pixel-array extractor for top ~15% edge band, bottom ~15% edge band, and dominant accent color.
- */
-fun extractDetailHeroPaletteFromPixels(
-    pixels: IntArray,
-    width: Int,
-    height: Int,
-    domain: String
-): DetailHeroPalette =
-    me.bubblespark.tidilo.data.extractDetailHeroPaletteFromPixels(pixels, width, height, domain)
 
 /**
  * Computes the WCAG 2.1 contrast ratio between [foreground] and [background].
@@ -256,38 +231,34 @@ internal fun rememberDetailHeroPalette(
     )
 }
 
-/** The bookmark key owns animation state so a new detail never inherits its predecessor's hue. */
-@Composable
-internal fun rememberDetailAccent(
-    bookmarkId: String,
-    domain: String?,
-    imageKey: String?,
-    bitmap: ImageBitmap?,
-    showFallback: Boolean,
-    fallbackVisual: DomainIconVisual = DomainIconVisual(null, Color.Unspecified)
-): State<Color> {
-    val palette by rememberDetailHeroPalette(bookmarkId, domain, imageKey, bitmap, showFallback, fallbackVisual)
-    return rememberUpdatedState(palette.accentColor)
-}
-
 /**
- * Computes the center coordinates of the detail ambient light in the local draw space.
+ * Computes the center coordinates of the detail ambient light in the local draw space, before any scroll.
  * Matches layout bounds mathematically without requiring per-frame onGloballyPositioned callbacks.
  */
 internal fun calculateAmbientLightCenter(
     bannerAspectRatio: Float?,
     statusBarTopPx: Float,
     containerWidth: Float,
-    scrollY: Float,
     maxBannerHeightPx: Float
 ): Offset {
     return if (bannerAspectRatio != null) {
         val bannerHeight = minOf(containerWidth / bannerAspectRatio, maxBannerHeightPx)
-        Offset(containerWidth / 2f, statusBarTopPx + bannerHeight / 2f - scrollY)
+        Offset(containerWidth / 2f, statusBarTopPx + bannerHeight / 2f)
     } else {
-        Offset(containerWidth, 0f - scrollY)
+        Offset(containerWidth, 0f)
     }
 }
+
+/** The strongest alpha of the light on Detail. Without an image only light mode can take a stronger one (§1). */
+internal fun detailBloomAlpha(dark: Boolean, showFallback: Boolean): Float = when {
+    dark -> 0.15f
+    showFallback -> 0.10f
+    else -> 0.07f
+}
+
+/** The strongest alpha of the downward wash over the bloom, at the same point. */
+internal fun detailDownwashAlpha(dark: Boolean, showFallback: Boolean): Float =
+    detailBloomAlpha(dark, showFallback) * if (showFallback && !dark) 0.65f else 0.40f
 
 /** Draws ambient light gradients matching hero banner position during scroll in Draw phase. */
 internal fun Modifier.detailAmbientLight(
@@ -297,77 +268,37 @@ internal fun Modifier.detailAmbientLight(
     scrollYProvider: () -> Int,
     bannerAspectRatio: Float?,
     statusBarTopPadding: Dp
-): Modifier = drawBehind {
-    if (bannerAspectRatio == null && !showFallback) return@drawBehind
+): Modifier = drawWithCache {
+    if (bannerAspectRatio == null && !showFallback) return@drawWithCache onDrawBehind {}
 
     val accent = color.value
-    val scrollY = scrollYProvider().toFloat()
+    if (accent.alpha == 0f) return@drawWithCache onDrawBehind {}
     val center = calculateAmbientLightCenter(
         bannerAspectRatio = bannerAspectRatio,
         statusBarTopPx = statusBarTopPadding.toPx(),
         containerWidth = size.width,
-        scrollY = scrollY,
         maxBannerHeightPx = DETAIL_HERO_MAX_BANNER_HEIGHT.toPx()
     )
-    val strength = if (showFallback) {
-        if (dark) 0.28f else 0.13f
-    } else {
-        if (dark) 0.16f else 0.07f
-    }
-    val downwashStrength = if (showFallback) 0.65f else 0.40f
-    drawRect(Brush.radialGradient(
+    val strength = detailBloomAlpha(dark, showFallback)
+    val bloom = Brush.radialGradient(
         0f to accent.copy(alpha = accent.alpha * strength),
         0.55f to accent.copy(alpha = accent.alpha * strength * 0.45f),
         1f to Color.Transparent,
         center = center, radius = size.width * 1.05f
-    ))
-    drawRect(Brush.linearGradient(
-        0f to accent.copy(alpha = accent.alpha * strength * downwashStrength),
+    )
+    val downwash = Brush.linearGradient(
+        0f to accent.copy(alpha = accent.alpha * detailDownwashAlpha(dark, showFallback)),
         0.65f to accent.copy(alpha = accent.alpha * strength * 0.18f),
         1f to Color.Transparent,
         start = center, end = center + Offset(0f, size.width * 1.6f)
-    ))
+    )
+    onDrawBehind {
+        // The brushes are built for scroll 0 and move with the canvas, so scrolling reuses them.
+        val scrollY = scrollYProvider().toFloat()
+        translate(top = -scrollY) {
+            // The default size shrinks by the offset, which would leave the bottom unlit.
+            drawRect(bloom, Offset(0f, scrollY), size)
+            drawRect(downwash, Offset(0f, scrollY), size)
+        }
+    }
 }
-
-/** Paint bloom and shadow before image clipping; frame the emissive artwork with a uniform rim. */
-internal fun Modifier.detailBannerLight(color: State<Color>): Modifier =
-    drawBehind {
-        val accent = color.value
-        val spread = 24.dp.toPx()
-        // Layered rounded contours keep the glow outside the entire perimeter, including corners.
-        for (step in 12 downTo 1) {
-            val inset = spread * step / 12f
-            drawRoundRect(
-                color = accent.copy(alpha = accent.alpha * 0.006f * (1f - step / 13f)),
-                topLeft = Offset(-inset, -inset),
-                size = Size(size.width + inset * 2, size.height + inset * 2),
-                cornerRadius = CornerRadius(16.dp.toPx() + inset)
-            )
-        }
-    }
-    .graphicsLayer {
-        val accent = color.value
-        shadowElevation = 8.dp.toPx()
-        shape = RoundedCornerShape(16.dp)
-        clip = false
-        ambientShadowColor = accent.copy(alpha = 0.16f)
-        spotShadowColor = accent.copy(alpha = 0.24f)
-    }
-    .drawWithCache {
-        // Match Modifier.border's pixel-rounded width and keep the entire stroke inside the image.
-        val strokeWidth = ceil(1.dp.toPx())
-        val halfStroke = strokeWidth / 2f
-        val stroke = Stroke(strokeWidth)
-        val radius = CornerRadius((16.dp.toPx() - halfStroke).coerceAtLeast(0f))
-        onDrawWithContent {
-            drawContent()
-            val accent = color.value
-            drawRoundRect(
-                color = accent.copy(alpha = accent.alpha * 0.60f),
-                topLeft = Offset(halfStroke, halfStroke),
-                size = Size(size.width - strokeWidth, size.height - strokeWidth),
-                cornerRadius = radius,
-                style = stroke
-            )
-        }
-    }

@@ -4,12 +4,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Surface
 import androidx.compose.material3.ripple
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -41,7 +39,6 @@ fun TidiloSurface(
 }
 
 @Composable
-@OptIn(ExperimentalFoundationApi::class)
 fun TidiloSurface(
     onClick: () -> Unit,
     role: SurfaceRole,
@@ -154,13 +151,4 @@ private fun SurfaceContent(style: ResolvedSurfaceStyle, frosted: Boolean, conten
         }
         content()
     }
-}
-
-@Composable
-fun TidiloPrimaryActionSurface(expanded: Boolean, modifier: Modifier = Modifier, blurBackground: Boolean = false, content: @Composable () -> Unit) {
-    val style = currentThemeSurfaces().resolve(SurfaceRole.PRIMARY_ACTION,
-        if (expanded) SurfaceVariant.EMPHASIZED else SurfaceVariant.STANDARD)
-    val elevation = androidx.compose.animation.core.animateDpAsState(style.elevation,
-        MaterialTheme.motionScheme.defaultEffectsSpec(), label = "actionSurfaceElevation")
-    ResolvedTidiloSurface(style.copy(elevation = elevation.value), modifier, blurBackground, content)
 }

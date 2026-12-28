@@ -9,13 +9,12 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,19 +26,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Tag
 import me.bubblespark.tidilo.ui.components.TidiloAlertDialog
 import me.bubblespark.tidilo.ui.components.TidiloDropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.nonInteractiveScrollbar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -48,7 +41,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,16 +51,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import me.bubblespark.tidilo.data.entitySkeletonKey
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.ui.theme.ThemeSurfaceState
@@ -80,7 +67,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun BookmarkTagEditDialog(
     selectedCategory: String?,
@@ -113,7 +99,7 @@ fun BookmarkTagEditDialog(
     val subcategoryScrollState = rememberScrollState()
     var showInlineLimitError by remember { mutableStateOf(false) }
 
-    LaunchedEffect(selectedEntities.size) {
+    SideEffect(selectedEntities.size) {
         if (selectedEntities.size < Tag.MAX_ENTITIES) {
             showInlineLimitError = false
         }
@@ -170,12 +156,12 @@ fun BookmarkTagEditDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = localizedCategory.ifBlank { "Select Category" },
+                                    text = localizedCategory.ifBlank { stringResource(R.string.detail_tag_category_select) },
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = if (localizedCategory.isNotBlank()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
+                                    color = if (localizedCategory.isNotBlank()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Icon(
-                                    imageVector = Icons.Default.ArrowDropDown,
+                                    imageVector = ImageVector.vectorResource(R.drawable.ic_arrow_drop_down),
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -215,7 +201,7 @@ fun BookmarkTagEditDialog(
                                     leadingIcon = {
                                         if (isSelected) {
                                             Icon(
-                                                imageVector = Icons.Default.Check,
+                                                imageVector = ImageVector.vectorResource(R.drawable.ic_check),
                                                 contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.size(18.dp)
@@ -259,12 +245,12 @@ fun BookmarkTagEditDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = localizedSubcategory.ifBlank { "Select Subcategory" },
+                                    text = localizedSubcategory.ifBlank { stringResource(R.string.detail_tag_subcategory_select) },
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = if (localizedSubcategory.isNotBlank()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
+                                    color = if (localizedSubcategory.isNotBlank()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Icon(
-                                    imageVector = Icons.Default.ArrowDropDown,
+                                    imageVector = ImageVector.vectorResource(R.drawable.ic_arrow_drop_down),
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -304,7 +290,7 @@ fun BookmarkTagEditDialog(
                                     leadingIcon = {
                                         if (isSelected) {
                                             Icon(
-                                                imageVector = Icons.Default.Check,
+                                                imageVector = ImageVector.vectorResource(R.drawable.ic_check),
                                                 contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.size(18.dp)
@@ -348,7 +334,7 @@ fun BookmarkTagEditDialog(
                         Spacer(modifier = Modifier.height(4.dp))
                         Surface(
                             shape = themeCorner(ThemeCorner.CONTROL),
-                            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f),
+                            color = MaterialTheme.colorScheme.errorContainer,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -356,16 +342,16 @@ fun BookmarkTagEditDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Info,
+                                    imageVector = ImageVector.vectorResource(R.drawable.ic_info),
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.error,
+                                    tint = MaterialTheme.colorScheme.onErrorContainer,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = stringResource(R.string.detail_tag_private_hidden_warning),
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.error,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
                                     fontWeight = FontWeight.Medium
                                 )
                             }
@@ -398,7 +384,7 @@ fun BookmarkTagEditDialog(
                                 modifier = Modifier.size(36.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Add,
+                                    imageVector = ImageVector.vectorResource(R.drawable.ic_add),
                                     contentDescription = stringResource(R.string.detail_tag_add_entity),
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(22.dp)
@@ -439,7 +425,7 @@ fun BookmarkTagEditDialog(
                             Text(
                                 text = stringResource(R.string.detail_entity_picker_empty),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.outline,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(10.dp)
                             )
                         }
@@ -449,6 +435,7 @@ fun BookmarkTagEditDialog(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
+                            val tagIcon = ImageVector.vectorResource(R.drawable.ic_tag)
                             selectedEntities.forEach { entity ->
                                 Surface(
                                     shape = themeCorner(ThemeCorner.CONTROL),
@@ -461,7 +448,7 @@ fun BookmarkTagEditDialog(
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.Tag,
+                                            imageVector = tagIcon,
                                             contentDescription = null,
                                             modifier = Modifier.size(14.dp)
                                         )
@@ -482,8 +469,7 @@ fun BookmarkTagEditDialog(
                         Text(
                             text = stringResource(R.string.detail_tag_alias_merged, from, to),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.testTag("tag_alias_note")
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
 
@@ -502,6 +488,7 @@ fun BookmarkTagEditDialog(
                             itemVerticalAlignment = Alignment.CenterVertically
                         ) {
                             val chipShape = themeCorner(ThemeCorner.CHIP)
+                            val addIcon = ImageVector.vectorResource(R.drawable.ic_add)
                             remainingPageTags.forEach { tag ->
                                 Surface(
                                     shape = chipShape,
@@ -521,7 +508,7 @@ fun BookmarkTagEditDialog(
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.Add,
+                                            imageVector = addIcon,
                                             contentDescription = null,
                                             modifier = Modifier.size(14.dp)
                                         )
@@ -573,7 +560,6 @@ fun BookmarkTagEditDialog(
 /**
  * Child dialog for manually entering a new entity tag name.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AddEntityDialog(
     onDismiss: () -> Unit,
@@ -610,7 +596,7 @@ fun AddEntityDialog(
                         {
                             IconButton(onClick = { onTextChange("") }) {
                                 Icon(
-                                    imageVector = Icons.Default.Close,
+                                    imageVector = ImageVector.vectorResource(R.drawable.ic_close),
                                     contentDescription = stringResource(R.string.common_clear)
                                 )
                             }
@@ -651,6 +637,7 @@ fun AddEntityDialog(
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 val chipShape = themeCorner(ThemeCorner.CHIP)
+                                val tagIcon = ImageVector.vectorResource(R.drawable.ic_tag)
                                 candidates.forEach { candidate ->
                                     Surface(
                                         shape = chipShape,
@@ -669,7 +656,7 @@ fun AddEntityDialog(
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                         ) {
                                             Icon(
-                                                imageVector = Icons.Default.Tag,
+                                                imageVector = tagIcon,
                                                 contentDescription = null,
                                                 modifier = Modifier.size(14.dp)
                                             )
@@ -720,57 +707,17 @@ fun AddEntityDialog(
     )
 }
 
-/**
- * Renders a subtle vertical scrollbar on the right side of a scrollable container.
- * Only draws the track and thumb when [scrollState.maxValue] > 0 (i.e. content exceeds container bounds).
- */
-private fun Modifier.verticalScrollbar(
-    scrollState: ScrollState,
-    color: Color,
-    width: Dp = 4.dp,
-    paddingEnd: Dp = 6.dp,
-    paddingVertical: Dp = 12.dp,
-    minThumbHeight: Dp = 24.dp
-): Modifier = this.drawWithContent {
-    drawContent()
-
-    val totalHeight = size.height
-    val totalScrollable = scrollState.maxValue
-    if (totalScrollable > 0 && totalHeight > 0) {
-        val padVertPx = paddingVertical.toPx()
-        val usableTrackHeight = totalHeight - 2 * padVertPx
-        if (usableTrackHeight > 0) {
-            val widthPx = width.toPx()
-            val padEndPx = paddingEnd.toPx()
-            val thumbOffsetX = size.width - padEndPx - widthPx
-
-            // 1. Subtle track
-            drawRoundRect(
-                color = color.copy(alpha = 0.15f),
-                topLeft = Offset(thumbOffsetX, padVertPx),
-                size = Size(widthPx, usableTrackHeight),
-                cornerRadius = CornerRadius(widthPx / 2, widthPx / 2)
-            )
-
-            // 2. Dynamic thumb
-            val contentHeight = totalScrollable + totalHeight
-            val viewRatio = totalHeight / contentHeight.coerceAtLeast(1f)
-            val minThumbHeightPx = minThumbHeight.toPx()
-            val thumbHeightPx = (usableTrackHeight * viewRatio).coerceIn(minThumbHeightPx, usableTrackHeight)
-
-            val scrollFraction = (scrollState.value.toFloat() / totalScrollable.toFloat()).coerceIn(0f, 1f)
-            val maxThumbOffset = usableTrackHeight - thumbHeightPx
-            val thumbOffsetY = padVertPx + maxThumbOffset * scrollFraction
-
-            drawRoundRect(
-                color = color,
-                topLeft = Offset(thumbOffsetX, thumbOffsetY),
-                size = Size(widthPx, thumbHeightPx),
-                cornerRadius = CornerRadius(widthPx / 2, widthPx / 2)
-            )
-        }
-    }
-}
+/** The dialog's always-visible scrollbar. */
+@Composable
+private fun Modifier.verticalScrollbar(scrollState: ScrollState, color: Color): Modifier = nonInteractiveScrollbar(
+    state = checkNotNull(scrollState.scrollIndicatorState),
+    orientation = Orientation.Vertical,
+    thumbColor = color,
+    trackColor = color.copy(alpha = 0.15f),
+    isFadeEnabled = false,
+    mainAxisTrackInset = 12.dp,
+    crossAxisTrackInset = 6.dp
+)
 
 /**
  * Replacement choices stay in the parent tag-dialog draft; they are persisted, together with the rest
@@ -781,14 +728,12 @@ fun EntityTagConflictDialog(
     entered: String,
     existing: String,
     onDismiss: () -> Unit,
-    onChoice: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    onChoice: (Boolean) -> Unit
 ) {
     TidiloAlertDialog(
             containerColor = currentThemeSurfaces().resolve(SurfaceRole.DIALOG).containerColor,
             shape = currentThemeSurfaces().resolve(SurfaceRole.DIALOG).shape,
         onDismissRequest = onDismiss,
-        modifier = modifier,
         title = { Text(stringResource(R.string.entity_conflict_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -822,16 +767,16 @@ internal fun EntityLimitBanner(modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                imageVector = Icons.Default.Info,
+                imageVector = ImageVector.vectorResource(R.drawable.ic_info),
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.error,
+                tint = MaterialTheme.colorScheme.onErrorContainer,
                 modifier = Modifier.size(16.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = stringResource(R.string.detail_tag_entity_limit_inline),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
+                color = MaterialTheme.colorScheme.onErrorContainer,
                 fontWeight = FontWeight.Medium
             )
         }

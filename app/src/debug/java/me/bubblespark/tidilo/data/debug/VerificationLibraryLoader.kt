@@ -63,7 +63,7 @@ object VerificationLibraryLoader {
                 }
                 bookmarkDao.insertAll(parsed.bookmarks)
                 // Page tags take the Direct save pipeline: each listed tag is one whole source.
-                val candidates = EntityCandidateStore(database, clock = { nowMillis })
+                val candidates = EntityCandidateStore(database, modelOn = false)
                 for ((id, tags) in parsed.pageTagsByBookmarkId) {
                     candidates.collect(id, selectPageTags(tags.map { PageTagSource(it, delimited = false) }))
                 }

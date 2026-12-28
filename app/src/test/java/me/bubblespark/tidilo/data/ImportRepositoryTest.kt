@@ -330,7 +330,6 @@ class ImportRepositoryTest {
         val rssAdapter = object : ImportRssAdapter {
             override suspend fun resumeAcquisitions() = Unit
             override suspend fun retryAcquisition(taskId: String) = Unit
-            override suspend fun restoreTask(entity: ImportTaskEntity) = Unit
             override suspend fun validateRssWrite(url: String, bookmarkId: String, feedId: String, isPrivate: Boolean) {
                 if (bookmarkId == "skipped") throw me.bubblespark.tidilo.data.rss.RssImportSkipped()
             }
@@ -416,6 +415,49 @@ class ImportRepositoryTest {
         me.bubblespark.tidilo.parser.preparedArticle(url, "Parsed Title", ogpTags, emptyMap(), emptyMap(),
             "Body is not the Description", url, isPrivate = false),
         me.bubblespark.tidilo.parser.StandardClassification(), emptyList(), null, null, null)
+
+    /** The messages look like network failures, so only the kind of exception can tell what failed. */
+    @Test fun aFetchedPageThatCannotBeStoredIsReportedAsASaveFailure() = runBlocking {
+        val message = "connection pool has been closed"
+        val failingInsert = object : StubBookmarkDao() {
+            override suspend fun getBookmarkByUrl(url: String): BookmarkEntity? = null
+            override suspend fun getBookmarkById(id: String): BookmarkEntity? = null
+            override suspend fun insertReplacingUrl(bookmark: BookmarkEntity) = throw IllegalStateException(message)
+        }
+        // Works for the check before the page is fetched and fails for the one after it.
+        val failingRecheck = object : StubBookmarkDao() {
+            var fetched = false
+            override suspend fun getBookmarkByUrl(url: String): BookmarkEntity? =
+                if (fetched) { fetched = false; throw IllegalStateException(message) } else null
+            override suspend fun getBookmarkById(id: String): BookmarkEntity? = null
+        }
+        val failingTasks = object : ImportTaskDao by FakeImportTaskDao() {
+            override suspend fun insertOrUpdate(task: ImportTaskEntity): Unit = throw IllegalStateException(message)
+        }
+        for ((name, tasks, bookmarks) in listOf(
+            Triple("insert", FakeImportTaskDao(), failingInsert),
+            Triple("recheck", FakeImportTaskDao(), failingRecheck),
+            Triple("failed task", failingTasks, failingInsert)
+        )) {
+            val job = SupervisorJob()
+            val reported = CompletableDeferred<Throwable>()
+            try {
+                val repository = ImportRepository(taskDao = tasks, bookmarkDao = bookmarks,
+                    repositoryScope = CoroutineScope(coroutineContext + job),
+                    articleAcquirer = { url -> failingRecheck.fetched = true; directFixture(url) },
+                    reportImportError = { reported.complete(it) })
+                repository.importUrl("https://storage.example/1")
+                val error = withTimeout(5000) { reported.await() }
+                assertTrue("$name: $error", error is ImportSaveException)
+                assertEquals(name, "${ImportTaskErrorMessages.SAVE_FAILURE_PREFIX}: $message", error.message)
+                if (tasks is FakeImportTaskDao) {
+                    val task = tasks.getAllTasks().single()
+                    assertEquals(name, error.message, task.errorMessage)
+                    assertEquals(name, "Save failed", task.statusText)
+                }
+            } finally { job.cancelAndJoin() }
+        }
+    }
 
     /** A library restore can make a domain Private in the database before the in-memory policies follow. */
     @Test fun storedTasksFollowTheCommittedPrivateDomainsWhenMemoryIsBehind() = runBlocking {
@@ -548,7 +590,6 @@ class ImportRepositoryTest {
         val rssAdapter = object : ImportRssAdapter {
             override suspend fun resumeAcquisitions() = Unit
             override suspend fun retryAcquisition(taskId: String) { retried += taskId }
-            override suspend fun restoreTask(entity: ImportTaskEntity) = Unit
             override suspend fun validateRssWrite(url: String, bookmarkId: String, feedId: String, isPrivate: Boolean) = Unit
             override suspend fun recordRecoveredDirectSave(taskId: String) = Unit
         }
@@ -916,10 +957,6 @@ class ImportRepositoryTest {
                 events.add("retryAcquisition:$taskId")
             }
 
-            override suspend fun restoreTask(entity: ImportTaskEntity) {
-                events.add("restoreTask:${entity.id}")
-            }
-
             override suspend fun validateRssWrite(url: String, bookmarkId: String, feedId: String, isPrivate: Boolean) {
                 events.add("validateRssWrite:$bookmarkId:$feedId:$isPrivate")
             }
@@ -991,11 +1028,7 @@ class ImportRepositoryTest {
             repository.retryErrorTaskAndAwait("rss-err")
             assertTrue(events.contains("retryAcquisition:rss-err"))
 
-            // 4. Restoring an RSS error task delegates to ImportRssAdapter.restoreTask
-            repository.restoreErrorTask(unpreparedRss)
-            withTimeout(3000) { while (!events.contains("restoreTask:rss-err")) delay(10) }
-
-            // 5. Prepared RSS task in processDirectTask calls validateRssWrite, recordRecoveredDirectSave, and publishCompletedRssRuns
+            // 4. Prepared RSS task in processDirectTask calls validateRssWrite, recordRecoveredDirectSave, and publishCompletedRssRuns
             taskDao.deleteById("rss-err")
             taskDao.insertOrUpdate(
                 ImportTaskEntity.fromImportTask(

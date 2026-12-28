@@ -148,7 +148,6 @@ sealed interface JustSavedEntry {
 enum class Greeting { PICK, GROWING, NONE }
 
 /** The shuffle deck: [cards] in order, [index] of the top card, like states changed while it was open, and [dealGeneration] for explicit re-deals. */
-@Immutable
 data class DeckState(
     val cards: List<BookmarkItem> = emptyList(),
     val index: Int = 0,
@@ -234,7 +233,6 @@ data class DiscoverNotice(val kind: Kind, val id: String, val label: String) {
 @Immutable
 data class ConnectionPair(val entity: String, val first: DiscoverPick, val second: DiscoverPick)
 
-@Immutable
 data class DiscoverUiState(
     val loading: Boolean = true,
     /** Library size capped at [LIBRARY_COUNT_CAP], so a save into a large library does not change the state. */

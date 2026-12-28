@@ -1,19 +1,14 @@
 package me.bubblespark.tidilo.ui.screens.howto
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.RssFeed
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.ui.graphics.vector.ImageVector
 import me.bubblespark.tidilo.R
 
 /** The screen the button of an explanation page opens. */
 enum class HowToTarget { DISCOVER, SEARCH, LIBRARY, RSS, PRIVATE, BACKUP, AI }
 
 /** A line under a picture. Without an [icon] it shows its number. */
-internal class HowToRow(@StringRes val text: Int, val icon: ImageVector? = null)
+internal class HowToRow(@StringRes val text: Int, @DrawableRes val icon: Int? = null)
 
 /** A picture and its [rows], which share the loop of the [scene] equally. */
 internal class HowToPart(val scene: Scene, val rows: List<HowToRow>, @StringRes val heading: Int? = null) {
@@ -38,10 +33,10 @@ enum class HowToPage(
     LIBRARY(
         R.string.how_to_library_title, R.string.how_to_library_hint, R.string.how_to_library_open, HowToTarget.LIBRARY,
         HowToPart(LibraryTabsScene, listOf(
-            HowToRow(R.string.how_to_library_newest, Icons.Filled.Schedule),
-            HowToRow(R.string.how_to_library_domain, Icons.Filled.Language),
-            HowToRow(R.string.how_to_library_rss, Icons.Filled.RssFeed),
-            HowToRow(R.string.how_to_library_collection, Icons.Filled.Folder)
+            HowToRow(R.string.how_to_library_newest, R.drawable.ic_schedule),
+            HowToRow(R.string.how_to_library_domain, R.drawable.ic_language),
+            HowToRow(R.string.how_to_library_rss, R.drawable.ic_rss_feed),
+            HowToRow(R.string.how_to_library_collection, R.drawable.ic_folder)
         ), R.string.how_to_library_browse),
         steps(LibraryGroupScene, R.string.how_to_library_step_press, R.string.how_to_library_step_add,
             R.string.how_to_library_step_check, heading = R.string.how_to_library_group)

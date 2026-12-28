@@ -327,11 +327,13 @@ class DomainPolicyStoreTest {
 
             gate.complete(Unit)
             withTimeout(5000) {
-                while (!store.isPrivateDomain("async.example")) {
+                // The cache changes just before policies does, so wait for policies.
+                while (store.policies.value.none { it.domain == "async.example" }) {
                     delay(10)
                 }
             }
             assertTrue(store.policies.value.single { it.domain == "async.example" }.isPrivate)
+            assertTrue(store.isPrivateDomain("async.example"))
         } finally {
             scope.coroutineContext[Job]?.cancelAndJoin()
         }

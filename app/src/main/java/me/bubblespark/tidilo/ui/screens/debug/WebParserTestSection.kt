@@ -2,13 +2,11 @@ package me.bubblespark.tidilo.ui.screens.debug
 
 import me.bubblespark.tidilo.ui.theme.ThemeCorner
 import me.bubblespark.tidilo.ui.theme.themeCorner
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,18 +21,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Article
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Code
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.ContentPaste
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
@@ -64,12 +50,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import android.content.ClipData
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -95,7 +83,6 @@ private sealed class WebParserUiState {
     data class Error(val errorMessage: String, val cause: Throwable? = null) : WebParserUiState()
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WebParserTestSection(
     modifier: Modifier = Modifier
@@ -105,12 +92,11 @@ fun WebParserTestSection(
     val clipboard = LocalClipboard.current
     val focusManager = LocalFocusManager.current
 
-    val copyToClipboard: (String, String) -> Unit = { text, toastMessage ->
+    val copyToClipboard: (String) -> Unit = { text ->
         coroutineScope.launch {
             val clipData = ClipData.newPlainText("Text", text)
             clipboard.setClipEntry(clipData.toClipEntry())
         }
-        Toast.makeText(context, toastMessage, Toast.LENGTH_SHORT).show()
     }
 
     var inputUrl by remember { mutableStateOf("https://developers.google.com/ml-kit/genai/prompt/android?hl=ja") }
@@ -140,7 +126,7 @@ fun WebParserTestSection(
             // Header
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    imageVector = Icons.Default.Language,
+                    imageVector = ImageVector.vectorResource(R.drawable.ic_language),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary
                 )
@@ -155,7 +141,7 @@ fun WebParserTestSection(
                     Text(
                         text = "Extract title, lang, meta, OGP, JSON-LD & body for AI tagging",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -190,13 +176,13 @@ fun WebParserTestSection(
                     }
                 ),
                 leadingIcon = {
-                    Icon(imageVector = Icons.Default.Link, contentDescription = null)
+                    Icon(imageVector = ImageVector.vectorResource(R.drawable.ic_link), contentDescription = null)
                 },
                 trailingIcon = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (inputUrl.isNotEmpty()) {
                             IconButton(onClick = { inputUrl = "" }) {
-                                Icon(imageVector = Icons.Default.Clear, contentDescription = "Clear")
+                                Icon(imageVector = ImageVector.vectorResource(R.drawable.ic_close), contentDescription = "Clear")
                             }
                         }
                         IconButton(onClick = {
@@ -208,7 +194,7 @@ fun WebParserTestSection(
                                 }
                             }
                         }) {
-                            Icon(imageVector = Icons.Default.ContentPaste, contentDescription = "Paste")
+                            Icon(imageVector = ImageVector.vectorResource(R.drawable.ic_content_paste), contentDescription = "Paste")
                         }
                     }
                 },
@@ -225,7 +211,7 @@ fun WebParserTestSection(
             Text(
                 text = "Preset Samples:",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.outline
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(4.dp))
             Row(
@@ -283,7 +269,7 @@ fun WebParserTestSection(
                     Text("Fetching & Parsing Web Elements...")
                 } else {
                     Icon(
-                        imageVector = Icons.Default.PlayArrow,
+                        imageVector = ImageVector.vectorResource(R.drawable.ic_play_arrow_filled),
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
@@ -300,7 +286,7 @@ fun WebParserTestSection(
                     Text(
                         text = "Enter a URL above and tap 'Parse Web Elements' to view all extracted components.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 is WebParserUiState.Loading -> {
@@ -309,7 +295,7 @@ fun WebParserTestSection(
                 is WebParserUiState.Error -> {
                     Surface(
                         shape = themeCorner(ThemeCorner.FIELD),
-                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f),
+                        color = MaterialTheme.colorScheme.errorContainer,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(14.dp)) {
@@ -317,7 +303,7 @@ fun WebParserTestSection(
                                 text = "Parse Failed:",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.error
+                                color = MaterialTheme.colorScheme.onErrorContainer
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
@@ -370,20 +356,20 @@ fun WebParserTestSection(
 
                     // 3. Tab Contents
                     when (selectedTab) {
-                        0 -> SummaryTab(page = page, onCopy = { copyToClipboard(it, "Copied to clipboard") })
-                        1 -> MetaAndOgpTab(page = page, onCopy = { copyToClipboard(it, "Copied") })
-                        2 -> JsonLdTab(page = page, onCopy = { copyToClipboard(it, "Copied JSON-LD") })
+                        0 -> SummaryTab(page = page, onCopy = copyToClipboard)
+                        1 -> MetaAndOgpTab(page = page, onCopy = copyToClipboard)
+                        2 -> JsonLdTab(page = page, onCopy = copyToClipboard)
                         3 -> AllMetaTagsTab(
                             page = page,
                             searchQuery = metaSearchFilter,
                             onSearchChange = { metaSearchFilter = it },
-                            onCopy = { copyToClipboard(it, "Copied") }
+                            onCopy = copyToClipboard
                         )
                         4 -> BodyTextTab(
                             page = page,
                             mode = bodyExtractorMode,
                             onModeChange = { bodyExtractorMode = it },
-                            onCopy = { copyToClipboard(it, "Copied body text") }
+                            onCopy = copyToClipboard
                         )
                     }
                 }
@@ -416,7 +402,7 @@ private fun QuickStatsBar(page: ParsedWebPage) {
                 Text(
                     text = "Fetch: ${page.fetchLatencyMs}ms • Parse: ${page.parseLatencyMs}ms",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
@@ -430,7 +416,7 @@ private fun QuickStatsBar(page: ParsedWebPage) {
                 Text(
                     text = "HTML: ${(page.rawHtmlSizeBytes / 1024f).let { String.format(LocalConfiguration.current.locales[0], "%.1f KB", it) }}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -491,6 +477,7 @@ private fun MetaAndOgpTab(
     page: ParsedWebPage,
     onCopy: (String) -> Unit
 ) {
+    val copyIcon = ImageVector.vectorResource(R.drawable.ic_content_copy)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // OGP Section
         Text(
@@ -504,11 +491,11 @@ private fun MetaAndOgpTab(
             Text(
                 text = "No og:* meta tags found on this page.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.outline
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         } else {
             page.ogpTags.forEach { (k, v) ->
-                KeyValueRow(key = k, value = v, onCopy = { onCopy("$k: $v") })
+                KeyValueRow(key = k, value = v, copyIcon = copyIcon, onCopy = { onCopy("$k: $v") })
             }
         }
 
@@ -526,11 +513,11 @@ private fun MetaAndOgpTab(
             Text(
                 text = "No twitter:* meta tags found on this page.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.outline
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         } else {
             page.twitterTags.forEach { (k, v) ->
-                KeyValueRow(key = k, value = v, onCopy = { onCopy("$k: $v") })
+                KeyValueRow(key = k, value = v, copyIcon = copyIcon, onCopy = { onCopy("$k: $v") })
             }
         }
 
@@ -548,11 +535,11 @@ private fun MetaAndOgpTab(
             Text(
                 text = "No standard meta name tags found.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.outline
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         } else {
             page.standardMetaTags.forEach { (k, v) ->
-                KeyValueRow(key = k, value = v, onCopy = { onCopy("$k: $v") })
+                KeyValueRow(key = k, value = v, copyIcon = copyIcon, onCopy = { onCopy("$k: $v") })
             }
         }
     }
@@ -575,9 +562,10 @@ private fun JsonLdTab(
             Text(
                 text = "No <script type=\"application/ld+json\"> elements detected on this page.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.outline
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         } else {
+            val copyIcon = ImageVector.vectorResource(R.drawable.ic_content_copy)
             page.jsonLdList.forEachIndexed { index, item ->
                 OutlinedCard(
                     shape = themeCorner(ThemeCorner.CHIP),
@@ -618,7 +606,7 @@ private fun JsonLdTab(
                                 modifier = Modifier.size(28.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.ContentCopy,
+                                    imageVector = copyIcon,
                                     contentDescription = "Copy JSON",
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -690,12 +678,12 @@ private fun AllMetaTagsTab(
             placeholder = { Text("e.g. og:, description, viewport...") },
             singleLine = true,
             leadingIcon = {
-                Icon(imageVector = Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(imageVector = ImageVector.vectorResource(R.drawable.ic_search), contentDescription = null, modifier = Modifier.size(18.dp))
             },
             trailingIcon = {
                 if (searchQuery.isNotEmpty()) {
                     IconButton(onClick = { onSearchChange("") }) {
-                        Icon(imageVector = Icons.Default.Clear, contentDescription = "Clear", modifier = Modifier.size(16.dp))
+                        Icon(imageVector = ImageVector.vectorResource(R.drawable.ic_close), contentDescription = "Clear", modifier = Modifier.size(16.dp))
                     }
                 }
             },
@@ -717,9 +705,10 @@ private fun AllMetaTagsTab(
         Text(
             text = "Showing ${filteredList.size} of ${page.metaTags.size} meta tags:",
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.outline
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
+        val copyIcon = ImageVector.vectorResource(R.drawable.ic_content_copy)
         filteredList.forEach { tag ->
             Surface(
                 shape = themeCorner(ThemeCorner.FIELD),
@@ -772,7 +761,7 @@ private fun AllMetaTagsTab(
                         modifier = Modifier.size(28.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.ContentCopy,
+                            imageVector = copyIcon,
                             contentDescription = "Copy tag",
                             modifier = Modifier.size(14.dp)
                         )
@@ -784,7 +773,6 @@ private fun AllMetaTagsTab(
 }
 
 @Composable
-@OptIn(ExperimentalLayoutApi::class)
 internal fun BodyTextTab(
     page: ParsedWebPage,
     mode: Int,
@@ -860,7 +848,7 @@ internal fun BodyTextTab(
                         "Total extracted: $activeCharCount characters ($wordCount words)"
                     },
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
@@ -874,7 +862,7 @@ internal fun BodyTextTab(
                 )
             ) {
                 Icon(
-                    imageVector = Icons.Default.ContentCopy,
+                    imageVector = ImageVector.vectorResource(R.drawable.ic_content_copy),
                     contentDescription = null,
                     modifier = Modifier.size(14.dp)
                 )
@@ -886,7 +874,7 @@ internal fun BodyTextTab(
         if (mode == 0 && page.readabilityArticle?.excerpt?.isNotBlank() == true) {
             Surface(
                 shape = themeCorner(ThemeCorner.CONTROL),
-                color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f),
+                color = MaterialTheme.colorScheme.tertiaryContainer,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(10.dp)) {
@@ -916,7 +904,7 @@ internal fun BodyTextTab(
                 Text(
                     text = "No body text extracted with this method.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.outline,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(14.dp)
                 )
             } else {
@@ -968,7 +956,7 @@ private fun DetailItemCard(
             }
             IconButton(onClick = onCopy, modifier = Modifier.size(28.dp)) {
                 Icon(
-                    imageVector = Icons.Default.ContentCopy,
+                    imageVector = ImageVector.vectorResource(R.drawable.ic_content_copy),
                     contentDescription = "Copy",
                     modifier = Modifier.size(14.dp)
                 )
@@ -981,6 +969,7 @@ private fun DetailItemCard(
 private fun KeyValueRow(
     key: String,
     value: String,
+    copyIcon: ImageVector,
     onCopy: () -> Unit
 ) {
     Surface(
@@ -1012,7 +1001,7 @@ private fun KeyValueRow(
             }
             IconButton(onClick = onCopy, modifier = Modifier.size(28.dp)) {
                 Icon(
-                    imageVector = Icons.Default.ContentCopy,
+                    imageVector = copyIcon,
                     contentDescription = "Copy",
                     modifier = Modifier.size(14.dp)
                 )

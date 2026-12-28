@@ -11,12 +11,14 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.app.ActivityCompat
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalResources
 
 import me.bubblespark.tidilo.ui.components.TidiloModalBottomSheet
 
@@ -35,7 +37,6 @@ import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
 import me.bubblespark.tidilo.ui.components.HeaderDefaults
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.combinedClickable
@@ -50,13 +51,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -64,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
@@ -83,6 +78,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import java.time.format.DateTimeFormatter
+import me.bubblespark.tidilo.data.notifications.failureText
 import me.bubblespark.tidilo.data.notifications.hasPostNotificationsPermission
 import me.bubblespark.tidilo.data.rss.RssFetchInterval
 import me.bubblespark.tidilo.data.rss.LOCAL_NETWORK_PERMISSION_REQUIRED
@@ -112,16 +108,10 @@ fun RssSettingsScreen(
     onNavigateBack: () -> Unit,
     model: RssSettingsViewModel = viewModel(),
     isNotificationPermissionGranted: (Context) -> Boolean = ::hasPostNotificationsPermission,
-    onLaunchNotificationPermission: (() -> Unit)? = null,
-    requiresLocalNetworkPermission: Boolean = Build.VERSION.SDK_INT >= 37,
-    localNetworkRationale: (Activity) -> Boolean = {
-        ActivityCompat.shouldShowRequestPermissionRationale(it, ACCESS_LOCAL_NETWORK)
-    },
-    onOpenAppSettings: (Context) -> Unit = ::openAppDetailsSettings
+    requiresLocalNetworkPermission: Boolean = Build.VERSION.SDK_INT >= 37
 ) {
     val context = LocalContext.current
-    // LocalContext is the localized resource context, so take the Activity from the host view as SettingsScreen does.
-    val activity = LocalView.current.context as? Activity
+    val activity = LocalActivity.current
     val feeds by model.feeds.collectAsStateWithLifecycle()
     val settings by model.settings.collectAsStateWithLifecycle()
     val busy by model.busy.collectAsStateWithLifecycle()
@@ -167,31 +157,25 @@ fun RssSettingsScreen(
         model::onNotificationPermissionResult
     )
     val localNetworkLaunchPending by model.localNetworkLaunchPending.collectAsStateWithLifecycle()
+    fun showsLocalNetworkRationale() = activity != null && ActivityCompat.shouldShowRequestPermissionRationale(activity, ACCESS_LOCAL_NETWORK)
     var rationaleBeforeLaunch by remember { mutableStateOf(false) }
     val localNetworkLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         // No rationale before or after a denial means Android suppressed the prompt; only Settings can grant it.
-        val suppressed = !granted && activity != null && !rationaleBeforeLaunch && !localNetworkRationale(activity)
-        // Launch from the Activity, not the localized resource context, so Back returns to Tidilo.
-        if (suppressed) onOpenAppSettings(activity ?: context)
+        val suppressed = !granted && activity != null && !rationaleBeforeLaunch && !showsLocalNetworkRationale()
+        if (suppressed) openAppDetailsSettings(activity)
         model.onLocalNetworkPermissionResult(granted, suppressed)
     }
     var isResumed by remember { mutableStateOf(false) }
-    val currentLaunchOverride by rememberUpdatedState(onLaunchNotificationPermission)
     LaunchedEffect(permissionLaunchPending, isResumed, permissionLauncher) {
         if (permissionLaunchPending && isResumed && model.consumePermissionLaunchRequest()) {
-            val override = currentLaunchOverride
-            if (override != null) {
-                override()
-            } else {
-                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
+            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
     LaunchedEffect(localNetworkLaunchPending, isResumed, localNetworkLauncher) {
         if (localNetworkLaunchPending && isResumed && model.consumeLocalNetworkLaunchRequest()) {
             // Below API 37 local network access is implied by INTERNET.
             if (requiresLocalNetworkPermission) {
-                rationaleBeforeLaunch = activity?.let(localNetworkRationale) == true
+                rationaleBeforeLaunch = showsLocalNetworkRationale()
                 localNetworkLauncher.launch(ACCESS_LOCAL_NETWORK)
             } else model.onLocalNetworkPermissionResult(true)
         }
@@ -204,11 +188,14 @@ fun RssSettingsScreen(
             model.stopListening()
         }
     }
+    val showManualMobilePrompt = manualMobilePrompt && settingsLoad is StorageLoad.Ready
+    val showInitialFetchDialog = initialFetch != null
     RssSettingsContent(
         feeds = feeds,
         settings = settings,
         busy = busy,
-        error = error,
+        // Modal fetch dialogs show their own error while open.
+        error = error.takeUnless { showManualMobilePrompt || showInitialFetchDialog },
         wifi = wifi,
         onBack = onNavigateBack,
         onRetry = model::retry,
@@ -271,7 +258,7 @@ fun RssSettingsScreen(
             onFetchNow = { model.answerOpmlFirstFetch(fetchNow = true) }
         )
     }
-    if (manualMobilePrompt && settingsLoad is StorageLoad.Ready) {
+    if (showManualMobilePrompt) {
         RssManualFetchDialog(
             busy = busy,
             onChoice = model::confirmManualFetch,
@@ -279,14 +266,15 @@ fun RssSettingsScreen(
             error = error
         )
     }
-    if (initialFetch != null) {
+    if (showInitialFetchDialog) {
         val mobileNotice = settings.wifiOnly && wifi == false
         RssInitialFetchDialog(
             mobileNotice = mobileNotice,
             connected = online == true && wifi != null,
             busy = busy,
             onFetch = { model.fetchInitial(mobileNotice, isNotificationPermissionGranted(context)) },
-            onLater = { model.dismissInitialFetch(isNotificationPermissionGranted(context)) }
+            onLater = { model.dismissInitialFetch(isNotificationPermissionGranted(context)) },
+            error = error
         )
     }
     registration?.let {
@@ -303,11 +291,9 @@ fun RssSettingsScreen(
 @Composable
 internal fun RssNotificationPermissionDialog(
     onAllow: () -> Unit,
-    onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    onDismiss: () -> Unit
 ) {
     TidiloAlertDialog(
-        modifier = modifier,
         containerColor = currentThemeSurfaces().resolve(SurfaceRole.DIALOG).containerColor,
         shape = currentThemeSurfaces().resolve(SurfaceRole.DIALOG).shape,
         onDismissRequest = onDismiss,
@@ -371,14 +357,15 @@ internal fun RssManualFetchDialog(
 
 @Composable
 internal fun RssInitialFetchDialog(mobileNotice: Boolean, connected: Boolean, busy: Boolean,
-    onFetch: () -> Unit, onLater: () -> Unit) {
+    onFetch: () -> Unit, onLater: () -> Unit, error: String? = null) {
     TidiloAlertDialog(
             containerColor = currentThemeSurfaces().resolve(SurfaceRole.DIALOG).containerColor,
             shape = currentThemeSurfaces().resolve(SurfaceRole.DIALOG).shape,onDismissRequest = { if (!busy) onLater() }, title = { Text(stringResource(R.string.rss_initial_title)) },
-        text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.rss_initial_message))
             if (connected && mobileNotice) Text(stringResource(R.string.rss_initial_mobile), color = MaterialTheme.colorScheme.error)
-            if (!connected) Text(stringResource(R.string.rss_initial_offline), color = MaterialTheme.colorScheme.error)
+            if (!connected) Text(stringResource(R.string.rss_initial_offline), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error)
+            if (error != null) Text(error, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error)
         } },
         confirmButton = { TextButton(onClick = onFetch, enabled = connected && !busy) { Text(stringResource(R.string.rss_fetch_now)) } },
         dismissButton = { TextButton(onClick = onLater, enabled = !busy) { Text(stringResource(R.string.rss_later)) } })
@@ -397,7 +384,6 @@ internal fun RssRegistrationDialog(count: Int, busy: Boolean, onConfirm: () -> U
         dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.rss_cancel)) } })
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun RssSettingsContent(
     feeds: StorageLoad<List<RssFeedEntity>>, settings: RssSettings, busy: Boolean, error: String?, wifi: Boolean?,
@@ -423,6 +409,19 @@ internal fun RssSettingsContent(
     val listState = rememberLazyListState()
     val showAddFab = readyFeeds.isNotEmpty()
     val openNewFeed = { editingId = null; showEditor = true }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val dismissLabel = stringResource(R.string.rss_dismiss)
+    val currentOnDismissError by rememberUpdatedState(onDismissError)
+    LaunchedEffect(error, dismissLabel) {
+        snackbarHostState.currentSnackbarData?.dismiss()
+        if (error == null) return@LaunchedEffect
+        snackbarHostState.showSnackbar(
+            message = error,
+            actionLabel = dismissLabel,
+            duration = SnackbarDuration.Indefinite
+        )
+        currentOnDismissError()
+    }
     TidiloScreenScaffold(
         contentWindowInsets = screenSystemInsets(),
         bottomContentPadding = if (showAddFab) HeaderDefaults.RssActionClearance else 0.dp,
@@ -434,16 +433,26 @@ internal fun RssSettingsContent(
             )
         },
         overlay = {
-        if (showAddFab) FloatingActionButton(onClick = { if (!busy) openNewFeed() },
-            modifier = Modifier.align(Alignment.BottomEnd).screenActionInsets()
-                .padding(end = HeaderDefaults.HorizontalPadding + 16.dp, bottom = 16.dp).size(HeaderDefaults.RssActionSize)
-                .semantics { if (busy) disabled() },
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            shape = CircleShape,
-            elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 8.dp)) {
-            Icon(Icons.Default.Add, contentDescription = stringResource(R.string.rss_add_feed))
-        }
+            if (showAddFab) FloatingActionButton(
+                onClick = { if (!busy) openNewFeed() },
+                modifier = Modifier.align(Alignment.BottomEnd).screenActionInsets()
+                    .padding(end = HeaderDefaults.HorizontalPadding + 16.dp, bottom = 16.dp)
+                    .size(HeaderDefaults.RssActionSize)
+                    .semantics { if (busy) disabled() },
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                shape = CircleShape,
+                elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 8.dp)
+            ) {
+                Icon(ImageVector.vectorResource(R.drawable.ic_add), contentDescription = stringResource(R.string.rss_add_feed))
+            }
+            SnackbarHost(
+                snackbarHostState,
+                Modifier.align(Alignment.BottomCenter).screenActionInsets()
+                    .padding(bottom = if (showAddFab) HeaderDefaults.RssActionSize + 16.dp else 0.dp)
+            ) { data ->
+                Snackbar(data, actionOnNewLine = true)
+            }
         }
     ) { contentPadding ->
         Box(Modifier.fillMaxSize()) {
@@ -457,17 +466,13 @@ internal fun RssSettingsContent(
                     }
                 }
             }
-            if (error != null) item(key = "error") { RssCard {
-                Text(error, color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = onDismissError) { Text(stringResource(R.string.rss_dismiss)) }
-            } }
             if (readyFeeds.isNotEmpty()) {
-                item(key = "feed-heading") { Text(stringResource(R.string.rss_feed_count, readyFeeds.size),
+                item(key = "feed-heading", contentType = "feed-heading") { Text(stringResource(R.string.rss_feed_count, readyFeeds.size),
                     style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
             }
             when (feeds) {
-                StorageLoad.Loading -> item(key = "loading") { Text(stringResource(R.string.summary_loading)) }
-                StorageLoad.Error -> item(key = "load-error") {
+                StorageLoad.Loading -> item(key = "loading", contentType = "loading") { Text(stringResource(R.string.summary_loading)) }
+                StorageLoad.Error -> item(key = "load-error", contentType = "load-error") {
                     Column {
                     Text(stringResource(R.string.summary_error))
                     TextButton(onClick = onRetry) { Text(stringResource(R.string.summary_retry)) }
@@ -500,11 +505,11 @@ internal fun RssSettingsContent(
                     }
                 }
             }
-            item(key = "schedule-heading") {
+            item(key = "schedule-heading", contentType = "schedule-heading") {
             Text(stringResource(R.string.rss_schedule), style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             }
-            item(key = "schedule") {
+            item(key = "schedule", contentType = "schedule") {
             RssCard {
                 RssFetchIntervalRow(settings.fetchInterval, settingsEditable) { onSettings(settings.copy(fetchInterval = it)) }
                 HorizontalDivider()
@@ -512,7 +517,7 @@ internal fun RssSettingsContent(
                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 Row(Modifier.fillMaxWidth().toggleable(settings.wifiOnly, enabled = settingsEditable, role = Role.Switch,
                     onValueChange = { onSettings(settings.copy(wifiOnly = it)) }).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RssPreferenceIcon(Icons.Default.Wifi)
+                    RssPreferenceIcon(ImageVector.vectorResource(R.drawable.ic_wifi))
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(R.string.rss_wifi_only))
@@ -524,7 +529,7 @@ internal fun RssSettingsContent(
                 FilledTonalButton(onClick = onFetch, modifier = Modifier.fillMaxWidth(), enabled = settingsEditable && manualFetch == ManualFetchStatus.Idle && readyFeeds.any { it.enabled }) {
                     Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
                         if (manualFetch == ManualFetchStatus.Running) CircularProgressIndicator(Modifier.fillMaxSize(), strokeWidth = 2.dp)
-                        else Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.fillMaxSize())
+                        else Icon(ImageVector.vectorResource(R.drawable.ic_sync), contentDescription = null, modifier = Modifier.fillMaxSize())
                     }
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(when (manualFetch) {
@@ -572,19 +577,19 @@ internal fun RssSettingsContent(
 private fun RssFetchIntervalRow(interval: RssFetchInterval, enabled: Boolean, onSelect: (RssFetchInterval) -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     // A row disabled while the menu was open (busy, settings reload) must not reopen it once enabled again.
-    LaunchedEffect(enabled) { if (!enabled) expanded = false }
+    SideEffect(enabled) { if (!enabled) expanded = false }
     val value = rssFetchIntervalLabel(interval)
     Box {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
             .clickable(enabled = enabled, role = Role.DropdownList) { expanded = true },
             verticalAlignment = Alignment.CenterVertically) {
-            RssPreferenceIcon(Icons.Default.Sync)
+            RssPreferenceIcon(ImageVector.vectorResource(R.drawable.ic_sync))
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.rss_auto_fetch), style = MaterialTheme.typography.titleMedium)
                 Text(value, style = MaterialTheme.typography.bodySmall)
             }
-            Icon(Icons.Default.ArrowDropDown, contentDescription = null,
+            Icon(ImageVector.vectorResource(R.drawable.ic_arrow_drop_down), contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         TidiloDropdownMenu(expanded = expanded && enabled, onDismissRequest = { expanded = false }) {
@@ -594,7 +599,7 @@ private fun RssFetchIntervalRow(interval: RssFetchInterval, enabled: Boolean, on
                     text = { Text(rssFetchIntervalLabel(choice),
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) },
                     onClick = { expanded = false; if (!selected) onSelect(choice) },
-                    trailingIcon = { if (selected) Icon(Icons.Default.Check, contentDescription = null) },
+                    trailingIcon = { if (selected) Icon(ImageVector.vectorResource(R.drawable.ic_check), contentDescription = null) },
                     modifier = Modifier.semantics { this.selected = selected })
             }
         }
@@ -615,7 +620,6 @@ private fun RssPreferenceIcon(icon: androidx.compose.ui.graphics.vector.ImageVec
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun RssFeedCard(
     feed: RssFeedEntity,
@@ -658,7 +662,7 @@ private fun RssFeedCard(
                 Text(when (it) {
                     "XML_FETCH_FAILED" -> stringResource(R.string.rss_xml_fetch_failed)
                     LOCAL_NETWORK_PERMISSION_REQUIRED -> stringResource(R.string.rss_local_network_permission_required)
-                    else -> it
+                    else -> failureText(it).resolve(LocalResources.current)
                 }, color = MaterialTheme.colorScheme.error)
                 if (it == LOCAL_NETWORK_PERMISSION_REQUIRED) {
                     TextButton(onClick = onAllowLocalNetwork, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {
@@ -682,7 +686,7 @@ internal fun RssFeedEditor(original: RssFeedEntity?, onDismiss: () -> Unit, onDe
             Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(if (original == null) R.string.rss_add_feed else R.string.rss_edit), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                    IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = stringResource(R.string.rss_cancel)) }
+                    IconButton(onClick = onDismiss) { Icon(ImageVector.vectorResource(R.drawable.ic_close), contentDescription = stringResource(R.string.rss_cancel)) }
                 }
                 OutlinedTextField(url, { url = it }, label = { Text(stringResource(R.string.rss_feed_url)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())

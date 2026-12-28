@@ -1,6 +1,7 @@
 package me.bubblespark.tidilo.data
 
 import android.annotation.SuppressLint
+import android.content.Context
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
@@ -31,28 +32,28 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class RssManualFetchWorkTest {
-    private val context = InstrumentationRegistry.getInstrumentation().targetContext
-
-    /** Runs [block] against a fresh test WorkManager so the app's own work is neither seen nor cancelled. */
-    @SuppressLint("RestrictedApi") // Resets WorkManagerImpl.setDelegate(null) to restore the default WorkManager.
-    private suspend fun withTestWorkManager(block: suspend (WorkManager) -> Unit) {
-        val defaultManager = WorkManager.getInstance(context)
-        WorkManagerTestInitHelper.initializeTestWorkManager(context)
-        val manager = WorkManager.getInstance(context)
+/** Runs [block] against a fresh test WorkManager so the app's own work is neither seen nor cancelled. */
+@SuppressLint("RestrictedApi") // Resets WorkManagerImpl.setDelegate(null) to restore the default WorkManager.
+internal inline fun withTestWorkManager(context: Context, block: (WorkManager) -> Unit) {
+    val defaultManager = WorkManager.getInstance(context)
+    WorkManagerTestInitHelper.initializeTestWorkManager(context)
+    val manager = WorkManager.getInstance(context)
+    try {
+        assertNotNull(WorkManagerTestInitHelper.getTestDriver(context))
+        block(manager)
+    } finally {
         try {
-            assertNotNull(WorkManagerTestInitHelper.getTestDriver(context))
-            block(manager)
+            manager.cancelAllWork().result.get()
+            WorkManagerTestInitHelper.closeWorkDatabase()
         } finally {
-            try {
-                manager.cancelAllWork().result.get()
-                WorkManagerTestInitHelper.closeWorkDatabase()
-            } finally {
-                WorkManagerImpl.setDelegate(null)
-                assertSame(defaultManager, WorkManager.getInstance(context))
-            }
+            WorkManagerImpl.setDelegate(null)
+            assertSame(defaultManager, WorkManager.getInstance(context))
         }
     }
+}
+
+class RssManualFetchWorkTest {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test fun pendingWorkPreservesItsChoiceAcrossSchedulerReconciliation() = runBlocking {
         val db = AppDatabase.getInstance(context)
@@ -60,7 +61,7 @@ class RssManualFetchWorkTest {
         preferences.initialize()
         val original = preferences.state.value
         val feedId = "manual-test-${UUID.randomUUID()}"
-        withTestWorkManager { manager ->
+        withTestWorkManager(context) { manager ->
             fun pending() = manager.getWorkInfosForUniqueWork(RssScheduler.MANUAL).get().filter { !it.state.isFinished }
             try {
                 db.rssDao().putFeed(RssFeedEntity(feedId, "https://$feedId.invalid/feed", "Manual test"))
@@ -107,7 +108,7 @@ class RssManualFetchWorkTest {
     }
 
     @Test fun anUnfinishedManualRequestRejectsBothKindsOfDuplicate() = runBlocking {
-        withTestWorkManager { manager ->
+        withTestWorkManager(context) { manager ->
             val name = RssScheduler.MANUAL
             val pending = OneTimeWorkRequestBuilder<RssFetchWorker>()
                 .setInitialDelay(1, TimeUnit.HOURS)

@@ -21,7 +21,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.viewinterop.AndroidView
@@ -40,7 +39,7 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * Language, Theme, and Notification dialogs in a short landscape window at font scale 2.
+ * Language and Theme dialogs in a short landscape window at font scale 2.
  *
  * Dialog windows take their size from the real window and their density from their own context, so a
  * parent box cannot shrink them. The test rotates only its own activity once and renders the screen in a
@@ -56,7 +55,7 @@ class SettingsDialogLandscapeTest {
 
     private fun string(id: Int) = composeRule.activity.getString(id)
 
-    @Test fun dialogsScrollInShortLandscapeWindowsAtLargeFont() {
+    @Test fun languageAndThemeDialogsScrollInShortLandscapeWindowsAtLargeFont() {
         rotateToLandscape()
         composeRule.activityRule.scenario.onActivity { activity ->
             // Raise the density so the window is at most SHORT_HEIGHT_DP tall on any device; a taller
@@ -74,8 +73,7 @@ class SettingsDialogLandscapeTest {
                 }, Modifier.fillMaxSize())
             }
         }
-        for (dialog in listOf(R.string.settings_language_title, R.string.settings_theme_title,
-            R.string.settings_notification_title)) {
+        for (dialog in listOf(R.string.settings_language_title, R.string.settings_theme_title)) {
             assertDialogScrollsToLastControl(dialog)
         }
     }
@@ -103,7 +101,7 @@ class SettingsDialogLandscapeTest {
     private fun assertDialogScrollsToLastControl(dialog: Int) {
         val rowLabel = string(dialog)
         val close = string(R.string.common_close)
-        composeRule.onNode(hasText(rowLabel) and hasClickAction()).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.onNode(hasText(rowLabel) and hasClickAction()).performClick()
         val body = composeRule.onAllNodes(hasScrollAction() and hasAnyAncestor(isDialog()))[0]
         val closeButton = composeRule.onNode(hasText(close) and hasClickAction() and hasAnyAncestor(isDialog()))
         assertRendersAtLargeFont(rowLabel, closeButton.fetchSemanticsNode())
@@ -117,14 +115,10 @@ class SettingsDialogLandscapeTest {
         composeRule.waitForIdle()
 
         val viewport = body.fetchSemanticsNode().boundsInWindow
-        val role = when (dialog) {
-            R.string.settings_theme_title -> Role.Switch
-            R.string.settings_notification_title -> Role.Button
-            else -> Role.RadioButton
-        }
+        val role = if (dialog == R.string.settings_theme_title) Role.Switch else Role.RadioButton
         val controls = composeRule.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, role)
             and hasAnyAncestor(isDialog()), useUnmergedTree = true).fetchSemanticsNodes()
-        val last = if (role == Role.RadioButton) controls.last() else controls.first()
+        val last = if (role == Role.Switch) controls.first() else controls.last()
         val bounds = last.boundsInWindow
         // A large-font row can be taller than a cutout-constrained viewport, so require the
         // row to be scrolled into view with its label unclipped and a usable visible target.

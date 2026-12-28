@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.minus
+import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -41,7 +43,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -74,7 +75,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Dp
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.config.AppConfig
@@ -86,7 +86,7 @@ import me.bubblespark.tidilo.ui.components.CenteredCardLight
 import me.bubblespark.tidilo.ui.components.centerCardKey
 import me.bubblespark.tidilo.ui.components.domainAccent
 import me.bubblespark.tidilo.ui.components.isKnownEmpty
-import me.bubblespark.tidilo.ui.components.RememberAmbientLighting
+import me.bubblespark.tidilo.ui.components.AmbientLightingEffect
 import me.bubblespark.tidilo.ui.components.TidiloHeaderRow
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
@@ -117,7 +117,6 @@ fun LibraryScreen(
     onOpenRssSettings: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    val currentLanguage by AppConfig.currentLanguage.collectAsStateWithLifecycle()
     val filterMode by viewModel.filterMode.collectAsStateWithLifecycle()
     val selectedDomainFilter by viewModel.selectedDomainFilter.collectAsStateWithLifecycle()
     val selectedRssFeedFilter by viewModel.selectedRssFeedFilter.collectAsStateWithLifecycle()
@@ -130,7 +129,7 @@ fun LibraryScreen(
     val selectedCollection = collectionGroups.firstOrNull { it.id == selectedCollectionId }
     var editingCollectionId by rememberSaveable { mutableStateOf<String?>(null) }
     var showCollectionEditorSheet by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(collectionRows, collectionLoading, collectionError, selectedCollectionId) {
+    SideEffect(collectionRows, collectionLoading, collectionError, selectedCollectionId) {
         if (!collectionLoading && collectionError == null && selectedCollectionId != null && selectedCollection == null) viewModel.selectCollectionFilter(null)
     }
     val visualSource = LocalCacheVisualSource.current
@@ -148,7 +147,6 @@ fun LibraryScreen(
         (filterMode == LibraryFilterMode.DOMAIN && domainGroupsLoading) ||
         (filterMode == LibraryFilterMode.RSS && rssFeedGroupsLoading) ||
         (filterMode == LibraryFilterMode.COLLECTION && collectionLoading)
-    val localConfig = LocalConfiguration.current
     val viewMode by viewModel.viewMode.collectAsStateWithLifecycle()
     val includeRss by viewModel.includeRssInNewestFirst.collectAsStateWithLifecycle()
     val selectedDomainColor = rememberDomainAccentColor(selectedDomainFilter)
@@ -175,54 +173,34 @@ fun LibraryScreen(
     val collectionDetailListState = rememberLazyListState()
     val collectionDetailGridState = rememberLazyGridState()
 
-    var lastScrollCollection by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(selectedCollectionId) {
-        if (selectedCollectionId != lastScrollCollection) {
-            collectionDetailListState.requestScrollToItem(0)
-            collectionDetailGridState.requestScrollToItem(0)
-        }
-        lastScrollCollection = selectedCollectionId
+    ResetScrollOnChange(selectedCollectionId, initial = null) {
+        collectionDetailListState.requestScrollToItem(0)
+        collectionDetailGridState.requestScrollToItem(0)
     }
 
-    var lastScrollFilterMode by rememberSaveable { mutableStateOf(filterMode.name) }
-    LaunchedEffect(filterMode) {
-        if (lastScrollFilterMode != filterMode.name) {
-            newestFirstListState.requestScrollToItem(0)
-            newestFirstGridState.requestScrollToItem(0)
-            domainGridState.requestScrollToItem(0)
-            rssFeedGridState.requestScrollToItem(0)
-            collectionListState.requestScrollToItem(0)
-        }
-        lastScrollFilterMode = filterMode.name
+    ResetScrollOnChange(filterMode.name) {
+        newestFirstListState.requestScrollToItem(0)
+        newestFirstGridState.requestScrollToItem(0)
+        domainGridState.requestScrollToItem(0)
+        rssFeedGridState.requestScrollToItem(0)
+        collectionListState.requestScrollToItem(0)
     }
 
     // A scope change starts the new result at the top; Detail return keeps the saved scope and position.
-    var lastScrollIncludeRss by rememberSaveable { mutableStateOf(includeRss) }
-    LaunchedEffect(includeRss) {
-        if (lastScrollIncludeRss != includeRss) {
-            newestFirstListState.requestScrollToItem(0)
-            newestFirstGridState.requestScrollToItem(0)
-        }
-        lastScrollIncludeRss = includeRss
+    ResetScrollOnChange(includeRss) {
+        newestFirstListState.requestScrollToItem(0)
+        newestFirstGridState.requestScrollToItem(0)
     }
 
-    // Detail return restores the same domain; only an actual filter change resets its position.
-    var lastScrollDomain by rememberSaveable { mutableStateOf<String?>(null) }
-    var lastScrollFeed by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(selectedFeed?.id) {
-        if (selectedFeed != null && selectedFeed.id != lastScrollFeed) {
-            rssDetailListState.requestScrollToItem(0)
-            rssDetailGridState.requestScrollToItem(0)
-        }
-        lastScrollFeed = selectedFeed?.id
+    // Detail return restores the same domain or feed; only an actual filter change resets its position.
+    ResetScrollOnChange(selectedFeed?.id, initial = null, skipNull = true) {
+        rssDetailListState.requestScrollToItem(0)
+        rssDetailGridState.requestScrollToItem(0)
     }
-    LaunchedEffect(selectedDomainFilter) {
-        if (selectedDomainFilter != null && selectedDomainFilter != lastScrollDomain) {
-            // The other layout may be detached; request both positions without awaiting layout.
-            domainDetailListState.requestScrollToItem(0)
-            domainDetailGridState.requestScrollToItem(0)
-        }
-        lastScrollDomain = selectedDomainFilter
+    ResetScrollOnChange(selectedDomainFilter, initial = null, skipNull = true) {
+        // The other layout may be detached; request both positions without awaiting layout.
+        domainDetailListState.requestScrollToItem(0)
+        domainDetailGridState.requestScrollToItem(0)
     }
 
     val displayState = remember(filterMode, selectedDomainFilter, selectedFeed?.id, selectedCollection?.id) {
@@ -318,8 +296,9 @@ fun LibraryScreen(
         }
         else -> null
     }
-    // Kept while Detail covers the drill-down, so the light comes back with the page (see AmbientLightingEffect).
-    RememberAmbientLighting(activeDrillDownColor, ownerId = AmbientLightingState.LIBRARY_DRILLDOWN_OWNER, keepOnDispose = true)
+    // For a moving background in card colors. Kept while Detail covers the drill-down, so the color comes back
+    // with the page (see AmbientLightingEffect).
+    AmbientLightingEffect(activeDrillDownColor, ownerId = AmbientLightingState.LIBRARY_DRILLDOWN_OWNER, keepOnDispose = true)
     val showTabs = !isDrillDown
     val headerExtraHeight = if (showTabs) LibraryTabsHeight else 0.dp
     val headerHeight = HeaderDefaults.inlineBodyTopPadding(headerExtraHeight)
@@ -419,23 +398,18 @@ fun LibraryScreen(
                             overflow = TextOverflow.Clip
                         )
                     }
-                    val subtitlePresentation = LibrarySubtitle(
-                        headerSubtitle,
-                        // Over the publisher light only onSurface stays readable for every publisher color.
-                        if (activeDrillDownColor != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary
-                    )
                     AnimatedContent(
-                        targetState = subtitlePresentation,
+                        targetState = headerSubtitle,
                         transitionSpec = {
                             fadeIn(animationSpec = headerFadeSpec) togetherWith fadeOut(animationSpec = headerFadeSpec)
                         },
                         label = "header_subtitle"
                     ) { subtitle ->
                         Text(
-                            text = subtitle.text,
+                            text = subtitle,
                             modifier = Modifier.basicMarquee(initialDelayMillis = 2000),
                             style = MaterialTheme.typography.labelMedium,
-                            color = subtitle.color,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Clip
                         )
@@ -651,7 +625,7 @@ fun LibraryScreen(
                                 ) {
                                     if (rss) {
                                         items(items = rssFeedGroups, key = { it.feed.id }, contentType = { "rss_feed_card" }) { group ->
-                                            RssFeedCard(group, onClick = { viewModel.selectRssFeedFilter(group.feed) }, context = context, gallery = true)
+                                            RssFeedCard(group, onClick = { viewModel.selectRssFeedFilter(group.feed) }, context = context)
                                         }
                                     } else items(
                                         items = domainGroups,
@@ -663,8 +637,7 @@ fun LibraryScreen(
                                             onClick = {
                                                 viewModel.selectDomainFilter(group.domain)
                                             },
-                                            context = context,
-                                            gallery = true
+                                            context = context
                                         )
                                     }
                                 }
@@ -746,12 +719,32 @@ private val LibraryDisplayState.isDrillDown: Boolean
     get() = this is LibraryDisplayState.DomainDrillDown || this is LibraryDisplayState.RssFeedDrillDown ||
         this is LibraryDisplayState.CollectionDrillDown
 
-/** [this] with [extra] added to the top; the other sides are unchanged. */
-private fun PaddingValues.offsetTop(extra: Dp): PaddingValues = if (extra == 0.dp) this else object : PaddingValues {
-    override fun calculateLeftPadding(layoutDirection: LayoutDirection) = this@offsetTop.calculateLeftPadding(layoutDirection)
-    override fun calculateTopPadding() = this@offsetTop.calculateTopPadding() + extra
-    override fun calculateRightPadding(layoutDirection: LayoutDirection) = this@offsetTop.calculateRightPadding(layoutDirection)
-    override fun calculateBottomPadding() = this@offsetTop.calculateBottomPadding()
+/**
+ * [this] with [extra] added to the top; the other sides are unchanged. [extra] is negative while a drill-down fades out
+ * after the tabs came back, and [PaddingValues] cannot be created with a negative value.
+ */
+internal fun PaddingValues.offsetTop(extra: Dp): PaddingValues = when {
+    extra > 0.dp -> this + PaddingValues(top = extra)
+    extra < 0.dp -> this - PaddingValues(top = -extra)
+    else -> this
+}
+
+/**
+ * Runs [reset] when [value] changes from the last saved value (seeded with [initial] in `rememberSaveable`).
+ * When [skipNull] is true, changing to `null` skips [reset] but still records `null` so reopening the same value resets.
+ */
+@Composable
+private fun <T> ResetScrollOnChange(
+    value: T,
+    initial: T = value,
+    skipNull: Boolean = false,
+    reset: () -> Unit
+) {
+    var last by rememberSaveable { mutableStateOf(initial) }
+    SideEffect(value) {
+        if (value != last && (!skipNull || value != null)) reset()
+        last = value
+    }
 }
 
 /**
@@ -779,7 +772,7 @@ private fun LibraryPlates(
     // A window resize (rotation) changes the column count; the restored pixel offset would skip the leading row.
     val window = LocalWindowInfo.current.containerSize.let { "${it.width}x${it.height}" }
     var lastWindow by rememberSaveable { mutableStateOf(window) }
-    LaunchedEffect(window) {
+    SideEffect(window) {
         if (window != lastWindow) {
             gridState.requestScrollToItem(gridState.firstVisibleItemIndex)
             lastWindow = window
@@ -839,9 +832,6 @@ private fun LibraryPlates(
     }
 }
 
-/** Text and color must remain paired while an outgoing subtitle fades away. */
-internal data class LibrarySubtitle(val text: String, val color: Color)
-
 @Composable
 private fun rememberDomainAccentColor(domain: String?): Color? {
     val visual by rememberDomainVisual(domain = domain?.takeIf { it.isNotBlank() })
@@ -849,9 +839,9 @@ private fun rememberDomainAccentColor(domain: String?): Color? {
 }
 
 /**
- * The light of the selected collection's drill-down. While the collection rows (re)load, for example after
+ * The color the selected collection's drill-down gives the moving background. While the collection rows (re)load, for example after
  * Detail covered Library long enough to stop their flow, the collection is not known yet: Unspecified keeps
- * the light already shown instead of dropping it. Once loaded, a missing collection clears it (null).
+ * the color already shown instead of dropping it. Once loaded, a missing collection clears it (null).
  */
 internal fun collectionDrillDownLight(accent: Color?, loading: Boolean): Color? =
     accent ?: if (loading) Color.Unspecified else null

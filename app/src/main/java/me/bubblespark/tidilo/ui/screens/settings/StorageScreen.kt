@@ -23,12 +23,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bookmarks
-import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Storage
 import me.bubblespark.tidilo.ui.components.TidiloAlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -58,6 +52,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -71,6 +66,7 @@ import me.bubblespark.tidilo.data.formatCacheBytes
 import me.bubblespark.tidilo.ui.components.TidiloPageHeader
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
+import me.bubblespark.tidilo.ui.util.currentAppLocale
 
 @Composable
 fun StorageScreen(
@@ -148,7 +144,7 @@ internal fun StorageContent(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Default.Bookmarks,
+                                imageVector = ImageVector.vectorResource(R.drawable.ic_bookmarks),
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.size(28.dp)
@@ -174,16 +170,16 @@ internal fun StorageContent(
                                         text = "—",
                                         style = MaterialTheme.typography.headlineLarge,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.error
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     IconButton(
                                         onClick = onRetryCounts
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.Refresh,
+                                            imageVector = ImageVector.vectorResource(R.drawable.ic_refresh),
                                             contentDescription = stringResource(R.string.summary_retry),
-                                            tint = MaterialTheme.colorScheme.error,
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                             modifier = Modifier.size(20.dp)
                                         )
                                     }
@@ -191,7 +187,7 @@ internal fun StorageContent(
                             }
                             is StorageLoad.Ready -> {
                                 val total = counts.value.active + counts.value.trash
-                                val formattedTotal = NumberFormat.getIntegerInstance().format(total)
+                                val formattedTotal = NumberFormat.getIntegerInstance(currentAppLocale()).format(total)
                                 Text(
                                     text = formattedTotal,
                                     style = MaterialTheme.typography.headlineLarge,
@@ -213,7 +209,7 @@ internal fun StorageContent(
                         Text(
                             text = stringResource(R.string.summary_local_storage_note),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     }
                 }
@@ -224,7 +220,7 @@ internal fun StorageContent(
             // ==========================================
             StorageSectionCard(
                 title = stringResource(R.string.summary_storage),
-                icon = Icons.Default.Storage
+                icon = ImageVector.vectorResource(R.drawable.ic_storage)
             ) {
                 Crossfade(
                     targetState = cache,
@@ -251,7 +247,7 @@ internal fun StorageContent(
                                     Text(
                                         text = stringResource(R.string.summary_loading),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.outline
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
@@ -269,7 +265,7 @@ internal fun StorageContent(
                                     Text(
                                         text = stringResource(R.string.summary_total),
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.outline
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Text(
                                         text = formatCacheBytes(snapshot.totalBytes),
@@ -319,7 +315,7 @@ internal fun StorageContent(
                                     )
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.DeleteSweep,
+                                        imageVector = ImageVector.vectorResource(R.drawable.ic_delete_sweep),
                                         contentDescription = null,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -342,16 +338,16 @@ internal fun StorageContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Default.Lock,
+                    imageVector = ImageVector.vectorResource(R.drawable.ic_lock),
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.outline,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = stringResource(R.string.summary_storage_privacy),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.outline
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
@@ -496,7 +492,7 @@ private fun CacheBreakdownRow(
             Text(
                 text = detailText,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.outline
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

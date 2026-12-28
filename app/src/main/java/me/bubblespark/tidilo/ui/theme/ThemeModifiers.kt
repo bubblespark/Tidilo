@@ -10,26 +10,26 @@ data class ChipResolvedColors(
     val contentColor: Color
 )
 
+/** What a tag chip on a bookmark shows. The Private badge looks like an unmatched [SUBCATEGORY]. */
+enum class TagChip(val role: SurfaceRole) {
+    CATEGORY(SurfaceRole.CLASSIFICATION_CHIP),
+    SUBCATEGORY(SurfaceRole.CLASSIFICATION_CHIP),
+    ENTITY(SurfaceRole.ENTITY_CHIP)
+}
+
 /**
- * Resolves container and content colors for chips based on [style].
- * When [style.colorMode] is [ChipColorMode.PER_CATEGORY], uses [categoryContainerColor] and [categoryContentColor].
- * When [ChipColorMode.UNIFIED], uses [fallbackContainerColor] and [fallbackContentColor].
+ * Colors of [chip]. With [ChipColorMode.UNIFIED] it is neutral until it is [matched]. The containers are opaque, because
+ * Dynamic Color can return a light container for the dark theme, which a dark card behind it would darken.
  */
-fun resolveChipColors(
-    style: ThemeChipStyle,
-    categoryContainerColor: Color,
-    categoryContentColor: Color,
-    fallbackContainerColor: Color,
-    fallbackContentColor: Color
-): ChipResolvedColors {
-    return when (style.colorMode) {
-        ChipColorMode.PER_CATEGORY -> ChipResolvedColors(
-            containerColor = categoryContainerColor,
-            contentColor = categoryContentColor
-        )
-        ChipColorMode.UNIFIED -> ChipResolvedColors(
-            containerColor = fallbackContainerColor,
-            contentColor = fallbackContentColor
-        )
+fun ResolvedThemeSurfaces.tagChipColors(chip: TagChip, matched: Boolean): ChipResolvedColors {
+    if (!matched && preset.chipStyle.colorMode == ChipColorMode.UNIFIED) {
+        return resolve(chip.role).let { ChipResolvedColors(it.containerColor, it.contentColor) }
+    }
+    return with(colorScheme) {
+        when (chip) {
+            TagChip.CATEGORY -> ChipResolvedColors(primaryContainer, onPrimaryContainer)
+            TagChip.SUBCATEGORY -> ChipResolvedColors(secondaryContainer, onSecondaryContainer)
+            TagChip.ENTITY -> ChipResolvedColors(tertiaryContainer, onTertiaryContainer)
+        }
     }
 }

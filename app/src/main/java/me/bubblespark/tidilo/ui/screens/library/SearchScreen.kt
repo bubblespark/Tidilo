@@ -37,13 +37,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -53,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,17 +62,16 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -117,7 +110,6 @@ fun SearchScreen(
     bottomContentPadding: Dp = SearchTrailingPadding
 ) {
     val context = LocalContext.current
-    val currentLanguage by AppConfig.currentLanguage.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val searchHistory by viewModel.searchHistory.collectAsStateWithLifecycle()
     val initializationFailure by viewModel.initializationFailure.collectAsStateWithLifecycle()
@@ -145,7 +137,7 @@ fun SearchScreen(
     val focus = rememberSelectionFocus(selection, selecting)
     var panelHeight by remember { mutableStateOf(0.dp) }
     BackHandler(enabled = selecting) { selection.end() }
-    LaunchedEffect(searchQuery) {
+    SideEffect(searchQuery) {
         if (lastScrollQuery != searchQuery) {
             feedbackState.requestScrollToItem(0)
             resultListState.requestScrollToItem(0)
@@ -176,13 +168,6 @@ fun SearchScreen(
 
     val matchFieldNames = searchMatchFieldNames()
     val matchFieldSeparator = stringResource(R.string.search_match_separator)
-    val captionBaseStyle = MaterialTheme.typography.bodySmall
-    val configurationLocales = LocalConfiguration.current.locales
-    val captionLanguage = if (configurationLocales.isEmpty) null else configurationLocales[0].toLanguageTag()
-    val captionStyle = remember(captionBaseStyle, captionLanguage) {
-        if (captionLanguage == null) captionBaseStyle
-        else captionBaseStyle.copy(localeList = LocaleList(captionLanguage))
-    }
 
     val isPrivateVisible by AppConfig.isPrivateContentVisible.collectAsStateWithLifecycle()
     val activeQueryKey = remember(searchQuery, isPrivateVisible) {
@@ -238,7 +223,7 @@ fun SearchScreen(
             },
             leadingIcon = {
                 Icon(
-                    imageVector = Icons.Default.Search,
+                    imageVector = ImageVector.vectorResource(R.drawable.ic_search),
                     contentDescription = stringResource(R.string.search_content_desc),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -253,7 +238,7 @@ fun SearchScreen(
                             viewModel.clearSearchQuery()
                         }) {
                             Icon(
-                                imageVector = Icons.Default.Clear,
+                                imageVector = ImageVector.vectorResource(R.drawable.ic_close),
                                 contentDescription = stringResource(R.string.common_clear),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -266,7 +251,7 @@ fun SearchScreen(
                         onNavigateToTagSelection()
                     }) {
                         Icon(
-                            imageVector = Icons.Default.Tag,
+                            imageVector = ImageVector.vectorResource(R.drawable.ic_tag),
                             contentDescription = stringResource(R.string.search_tag_selection_content_desc),
                             tint = MaterialTheme.colorScheme.primary
                         )
@@ -341,7 +326,7 @@ fun SearchScreen(
         header = { TidiloHeaderRow(modifier = backgroundSemantics, navigationIcon = {
             IconButton(onClick = onNavigateBack, enabled = !selecting,
                 modifier = Modifier.padding(end = HeaderDefaults.NavigationTrailingGap).size(48.dp)) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back),
+                Icon(ImageVector.vectorResource(R.drawable.ic_arrow_back), stringResource(R.string.common_back),
                     tint = MaterialTheme.colorScheme.onBackground.copy(alpha = if (selecting) 0.38f else 1f))
             }
         }, actions = {
@@ -371,7 +356,7 @@ fun SearchScreen(
                 },
                 modifier = Modifier.basicMarquee(initialDelayMillis = 2000),
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Clip
             )
@@ -423,7 +408,7 @@ fun SearchScreen(
                                         text = stringResource(R.string.common_clear),
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.primary
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
                                 }
                             }
@@ -441,7 +426,7 @@ fun SearchScreen(
                                 Text(
                                     text = stringResource(R.string.search_no_recent),
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.outline
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -464,7 +449,7 @@ fun SearchScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.History,
+                                    imageVector = ImageVector.vectorResource(R.drawable.ic_history),
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(24.dp)
@@ -489,9 +474,9 @@ fun SearchScreen(
                                     modifier = Modifier.size(36.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.Close,
+                                        imageVector = ImageVector.vectorResource(R.drawable.ic_close),
                                         contentDescription = stringResource(R.string.common_remove),
-                                        tint = MaterialTheme.colorScheme.outline,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
@@ -514,13 +499,12 @@ fun SearchScreen(
                         val result = filteredBookmarks[index] ?: return@items
                         val item = result.bookmark
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            SearchMatchCaption(result.matchedFields, matchFieldNames, matchFieldSeparator, captionStyle)
+                            SearchMatchCaption(result.matchedFields, matchFieldNames, matchFieldSeparator)
                             BookmarkItemCard(
                                 bookmark = item,
                                 modifier = if (item.id == focus.origin) focus.target(focus.card) else Modifier,
                                 wordKeywords = wordKeywords,
                                 tagKeywords = tagKeywords,
-                                currentLanguage = currentLanguage,
                                 context = context,
                                 onToggleLike = { viewModel.toggleLike(item.id, EngagementSurface.SEARCH) },
                                 onClick = {
@@ -576,7 +560,6 @@ private fun SearchMatchCaption(
     fields: Set<BookmarkMatchField>,
     fieldNames: Map<BookmarkMatchField, String>,
     separator: String,
-    style: TextStyle,
     modifier: Modifier = Modifier
 ) {
     if (fields.isEmpty()) return
@@ -586,7 +569,7 @@ private fun SearchMatchCaption(
     Text(
         text = names,
         modifier = modifier.padding(horizontal = 8.dp),
-        style = style,
+        style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
 }

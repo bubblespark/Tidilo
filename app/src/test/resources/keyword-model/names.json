@@ -1,0 +1,346 @@
+[
+  {
+    "case": "a number that was cut is completed",
+    "title": "Acme 3.1.2を試す",
+    "description": "",
+    "marks": [[0, 8, 0.99, "product"]],
+    "names": [["Acme 3.1.2", 0.99, 0.968]],
+    "kept": ["Acme 3.1.2"]
+  },
+  {
+    "case": "a whole version stays",
+    "title": "Acme 3.15 is out",
+    "description": "",
+    "marks": [[0, 9, 0.99, "product"]],
+    "names": [["Acme 3.15", 0.99, 0.968]],
+    "kept": ["Acme 3.15"]
+  },
+  {
+    "case": "ends inside a Latin word",
+    "title": "RubyGems update",
+    "description": "",
+    "marks": [[0, 5, 0.99, "product"]],
+    "names": [],
+    "kept": []
+  },
+  {
+    "case": "a capital after a small letter may end a name",
+    "title": "AcmeCloud update",
+    "description": "",
+    "marks": [[0, 4, 0.99, "product"]],
+    "names": [["Acme", 0.99, 0.968]],
+    "kept": ["Acme"]
+  },
+  {
+    "case": "before a sign and a number",
+    "title": "KBNOTE#123 の件",
+    "description": "",
+    "marks": [[0, 6, 0.99, "product"]],
+    "names": [],
+    "kept": []
+  },
+  {
+    "case": "starts inside a katakana word",
+    "title": "スーパーマリオの話",
+    "description": "",
+    "marks": [[2, 7, 0.99, "product"]],
+    "names": [],
+    "kept": []
+  },
+  {
+    "case": "leaves two katakana outside",
+    "title": "ファイナルファンタジーを遊ぶ",
+    "description": "",
+    "marks": [[0, 9, 0.99, "product"]],
+    "names": [],
+    "kept": []
+  },
+  {
+    "case": "の goes off the front",
+    "title": "菓子店のもり屋で買う",
+    "description": "",
+    "marks": [[3, 7, 0.99, "product"]],
+    "names": [["もり屋", 0.99, 0.968]],
+    "kept": ["もり屋"]
+  },
+  {
+    "case": "の joins two marks, the weaker score counts",
+    "title": "みどりのVPSを借りた",
+    "description": "",
+    "marks": [[0, 4, 0.99, "product"], [4, 7, 0.985, "product"]],
+    "names": [["みどりのVPS", 0.985, 0.9574]],
+    "kept": ["みどりのVPS"]
+  },
+  {
+    "case": "before a unit of a company",
+    "title": "Acme事業部の話",
+    "description": "",
+    "marks": [[0, 4, 0.99, "product"]],
+    "names": [],
+    "kept": []
+  },
+  {
+    "case": "before a unit, but it also stands alone",
+    "title": "Acme事業部とAcmeの話",
+    "description": "",
+    "marks": [[0, 4, 0.99, "product"], [8, 12, 0.99, "product"]],
+    "names": [["Acme", 0.99, 0.968]],
+    "kept": ["Acme"]
+  },
+  {
+    "case": "a name that ends in a unit",
+    "title": "The Sales Department grows",
+    "description": "",
+    "marks": [[4, 20, 0.99, "product"]],
+    "names": [],
+    "kept": []
+  },
+  {
+    "case": "a quoted title is one name",
+    "title": "「Foo One / Bar Two」を見た",
+    "description": "",
+    "marks": [[1, 8, 0.99, "product"], [11, 18, 0.99, "product"]],
+    "names": [["Foo One / Bar Two", 0.99, 0.968]],
+    "kept": ["Foo One / Bar Two"]
+  },
+  {
+    "case": "a quoted title with a stronger part keeps that part",
+    "title": "「Foo One / Bar Two」を見た",
+    "description": "",
+    "marks": [[1, 8, 0.99, "product"], [11, 18, 0.97, "product"]],
+    "names": [["Foo One", 0.99, 0.968]],
+    "kept": ["Foo One"]
+  },
+  {
+    "case": "half of a quotation mark",
+    "title": "新刊「灯台の夜」と海",
+    "description": "",
+    "marks": [[0, 7, 0.4, "product"], [9, 10, 0.3, "product"]],
+    "names": [["灯台の夜", 0.4, 0.4451]],
+    "kept": []
+  },
+  {
+    "case": "a cut bracket is closed",
+    "title": "Foo（AB-1）を買う",
+    "description": "",
+    "marks": [[0, 6, 0.99, "product"]],
+    "names": [["Foo（AB-1）", 0.99, 0.968]],
+    "kept": ["Foo（AB-1）"]
+  },
+  {
+    "case": "a bracket without its partner goes",
+    "title": "Foo) を買う",
+    "description": "",
+    "marks": [[0, 4, 0.99, "product"]],
+    "names": [["Foo", 0.99, 0.968]],
+    "kept": ["Foo"]
+  },
+  {
+    "case": "list with a middle dot",
+    "title": "Foo・Barの話",
+    "description": "",
+    "marks": [[0, 7, 0.99, "product"]],
+    "names": [["Foo", 0.99, 0.968], ["Bar", 0.99, 0.968]],
+    "kept": ["Foo", "Bar"]
+  },
+  {
+    "case": "katakana with a middle dot stays whole",
+    "title": "フォース・ウィングの話",
+    "description": "",
+    "marks": [[0, 9, 0.99, "product"]],
+    "names": [["フォース・ウィング", 0.99, 0.968]],
+    "kept": ["フォース・ウィング"]
+  },
+  {
+    "case": "list with a comma and vs",
+    "title": "Foo, Bar vs Bazz",
+    "description": "",
+    "marks": [[0, 16, 0.99, "product"]],
+    "names": [["Foo", 0.99, 0.968], ["Bar", 0.99, 0.968], ["Bazz", 0.99, 0.968]],
+    "kept": ["Foo", "Bar", "Bazz"]
+  },
+  {
+    "case": "list with と",
+    "title": "FooとBarを使う",
+    "description": "",
+    "marks": [[0, 7, 0.99, "product"]],
+    "names": [["Foo", 0.99, 0.968], ["Bar", 0.99, 0.968]],
+    "kept": ["Foo", "Bar"]
+  },
+  {
+    "case": "list with a plus sign",
+    "title": "Foo One + Bar Two",
+    "description": "",
+    "marks": [[0, 17, 0.99, "product"]],
+    "names": [["Foo One", 0.99, 0.968], ["Bar Two", 0.99, 0.968]],
+    "kept": ["Foo One", "Bar Two"]
+  },
+  {
+    "case": "a slash splits, but not CI/CD and HTTP/2",
+    "title": "Go/Rust and CI/CD and HTTP/2",
+    "description": "",
+    "marks": [[0, 7, 0.99, "product"], [12, 17, 0.99, "product"], [22, 28, 0.99, "product"]],
+    "names": [["Go", 0.99, 0.968], ["Rust", 0.99, 0.968], ["CI/CD", 0.99, 0.968], ["HTTP/2", 0.99, 0.968]],
+    "kept": ["Go", "Rust", "CI/CD", "HTTP/2"]
+  },
+  {
+    "case": "small words go off the end, a plus stays",
+    "title": "TLA+ and Disney+",
+    "description": "",
+    "marks": [[0, 8, 0.99, "product"], [9, 16, 0.99, "product"]],
+    "names": [["TLA+", 0.99, 0.968], ["Disney+", 0.99, 0.968]],
+    "kept": ["TLA+", "Disney+"]
+  },
+  {
+    "case": "a country in front",
+    "title": "米Acmeが発表",
+    "description": "",
+    "marks": [[0, 5, 0.99, "product"]],
+    "names": [["Acme", 0.99, 0.968]],
+    "kept": ["Acme"]
+  },
+  {
+    "case": "the number counts something",
+    "title": "Foo 3周年を祝う",
+    "description": "",
+    "marks": [[0, 5, 0.99, "product"]],
+    "names": [["Foo", 0.99, 0.968]],
+    "kept": ["Foo"]
+  },
+  {
+    "case": "the number counts something, English",
+    "title": "Foo 5 tips for long drafts",
+    "description": "",
+    "marks": [[0, 5, 0.99, "product"]],
+    "names": [["Foo", 0.99, 0.968]],
+    "kept": ["Foo"]
+  },
+  {
+    "case": "tier, version word, number",
+    "title": "Pro and Beta 2 and 3,000",
+    "description": "",
+    "marks": [[0, 3, 0.99, "product"], [8, 14, 0.99, "product"], [19, 24, 0.99, "product"]],
+    "names": [],
+    "kept": []
+  },
+  {
+    "case": "weak words below 0.995",
+    "title": "the shell and 設計 today",
+    "description": "",
+    "marks": [[4, 9, 0.99, "product"], [14, 16, 0.99, "product"]],
+    "names": [],
+    "kept": []
+  },
+  {
+    "case": "the same words from 0.995 on",
+    "title": "the shell and 設計 today",
+    "description": "",
+    "marks": [[4, 9, 0.999, "product"], [14, 16, 0.999, "product"]],
+    "names": [["shell", 0.999, 0.9939], ["設計", 0.999, 0.9939]],
+    "kept": ["shell", "設計"]
+  },
+  {
+    "case": "a weaker mark does not change a stronger name",
+    "title": "「Foo Barr」を見た",
+    "description": "",
+    "marks": [[1, 4, 0.99, "product"], [5, 9, 0.4, "product"]],
+    "names": [["Foo", 0.99, 0.968]],
+    "kept": ["Foo"]
+  },
+  {
+    "case": "the same name twice, the higher score counts",
+    "title": "Foo and FOO",
+    "description": "",
+    "marks": [[0, 3, 0.6, "product"], [8, 11, 0.99, "product"]],
+    "names": [["FOO", 0.99, 0.968]],
+    "kept": ["FOO"]
+  },
+  {
+    "case": "words that are never a keyword, with and without a year",
+    "title": "Advent Calendar 2026 and GA and TL;DR",
+    "description": "",
+    "marks": [[0, 20, 0.99, "product"], [25, 27, 0.99, "product"], [32, 37, 0.99, "product"]],
+    "names": [],
+    "kept": []
+  },
+  {
+    "case": "the same words with a host stay",
+    "title": "Acme Advent Calendar 2026",
+    "description": "",
+    "marks": [[0, 25, 0.99, "product"]],
+    "names": [["Acme Advent Calendar 2026", 0.99, 0.968]],
+    "kept": ["Acme Advent Calendar 2026"]
+  },
+  {
+    "case": "words people search for stay",
+    "title": "AI and PC and OSS and オープンソース",
+    "description": "",
+    "marks": [[0, 2, 0.99, "product"], [7, 9, 0.99, "product"], [14, 17, 0.99, "product"], [22, 29, 0.99, "product"]],
+    "names": [["AI", 0.99, 0.968], ["PC", 0.99, 0.968], ["OSS", 0.99, 0.968], ["オープンソース", 0.99, 0.968]],
+    "kept": ["AI", "PC", "OSS", "オープンソース"]
+  },
+  {
+    "case": "longer than 40 characters",
+    "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx is long",
+    "description": "",
+    "marks": [[0, 41, 0.999, "product"]],
+    "names": [],
+    "kept": []
+  },
+  {
+    "case": "two forms: the end of the longer one",
+    "title": "Nintendo Switch 2 is here",
+    "description": "Switch 2 sells well.",
+    "marks": [[0, 17, 0.99, "product"], [26, 34, 0.99, "product"]],
+    "names": [["Nintendo Switch 2", 0.99, 0.968], ["Switch 2", 0.99, 0.968]],
+    "kept": ["Nintendo Switch 2"]
+  },
+  {
+    "case": "two forms: where the script changes",
+    "title": "NTTドコモの新料金",
+    "description": "ドコモが発表した。",
+    "marks": [[0, 6, 0.99, "product"], [11, 14, 0.99, "product"]],
+    "names": [["NTTドコモ", 0.99, 0.968], ["ドコモ", 0.99, 0.968]],
+    "kept": ["NTTドコモ"]
+  },
+  {
+    "case": "two forms: a sure one does not give way to an unsure one",
+    "title": "AMD Radeon is here",
+    "description": "Radeon sells well.",
+    "marks": [[0, 10, 0.8, "product"], [19, 25, 0.99, "product"]],
+    "names": [["Radeon", 0.99, 0.968], ["AMD Radeon", 0.8, 0.7465]],
+    "kept": ["Radeon", "AMD Radeon"]
+  },
+  {
+    "case": "two forms: not for front parts",
+    "title": "Switch 2 or Switch",
+    "description": "",
+    "marks": [[0, 8, 0.99, "product"], [12, 18, 0.99, "product"]],
+    "names": [["Switch 2", 0.99, 0.968], ["Switch", 0.99, 0.968]],
+    "kept": ["Switch 2", "Switch"]
+  },
+  {
+    "case": "two forms: not after for",
+    "title": "Kit for PCIe 5.0",
+    "description": "PCIe 5.0 is fast.",
+    "marks": [[0, 16, 0.99, "product"], [17, 25, 0.99, "product"]],
+    "names": [["Kit for PCIe 5.0", 0.99, 0.968], ["PCIe 5.0", 0.99, 0.968]],
+    "kept": ["Kit for PCIe 5.0", "PCIe 5.0"]
+  },
+  {
+    "case": "two forms: the bracket goes",
+    "title": "Acme 1（AB-1）",
+    "description": "Acme 1 is small.",
+    "marks": [[0, 12, 0.99, "product"], [13, 19, 0.99, "product"]],
+    "names": [["Acme 1（AB-1）", 0.99, 0.968], ["Acme 1", 0.99, 0.968]],
+    "kept": ["Acme 1"]
+  },
+  {
+    "case": "a name in title and description",
+    "title": "Foo One を使う",
+    "description": "Foo One は速い。",
+    "marks": [[0, 7, 0.9, "product"], [12, 19, 0.8, "product"]],
+    "names": [["Foo One", 0.9, 0.8414]],
+    "kept": ["Foo One"]
+  }
+]

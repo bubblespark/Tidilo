@@ -100,14 +100,16 @@ Together they are one text: `title + "\n" + description`. A title holds no line 
 | Output `logits` | float `[batch, length, 29]`: 0 = no name, `1 + 2k` = begins a name of kind k, `2 + 2k` = goes on in it |
 | Vocabulary | One line per piece, piece and score divided by a tab. Line n, counted from 0, is id n + 4. 0 padding, 1 start, 2 separator, 3 unknown |
 
+**One text per run, without padding, so `mask` is always 1.** The model takes the scale of its 8-bit numbers from the whole input: other texts in the batch, or padding, change the scores by up to 0.24, and the limits in §5 hold for single texts only. The session has two threads and no memory arena; everything else is the default of ONNX Runtime.
+
 The first five kinds are keywords: product, organization, work, technology, event. The other nine (person, character, place, facility, species, food, disease, celestial, genre) exist so that such names can be told apart; they are not reported.
 
 ### From text to `ids`
 
-Title and description go through these steps one by one, each on its own:
+Title and description go through these steps one by one, each on its own. Only the first 10,000 UTF-16 units of each are read, so that a very long description of a feed does not take seconds; the model reads about 1,000 characters, and no measured text was longer than 5,843:
 
-1. **Normalize.** A character and the combining marks behind it (class other than 0, above U+02FF, and U+3099, U+309A, U+FF9E, U+FF9F) become NFKC together. White space becomes one space, none at the start or the end. Control, format, private, unassigned, and surrogate characters are dropped. Each resulting character remembers the range of the original text it came from. Android uses its ICU (`android.icu`) for this, because the character data of a JVM can have another Unicode version.
-2. **Split** into the vocabulary pieces with the highest sum of scores (unigram model, Viterbi), after "▁" (U+2581) was put in front and in place of every space. A character without a piece is unknown and scores 10 below the lowest piece; unknown characters side by side are one piece.
+1. **Normalize.** A character and the combining marks behind it (class other than 0, above U+02FF, and U+3099, U+309A, U+FF9E, U+FF9F) become NFKC together. White space (U+0009 to U+000D, U+001C to U+0020, U+0085, and every Unicode space, line, or paragraph separator) becomes one space, none at the start or the end. All other control, format, private, unassigned, and surrogate characters are dropped. Each resulting character remembers the range of the original text it came from. Android uses its ICU (`android.icu`) for this, because the character data of a JVM can have another Unicode version.
+2. **Split** into the vocabulary pieces with the highest sum of scores (unigram model, Viterbi), after "▁" (U+2581) was put in front and in place of every space. A character without a piece is unknown and scores 10 below the lowest piece; unknown characters side by side are one piece. Of equal sums, the piece that starts first stays. An empty text has no piece, so `ids` of two empty texts are 1, 2, 2.
 3. **Back to the text.** A piece covers the original ranges of its characters without the leading space, counted in UTF-16 units.
 
 ### Marks
@@ -116,9 +118,9 @@ A mark is `[start, end, score, kind]`.
 
 - **Positions count UTF-16 units** of the one text, end not included, so `text.substring(start, end)` is the marked text.
 - `score` is the raw score of the model from 0 to 1. **It is not the percentage** (§4) and is never shown or compared with a limit of §5.
-- **From `logits`:** softmax per piece; a piece scores the sum of "begins" and "goes on" over the five kinds. Latin letters and digits without a gap are one word with the mean of its pieces. Words side by side, or with only white space between them on one line, form one mark until a word begins a new name (its first piece has at least as much "begins" as "goes on") or lies below the floor; a version number always goes on. The mark has the mean of its words, rounded to four places.
+- **From `logits`:** softmax per piece; a piece scores the sum of "begins" and "goes on" over the five kinds. Latin letters and digits (below U+0250 in the original text, so accents and "²" count and full-width letters do not) without a gap are one word with the mean of its pieces. So are the pieces of one character that became several ("㍿"), and such a word reaches to the end of its last piece ("ⅡDX" can be split into "I", "ID", and "X"). Words side by side, or with only white space between them on one line, form one mark until a word begins a new name (its first piece has at least as much "begins" as "goes on") or lies below the floor; a version number always goes on when nothing or exactly one U+0020 stands before it. A version number is a whole word of the form `v?\p{Nd}+(\.\p{Nd}+)*[a-z]?`. The mark has the mean of its words, rounded to four places.
 - Marks do not overlap. They are read at a floor of 0.3, then at 0.2, 0.1, 0.05, and 0.02; a weaker mark is taken only where no stronger one lies.
-- The kind is for diagnosis only. No rule depends on it.
+- The kind is the one with the highest sum over the words, the first one when equal. It is for diagnosis only. No rule depends on it.
 - **Rounding.** On x86_64 the marks equal the stored reference (§7) up to a difference of 0.0001 in the score. ARM processors round differently: a few percent of the texts get a slightly different mark, and that is no mistake.
 
 ## 4. From Marks to Names

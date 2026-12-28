@@ -36,6 +36,8 @@ One UTF-8 JSON object, uncompressed. The suggested name is `tidilo-backup-YYYYMM
       "ogImageUrl": null, "rssFeedId": null, "rssPublishedAt": null,
       "collectionIds": ["…"],
       "pageTags": ["…"],
+      "taggingState": "CHECKED",
+      "modelCandidates": [{ "value": "…", "percentage": 0.8 }],
       "events": [{ "type": 2, "surface": 1, "at": 0 }],
       "suppression": { "until": null, "permanent": true }
     }
@@ -52,12 +54,14 @@ One UTF-8 JSON object, uncompressed. The suggested name is `tidilo-backup-YYYYMM
 - Every key is always written. A missing value is `null`, and an empty list is `[]`. `suppression` is `null` for a bookmark that is not hidden from Discover. A missing or non-boolean `includesPrivate` is read as `true`.
 - Times are epoch milliseconds. Bookmarks are ordered by ID, and `events` by time.
 - `type`, `surface`, and `axis` are the persisted append-only codes `EngagementType`, `EngagementSurface`, and `TopicAxis`.
-- `pageTags` are the bookmark's entity candidates that come from page tags. Names of the keyword model are not written. `entities` keeps the stored order.
+- `pageTags` holds only the bookmark's entity candidates from page tags; no name of the keyword model appears there. `entities` keeps the stored order.
+- `taggingState` is `"CHECKED"`, `"LEFT_OVER"`, or `null` (no state). A bookmark that was waiting is written as `"LEFT_OVER"`.
+- `modelCandidates` holds the bookmark's candidates and suggestions from the keyword model, each with `value` and `percentage` (from `0` to `1`).
 - Derived values (domain, search fields, image key) are not written.
 - `subscribed: false` marks an unsubscribed feed, written only because a saved bookmark still belongs to it. `enabled` is the fetch switch and is independent of it.
 - `rssFeedId` can name a feed that is not in `feeds`, because the feed was left out (§2).
 
-**Left out:** image and icon caches, Trash, search history, notifications, unfinished URL imports, AI usage statistics, tagging skips, Discover snapshots and map, RSS receipts, and all app settings.
+**Left out:** image and icon caches, Trash, search history, notifications, unfinished URL imports, AI usage statistics, tagging skips, keyword-tagging run records (`inRun` and run additions), Discover snapshots and map, RSS receipts, and all app settings.
 
 ---
 
@@ -180,7 +184,7 @@ A run requested before the old marker was read gives way to this message, so it 
 - **IDs.** An ID does not identify a bookmark: early builds used the sample's ID `b1` for another page. When another URL uses the ID in the Library or in Trash, the bookmark gets a new ID, and everything nested in it follows.
 - **Untouched sample.** The sample bookmark that versions up to 0.6.5 added to an empty library counts as missing while it was never edited (`updatedAt` equals `createdAt`, no Like, no collection). It is removed first, so its keywords block no alias, and comes back when the file has it. A sample with the same `createdAt` as the file's copy came from this file and stays, so a second restore adds nothing.
 - **Private.** Bookmarks already here become Private only when this restore turns their domain Private. An added bookmark keeps the flag of the file when the file lists its domain as Private, and becomes Private when only the device does. A bookmark the user made public therefore stays public.
-- **Keywords.** Aliases are added before bookmarks. Page tags become entity candidates directly, without promotion, so keywords of other bookmarks do not change.
+- **Keywords.** Aliases are added before bookmarks. Page tags and `modelCandidates` become entity candidates directly, without promotion, so keywords of other bookmarks do not change. Every added bookmark gets the exact `taggingState` of the backup (`WAITING` becomes `LEFT_OVER`; `null` clears any older state left on the device for the same ID), with its run record cleared; a restore never starts tagging by itself.
 - **Events** of one bookmark are inserted by time, because maintenance takes the highest row ID for the latest one. Events left from a copy in Trash are merged by count, since former counters were migrated to several identical rows.
 - **RSS dates.** Every added article starts over on the day of the restore, or most would expire in the next maintenance run. A read one gets the restore time as `lastInteractedAt`; an unread one as `createdAt`, 1 ms apart in the old order. `rssPublishedAt` and all other bookmarks keep their dates.
 - A bookmark whose feed is not in the file is restored as a manual bookmark.
@@ -207,7 +211,7 @@ Sections can come in any order. An item without a required value is skipped and 
 
 | Item | Required | Defaults of other values |
 | :--- | :--- | :--- |
-| Bookmark | `url` (HTTP or HTTPS), `title`, `isPrivate` | `id`: new. `createdAt`: `exportedAt`, else the restore time. `updatedAt`: `createdAt`. Unknown category: none. Unknown event type: event dropped. Unknown surface: `UNKNOWN` |
+| Bookmark | `url` (HTTP or HTTPS), `title`, `isPrivate` | `id`: new. `createdAt`: `exportedAt`, else the restore time. `updatedAt`: `createdAt`. Unknown category: none. Unknown `taggingState`: none (`WAITING` becomes `LEFT_OVER`). `modelCandidates`: empty; entries without a non-blank `value` or a `percentage` in `0..1` are dropped. Unknown event type: event dropped. Unknown surface: `UNKNOWN` |
 | Collection | `id`, `title` | Unknown icon: `folder`. Unknown color: 0. `pinnedAt`: not pinned (files from before pins do not have it) |
 | Feed | `id`, `url` | `title`: the URL. `enabled`, `subscribed`: `true` |
 | Domain | `domain`, `isPrivate` | |
@@ -227,7 +231,7 @@ A backup made with 0.6.3 must stay restorable in every later version.
 
 - **Keep reading.** Every version reads format version 1 and all later ones up to its own. Unknown keys are ignored and missing optional values get their default, so adding an optional value does not raise `version`.
 - **Raise `version` when a meaning changes.** An app update converts the database but not backup files. A change to the meaning of a saved value, such as renaming a category, reusing a code, or building keyword keys differently, raises `version` and converts older files on reading, in the same pull request.
-- **Sample file.** `app/src/androidTest/assets/backup-v1.json` uses every key, category, code, and icon of version 1. An Android test restores it completely. The JVM test `BackupSampleCompatibilityTest` checks that its values still mean the same, because pull requests run only JVM tests. Never edit the file to make a later change pass.
+- **Sample file.** `app/src/androidTest/assets/backup-v1.json` uses every original key, category, code, and icon of version 1; it does not include optional values added later (such as `pinnedAt`, `taggingState`, and `modelCandidates`). An Android test restores it completely. The JVM test `BackupSampleCompatibilityTest` checks that its values still mean the same, because pull requests run only JVM tests. Never edit the file to make a later change pass.
 
 ---
 

@@ -3,6 +3,8 @@ package me.bubblespark.tidilo.data.backup
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import kotlinx.coroutines.runBlocking
+import me.bubblespark.tidilo.data.ModelName
+import me.bubblespark.tidilo.data.db.TaggingState
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -66,6 +68,8 @@ class BackupFileReaderTest {
             assertEquals("", entity.note)
             assertNull(entity.category)
             assertNull(suppression)
+            assertNull(taggingState)
+            assertEquals(emptyList<ModelName>(), modelCandidates)
         }
         with(contents.feeds.single()) {
             assertEquals("https://a.example/rss", title)
@@ -83,6 +87,10 @@ class BackupFileReaderTest {
                 {"id": "p", "title": "P", "pinnedAt": 7}]""",
             bookmarks = """{"id": 5, "url": "https://a.example/1", "title": "A", "isPrivate": false, "category": "Future", "subcategory": "None",
                 "note": 3, "createdAt": 1.5, "entities": ["Kotlin", 4, null], "suppression": 3,
+                "taggingState": "FUTURE",
+                "modelCandidates": [{"value": "Ok", "percentage": 1}, {"value": "Zero", "percentage": 0}, {"value": "High", "percentage": 1.01},
+                    {"value": "Neg", "percentage": -0.1}, {"value": "Inf", "percentage": 1e309}, {"value": "Str", "percentage": "0.8"},
+                    {"value": "   ", "percentage": 0.8}, {"percentage": 0.8}, 42],
                 "events": [{"type": 99, "surface": 1, "at": 1}, {"type": 2, "surface": 99, "at": 2}, {"type": 2}, 7]}"""))
         assertEquals(emptyList<RestoreProblem>(), contents.problems)
         with(bookmarks.single()) {
@@ -92,10 +100,25 @@ class BackupFileReaderTest {
             assertEquals(900L, entity.createdAt)
             assertEquals(listOf("Kotlin"), entity.entities)
             assertNull(suppression)
+            assertNull(taggingState)
+            assertEquals(listOf(ModelName("Ok", 1.0), ModelName("Zero", 0.0)), modelCandidates)
             assertEquals(listOf(Triple(2, 0, 2L)), events.map { Triple(it.type, it.surface, it.at) })
         }
         with(contents.collections.first()) { assertEquals(listOf("folder", 0, 900L, null), listOf(presetIconId, colorIndex, createdAt, pinnedAt)) }
         assertEquals(7L, contents.collections.last().pinnedAt)
+    }
+
+    @Test fun taggingStateAndModelCandidatesAreRead() {
+        val contents = read(backup(bookmarks = """
+            {"url": "https://a.example/1", "title": "A", "isPrivate": false, "taggingState": "CHECKED",
+             "modelCandidates": [{"value": "Acme", "percentage": 0.825}, {"value": "Beta", "percentage": 0.55}]},
+            {"url": "https://a.example/2", "title": "B", "isPrivate": false, "taggingState": "WAITING", "modelCandidates": []},
+            {"url": "https://a.example/3", "title": "C", "isPrivate": false, "taggingState": "LEFT_OVER"},
+            {"url": "https://a.example/4", "title": "D", "isPrivate": false, "taggingState": null}"""))
+        assertEquals(emptyList<RestoreProblem>(), contents.problems)
+        assertEquals(listOf(TaggingState.CHECKED, TaggingState.LEFT_OVER, TaggingState.LEFT_OVER, null), bookmarks.map { it.taggingState })
+        assertEquals(listOf(ModelName("Acme", 0.825), ModelName("Beta", 0.55)), bookmarks[0].modelCandidates)
+        assertEquals(emptyList<ModelName>(), bookmarks[1].modelCandidates)
     }
 
     @Test fun unreadableItemsAreNamedAndExplained() {

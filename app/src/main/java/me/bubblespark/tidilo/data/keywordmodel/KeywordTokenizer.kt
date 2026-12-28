@@ -46,7 +46,8 @@ internal fun normalizeForKeywords(original: String): NormalizedText {
         }
         start = end
     }
-    return NormalizedText(text.removeSuffix(" ").toString(), from.toIntArray(), to.toIntArray())
+    val normalized = text.removeSuffix(" ").toString()
+    return NormalizedText(normalized, IntArray(normalized.length) { from[it] }, IntArray(normalized.length) { to[it] })
 }
 
 /** Splits text into the pieces that the model of the same folder knows by their line in [file]. */

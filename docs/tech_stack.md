@@ -26,7 +26,7 @@ This document provides the canonical catalog of all programming languages, SDKs,
 | :--- | :--- | :--- | :--- |
 | **Compose BOM** | `2026.12.00` | `androidx-compose-bom` | Dependency management across Compose UI modules. |
 | **Compose UI & Foundation** | BOM managed | `androidx-ui`, `androidx-ui-graphics` | Declarative UI rendering, touch handling, layout primitives. |
-| **Haze backdrop blur** | `2.2.0` | `haze-blur` | Source-backed overlay and screen chrome frost. |
+| **Haze backdrop blur** | `2.3.0` | `haze-blur` | Source-backed overlay and screen chrome frost. |
 | **Compose Material 3** | BOM managed (`1.5.0`) | `androidx-material3` | Material 3 components and design tokens. |
 | **Navigation Compose** | `2.10.2` | `androidx-navigation-compose` | In-app screen routing with string routes (`Screen.route`), animated transitions. |
 | **Lifecycle ViewModel** | `2.11.1` | `androidx-lifecycle-viewmodel` | `viewModelScope` lifecycle-bound coroutine launch. |
@@ -39,7 +39,7 @@ This document provides the canonical catalog of all programming languages, SDKs,
 | **WorkManager** | `2.12.0` | `androidx-work-runtime` | Interval/manual RSS acquisition, daily library maintenance, browser-bookmark enrichment, transport-aware network constraints, and persisted retries. |
 | **Core** | `1.19.1` | `androidx-core` | Kotlin extensions for core Android platform APIs. |
 
-Overlay backdrop blur uses `dev.chrisbanes.haze:haze-blur:2.2.0` with explicit sources for cross-window rendering; experimental Glass, native backdrops, and input sharing remain disabled. See [Developing app themes](theme_development.md#add-a-blur-enabled-overlay).
+Overlay backdrop blur uses `dev.chrisbanes.haze:haze-blur:2.3.0` with explicit sources for cross-window rendering; experimental Glass, native backdrops, and input sharing remain disabled. See [Developing app themes](theme_development.md#add-a-blur-enabled-overlay).
 
 ---
 

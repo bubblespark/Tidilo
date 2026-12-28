@@ -1,5 +1,5 @@
 [versions]
-haze = "2.2.0"
+haze = "2.3.0"
 agp = "9.5.3"
 kotlin = "2.5.0"
 core = "1.19.1"

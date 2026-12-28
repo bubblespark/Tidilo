@@ -1,5 +1,8 @@
 package me.bubblespark.tidilo.data.keywordmodel
 
+import kotlin.math.exp
+import kotlin.math.ln
+
 internal class KeywordModelFile(val bytes: Long, val sha256: String)
 
 /** Everything that belongs to one published model. Its address and file names follow from [number]. */
@@ -17,6 +20,12 @@ internal class KeywordModel(
 ) {
     /** Both files together, which is what a download needs. */
     val bytes: Long get() = model.bytes + vocab.bytes
+
+    /** The percentage, from 0 to 1, for the raw [score] of a mark. Never round it before comparing it with a limit. */
+    fun percentage(score: Double): Double {
+        val s = score.coerceIn(0.001, 0.9995)
+        return 1 / (1 + exp(-(a + b * ln(s / (1 - s)))))
+    }
 }
 
 /** The only model the app downloads. */

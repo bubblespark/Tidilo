@@ -82,6 +82,16 @@ internal class KeywordModelStore(
     }
 
     /**
+     * Loads the model that the app uses. Null when there is none, or when it cannot be loaded any more. Call it while
+     * holding [lock], and keep that until the model is closed.
+     */
+    fun <T : Any> loadCurrent(open: (KeywordModel, File) -> T): T? {
+        val model = current(numbers()) ?: return null
+        val folder = File(root, model.number.toString())
+        return if (canBeLoaded(folder)) load(folder) { open(model, it) } else null
+    }
+
+    /**
      * Replaces every other model with the checked files in [download]. False when the runtime rejects the model. Any
      * other failure is thrown and leaves [download] as it is.
      */
@@ -154,6 +164,10 @@ internal class KeywordModelStore(
     /** Reading and publishing are one step, so that an older reading never replaces a newer one. */
     private fun publish() = synchronized(this) { _state.value = read() }
 
+    private fun numbers() = root.list().orEmpty().mapNotNull(String::toIntOrNull)
+
+    private fun current(numbers: List<Int>) = listOfNotNull(wanted, previous).firstOrNull { it.number in numbers }
+
     private fun read(): KeywordModelState {
         val number = numberInUse(numbers()) ?: return KeywordModelState.NOT_DOWNLOADED
         return when {
@@ -164,11 +178,8 @@ internal class KeywordModelStore(
         }
     }
 
-    private fun numbers() = root.list().orEmpty().mapNotNull(String::toIntOrNull)
-
     /** One that this version can use, if there is one. */
-    private fun numberInUse(numbers: List<Int>): Int? =
-        listOfNotNull(wanted.number, previous?.number).firstOrNull { it in numbers } ?: numbers.maxOrNull()
+    private fun numberInUse(numbers: List<Int>): Int? = current(numbers)?.number ?: numbers.maxOrNull()
 
     private fun canBeLoaded(folder: File) = folder == loading || File(folder, MARKS_FILE).length() < MAX_MARKS
 

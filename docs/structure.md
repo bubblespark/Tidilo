@@ -34,7 +34,7 @@ app/src/main/java/me/bubblespark/tidilo/
 │   ├── debug/                           # CrashLogManager
 │   ├── discover/                        # DiscoverCodes, DiscoverRepository, engine/ (DiscoverEngine, DiscoverInput, InterestScoring, ShelfRules)
 │   ├── engagement/                      # EngagementCodes
-│   ├── keywordmodel/                    # KeywordModelRuntime (whether this process can use ONNX Runtime, opening it), KeywordModel (the list of models), KeywordModelStore (models on the phone, their state, the switch), KeywordModelDownload (the download job), KeywordModelNotice (the notice of a new model)
+│   ├── keywordmodel/                    # KeywordModelRuntime (whether this process can use ONNX Runtime, opening it), KeywordModel (the list of models), KeywordModelStore (models on the phone, their state, the switch), KeywordModelDownload (the download job), KeywordModelNotice (the notice of a new model), KeywordTagger (runs the model), KeywordTokenizer (text to pieces), KeywordMarks (output to marks)
 │   ├── maintenance/                     # RetentionPolicy, LibraryMaintenanceRepository, Scheduler, Worker
 │   ├── notifications/                   # NotificationCoordinator, NotificationErrorDetail, NotificationPermissionPolicy, RssNotificationRunPolicy
 │   └── rss/                             # RssRepository, RssIngestionStore, RssFeedFetcher, RssFetchWorker, RssHttpClient, RssPolicy, RssPreferences, RssScheduler, OpmlRepository, OpmlWriter

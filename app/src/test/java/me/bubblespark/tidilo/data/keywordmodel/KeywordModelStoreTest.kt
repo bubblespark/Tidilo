@@ -248,4 +248,30 @@ class KeywordModelStoreTest {
         assertTrue(install.await())
         assertEquals(listOf("2"), names())
     }
+
+    @Test fun theModelInUseIsOpenedWithItsOwnEntry() {
+        fun opened(wanted: Int, previous: Int? = null) =
+            store(wanted, previous).loadCurrent { model, file -> model.number to file.readText() }
+
+        assertNull(opened(wanted = 2, previous = 1))
+        put("1")
+        assertEquals(1 to "1", opened(wanted = 2, previous = 1))
+        assertNull(opened(wanted = 3, previous = 2))
+        put("2")
+        assertEquals(2 to "2", opened(wanted = 2, previous = 1))
+    }
+
+    @Test fun aModelThatCannotBeLoadedIsNotOpenedAgain() {
+        put("1")
+        assertThrows(OrtException::class.java) { store(1).loadCurrent<Any> { _, _ -> throw OrtException("Broken") } }
+
+        assertNull(store(1).loadCurrent { _, _ -> error("Opened again") })
+    }
+
+    @Test fun anUnreadableVocabularySaysNothingAboutTheModel() {
+        put("1")
+        assertThrows(IOException::class.java) { store(1).loadCurrent<Any> { _, _ -> throw IOException() } }
+
+        assertEquals(UP_TO_DATE, state(wanted = 1))
+    }
 }

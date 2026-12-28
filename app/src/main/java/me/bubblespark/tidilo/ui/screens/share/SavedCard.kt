@@ -58,6 +58,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import me.bubblespark.tidilo.R
+import me.bubblespark.tidilo.ui.theme.DeepTidiloOrange
 import me.bubblespark.tidilo.ui.theme.OnTidiloOrange
 import me.bubblespark.tidilo.ui.theme.TidiloOrange
 
@@ -70,7 +71,6 @@ private const val STAY_MILLIS = 2_500L
 
 /** How far the bar moves in and out. Its host leaves this much room below, so nothing is cut. */
 internal val ShareCardTravel = 16.dp
-private val DeepOrange = Color(0xFFB35A12)
 private val BarHeight = 68.dp
 private val BarCorner = 28.dp
 private val BarMaxWidth = 480.dp
@@ -270,7 +270,7 @@ private fun DrawScope.drawMark(result: ShareResult, center: Offset, part: Float,
 }
 
 /** The orange of Tidilo, deeper on the light bar of the dark theme, where [TidiloOrange] has less contrast than 3:1. */
-internal fun indicatorColor(bar: Color) = if (bar.luminance() > 0.5f) DeepOrange else TidiloOrange
+internal fun indicatorColor(bar: Color) = if (bar.luminance() > 0.5f) DeepTidiloOrange else TidiloOrange
 
 private val ShareResult.isSaved get() = this == ShareResult.SAVED || this == ShareResult.ALREADY_SAVED
 

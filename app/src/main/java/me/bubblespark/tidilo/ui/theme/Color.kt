@@ -58,5 +58,7 @@ object DestructiveActionColors {
 
 // Launcher icon colors, for pictures of the app. They stay the same in every theme.
 val TidiloOrange = Color(0xFFEE8C3A)
+/** [TidiloOrange] for light surfaces, where it needs a contrast of 3:1. */
+val DeepTidiloOrange = Color(0xFFB35A12)
 val OnTidiloOrange = Color(0xFF251C18)
 val TidiloCream = Color(0xFFEFE7DC)

@@ -70,7 +70,7 @@
     <string name="keyword_model_resume">Resume</string>
     <string name="keyword_model_delete_partial">Delete partial data</string>
     <string name="keyword_model_no_space">Not enough storage</string>
-    <string name="keyword_model_no_space_text">Free up at least %s, then try again.</string>
+    <string name="keyword_model_no_space_text">Make sure at least %s is free, then try again.</string>
     <string name="keyword_model_broken">Download failed</string>
     <string name="keyword_model_broken_text">The downloaded file was damaged. Try again.</string>
     <string name="keyword_model_rejected_text">This device could not load the downloaded model.</string>

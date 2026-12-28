@@ -2,7 +2,6 @@ package me.bubblespark.tidilo.ui.screens.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -74,8 +73,7 @@ internal class KeywordModelViewModel(
     private val stopJob: () -> Unit,
     dismissed: Flow<String?>,
     private val dismiss: (id: String) -> Unit,
-    private val enableTagging: () -> Unit,
-    private val io: CoroutineDispatcher = Dispatchers.IO
+    private val enableTagging: () -> Unit
 ) : ViewModel() {
     /** Opened off the main thread, because it looks for its folder. */
     private val store by lazy(openStore)
@@ -89,7 +87,7 @@ internal class KeywordModelViewModel(
             KeywordModelUiState(model, keywordModelCard(model, job, store.wanted, dismissed, files.unfinishedBytes),
                 files.number, files.bytes, store.wanted.bytes, store.wanted.bytes - files.unfinishedBytes)
         })
-    }.flowOn(io).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     /** The first download turns tagging on. An update leaves the choice of the user. */
     fun download(allowMetered: Boolean) {
@@ -106,7 +104,7 @@ internal class KeywordModelViewModel(
     /** Goes on when the user leaves the screen right after the tap. */
     private fun delete(files: suspend (KeywordModelStore) -> Unit) {
         val _ = viewModelScope.launch {
-            withContext(NonCancellable + io) {
+            withContext(NonCancellable + Dispatchers.IO) {
                 (job.first() as? KeywordModelJob.Failed)?.let { dismiss(it.id) }
                 files(store)
                 deletions.update { it + 1 }

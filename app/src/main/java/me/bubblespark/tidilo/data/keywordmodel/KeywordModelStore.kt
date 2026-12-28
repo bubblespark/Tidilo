@@ -5,6 +5,7 @@ import android.content.Context
 import android.util.Log
 import java.io.File
 import java.io.IOException
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -140,10 +141,12 @@ internal class KeywordModelStore(
         root.listFiles { file -> file != folder }?.forEach(::delete)
     }
 
-    /** Takes the number away first, so that a model is never half deleted under a name that means complete. */
+    /**
+     * Takes the number away first, so that a model is never half deleted under a name that means complete. The new name
+     * is used only once, because [deleteUnfinished] can run at the same time as another deletion.
+     */
     private fun delete(folder: File) {
-        val old = File(root, "${DOWNLOAD_PREFIX}old")
-        old.deleteRecursively()
+        val old = File(root, "${DOWNLOAD_PREFIX}old-${UUID.randomUUID()}")
         folder.renameTo(old)
         old.deleteRecursively()
     }

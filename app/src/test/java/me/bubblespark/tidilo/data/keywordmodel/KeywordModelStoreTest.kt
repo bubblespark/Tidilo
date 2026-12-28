@@ -9,6 +9,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -286,6 +287,19 @@ class KeywordModelStoreTest {
         withTimeout(5_000) { store.deleteUnfinished() }
 
         assertEquals(listOf("1"), names())
+    }
+
+    @Test fun deletionsAtTheSameTimeLeaveNothingInPlace() = runBlocking {
+        repeat(50) { round ->
+            put("1", "download-2")
+            for (name in listOf("1", "download-2")) repeat(5) { File(folder.root, "$name/$it").writeText("") }
+            val store = store(wanted = 2, previous = 1)
+
+            joinAll(launch { store.delete() }, launch { store.deleteUnfinished() })
+
+            assertEquals("round $round", emptyList<String>(), names().filter { it == "1" || it == "download-2" })
+            assertEquals(NOT_DOWNLOADED, store.state.value)
+        }
     }
 
     @Test fun aDownloadDeletedDuringItsCheckIsNotInstalled() {

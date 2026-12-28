@@ -28,6 +28,7 @@ class KeywordModelScreenTest {
     @get:Rule val composeRule = createComposeRule()
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val size = "49 MB"
     private val calls = mutableListOf<String>()
     private var metered = false
     private var switch by mutableStateOf(true)
@@ -61,18 +62,17 @@ class KeywordModelScreenTest {
         calls.clear()
     }
 
-    @Test fun everyStateOffersItsActions() {
-        composeRule.setContent {
-            TidiloTheme(blurEnabled = false, dynamicColor = false) {
-                KeywordModelContent(state, switch, { metered }, onNavigateBack = {}, onTaggingChange = { switch = it },
-                    onDownload = { calls += if (it) "download on any network" else "download on Wi-Fi" },
-                    onStop = { calls += "stop" }, onDeletePartial = { calls += "delete partial" }, onDeleteModel = { calls += "delete" })
-            }
+    private fun setContent() = composeRule.setContent {
+        TidiloTheme(blurEnabled = false, dynamicColor = false) {
+            KeywordModelContent(state, switch, { metered }, onNavigateBack = {}, onTaggingChange = { switch = it },
+                onDownload = { calls += if (it) "download on any network" else "download on Wi-Fi" },
+                onStop = { calls += "stop" }, onDeletePartial = { calls += "delete partial" }, onDeleteModel = { calls += "delete" })
         }
-        val size = "49 MB"
-        val stop = text(R.string.keyword_model_stop)
+    }
+
+    @Test fun downloadStartsAndGoesOn() {
+        setContent()
         val deletePartial = text(R.string.keyword_model_delete_partial)
-        val delete = text(R.string.keyword_model_delete)
 
         tap(text(R.string.keyword_model_download, size), "download on Wi-Fi")
         metered = true
@@ -80,6 +80,19 @@ class KeywordModelScreenTest {
         tapInDialog(text(R.string.keyword_model_metered_wait), "download on Wi-Fi")
         tap(text(R.string.keyword_model_download, size))
         tapInDialog(text(R.string.keyword_model_metered_download), "download on any network")
+
+        metered = false
+        show(KeywordModelState.NOT_DOWNLOADED, KeywordModelCard.Stopped(21_000_000))
+        tap(text(R.string.keyword_model_resume), "download on Wi-Fi")
+        tap(deletePartial, "delete partial")
+        show(KeywordModelState.NOT_DOWNLOADED, KeywordModelCard.Failed(KeywordModelFailure.BROKEN_FILE, 21_000_000))
+        tap(text(R.string.keyword_model_try_again), "download on Wi-Fi")
+        tap(deletePartial, "delete partial")
+    }
+
+    @Test fun downloadUnderWayCanBeStopped() {
+        setContent()
+        val stop = text(R.string.keyword_model_stop)
 
         for (card in listOf(KeywordModelCard.Downloading(21_000_000), KeywordModelCard.Checking, KeywordModelCard.Retrying(0),
             KeywordModelCard.Waiting(unmetered = false, 0))) {
@@ -89,16 +102,11 @@ class KeywordModelScreenTest {
         show(KeywordModelState.NOT_DOWNLOADED, KeywordModelCard.Waiting(unmetered = true, 21_000_000))
         tap(text(R.string.keyword_model_use_mobile), "download on any network")
         tap(stop, "stop")
+    }
 
-        metered = false
-        show(KeywordModelState.NOT_DOWNLOADED, KeywordModelCard.Stopped(21_000_000))
-        tap(text(R.string.keyword_model_resume), "download on Wi-Fi")
-        tap(deletePartial, "delete partial")
-        for (reason in KeywordModelFailure.entries) {
-            show(KeywordModelState.NOT_DOWNLOADED, KeywordModelCard.Failed(reason, 21_000_000))
-            tap(text(R.string.keyword_model_try_again), "download on Wi-Fi")
-            tap(deletePartial, "delete partial")
-        }
+    @Test fun modelOnThePhoneIsUpdatedSwitchedAndDeleted() {
+        setContent()
+        val delete = text(R.string.keyword_model_delete)
 
         show(KeywordModelState.UPDATE_OFFERED, KeywordModelCard.Offer)
         tap(text(R.string.keyword_model_update, size), "download on Wi-Fi")

@@ -2,13 +2,17 @@ package me.bubblespark.tidilo.data.keywordmodel
 
 import ai.onnxruntime.OrtException
 import android.content.ContextWrapper
+import androidx.work.Data
 import androidx.work.NetworkType
+import androidx.work.WorkInfo
+import androidx.work.workDataOf
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.ServerSocket
 import java.net.URL
 import java.security.MessageDigest
+import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
 import kotlinx.coroutines.CoroutineStart
@@ -259,6 +263,43 @@ class KeywordModelDownloadTest {
 
         assertEquals(0, requests.size)
         assertInstalled()
+    }
+
+    private fun info(state: WorkInfo.State, allowMetered: Boolean = false, attempts: Int = 0,
+        stopReason: Int = WorkInfo.STOP_REASON_NOT_STOPPED, output: Data = Data.EMPTY, progress: Data = Data.EMPTY) =
+        WorkInfo(UUID(0, 1), state, emptySet(), output, progress, attempts, 0,
+            KeywordModelDownload.request(allowMetered).workSpec.constraints, 0, null, 0, stopReason)
+
+    @Test fun aQueuedJobTellsWhatItWaitsFor() {
+        val busy = KeywordModelJob.Running(0)
+        val appEnded = WorkInfo.STOP_REASON_UNKNOWN
+        for (allowMetered in listOf(false, true)) for (connection in KeywordModelConnection.entries) {
+            val met = connection == KeywordModelConnection.UNMETERED || allowMetered && connection == KeywordModelConnection.METERED
+            fun check(expected: KeywordModelJob, attempts: Int, stopReason: Int) = assertEquals(
+                "$allowMetered $connection $attempts $stopReason",
+                if (met) expected else KeywordModelJob.Waiting(unmetered = !allowMetered),
+                keywordModelJob(info(WorkInfo.State.ENQUEUED, allowMetered, attempts, stopReason), connection))
+            check(busy, attempts = 0, WorkInfo.STOP_REASON_NOT_STOPPED)
+            check(KeywordModelJob.Retrying, attempts = 1, WorkInfo.STOP_REASON_NOT_STOPPED)
+            check(busy, attempts = 1, WorkInfo.STOP_REASON_TIMEOUT)
+            check(busy, attempts = 1, appEnded)
+        }
+    }
+
+    @Test fun aRunningOrFinishedJobTellsItsResult() {
+        fun job(info: WorkInfo?) = keywordModelJob(info, KeywordModelConnection.NONE)
+        fun failed(vararg output: Pair<String, Any?>) = job(info(WorkInfo.State.FAILED, output = workDataOf(*output)))
+
+        assertEquals(KeywordModelJob.None, job(null))
+        assertEquals(KeywordModelJob.None, job(info(WorkInfo.State.SUCCEEDED)))
+        assertEquals(KeywordModelJob.None, job(info(WorkInfo.State.CANCELLED)))
+        assertEquals(KeywordModelJob.Running(0), job(info(WorkInfo.State.RUNNING)))
+        assertEquals(KeywordModelJob.Running(7), job(info(WorkInfo.State.RUNNING, progress = workDataOf(KeywordModelDownload.BYTES to 7L))))
+        for (reason in KeywordModelFailure.entries) assertEquals(KeywordModelJob.Failed(reason, 2, UUID(0, 1).toString()),
+            failed(KeywordModelDownload.FAILURE to reason.name, KeywordModelDownload.NUMBER to 2))
+        assertEquals(KeywordModelJob.Failed(KeywordModelFailure.BROKEN_FILE, 2, UUID(0, 1).toString()),
+            failed(KeywordModelDownload.FAILURE to "SOMETHING_NEW", KeywordModelDownload.NUMBER to 2))
+        assertEquals(KeywordModelJob.None, failed(KeywordModelDownload.FAILURE to KeywordModelFailure.NO_SPACE.name))
     }
 
     @Test fun clearingTheCacheKeepsTheModelAndAnUnfinishedDownload() = runBlocking {

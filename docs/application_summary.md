@@ -29,6 +29,10 @@ Each byte category is formatted as comma-grouped KB plus MB with one decimal dig
 
 Storage is scanned on entry and on every resume (including resume without stop), with an in-place retry affordance after an error. It is not polled in the background. Loading and errors are distinct from a successful zero-size result. Collection counts and storage errors remain independent. The Storage dashboard consolidates cache clearance: users can clear image and icon caches (`OgImageManager` and `DomainIconManager`) directly from the Cache Storage card via a confirmation dialog, automatically rescanning storage upon completion.
 
+## Keyword model
+
+A row of its own below the cache card shows the size of the [keyword model](keyword_model.md) and of an unfinished download, and opens the screen where both can be deleted ([Settings](ui_settings.md#31-keyword-model-keywordmodelscreenkt)). It is not part of the cache: clearing the cache keeps it. The size is read each time the screen becomes visible, is decimal (49 MB, as in the release), and the row is hidden when nothing is on the phone.
+
 ## Validation
 
 JVM coverage exercises concurrent attempts, quota snapshots, cancellation, midnight/timezone attribution, pending recovery, write failures/corruption, physical cache totals, and byte formatting. Android tests exercise actual SharedPreferences recovery, Room invalidation/counts, symlink exclusion, Settings navigation/back, clear-cache confirmation dialog with cancellation, and resume without stop. Emulator tests do not invoke AICore.

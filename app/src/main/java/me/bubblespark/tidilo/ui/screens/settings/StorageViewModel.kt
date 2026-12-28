@@ -17,6 +17,7 @@ import me.bubblespark.tidilo.data.CacheStorageSnapshot
 import me.bubblespark.tidilo.data.CollectionCounts
 import me.bubblespark.tidilo.data.DomainIconManager
 import me.bubblespark.tidilo.data.OgImageManager
+import me.bubblespark.tidilo.data.keywordmodel.KeywordModelStore
 
 sealed interface StorageLoad<out T> {
     data object Loading : StorageLoad<Nothing>
@@ -32,6 +33,10 @@ class StorageViewModel(application: Application) : AndroidViewModel(application)
 
     private val _cache = MutableStateFlow<StorageLoad<CacheStorageSnapshot>>(StorageLoad.Loading)
     val cache = _cache.asStateFlow()
+
+    /** The keyword model and an unfinished download of it. Not part of the cache. */
+    private val _keywordModelBytes = MutableStateFlow(0L)
+    val keywordModelBytes = _keywordModelBytes.asStateFlow()
 
     private var cacheJob: Job? = null
     private var visible = false
@@ -90,6 +95,11 @@ class StorageViewModel(application: Application) : AndroidViewModel(application)
             retryCounts()
         }
         refreshCache()
+        viewModelScope.launch {
+            _keywordModelBytes.value = withContext(Dispatchers.IO) {
+                KeywordModelStore.getInstance(getApplication()).files().run { bytes + unfinishedBytes }
+            }
+        }
     }
 
     fun onHidden() {

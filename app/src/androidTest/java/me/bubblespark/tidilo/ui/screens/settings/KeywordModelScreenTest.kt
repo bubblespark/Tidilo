@@ -1,0 +1,123 @@
+package me.bubblespark.tidilo.ui.screens.settings
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.platform.app.InstrumentationRegistry
+import me.bubblespark.tidilo.R
+import me.bubblespark.tidilo.data.keywordmodel.KeywordModelFailure
+import me.bubblespark.tidilo.data.keywordmodel.KeywordModelState
+import me.bubblespark.tidilo.ui.theme.TidiloTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+
+class KeywordModelScreenTest {
+    @get:Rule val composeRule = createComposeRule()
+
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val calls = mutableListOf<String>()
+    private var metered = false
+    private var switch by mutableStateOf(true)
+    private var state by mutableStateOf(state(KeywordModelState.NOT_DOWNLOADED, KeywordModelCard.Offer))
+
+    private fun state(model: KeywordModelState, card: KeywordModelCard?) = KeywordModelUiState(model, card,
+        number = if (model == KeywordModelState.NOT_DOWNLOADED) null else 1, bytes = 49_000_000, totalBytes = 49_000_000, missingBytes = 28_000_000)
+
+    private fun text(id: Int, vararg arguments: Any) = context.getString(id, *arguments)
+
+    private fun button(label: String) = composeRule.onNode(hasText(label) and hasClickAction() and !hasAnyAncestor(isDialog()))
+
+    private fun inDialog(label: String) = composeRule.onNode(hasText(label) and hasClickAction() and hasAnyAncestor(isDialog()))
+
+    private fun show(model: KeywordModelState, card: KeywordModelCard?) {
+        state = state(model, card)
+        composeRule.waitForIdle()
+    }
+
+    private fun tap(label: String, vararg expected: String) {
+        button(label).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertEquals(label, expected.toList(), calls)
+        calls.clear()
+    }
+
+    private fun tapInDialog(label: String, vararg expected: String) {
+        inDialog(label).performClick()
+        composeRule.waitForIdle()
+        assertEquals(label, expected.toList(), calls)
+        calls.clear()
+    }
+
+    @Test fun everyStateOffersItsActions() {
+        composeRule.setContent {
+            TidiloTheme(blurEnabled = false, dynamicColor = false) {
+                KeywordModelContent(state, switch, { metered }, onNavigateBack = {}, onTaggingChange = { switch = it },
+                    onDownload = { calls += if (it) "download on any network" else "download on Wi-Fi" },
+                    onStop = { calls += "stop" }, onDeletePartial = { calls += "delete partial" }, onDeleteModel = { calls += "delete" })
+            }
+        }
+        val size = "49 MB"
+        val stop = text(R.string.keyword_model_stop)
+        val deletePartial = text(R.string.keyword_model_delete_partial)
+        val delete = text(R.string.keyword_model_delete)
+
+        tap(text(R.string.keyword_model_download, size), "download on Wi-Fi")
+        metered = true
+        tap(text(R.string.keyword_model_download, size))
+        tapInDialog(text(R.string.keyword_model_metered_wait), "download on Wi-Fi")
+        tap(text(R.string.keyword_model_download, size))
+        tapInDialog(text(R.string.keyword_model_metered_download), "download on any network")
+
+        for (card in listOf(KeywordModelCard.Downloading(21_000_000), KeywordModelCard.Checking, KeywordModelCard.Retrying(0),
+            KeywordModelCard.Waiting(unmetered = false, 0))) {
+            show(KeywordModelState.NOT_DOWNLOADED, card)
+            tap(stop, "stop")
+        }
+        show(KeywordModelState.NOT_DOWNLOADED, KeywordModelCard.Waiting(unmetered = true, 21_000_000))
+        tap(text(R.string.keyword_model_use_mobile), "download on any network")
+        tap(stop, "stop")
+
+        metered = false
+        show(KeywordModelState.NOT_DOWNLOADED, KeywordModelCard.Stopped(21_000_000))
+        tap(text(R.string.keyword_model_resume), "download on Wi-Fi")
+        tap(deletePartial, "delete partial")
+        for (reason in KeywordModelFailure.entries) {
+            show(KeywordModelState.NOT_DOWNLOADED, KeywordModelCard.Failed(reason, 21_000_000))
+            tap(text(R.string.keyword_model_try_again), "download on Wi-Fi")
+            tap(deletePartial, "delete partial")
+        }
+
+        show(KeywordModelState.UPDATE_OFFERED, KeywordModelCard.Offer)
+        tap(text(R.string.keyword_model_update, size), "download on Wi-Fi")
+        show(KeywordModelState.UPDATE_NEEDED, KeywordModelCard.Offer)
+        tap(text(R.string.keyword_model_update, size), "download on Wi-Fi")
+        show(KeywordModelState.UPDATE_NEEDED, KeywordModelCard.Downloading(21_000_000))
+        button(delete).performScrollTo().assertIsNotEnabled()
+        show(KeywordModelState.NOT_LOADABLE, KeywordModelCard.Offer)
+        tap(text(R.string.keyword_model_download_again, size), "download on Wi-Fi")
+        button(delete).performScrollTo().assertIsEnabled()
+
+        show(KeywordModelState.UP_TO_DATE, null)
+        val toggle = composeRule.onNode(isToggleable())
+        toggle.performScrollTo().assertIsOn().performClick()
+        toggle.assertIsOff().performClick()
+        toggle.assertIsOn()
+        tap(delete)
+        tapInDialog(text(R.string.common_cancel))
+        tap(delete)
+        tapInDialog(text(R.string.common_delete), "delete")
+    }
+}

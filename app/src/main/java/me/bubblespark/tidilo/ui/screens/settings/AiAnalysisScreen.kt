@@ -130,7 +130,8 @@ internal fun AiAnalysisScreen(
     checkAiCoreReadiness: suspend () -> AiCoreReadiness = { AiCoreAvailability.inspect() },
     requestDownload: suspend ((Float?) -> Unit) -> AiCoreDownloadResult = { downloadAiCoreModel(it) },
     onStartTagging: () -> Unit = {},
-    taggingCountFlow: Flow<Int?>? = null
+    taggingCountFlow: Flow<Int?>? = null,
+    onNavigateToKeywordModel: (() -> Unit)? = null
 ) {
     val mode by AppConfig.aiAnalysisMode.collectAsStateWithLifecycle()
     val countFlow = remember(taggingCountFlow) {
@@ -162,7 +163,8 @@ internal fun AiAnalysisScreen(
         onRefresh = { setupModel.refresh(checkAiCoreReadiness) },
         onDownload = { setupModel.download(checkAiCoreReadiness, requestDownload) },
         taggingCount = taggingCount,
-        onStartTagging = onStartTagging
+        onStartTagging = onStartTagging,
+        onNavigateToKeywordModel = onNavigateToKeywordModel
     )
 }
 
@@ -182,7 +184,9 @@ internal fun AiAnalysisContent(
     onRefresh: (() -> Unit)? = null,
     onDownload: (() -> Unit)? = null,
     taggingCount: Int? = null,
-    onStartTagging: () -> Unit = {}
+    onStartTagging: () -> Unit = {},
+    /** Null on a phone that cannot run the keyword model. */
+    onNavigateToKeywordModel: (() -> Unit)? = null
 ) {
     TidiloScreenScaffold(contentWindowInsets = screenSystemInsets(), modifier = modifier, header = {
         TidiloPageHeader(title = stringResource(R.string.settings_ai_analysis_title), onNavigateBack = onNavigateBack)
@@ -205,6 +209,15 @@ internal fun AiAnalysisContent(
                         onClick = onStartTagging,
                         enabled = taggingCount > 0
                     )
+                }
+            }
+            // Needs no AICore, so it is here in every mode and status.
+            if (onNavigateToKeywordModel != null) {
+                Spacer(Modifier.height(20.dp))
+                SettingsSectionTitle(stringResource(R.string.keyword_model_section))
+                SettingsGroup {
+                    SettingsNavigationRow(stringResource(R.string.keyword_model_title), stringResource(R.string.keyword_model_entry_text),
+                        ImageVector.vectorResource(R.drawable.ic_sell), onNavigateToKeywordModel)
                 }
             }
             val motion = MaterialTheme.motionScheme

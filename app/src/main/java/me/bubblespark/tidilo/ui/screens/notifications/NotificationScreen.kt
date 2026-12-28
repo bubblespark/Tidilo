@@ -21,7 +21,7 @@ import java.time.ZoneId
 
 @Composable
 fun NotificationScreen(viewModel: ImportViewModel, onNavigateBack: () -> Unit,
-    onNavigateToDetail: (String) -> Unit, modifier: Modifier = Modifier) {
+    onNavigateToDetail: (String) -> Unit, modifier: Modifier = Modifier, onOpenKeywordModel: () -> Unit = {}) {
     val history by viewModel.notifications.collectAsStateWithLifecycle()
     val errors by viewModel.errorTasks.collectAsStateWithLifecycle()
     val feeds by viewModel.notificationFeeds.collectAsStateWithLifecycle()
@@ -38,7 +38,7 @@ fun NotificationScreen(viewModel: ImportViewModel, onNavigateBack: () -> Unit,
                 val notification = row.notification
                 viewModel.resolveNotificationBookmark(notification.url, notification.existingBookmarkId,
                     unavailableMessage, onNavigateToDetail)
-            })
+            }, onOpenKeywordModel)
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).screenActionInsets())
     }
 }
@@ -46,7 +46,7 @@ fun NotificationScreen(viewModel: ImportViewModel, onNavigateBack: () -> Unit,
 @Composable
 fun NotificationContent(sections: NotificationSections, busyKeys: Set<String>, onBack: () -> Unit,
     onClearHistory: () -> Unit, onRetry: (NotificationListItem) -> Unit, onDelete: (NotificationListItem) -> Unit,
-    onOpenSavedPage: (NotificationListItem.History) -> Unit) {
+    onOpenSavedPage: (NotificationListItem.History) -> Unit, onOpenKeywordModel: () -> Unit = {}) {
     LocalConfiguration.current
     val zone = ZoneId.systemDefault()
     TidiloScreenScaffold(contentWindowInsets = screenSystemInsets(), header = {
@@ -75,7 +75,7 @@ fun NotificationContent(sections: NotificationSections, busyKeys: Set<String>, o
                         topPadding = if (sections.needsAttention.isEmpty()) 8.dp else 24.dp)
                 }
                 items(sections.history, key = { it.key }, contentType = { "history" }) { row ->
-                    HistoryRow(row, zone, onOpenSavedPage)
+                    HistoryRow(row, zone, onOpenSavedPage, onOpenKeywordModel)
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }

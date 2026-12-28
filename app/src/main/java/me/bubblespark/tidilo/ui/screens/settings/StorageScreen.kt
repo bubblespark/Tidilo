@@ -71,10 +71,12 @@ import me.bubblespark.tidilo.ui.util.currentAppLocale
 @Composable
 fun StorageScreen(
     onNavigateBack: () -> Unit,
-    viewModel: StorageViewModel = viewModel()
+    viewModel: StorageViewModel = viewModel(),
+    onNavigateToKeywordModel: () -> Unit = {}
 ) {
     val counts by viewModel.counts.collectAsStateWithLifecycle()
     val cache by viewModel.cache.collectAsStateWithLifecycle()
+    val keywordModelBytes by viewModel.keywordModelBytes.collectAsStateWithLifecycle()
 
     LifecycleResumeEffect(viewModel) {
         viewModel.onVisible()
@@ -87,7 +89,9 @@ fun StorageScreen(
         onNavigateBack = onNavigateBack,
         onRetryCounts = viewModel::retryCounts,
         onRefreshCache = viewModel::refreshCache,
-        onClearCache = viewModel::clearCache
+        onClearCache = viewModel::clearCache,
+        keywordModelBytes = keywordModelBytes,
+        onNavigateToKeywordModel = onNavigateToKeywordModel
     )
 }
 
@@ -98,7 +102,9 @@ internal fun StorageContent(
     onNavigateBack: () -> Unit,
     onRetryCounts: () -> Unit = {},
     onRefreshCache: () -> Unit = {},
-    onClearCache: ((() -> Unit) -> Unit)? = null
+    onClearCache: ((() -> Unit) -> Unit)? = null,
+    keywordModelBytes: Long = 0,
+    onNavigateToKeywordModel: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -326,6 +332,13 @@ internal fun StorageContent(
                         }
                     }
                 }
+            }
+
+            // Outside the cache card: clearing the cache keeps it.
+            if (keywordModelBytes > 0) SettingsGroup {
+                SettingsNavigationRow(stringResource(R.string.keyword_model_title),
+                    stringResource(R.string.keyword_model_storage_text, keywordModelSize(keywordModelBytes)),
+                    ImageVector.vectorResource(R.drawable.ic_memory), onNavigateToKeywordModel)
             }
 
             // ==========================================

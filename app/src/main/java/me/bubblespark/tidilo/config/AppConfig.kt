@@ -21,6 +21,9 @@ object AppConfig {
     private const val KEY_BACKGROUND_PALETTE = "background_palette"
     private const val KEY_OVERLAY_BLUR_ENABLED = "overlay_blur_enabled"
     private const val KEY_SHARE_ANIMATION_ENABLED = "share_animation_enabled"
+    private const val KEY_KEYWORD_TAGGING_ENABLED = "keyword_tagging_enabled"
+    private const val KEY_DISMISSED_KEYWORD_MODEL_FAILURE = "dismissed_keyword_model_failure"
+    private const val KEY_ANNOUNCED_KEYWORD_MODEL = "announced_keyword_model"
     private const val KEY_PRIVATE_CONTENT_VISIBLE = "private_content_visible"
     private const val KEY_LEGACY_NSFW_CONTENT_VISIBLE = "nsfw_content_visible"
     private const val KEY_PRIVATE_CONTENT_BOOKMARKABLE = "private_content_bookmarkable"
@@ -108,6 +111,33 @@ object AppConfig {
         _shareAnimationEnabled.value = enabled
         val _ = runCatching { prefs.edit { putBoolean(KEY_SHARE_ANIMATION_ENABLED, enabled) } }
     }
+
+    // The switch alone (default: true). KeywordModelStore.taggingOn tells whether tagging is on.
+    private val _keywordTaggingSwitch = MutableStateFlow(
+        runCatching { prefs.getBoolean(KEY_KEYWORD_TAGGING_ENABLED, true) }.getOrDefault(true)
+    )
+    val keywordTaggingSwitch: StateFlow<Boolean> = _keywordTaggingSwitch.asStateFlow()
+
+    fun setKeywordTaggingSwitch(on: Boolean) {
+        _keywordTaggingSwitch.value = on
+        val _ = runCatching { prefs.edit { putBoolean(KEY_KEYWORD_TAGGING_ENABLED, on) } }
+    }
+
+    // The failed download that the user answered by deleting the files. WorkManager keeps reporting it for a day.
+    private val _dismissedKeywordModelFailure = MutableStateFlow(
+        runCatching { prefs.getString(KEY_DISMISSED_KEYWORD_MODEL_FAILURE, null) }.getOrNull()
+    )
+    val dismissedKeywordModelFailure: StateFlow<String?> = _dismissedKeywordModelFailure.asStateFlow()
+
+    fun dismissKeywordModelFailure(id: String) {
+        _dismissedKeywordModelFailure.value = id
+        val _ = runCatching { prefs.edit { putString(KEY_DISMISSED_KEYWORD_MODEL_FAILURE, id) } }
+    }
+
+    /** Number of the keyword model that the Notification screen has announced last; 0 for none. */
+    internal var announcedKeywordModel: Int
+        get() = runCatching { prefs.getInt(KEY_ANNOUNCED_KEYWORD_MODEL, 0) }.getOrDefault(0)
+        set(number) { val _ = runCatching { prefs.edit { putInt(KEY_ANNOUNCED_KEYWORD_MODEL, number) } } }
 
     internal fun readBooleanPreferenceWithLegacyFallback(
         preferences: SharedPreferences,

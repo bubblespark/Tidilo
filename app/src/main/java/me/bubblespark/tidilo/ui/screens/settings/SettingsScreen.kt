@@ -3,6 +3,7 @@ package me.bubblespark.tidilo.ui.screens.settings
 import me.bubblespark.tidilo.ui.theme.SurfaceRole
 import me.bubblespark.tidilo.ui.theme.currentThemeSurfaces
 import me.bubblespark.tidilo.ui.theme.LocalOverlayBlurSetting
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,7 +21,12 @@ import androidx.compose.foundation.verticalScroll
 import android.widget.Toast
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.testTag
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
+import me.bubblespark.tidilo.data.keywordmodel.KeywordModelStore
 import me.bubblespark.tidilo.data.discover.DiscoverRepository
 import me.bubblespark.tidilo.ui.components.TidiloAlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -63,6 +69,13 @@ import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
 /** Readable maximum width for the Settings list on expanded windows. */
 internal val SettingsContentMaxWidth: Dp = 840.dp
 
+/** Names everything that is on, whether or not it can work at the moment. */
+@StringRes
+internal fun aiAnalysisSummary(mode: AiAnalysisMode, taggingOn: Boolean): Int = when (mode) {
+    AiAnalysisMode.AICORE -> if (taggingOn) R.string.settings_ai_analysis_both else R.string.settings_ai_analysis_aicore
+    AiAnalysisMode.DISABLE -> if (taggingOn) R.string.keyword_model_title else R.string.settings_ai_analysis_disable
+}
+
 @Composable
 fun SettingsScreen(
     onNavigateBack: () -> Unit,
@@ -84,6 +97,9 @@ fun SettingsScreen(
     val blurSetting = LocalOverlayBlurSetting.current
     val aiAnalysisMode by AppConfig.aiAnalysisMode.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val taggingOn by remember(context) {
+        flow { emitAll(KeywordModelStore.getInstance(context).taggingOn()) }.flowOn(Dispatchers.IO)
+    }.collectAsStateWithLifecycle(initialValue = null)
     var chosenLanguage by remember { mutableStateOf(context.chosenAppLanguage()) }
     // Android's settings can change the choice without recreating this screen when the device has the same language.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { chosenLanguage = context.chosenAppLanguage() }
@@ -127,8 +143,8 @@ fun SettingsScreen(
                         onClick = { showNotificationDialog = true })
                     SettingsDivider()
                     SettingsNavigationRow(stringResource(R.string.settings_ai_analysis_title),
-                        stringResource(if (aiAnalysisMode == AiAnalysisMode.AICORE) R.string.settings_ai_analysis_aicore
-                            else R.string.settings_ai_analysis_disable), ImageVector.vectorResource(R.drawable.ic_auto_awesome), onNavigateToAiAnalysis)
+                        // Empty until it is known, because "Disable" could be wrong.
+                        taggingOn?.let { stringResource(aiAnalysisSummary(aiAnalysisMode, it)) }.orEmpty(), ImageVector.vectorResource(R.drawable.ic_auto_awesome), onNavigateToAiAnalysis)
                     SettingsDivider()
                     SettingsNavigationRow(stringResource(R.string.settings_private_title),
                         stringResource(R.string.settings_private_subtitle), ImageVector.vectorResource(R.drawable.ic_lock), onNavigateToPrivateContent)

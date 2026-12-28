@@ -6,14 +6,22 @@ import android.util.Log
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import me.bubblespark.tidilo.config.AppConfig
 
 internal enum class KeywordModelState { NOT_DOWNLOADED, UP_TO_DATE, UPDATE_OFFERED, UPDATE_NEEDED, NOT_LOADABLE }
+
+/** [number] is null without a model. [unfinishedBytes] belong to the download of the wanted model. */
+internal data class KeywordModelFiles(val number: Int?, val bytes: Long, val unfinishedBytes: Long)
 
 /**
  * The models on the phone, one folder each under [root], named by number. A folder with a number is complete; an
@@ -30,6 +38,13 @@ internal class KeywordModelStore(
 
     /** Null until [cleanUp] has read it. Never waits for [lock]. */
     val state: StateFlow<KeywordModelState?> = _state.asStateFlow()
+
+    /**
+     * Whether new pages get keywords: the [switch] is on and a model is on the phone. Also true while tagging is
+     * paused until an update. Emits nothing before [state] was read, so nobody takes a start of the app for "off".
+     */
+    fun taggingOn(switch: Flow<Boolean> = AppConfig.keywordTaggingSwitch): Flow<Boolean> =
+        combine(state.filterNotNull(), switch) { state, on -> on && state != KeywordModelState.NOT_DOWNLOADED }.distinctUntilChanged()
 
     /** A tagging job holds it as long as it uses a model, so that no switch takes the model away. */
     val lock = Mutex()
@@ -81,8 +96,9 @@ internal class KeywordModelStore(
             val folder = File(root, wanted.number.toString())
             // Only there when it could not be loaded any more.
             delete(folder)
-            if (!download.renameTo(folder)) throw IOException("Could not move the keyword model")
+            val moved = download.renameTo(folder)
             publish()
+            if (!moved) throw IOException("Could not move the keyword model")
             deleteAllBut(folder)
             true
         }
@@ -97,6 +113,28 @@ internal class KeywordModelStore(
             if (read() == KeywordModelState.UP_TO_DATE) deleteAllBut(File(root, wanted.number.toString()))
         }
     }
+
+    /** What is on the phone now, about the same model as [state]. Reads the disk. */
+    fun files(): KeywordModelFiles {
+        val number = numberInUse(numbers())
+        return KeywordModelFiles(number, if (number == null) 0 else bytes(File(root, number.toString())), bytes(download))
+    }
+
+    private fun bytes(folder: File) = File(folder, MODEL_FILE).length() + File(folder, VOCAB_FILE).length()
+
+    /** Deletes every model and every unfinished download, once no tagging job uses one. */
+    suspend fun delete() = withContext(Dispatchers.IO) {
+        lock.withLock {
+            root.listFiles()?.forEach(::delete)
+            publish()
+        }
+    }
+
+    /**
+     * Does not wait for [lock], because tagging never reads an unfinished download. A stopped job can still be in
+     * [install]: it then finds either the complete download or none.
+     */
+    suspend fun deleteUnfinished() = withContext(Dispatchers.IO) { delete(download) }
 
     private fun deleteAllBut(folder: File) {
         root.listFiles { file -> file != folder }?.forEach(::delete)
@@ -114,15 +152,20 @@ internal class KeywordModelStore(
     private fun publish() = synchronized(this) { _state.value = read() }
 
     private fun read(): KeywordModelState {
-        val numbers = root.list().orEmpty().mapNotNull(String::toIntOrNull)
-        val known = listOfNotNull(wanted, previous).firstOrNull { it.number in numbers }
+        val number = numberInUse(numbers()) ?: return KeywordModelState.NOT_DOWNLOADED
         return when {
-            known == null -> if (numbers.isEmpty()) KeywordModelState.NOT_DOWNLOADED else KeywordModelState.UPDATE_NEEDED
-            !canBeLoaded(File(root, known.number.toString())) -> KeywordModelState.NOT_LOADABLE
-            known === wanted -> KeywordModelState.UP_TO_DATE
+            number != wanted.number && number != previous?.number -> KeywordModelState.UPDATE_NEEDED
+            !canBeLoaded(File(root, number.toString())) -> KeywordModelState.NOT_LOADABLE
+            number == wanted.number -> KeywordModelState.UP_TO_DATE
             else -> KeywordModelState.UPDATE_OFFERED
         }
     }
+
+    private fun numbers() = root.list().orEmpty().mapNotNull(String::toIntOrNull)
+
+    /** One that this version can use, if there is one. */
+    private fun numberInUse(numbers: List<Int>): Int? =
+        listOfNotNull(wanted.number, previous?.number).firstOrNull { it in numbers } ?: numbers.maxOrNull()
 
     private fun canBeLoaded(folder: File) = folder == loading || File(folder, MARKS_FILE).length() < MAX_MARKS
 

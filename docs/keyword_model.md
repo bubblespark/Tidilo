@@ -3,7 +3,7 @@
 An optional on-device model that finds names in a bookmark's title and description and suggests them as keywords, without AICore and in the background.
 
 > [!NOTE]
-> **Planned for v0.7.0, not in the app yet.** This document fixes what the parts of the feature agree on: the model's files, marks, percentages, names, tagging states, and candidates. Each part describes its own screens and classes in the document of its area when it lands.
+> **Being built for v0.7.0.** The app can download, switch, update, and delete the model ([Settings](ui_settings.md#31-keyword-model-keywordmodelscreenkt)); it does not tag bookmarks yet. This document fixes what the parts of the feature agree on: the model's files, marks, percentages, names, tagging states, and candidates. Each part describes its own screens and classes in the document of its area when it lands.
 >
 > It describes the model that the app wants now. **A new model replaces the figures here; none is added beside them.** Values that belong to one model (checksums, percentage curve) stand only in the app's list (§2).
 
@@ -64,8 +64,12 @@ One folder per model, named by its number, in `noBackupFilesDir`. A download get
 
 - Only the wanted model is ever downloaded.
 - **One store.** `KeywordModelStore.getInstance()` owns the state and the lock below. Everything that shows, downloads, or uses a model takes this one.
+- **On** means that the switch is on **and** a model is on the phone, also while tagging is paused. Ask only `KeywordModelStore.taggingOn()`; `AppConfig.keywordTaggingSwitch` alone says nothing about the model. The first download turns the switch on; an update leaves it.
+- **`state` is null right after the start of the app, and null is not "no model".** It is set once `cleanUp()` has read the folders. A bookmark can be saved before that, for example by a share that starts the app. Whoever needs the state then waits for the first value, as `taggingOn()` does.
 - **Loading** goes through `KeywordModelStore.load`. It writes a mark into the model's folder before it loads and removes it afterwards, so an end of the app is noticed at the next start. Only the runtime's own `OrtException` means that a model cannot be loaded; any other exception says nothing about it.
-- **Deleting** a model takes its number away first, so a folder with a number is never half deleted.
+- **Deleting** a model takes its number away first, so a folder with a number is never half deleted. An unfinished download is renamed first in the same way: a stopped job that is still checking it finds all of it or nothing.
+- **`delete()`**, for the user, removes every model and every unfinished download. It waits for the store's lock, so a running tagging job has to be stopped before.
+- **Notice of a new model.** After `cleanUp()`, the start of the app adds one row to the Notification history when the model on the phone is another one than the wanted one, once per wanted model ([Notifications](notifications.md#new-keyword-model)). It needs no network.
 - A new model replaces the old one after its checksums are right, it was loaded, and it gave the expected names for one fixed input (`self-check` in `marks.json`, §7). Compare names from 95%, not scores: scores differ between processors.
 - The switch waits for a running tagging job, which holds the store's lock as long as it uses a model. Reading the state never waits for it. Afterwards every other model folder and every leftover download is deleted; if the app ends before that, the next start does it.
 
@@ -74,7 +78,8 @@ One folder per model, named by its number, in `noBackupFilesDir`. A download get
 One unique job, `KeywordModelDownload`, started only by the user.
 
 - **Resume.** An unfinished download is in `download-<n>` beside the models. It stays when the user stops the job, and the next one goes on where it ended. Every start of the app deletes those of any other number.
-- **Tried again by itself:** a lost connection, an unexpected answer of the server, an end of the job by Android. **Ends the job** until the user starts it again: too little space, a wrong checksum, a model that cannot be loaded.
+- **Tried again by itself:** a lost connection, an unexpected answer of the server, an end of the job by Android. **Ends the job** until the user starts it again: too little space, a wrong checksum, a model that cannot be loaded. The output of the ended job names the failure and the number of the model. WorkManager keeps it for about a day, so the screen ignores a failure of another number, and one that the user answered by deleting the files.
+- **`observe()`** tells what the job does in the terms of the user. A queued job is waiting only when the present connection does not meet its condition. Otherwise it is between two attempts, or about to start.
 - **Metered networks** only after the user's yes. It belongs to the one job, also when an app update in the middle changes the wanted model. Without it the job waits for an unmetered network, and a connection stays on the network it was opened on.
 - **The request** names Tidilo as its sender and nothing else. Android's own value would name the model of the phone.
 

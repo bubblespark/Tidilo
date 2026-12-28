@@ -71,9 +71,15 @@ class TidiloApplication : Application() {
             catch (error: Exception) { android.util.Log.w("BookmarkEnrichment", "Could not schedule page details", error) }
         }
         applicationScope.launch {
-            try { me.bubblespark.tidilo.data.keywordmodel.KeywordModelStore.getInstance(this@TidiloApplication).cleanUp() }
+            try {
+                val store = me.bubblespark.tidilo.data.keywordmodel.KeywordModelStore.getInstance(this@TidiloApplication)
+                store.cleanUp()
+                val notifications = me.bubblespark.tidilo.data.db.AppDatabase.getInstance(this@TidiloApplication).importNotificationDao()
+                me.bubblespark.tidilo.data.keywordmodel.announceKeywordModelUpdate(store, AppConfig.announcedKeywordModel,
+                    insert = { val _ = notifications.insert(it) }, remember = { AppConfig.announcedKeywordModel = it })
+            }
             catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-            catch (error: Exception) { android.util.Log.w("KeywordModel", "Could not clean up models", error) }
+            catch (error: Exception) { android.util.Log.w("KeywordModel", "Could not check the models", error) }
         }
         nameNotificationChannels()
         NotificationCoordinator.getInstance(this).start(applicationScope)

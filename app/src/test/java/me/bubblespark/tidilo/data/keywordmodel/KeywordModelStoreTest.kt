@@ -7,6 +7,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -233,6 +235,93 @@ class KeywordModelStoreTest {
         store.lock.unlock()
         cleanUp.join()
         assertEquals(listOf("2"), names())
+    }
+
+    @Test fun filesNameTheModelInUseAndItsSize() {
+        val store = store(wanted = 3, previous = 2)
+        assertEquals(KeywordModelFiles(null, 0, 0), store.files())
+        put("download-3")
+        File(folder.root, "download-3/vocab.txt").writeText("ab")
+        assertEquals(KeywordModelFiles(null, 0, 12), store.files())
+        put("1")
+        assertEquals(KeywordModelFiles(1, 1, 12), store.files())
+        put("2")
+        assertEquals(KeywordModelFiles(2, 1, 12), store.files())
+        put("3")
+        assertEquals(KeywordModelFiles(3, 1, 12), store.files())
+    }
+
+    @Test fun deleteRemovesModelAndUnfinishedDownload() = runBlocking {
+        for ((wanted, broken) in listOf(1 to false, 1 to true, 2 to false)) {
+            put("1", "download-$wanted")
+            val store = store(wanted)
+            if (broken) assertThrows(OrtException::class.java) { store.load(File(folder.root, "1")) { throw OrtException("Broken") } }
+
+            store.delete()
+
+            assertEquals(NOT_DOWNLOADED, store.state.value)
+            assertEquals(emptyList<String>(), names())
+        }
+    }
+
+    @Test fun deleteWaitsForATaggingJob() = runBlocking {
+        put("1")
+        val store = store(wanted = 1)
+        store.lock.lock()
+
+        val delete = launch(start = CoroutineStart.UNDISPATCHED) { store.delete() }
+
+        assertNull(withTimeoutOrNull(100) { delete.join() })
+        assertEquals(listOf("1"), names())
+        store.lock.unlock()
+        delete.join()
+        assertEquals(emptyList<String>(), names())
+    }
+
+    @Test fun deletingAnUnfinishedDownloadKeepsTheModelAndNeverWaits() = runBlocking {
+        put("1", "download-2")
+        val store = store(wanted = 2, previous = 1)
+        store.lock.lock()
+
+        withTimeout(5_000) { store.deleteUnfinished() }
+
+        assertEquals(listOf("1"), names())
+    }
+
+    @Test fun aDownloadDeletedDuringItsCheckIsNotInstalled() {
+        for (brokenModel in listOf(false, true)) {
+            put("download-1")
+            if (brokenModel) {
+                put("1")
+                assertThrows(OrtException::class.java) { store(1).load(File(folder.root, "1")) { throw OrtException("Broken") } }
+            }
+            lateinit var store: KeywordModelStore
+            store = store(wanted = 1) { runBlocking { store.deleteUnfinished() }; AutoCloseable {} }
+
+            assertThrows(IOException::class.java) { runBlocking { store.install() } }
+
+            assertEquals(emptyList<String>(), names())
+            assertEquals(NOT_DOWNLOADED, store.state.value)
+        }
+    }
+
+    @Test fun taggingIsOnWithSwitchAndModel() = runBlocking {
+        suspend fun on(store: KeywordModelStore, switch: Boolean) =
+            withTimeoutOrNull(100) { store.taggingOn(flowOf(switch)).first() }
+        suspend fun check(expected: Boolean, wanted: Int, previous: Int? = null) {
+            val store = store(wanted, previous)
+            assertNull(on(store, true))
+            store.cleanUp()
+            assertEquals(expected, on(store, true))
+            assertEquals(false, on(store, false))
+        }
+        check(false, wanted = 1)
+        put("1")
+        check(true, wanted = 1)
+        check(true, wanted = 2, previous = 1)
+        check(true, wanted = 3, previous = 2)
+        assertThrows(OrtException::class.java) { store(1).load(File(folder.root, "1")) { throw OrtException("Broken") } }
+        check(true, wanted = 1)
     }
 
     @Test fun theSwitchWaitsForATaggingJob() = runBlocking {

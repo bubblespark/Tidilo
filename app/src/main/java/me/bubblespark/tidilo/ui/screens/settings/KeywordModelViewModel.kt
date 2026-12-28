@@ -1,0 +1,116 @@
+package me.bubblespark.tidilo.ui.screens.settings
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import me.bubblespark.tidilo.data.keywordmodel.KeywordModel
+import me.bubblespark.tidilo.data.keywordmodel.KeywordModelFailure
+import me.bubblespark.tidilo.data.keywordmodel.KeywordModelJob
+import me.bubblespark.tidilo.data.keywordmodel.KeywordModelState
+import me.bubblespark.tidilo.data.keywordmodel.KeywordModelStore
+
+/** What the card on top of the Keyword model screen is about. Bytes are what is on the phone of the wanted model. */
+internal sealed interface KeywordModelCard {
+    /** Download, Update, or Download again: the state of the model decides. */
+    data object Offer : KeywordModelCard
+    data class Waiting(val unmetered: Boolean, val bytes: Long) : KeywordModelCard
+    data class Retrying(val bytes: Long) : KeywordModelCard
+    data class Downloading(val bytes: Long) : KeywordModelCard
+    data object Checking : KeywordModelCard
+    data class Stopped(val bytes: Long) : KeywordModelCard
+    data class Failed(val reason: KeywordModelFailure, val bytes: Long) : KeywordModelCard
+}
+
+/** Null when there is nothing to do. [dismissed] is the id of a failure that the user has already answered. */
+internal fun keywordModelCard(
+    state: KeywordModelState,
+    job: KeywordModelJob,
+    wanted: KeywordModel,
+    dismissed: String?,
+    unfinishedBytes: Long
+): KeywordModelCard? = when {
+    state == KeywordModelState.UP_TO_DATE -> null
+    job is KeywordModelJob.Running -> maxOf(job.bytes, unfinishedBytes).let {
+        if (it >= wanted.bytes) KeywordModelCard.Checking else KeywordModelCard.Downloading(it)
+    }
+    job is KeywordModelJob.Waiting -> KeywordModelCard.Waiting(job.unmetered, unfinishedBytes)
+    job is KeywordModelJob.Retrying -> KeywordModelCard.Retrying(unfinishedBytes)
+    job is KeywordModelJob.Failed && job.number == wanted.number && job.id != dismissed ->
+        KeywordModelCard.Failed(job.reason, unfinishedBytes)
+    unfinishedBytes > 0 -> KeywordModelCard.Stopped(unfinishedBytes)
+    else -> KeywordModelCard.Offer
+}
+
+/** [number] and [bytes] are about the model on the phone, [totalBytes] and [missingBytes] about the wanted one. */
+internal data class KeywordModelUiState(
+    val model: KeywordModelState,
+    val card: KeywordModelCard?,
+    val number: Int?,
+    val bytes: Long,
+    val totalBytes: Long,
+    val missingBytes: Long
+)
+
+internal class KeywordModelViewModel(
+    openStore: () -> KeywordModelStore,
+    private val job: Flow<KeywordModelJob>,
+    private val startJob: (allowMetered: Boolean) -> Unit,
+    private val stopJob: () -> Unit,
+    dismissed: Flow<String?>,
+    private val dismiss: (id: String) -> Unit,
+    private val enableTagging: () -> Unit,
+    private val io: CoroutineDispatcher = Dispatchers.IO
+) : ViewModel() {
+    /** Opened off the main thread, because it looks for its folder. */
+    private val store by lazy(openStore)
+    /** Deleting an unfinished download changes neither the job nor the state of the store. */
+    private val deletions = MutableStateFlow(0)
+
+    /** Null until the store was read. */
+    val state: StateFlow<KeywordModelUiState?> = flow {
+        emitAll(combine(store.state.filterNotNull(), job, dismissed, deletions) { model, job, dismissed, _ ->
+            val files = store.files()
+            KeywordModelUiState(model, keywordModelCard(model, job, store.wanted, dismissed, files.unfinishedBytes),
+                files.number, files.bytes, store.wanted.bytes, store.wanted.bytes - files.unfinishedBytes)
+        })
+    }.flowOn(io).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    /** The first download turns tagging on. An update leaves the choice of the user. */
+    fun download(allowMetered: Boolean) {
+        if (state.value?.model == KeywordModelState.NOT_DOWNLOADED) enableTagging()
+        startJob(allowMetered)
+    }
+
+    fun stop() = stopJob()
+
+    fun deletePartial() = delete { it.deleteUnfinished() }
+
+    fun deleteModel() = delete { it.delete() }
+
+    /** Goes on when the user leaves the screen right after the tap. */
+    private fun delete(files: suspend (KeywordModelStore) -> Unit) {
+        val _ = viewModelScope.launch {
+            withContext(NonCancellable + io) {
+                (job.first() as? KeywordModelJob.Failed)?.let { dismiss(it.id) }
+                files(store)
+                deletions.update { it + 1 }
+            }
+        }
+    }
+}

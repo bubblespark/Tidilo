@@ -14,7 +14,10 @@ internal class KeywordModel(
     val maxPieces: Int,
     /** The kinds that become keywords, in the order of the model's output. */
     val kinds: List<String>
-)
+) {
+    /** Both files together, which is what a download needs. */
+    val bytes: Long get() = model.bytes + vocab.bytes
+}
 
 /** The only model the app downloads. */
 internal val WANTED_KEYWORD_MODEL = KeywordModel(

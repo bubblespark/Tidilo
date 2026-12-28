@@ -24,6 +24,7 @@ sealed class Screen(val route: String) {
     data object TagSelection : Screen("tag_selection")
     data object Settings : Screen("settings")
     data object AiAnalysis : Screen("settings_ai_analysis")
+    data object KeywordModel : Screen("settings_keyword_model")
     data object GenerateContentRequest : Screen("generate_content_request")
     data object PrivateContent : Screen("settings_private")
     data object BookmarkDetail : Screen("bookmark_detail/{bookmarkId}?surface={surface}&from={from}") {

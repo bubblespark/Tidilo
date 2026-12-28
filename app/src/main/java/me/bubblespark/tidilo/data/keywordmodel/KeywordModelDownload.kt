@@ -3,6 +3,7 @@ package me.bubblespark.tidilo.data.keywordmodel
 import android.annotation.SuppressLint
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
 import android.util.Log
 import androidx.work.BackoffPolicy
@@ -12,6 +13,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkRequest
 import androidx.work.WorkerParameters
@@ -27,13 +29,57 @@ import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** Why a download ended for good. The user has to start it again. */
 internal enum class KeywordModelFailure { NO_SPACE, BROKEN_FILE, NOT_LOADABLE }
+
+/** The connection that Android gives to new downloads. [NONE] also stands for one without access to the internet. */
+internal enum class KeywordModelConnection { NONE, METERED, UNMETERED }
+
+/** What the job does, in the terms of the user. */
+internal sealed interface KeywordModelJob {
+    data object None : KeywordModelJob
+    /** Goes on by itself once there is a connection, on Wi-Fi only when [unmetered]. */
+    data class Waiting(val unmetered: Boolean) : KeywordModelJob
+    /** The connection is there, but the last attempt failed. The next one starts by itself. */
+    data object Retrying : KeywordModelJob
+    /** [bytes] is 0 until the job reports some. */
+    data class Running(val bytes: Long) : KeywordModelJob
+    /** [id] tells this failure from a later one, [number] is the model that was wanted then. */
+    data class Failed(val reason: KeywordModelFailure, val number: Int, val id: String) : KeywordModelJob
+}
+
+internal fun keywordModelJob(info: WorkInfo?, connection: KeywordModelConnection): KeywordModelJob = when (info?.state) {
+    null, WorkInfo.State.SUCCEEDED, WorkInfo.State.CANCELLED -> KeywordModelJob.None
+    WorkInfo.State.RUNNING -> KeywordModelJob.Running(info.progress.getLong(KeywordModelDownload.BYTES, 0))
+    // Also the moment after the start, the pause between two attempts, and a job that Android stopped for a while.
+    WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> {
+        val unmetered = info.constraints.requiredNetworkType == NetworkType.UNMETERED
+        when {
+            connection == KeywordModelConnection.NONE || unmetered && connection == KeywordModelConnection.METERED ->
+                KeywordModelJob.Waiting(unmetered)
+            info.runAttemptCount > 0 && info.stopReason == WorkInfo.STOP_REASON_NOT_STOPPED -> KeywordModelJob.Retrying
+            else -> KeywordModelJob.Running(0)
+        }
+    }
+    WorkInfo.State.FAILED -> {
+        val number = info.outputData.getInt(KeywordModelDownload.NUMBER, 0)
+        val reason = info.outputData.getString(KeywordModelDownload.FAILURE)
+        if (number == 0) KeywordModelJob.None
+        else KeywordModelJob.Failed(KeywordModelFailure.entries.find { it.name == reason } ?: KeywordModelFailure.BROKEN_FILE,
+            number, info.id.toString())
+    }
+}
 
 /** The one job that downloads the wanted model, whatever is on the phone. */
 internal object KeywordModelDownload {
@@ -42,6 +88,8 @@ internal object KeywordModelDownload {
     const val BYTES = "bytes"
     /** Output of a failed job: the name of a [KeywordModelFailure]. */
     const val FAILURE = "failure"
+    /** Output of a failed job: the number of the model that it wanted. */
+    const val NUMBER = "number"
     internal const val ALLOW_METERED = "allowMetered"
 
     /**
@@ -57,6 +105,29 @@ internal object KeywordModelDownload {
     fun stop(context: Context) {
         val _ = WorkManager.getInstance(context).cancelUniqueWork(NAME)
     }
+
+    fun observe(context: Context): Flow<KeywordModelJob> = combine(
+        WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(NAME), connections(context)
+    ) { infos, connection -> keywordModelJob(infos.firstOrNull(), connection) }.distinctUntilChanged()
+
+    fun connection(context: Context): KeywordModelConnection =
+        context.getSystemService(ConnectivityManager::class.java).run { connection(getNetworkCapabilities(activeNetwork)) }
+
+    private fun connections(context: Context): Flow<KeywordModelConnection> = callbackFlow {
+        val connectivity = context.getSystemService(ConnectivityManager::class.java)
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+                val _ = trySend(connection(networkCapabilities))
+            }
+            override fun onLost(network: Network) {
+                val _ = trySend(KeywordModelConnection.NONE)
+            }
+        }
+        // Without any network, Android calls nothing back.
+        val _ = trySend(connection(context))
+        connectivity.registerDefaultNetworkCallback(callback)
+        awaitClose { connectivity.unregisterNetworkCallback(callback) }
+    }.conflate().distinctUntilChanged()
 
     internal fun request(allowMetered: Boolean): OneTimeWorkRequest = OneTimeWorkRequestBuilder<KeywordModelDownloadWorker>()
         .setConstraints(Constraints.Builder()
@@ -76,10 +147,12 @@ internal class KeywordModelDownloadWorker @JvmOverloads constructor(
     override suspend fun doWork(): Result = oneAtATime.withLock {
         val allowMetered = inputData.getBoolean(KeywordModelDownload.ALLOW_METERED, false)
         try {
-            val failure = downloadKeywordModel(withContext(Dispatchers.IO) { store() }, releases, { connect(it, allowMetered) }) {
+            val store = withContext(Dispatchers.IO) { store() }
+            val failure = downloadKeywordModel(store, releases, { connect(it, allowMetered) }) {
                 setProgress(workDataOf(KeywordModelDownload.BYTES to it))
             }
-            if (failure == null) Result.success() else Result.failure(workDataOf(KeywordModelDownload.FAILURE to failure.name))
+            if (failure == null) Result.success()
+            else Result.failure(workDataOf(KeywordModelDownload.FAILURE to failure.name, KeywordModelDownload.NUMBER to store.wanted.number))
         } catch (error: IOException) {
             Log.w("KeywordModel", "The download will be resumed", error)
             Result.retry()
@@ -90,10 +163,7 @@ internal class KeywordModelDownloadWorker @JvmOverloads constructor(
     private fun connect(url: URL, allowMetered: Boolean): HttpURLConnection {
         val connectivity = applicationContext.getSystemService(ConnectivityManager::class.java)
         val network = connectivity.activeNetwork ?: throw IOException("No network")
-        // The capability that NetworkType.UNMETERED asks for, so the job never starts on a network that is refused here.
-        val unmetered = connectivity.getNetworkCapabilities(network)
-            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
-        if (!mayDownload(unmetered, allowMetered)) throw IOException("Waiting for an unmetered network")
+        if (!mayDownload(isUnmetered(connectivity.getNetworkCapabilities(network)), allowMetered)) throw IOException("Waiting for an unmetered network")
         return network.openConnection(url) as HttpURLConnection
     }
 
@@ -101,6 +171,17 @@ internal class KeywordModelDownloadWorker @JvmOverloads constructor(
         /** A stopped run can still wait for data when the next one starts, and both write to the same file. */
         val oneAtATime = Mutex()
     }
+}
+
+/** The capability that NetworkType.UNMETERED asks for, so the job never starts on a network that it then refuses. */
+private fun isUnmetered(capabilities: NetworkCapabilities?) =
+    capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
+
+private fun connection(capabilities: NetworkCapabilities?) = when {
+    capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) != true ||
+        !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) -> KeywordModelConnection.NONE
+    isUnmetered(capabilities) -> KeywordModelConnection.UNMETERED
+    else -> KeywordModelConnection.METERED
 }
 
 internal fun mayDownload(unmetered: Boolean, allowMetered: Boolean) = unmetered || allowMetered

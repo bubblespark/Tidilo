@@ -43,11 +43,11 @@
 
 ## 3. AI Analysis Settings (`SettingsScreen` -> `AI Analysis`)
 
-- **Sections**: `Using AI Model`, `Gemini Nano model`, `Automatic keywords`, and conditional `AICore parameters` inside a fixed-header secondary page. This destination can also be opened from Bookmark Detail.
+- **Sections**: `Using AI Model`, `Gemini Nano model`, conditional `AICore parameters`, and `Keyword model` inside a fixed-header secondary page. This destination can also be opened from Bookmark Detail.
 - **Model Selector**: Inline `AICore` and `Disable` radio rows (`>= 48.dp` high). Fresh installs default to `AICore` only when initial readiness returns `AVAILABLE` (else `Disable`). Changing mode requires an explicit selection. `AICore` can be selected only when the model is ready. `Disable` stops manual AI generation from Bookmark Detail.
 - **Gemini Nano Model**: Status distinguishes checking, ready, download required, downloading, unavailable, and a failed check. Opening a new Settings entry or choosing **Check again** checks readiness. Activity recreation preserves the current result and any in-flight download. A downloadable model offers an explicit download, including while the saved mode is `Disable`. The page reports progress and rechecks after a download attempt. If AICore reports that downloading continues, the page shows the ongoing download. Setup preserves the selected mode. Returning to Bookmark Detail requires a new generation request.
 - **Tagging session**: Shown only while AI is ready (mode `AICORE` and the remembered status `AVAILABLE`). "Start a tagging session" opens the full-screen Tagging Session ([AICore](aicore.md#tagging-session)); with no eligible bookmarks the row is disabled and reads "No bookmarks need keywords".
-- **Automatic keywords**: one row that opens the Keyword model screen (§3.1), in every mode and AICore status. Hidden where the phone cannot run the model (`isKeywordModelRuntimeAvailable()`).
+- **Keyword model**: the last section, below everything about AICore. Its one row, **Manage model**, opens the Keyword model screen (§3.1), in every mode and AICore status. Hidden where the phone cannot run the model (`isKeywordModelRuntimeAvailable()`).
 - **Conditional Section**: `AICore parameters` appears only when `AICore` is selected. It enters with `defaultSpatialSpec` slide and expansion and a `defaultEffectsSpec` fade. Switching to `Disable` animates it out (sliding upward 1/3 height, fading, shrinking vertically, all with `defaultEffectsSpec`) while preserving saved preferences; rows expand cleanly on large fonts above navigation clearance.
 
 ### 3.1 Keyword Model (`KeywordModelScreen.kt`)

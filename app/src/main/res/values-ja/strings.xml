@@ -91,7 +91,7 @@
     <string name="keyword_model_metered_wait">Wi-Fiを待つ</string>
     <string name="keyword_model_metered_download">ダウンロード</string>
     <string name="keyword_model_license">ライセンス: CC BY-SA 4.0</string>
-    <string name="keyword_model_section">キーワードの自動付け</string>
+    <string name="keyword_model_manage">モデルの管理</string>
     <string name="keyword_model_entry_text">AICoreなしで動作します</string>
     <string name="keyword_model_storage_text">%s・キャッシュには含まれません</string>
     <string name="keyword_model_notice">新しいモデルに更新できます。</string>

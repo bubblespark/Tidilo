@@ -211,15 +211,6 @@ internal fun AiAnalysisContent(
                     )
                 }
             }
-            // Needs no AICore, so it is here in every mode and status.
-            if (onNavigateToKeywordModel != null) {
-                Spacer(Modifier.height(20.dp))
-                SettingsSectionTitle(stringResource(R.string.keyword_model_section))
-                SettingsGroup {
-                    SettingsNavigationRow(stringResource(R.string.keyword_model_title), stringResource(R.string.keyword_model_entry_text),
-                        ImageVector.vectorResource(R.drawable.ic_sell), onNavigateToKeywordModel)
-                }
-            }
             val motion = MaterialTheme.motionScheme
             // The exit uses effects specs so a spatial spring cannot overshoot the collapse past zero height.
             AnimatedVisibility(visible = mode == AiAnalysisMode.AICORE,
@@ -236,6 +227,15 @@ internal fun AiAnalysisContent(
                         SettingsNavigationRow(stringResource(R.string.settings_generate_content_title),
                             stringResource(R.string.settings_generate_content_subtitle), ImageVector.vectorResource(R.drawable.ic_tune), onNavigateToParameters)
                     }
+                }
+            }
+            // Needs no AICore, so it is here in every mode and status, below everything about AICore.
+            if (onNavigateToKeywordModel != null) {
+                Spacer(Modifier.height(20.dp))
+                SettingsSectionTitle(stringResource(R.string.keyword_model_title))
+                SettingsGroup {
+                    SettingsNavigationRow(stringResource(R.string.keyword_model_manage), stringResource(R.string.keyword_model_entry_text),
+                        ImageVector.vectorResource(R.drawable.ic_sell), onNavigateToKeywordModel)
                 }
             }
         }

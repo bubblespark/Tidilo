@@ -56,7 +56,7 @@ import me.bubblespark.tidilo.ui.components.TidiloPageHeader
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
 
-/** Settings > AI Analysis > Keyword model. */
+/** Settings > AI Analysis > Manage model. */
 @Composable
 internal fun KeywordModelScreen(onNavigateBack: () -> Unit) {
     val context = LocalContext.current.applicationContext

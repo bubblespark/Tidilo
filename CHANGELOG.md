@@ -6,7 +6,7 @@ What changes for users in each version of Tidilo. Earlier versions are on the [R
 
 ### New features
 
-- **Keyword model**: An optional model finds names of products, companies and more in the title and description of a page, right on your device and without AICore. Download it (49 MB) in Settings > AI Analysis > Keyword model, where you can also turn it off, update it and delete it.
+- **Keyword model**: An optional model finds names of products, companies and more in the title and description of a page, right on your device and without AICore. Download it (49 MB) in Settings > AI Analysis > Manage model, where you can also turn it off, update it and delete it.
 - **Confirmation after sharing**: When you share a page to Tidilo, an indicator shows while the page is being saved, then turns into a check mark. It also tells you when the page was already saved or could not be saved. You can turn this off in Settings > Notification.
 
 ### Other changes

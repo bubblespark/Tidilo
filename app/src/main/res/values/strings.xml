@@ -96,7 +96,7 @@
     <string name="keyword_model_metered_wait">Wait for Wi-Fi</string>
     <string name="keyword_model_metered_download">Download</string>
     <string name="keyword_model_license">License: CC BY-SA 4.0</string>
-    <string name="keyword_model_section">Automatic keywords</string>
+    <string name="keyword_model_manage">Manage model</string>
     <string name="keyword_model_entry_text">Works without AICore</string>
     <string name="keyword_model_storage_text">%s, not part of the cache</string>
     <string name="keyword_model_notice">You can update to a new model.</string>

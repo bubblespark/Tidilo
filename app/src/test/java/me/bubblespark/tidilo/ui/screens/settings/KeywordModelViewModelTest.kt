@@ -2,13 +2,16 @@ package me.bubblespark.tidilo.ui.screens.settings
 
 import ai.onnxruntime.OrtException
 import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewModelScope
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -39,9 +42,14 @@ class KeywordModelViewModelTest {
     private val dismissed = MutableStateFlow<String?>(null)
     private val starts = mutableListOf<Boolean>()
     private var enabled = 0
+    private val viewModels = mutableListOf<KeywordModelViewModel>()
 
     @Before fun setMain() = Dispatchers.setMain(UnconfinedTestDispatcher())
-    @After fun resetMain() = Dispatchers.resetMain()
+    @After fun resetMain() {
+        // A deletion returns to the main dispatcher after its result is visible.
+        runBlocking { viewModels.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() } }
+        Dispatchers.resetMain()
+    }
 
     private fun model(number: Int) = testKeywordModel(number, KeywordModelFile(80, ""), KeywordModelFile(20, ""))
 
@@ -55,6 +63,7 @@ class KeywordModelViewModelTest {
     private fun viewModel(wanted: Int = 1, previous: Int? = null, store: KeywordModelStore = store(wanted, previous)): KeywordModelViewModel {
         runBlocking { store.cleanUp() }
         return KeywordModelViewModel({ store }, job, { starts += it }, {}, dismissed, { dismissed.value = it }, { enabled++ })
+            .also(viewModels::add)
     }
 
     private fun KeywordModelViewModel.await(expected: (KeywordModelUiState) -> Boolean = { true }) =

@@ -135,10 +135,13 @@ class KeywordModelViewModelTest {
         // As a tagging job does.
         assertTrue(store.lock.tryLock())
 
-        viewModel.deleteModel()
+        try {
+            viewModel.deleteModel()
 
-        assertNull(runBlocking { withTimeoutOrNull(200) { viewModel.state.first { it != failure } } })
-        store.lock.unlock()
+            assertNull(runBlocking { withTimeoutOrNull(200) { viewModel.state.first { it != failure } } })
+        } finally {
+            store.lock.unlock() // Or resetMain waits for the deletion without end.
+        }
         assertEquals(KeywordModelState.NOT_DOWNLOADED, viewModel.await { it.card == KeywordModelCard.Offer }.model)
     }
 

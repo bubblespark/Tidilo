@@ -80,11 +80,11 @@ class ShareReceiverActivity : ComponentActivity() {
         placeWindow()
     }
 
-    // Android may destroy the Activity much later, so leaving closes the model itself: Back in finish, Home and another
-    // Activity in onStop. A rotation keeps it open.
-    override fun onStop() {
+    // Android stops and destroys the Activity some time after its window is gone, so leaving closes the model itself:
+    // Back in finish, Home and another Activity in onPause. A rotation keeps it open.
+    override fun onPause() {
         if (!isChangingConfigurations) model.close()
-        super.onStop()
+        super.onPause()
     }
 
     override fun finish() {

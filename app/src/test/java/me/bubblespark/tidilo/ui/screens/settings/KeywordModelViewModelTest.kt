@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import me.bubblespark.tidilo.data.keywordmodel.KeywordModelFailure
 import me.bubblespark.tidilo.data.keywordmodel.KeywordModelFile
 import me.bubblespark.tidilo.data.keywordmodel.KeywordModelJob
@@ -22,7 +23,9 @@ import me.bubblespark.tidilo.data.keywordmodel.KeywordModelStore
 import me.bubblespark.tidilo.data.keywordmodel.testKeywordModel
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -45,9 +48,11 @@ class KeywordModelViewModelTest {
     private fun put(name: String, bytes: Int) =
         File(folder.root, name).apply { mkdirs() }.resolve(KeywordModelStore.MODEL_FILE).writeBytes(ByteArray(bytes))
 
+    private fun store(wanted: Int, previous: Int?) =
+        KeywordModelStore(folder.root, model(wanted), previous?.let(::model)) { AutoCloseable {} }
+
     /** A new one stands for a new start of the app: files, job, and stored values stay. */
-    private fun viewModel(wanted: Int = 1, previous: Int? = null): KeywordModelViewModel {
-        val store = KeywordModelStore(folder.root, model(wanted), previous?.let(::model)) { AutoCloseable {} }
+    private fun viewModel(wanted: Int = 1, previous: Int? = null, store: KeywordModelStore = store(wanted, previous)): KeywordModelViewModel {
         runBlocking { store.cleanUp() }
         return KeywordModelViewModel({ store }, job, { starts += it }, {}, dismissed, { dismissed.value = it }, { enabled++ })
     }
@@ -110,6 +115,22 @@ class KeywordModelViewModelTest {
 
         job.value = failed(id = "d", number = 2)
         val _ = download.await { it.card is KeywordModelCard.Failed }
+    }
+
+    @Test fun aFailureStaysUntilItsFilesAreGone() {
+        put("1", 100)
+        job.value = failed(number = 2)
+        val store = store(wanted = 2, previous = 1)
+        val viewModel = viewModel(store = store)
+        val failure = viewModel.await()
+        // As a tagging job does.
+        assertTrue(store.lock.tryLock())
+
+        viewModel.deleteModel()
+
+        assertNull(runBlocking { withTimeoutOrNull(200) { viewModel.state.first { it != failure } } })
+        store.lock.unlock()
+        assertEquals(KeywordModelState.NOT_DOWNLOADED, viewModel.await { it.card == KeywordModelCard.Offer }.model)
     }
 
     @Test fun onlyTheFirstDownloadTurnsTaggingOn() {

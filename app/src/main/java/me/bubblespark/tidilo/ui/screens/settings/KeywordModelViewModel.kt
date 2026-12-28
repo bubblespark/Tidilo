@@ -105,8 +105,10 @@ internal class KeywordModelViewModel(
     private fun delete(files: suspend (KeywordModelStore) -> Unit) {
         val _ = viewModelScope.launch {
             withContext(NonCancellable + Dispatchers.IO) {
-                (job.first() as? KeywordModelJob.Failed)?.let { dismiss(it.id) }
+                val failure = job.first() as? KeywordModelJob.Failed
                 files(store)
+                // Last, so that the card does not change before the files are gone.
+                if (failure != null) dismiss(failure.id)
                 deletions.update { it + 1 }
             }
         }

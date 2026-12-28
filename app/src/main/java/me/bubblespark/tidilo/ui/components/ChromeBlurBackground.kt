@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.blur.HazeBlurStyle
@@ -30,6 +31,7 @@ internal fun ChromeBlurBackground(
     outline: Boolean = true,
     unavailableColor: Color = Color.Unspecified,
     tintAlpha: Float = if (currentThemeSurfaces().isDark) .78f else .82f,
+    radius: Dp = 20.dp,
     input: HazeInput.Sources? = rememberScreenBackdropInput()
 ) {
     if (input == null) {
@@ -38,8 +40,8 @@ internal fun ChromeBlurBackground(
     }
     val surfaces = currentThemeSurfaces()
     val tint = containerColor.copy(alpha = containerColor.alpha * tintAlpha)
-    val style = remember(containerColor) { HazeBlurStyle {
-        blurRadius(20.dp)
+    val style = remember(containerColor, radius) { HazeBlurStyle {
+        blurRadius(radius)
         noiseFactor(0f)
         backgroundColor(containerColor.copy(alpha = 1f))
         colorEffects(emptyList())

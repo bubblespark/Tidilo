@@ -13,7 +13,6 @@ import me.bubblespark.tidilo.ui.theme.OnSurfaceLight
 import me.bubblespark.tidilo.ui.theme.OnSurfaceVariantDark
 import me.bubblespark.tidilo.ui.theme.OnSurfaceVariantLight
 import me.bubblespark.tidilo.ui.theme.contrastRatio
-import me.bubblespark.tidilo.ui.theme.resolveThemeSurfaces
 import me.bubblespark.tidilo.ui.theme.themeCases
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -547,13 +546,18 @@ class BookmarkDetailTest {
         }
     }
 
-    /** Black and white bound every image, blurred or not, and every page that scrolls under the buttons. */
+    /**
+     * Black and white bound every image and every page that scrolls under the buttons. The blur of the shadow does not
+     * run here: 0.18 is what one shadow covers right next to the icon, measured on screenshots.
+     */
     @Test
     fun floatingButtonIconIsReadableOverAnyImage() {
-        for (theme in themeCases) for (behind in listOf(Color.Black, Color.White)) with(theme) {
-            val button = detailButtonColor(resolveThemeSurfaces(style.theme, dark, scheme, style)).compositeOver(behind)
-            val contrast = contrastRatio(scheme.onSurface, button)
-            assertTrue("$theme over $behind has contrast $contrast", contrast >= 3f)
+        for (dark in listOf(true, false)) for (behind in listOf(Color.Black, Color.White)) {
+            val look = detailButtonLook(dark)
+            var edge = look.tint.compositeOver(behind)
+            repeat(look.shadows) { edge = look.tint.copy(alpha = 0.18f).compositeOver(edge) }
+            val contrast = contrastRatio(look.icon, edge)
+            assertTrue("dark=$dark over $behind has contrast $contrast", contrast >= 3f)
         }
     }
 }

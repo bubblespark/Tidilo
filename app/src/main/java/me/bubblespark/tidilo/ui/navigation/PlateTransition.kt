@@ -43,6 +43,9 @@ internal class PlateTransition(
     private val scope: SharedTransitionScope,
     private val animatedScope: AnimatedVisibilityScope
 ) {
+    /** True for the whole page transition, not only while a hero is shared. */
+    val isRunning: Boolean get() = scope.isTransitionActive || animatedScope.transition.isRunning
+
     @Composable
     fun Modifier.sharedPlate(key: PlateKey): Modifier = with(scope) {
         val motion = MaterialTheme.motionScheme
@@ -63,11 +66,11 @@ internal class PlateTransition(
     fun Modifier.aboveSharedPlate(): Modifier = with(scope) {
         val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
         with(animatedScope) {
-            // For the whole page transition, not only while a hero is shared: inside the fading page the
-            // chrome's own fade would compound with the page's (posters share nothing).
+            // Also when no hero is shared (posters share nothing): inside the fading page the chrome's own fade
+            // would compound with the page's.
             renderInSharedTransitionScopeOverlay(
                 zIndexInOverlay = 1f,
-                renderInOverlay = { isTransitionActive || animatedScope.transition.isRunning }
+                renderInOverlay = { isRunning }
             )
                 .animateEnterExit(enter = fadeIn(effects), exit = fadeOut(effects))
         }

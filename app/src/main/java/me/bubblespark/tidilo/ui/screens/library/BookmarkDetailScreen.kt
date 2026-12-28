@@ -19,10 +19,10 @@ import androidx.compose.ui.semantics.selected
 import me.bubblespark.tidilo.ui.theme.collectionMembershipColor
 import me.bubblespark.tidilo.ui.components.TidiloClassificationContent
 import me.bubblespark.tidilo.ui.components.ChromeBlurBackground
+import me.bubblespark.tidilo.ui.components.rememberScreenBackdropInput
 import me.bubblespark.tidilo.ui.components.TidiloSurface
 import me.bubblespark.tidilo.ui.components.TidiloIconButton
 import me.bubblespark.tidilo.ui.components.TidiloIconToggleButton
-import me.bubblespark.tidilo.ui.theme.ResolvedThemeSurfaces
 import me.bubblespark.tidilo.ui.theme.SurfaceRole
 import me.bubblespark.tidilo.ui.theme.SurfaceVariant
 import me.bubblespark.tidilo.ui.theme.ThemeSurfaceState
@@ -62,6 +62,7 @@ import me.bubblespark.tidilo.ui.theme.modernRaisedTextStyle
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.platform.testTag
 import me.bubblespark.tidilo.ui.navigation.PlateKey
+import me.bubblespark.tidilo.ui.navigation.PlateTransition
 import me.bubblespark.tidilo.ui.navigation.aboveSharedPlate
 import me.bubblespark.tidilo.ui.navigation.rememberPlateTransition
 import me.bubblespark.tidilo.ui.navigation.sharedPlate
@@ -128,7 +129,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -1343,7 +1347,8 @@ private fun DetailFloatingHeaderOverlay(
     val surfaces = currentThemeSurfaces()
     val fallbackScrimColor = surfaces.canvasColor
     val statusBarHeight = screenSystemInsets().asPaddingValues().calculateTopPadding()
-    Box(modifier = Modifier.fillMaxWidth().aboveSharedPlate(rememberPlateTransition())) {
+    val transition = rememberPlateTransition()
+    Box(modifier = Modifier.fillMaxWidth().aboveSharedPlate(transition)) {
         // Permanent top status-bar protection gradient scrim (confined to the status bar + 8dp soft edge)
         Box(
             modifier = Modifier
@@ -1380,44 +1385,63 @@ private fun DetailFloatingHeaderOverlay(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            DetailHeaderButton(ImageVector.vectorResource(R.drawable.ic_arrow_back), stringResource(R.string.common_back), "detail_back", onBackClick)
+            DetailHeaderButton(ImageVector.vectorResource(R.drawable.ic_arrow_back), stringResource(R.string.common_back), "detail_back", transition, onBackClick)
             onCloseAllClick?.let {
-                DetailHeaderButton(ImageVector.vectorResource(R.drawable.ic_close), stringResource(R.string.detail_close_all), "detail_close_all", it)
+                DetailHeaderButton(ImageVector.vectorResource(R.drawable.ic_close), stringResource(R.string.detail_close_all), "detail_close_all", transition, it)
             }
         }
     }
 }
 
 @Composable
-private fun DetailHeaderButton(icon: ImageVector, label: String, tag: String, onClick: () -> Unit) {
+private fun DetailHeaderButton(icon: ImageVector, label: String, tag: String, transition: PlateTransition?, onClick: () -> Unit) {
     val surfaces = currentThemeSurfaces()
-    val color = detailButtonColor(surfaces)
-    val content = MaterialTheme.colorScheme.onSurface
+    val look = detailButtonLook(surfaces.isDark)
+    val backdrop = rememberScreenBackdropInput()
     Box(
         modifier = Modifier
             .size(48.dp)
             .testTag(tag)
             .clip(CircleShape)
-            .clickable(interactionSource = null, indication = ripple(color = content), role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = null, indication = ripple(color = look.icon), role = Role.Button, onClick = onClick)
             .border(1.dp, surfaces.floatingOutline, CircleShape),
         contentAlignment = Alignment.Center
     ) {
         ChromeBlurBackground(
             shape = CircleShape,
-            containerColor = color.copy(alpha = 1f),
-            modifier = Modifier.matchParentSize(),
+            containerColor = look.tint.copy(alpha = 1f),
+            // The moving hero is drawn in the overlay, outside the blur source: a blurred button would hide it.
+            // Decided while drawing, because a recomposition comes one frame late.
+            modifier = Modifier.matchParentSize().drawWithContent {
+                if (backdrop != null && transition?.isRunning == true) drawRect(look.tint) else drawContent()
+            },
             outline = false,
             // Without blur, sharp text and icons of the page would mix with the icon at the lighter tint.
-            unavailableColor = color.copy(alpha = 0.85f),
-            tintAlpha = color.alpha
+            unavailableColor = look.tint.copy(alpha = 0.85f),
+            tintAlpha = look.tint.alpha,
+            // The default radius averages a button this small to one flat color.
+            radius = 8.dp,
+            input = backdrop
         )
-        Icon(imageVector = icon, contentDescription = label, tint = content, modifier = Modifier.size(22.dp))
+        repeat(look.shadows) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = look.tint.copy(alpha = 1f),
+                modifier = Modifier.size(22.dp).blur(3.dp, BlurredEdgeTreatment.Unbounded)
+            )
+        }
+        Icon(imageVector = icon, contentDescription = label, tint = look.icon, modifier = Modifier.size(22.dp))
     }
 }
 
-/** Lets the image show through, but keeps the icon at 3:1 over any image or page. Light Dynamic Color needs 0.55. */
-internal fun detailButtonColor(surfaces: ResolvedThemeSurfaces): Color =
-    surfaces.resolve(SurfaceRole.FLOATING_BAR).containerColor.copy(alpha = if (surfaces.isDark) 0.65f else 0.58f)
+/** [shadows] is how many blurred copies of the icon, in the tint color, lie behind it. */
+internal class DetailButtonLook(val tint: Color, val icon: Color, val shadows: Int)
+
+/** Pure black and white allow the lightest tint. The tint alone is below 3:1 over the worst image; the shadow makes up for it. */
+internal fun detailButtonLook(isDark: Boolean): DetailButtonLook =
+    if (isDark) DetailButtonLook(Color.Black.copy(alpha = 0.25f), Color.White, shadows = 2)
+    else DetailButtonLook(Color.White.copy(alpha = 0.30f), Color.Black, shadows = 1)
 
 /** Disposes the lookup with its editors and resets the snapshot on reopen or retry. */
 @Composable

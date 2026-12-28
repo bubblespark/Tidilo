@@ -2,6 +2,7 @@ package me.bubblespark.tidilo.ui.theme
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
+import me.bubblespark.tidilo.ui.screens.share.indicatorColor
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -45,5 +46,11 @@ class TextContrastTest {
             val contrast = contrastRatio(text, behind)
             assertTrue("$case: pair $i has contrast $contrast", contrast >= 4.5f)
         }
+    }
+
+    @Test
+    fun shareIndicatorIsVisibleOnItsBar() = eachTheme { case, scheme, _ ->
+        val contrast = contrastRatio(indicatorColor(scheme.inverseSurface), scheme.inverseSurface)
+        assertTrue("$case: indicator has contrast $contrast", contrast >= 3f)
     }
 }

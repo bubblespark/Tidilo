@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
@@ -68,6 +69,7 @@ private const val STAY_MILLIS = 2_500L
 
 /** How far the bar moves in and out. Its host leaves this much room below, so nothing is cut. */
 internal val ShareCardTravel = 16.dp
+private val DeepOrange = Color(0xFFB35A12)
 private val BarHeight = 68.dp
 private val BarCorner = 28.dp
 private val BarMaxWidth = 480.dp
@@ -152,7 +154,7 @@ internal fun SavedCard(result: ShareResult?, animate: Boolean, onDone: () -> Uni
     }
     Layout(
         content = {
-            if (hasIndicator) LoadingIndicator(Modifier.layoutId(Part.INDICATOR), color = TidiloOrange)
+            if (hasIndicator) LoadingIndicator(Modifier.layoutId(Part.INDICATOR), color = indicatorColor(colors.inverseSurface))
             val shown = stage.shown
             for (card in setOfNotNull(stage.from, shown)) key(card) {
                 Text(stringResource(card.text), Modifier.layoutId(if (card == shown) Part.TEXT else Part.OLD_TEXT),
@@ -255,6 +257,9 @@ private fun DrawScope.drawMark(result: ShareResult, center: Offset, part: Float,
         }
     }
 }
+
+/** The orange of Tidilo, deeper on the light bar of the dark theme, where [TidiloOrange] has less contrast than 3:1. */
+internal fun indicatorColor(bar: Color) = if (bar.luminance() > 0.5f) DeepOrange else TidiloOrange
 
 private val ShareResult.isSaved get() = this == ShareResult.SAVED || this == ShareResult.ALREADY_SAVED
 

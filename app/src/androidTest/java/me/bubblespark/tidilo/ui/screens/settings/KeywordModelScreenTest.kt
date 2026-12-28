@@ -66,7 +66,8 @@ class KeywordModelScreenTest {
         TidiloTheme(blurEnabled = false, dynamicColor = false) {
             KeywordModelContent(state, switch, { metered }, onNavigateBack = {}, onTaggingChange = { switch = it },
                 onDownload = { calls += if (it) "download on any network" else "download on Wi-Fi" },
-                onStop = { calls += "stop" }, onDeletePartial = { calls += "delete partial" }, onDeleteModel = { calls += "delete" })
+                onStop = { calls += "stop" }, onDeletePartial = { calls += "delete partial" }, onDeleteModel = { calls += "delete" },
+                onUseAnyway = { calls += "use" })
         }
     }
 
@@ -110,6 +111,9 @@ class KeywordModelScreenTest {
 
         show(KeywordModelState.UPDATE_OFFERED, KeywordModelCard.Offer)
         tap(text(R.string.keyword_model_update, size), "download on Wi-Fi")
+        show(KeywordModelState.UPDATE_OFFERED, KeywordModelCard.Undecided(0.8996))
+        tap(text(R.string.keyword_model_use_anyway), "use")
+        tap(text(R.string.keyword_model_delete_unused), "delete partial")
         show(KeywordModelState.UPDATE_NEEDED, KeywordModelCard.Offer)
         tap(text(R.string.keyword_model_update, size), "download on Wi-Fi")
         show(KeywordModelState.UPDATE_NEEDED, KeywordModelCard.Downloading(21_000_000))

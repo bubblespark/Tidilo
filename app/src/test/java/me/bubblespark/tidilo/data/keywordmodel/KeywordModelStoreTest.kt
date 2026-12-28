@@ -29,14 +29,14 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 internal fun testKeywordModel(number: Int, model: KeywordModelFile = KeywordModelFile(0, ""),
-    vocab: KeywordModelFile = KeywordModelFile(0, "")) = KeywordModel(number, model, vocab, 0.0, 1.0, 256, emptyList())
+    vocab: KeywordModelFile = KeywordModelFile(0, "")) = KeywordModel(number, model, vocab, 0.0, 1.0, 256, emptyList(), KeywordModelCheck("", "", emptyList()))
 
 class KeywordModelStoreTest {
     @get:Rule val folder = TemporaryFolder()
 
     /** Every store on [folder] is a new start of the app. */
-    private fun store(wanted: Int, previous: Int? = null, open: (File) -> AutoCloseable = { AutoCloseable {} }) =
-        KeywordModelStore(folder.root, testKeywordModel(wanted), previous?.let { testKeywordModel(it) }, open)
+    private fun store(wanted: Int, previous: Int? = null, check: (File) -> Double = { 1.0 }) =
+        KeywordModelStore(folder.root, testKeywordModel(wanted), previous?.let { testKeywordModel(it) }, check)
 
     private fun state(wanted: Int, previous: Int? = null): KeywordModelState? = runBlocking {
         store(wanted, previous).also { it.cleanUp() }.state.value
@@ -181,7 +181,7 @@ class KeywordModelStoreTest {
         // A read-only file makes the write fail, as full storage does.
         val mark = File(folder.root, "download-2/loading").apply { createNewFile(); setReadOnly() }
         var opened = 0
-        val store = store(wanted = 2, previous = 1) { opened++; AutoCloseable {} }
+        val store = store(wanted = 2, previous = 1) { opened++; 1.0 }
 
         assertThrows(IOException::class.java) { runBlocking { store.install() } }
 
@@ -310,13 +310,133 @@ class KeywordModelStoreTest {
                 assertThrows(OrtException::class.java) { store(1).load(File(folder.root, "1")) { throw OrtException("Broken") } }
             }
             lateinit var store: KeywordModelStore
-            store = store(wanted = 1) { runBlocking { store.deleteUnfinished() }; AutoCloseable {} }
+            store = store(wanted = 1) { runBlocking { store.deleteUnfinished() }; 1.0 }
 
             assertThrows(IOException::class.java) { runBlocking { store.install() } }
 
             assertEquals(emptyList<String>(), names())
             assertEquals(NOT_DOWNLOADED, store.state.value)
         }
+    }
+
+    private fun waiting(state: KeywordModelState, confidence: Double = 0.8996) = KeywordModelStatus(state, confidence)
+
+    private fun status(wanted: Int, previous: Int? = null): KeywordModelStatus? = runBlocking {
+        store(wanted, previous) { error("Checked again") }.also { it.cleanUp() }.status.value
+    }
+
+    @Test fun aConfidenceOf90PercentIsEnough() = runBlocking {
+        put("download-1")
+        assertTrue(store(wanted = 1) { Math.nextDown(0.9) }.install())
+        assertEquals(waiting(NOT_DOWNLOADED, Math.nextDown(0.9)), status(wanted = 1))
+
+        assertTrue(store(wanted = 1) { 0.9 }.install())
+        assertEquals(KeywordModelStatus(UP_TO_DATE, null), status(wanted = 1))
+    }
+
+    @Test fun belowTheLimitNothingChangesUntilTheUserDecides() = runBlocking {
+        put("1", "download-2")
+        val store = store(wanted = 2, previous = 1) { 0.8996 }
+
+        assertTrue(store.install())
+
+        assertEquals(waiting(UPDATE_OFFERED), store.status.value)
+        assertEquals(UPDATE_OFFERED, store.state.value)
+        assertEquals(1 to "1", store.loadCurrent { model, file -> model.number to file.readText() })
+        repeat(2) { assertEquals(waiting(UPDATE_OFFERED), status(wanted = 2, previous = 1)) }
+        assertEquals(listOf("1", "download-2"), names())
+        // The size of the waiting download still counts.
+        assertEquals(KeywordModelFiles(1, 1, 10), store.files())
+    }
+
+    @Test fun useAnywaySwitchesWithoutAnotherCheck() = runBlocking {
+        for (old in listOf("1", "3")) {
+            put(old, "download-2")
+            assertTrue(store(wanted = 2, previous = 1) { 0.0 }.install())
+
+            val restarted = store(wanted = 2, previous = 1) { error("Checked again") }
+            restarted.cleanUp()
+            restarted.useUndecided()
+
+            assertEquals(KeywordModelStatus(UP_TO_DATE, null), restarted.status.value)
+            assertEquals(listOf("2"), names())
+            assertEquals(KeywordModelStatus(UP_TO_DATE, null), status(wanted = 2, previous = 1))
+            File(folder.root, "2").deleteRecursively()
+        }
+    }
+
+    @Test fun useAnywayReplacesTheSameModelThatCouldNotBeLoaded() = runBlocking {
+        put("1", "download-1")
+        val store = store(wanted = 1) { 0.5 }
+        assertThrows(OrtException::class.java) { store.load(File(folder.root, "1")) { throw OrtException("Broken") } }
+        assertTrue(store.install())
+        assertEquals(waiting(NOT_LOADABLE, 0.5), status(wanted = 1))
+
+        store.useUndecided()
+
+        assertEquals(KeywordModelStatus(UP_TO_DATE, null), store.status.value)
+        assertEquals("download-1", content("1"))
+    }
+
+    @Test fun deleteWithoutUsingGoesBackToWhatWasThere() = runBlocking {
+        put("1", "download-2")
+        val store = store(wanted = 2, previous = 1) { 0.5 }
+        assertTrue(store.install())
+
+        store.deleteUnfinished()
+
+        assertEquals(KeywordModelStatus(UPDATE_OFFERED, null), store.status.value)
+        assertEquals(listOf("1"), names())
+    }
+
+    @Test fun useAnywayWaitsForATaggingJobAndTheLastTapCounts() = runBlocking {
+        put("1", "download-2")
+        val store = store(wanted = 2, previous = 1) { 0.5 }
+        assertTrue(store.install())
+        store.lock.lock()
+
+        val use = launch(start = CoroutineStart.UNDISPATCHED) { store.useUndecided() }
+
+        assertNull(withTimeoutOrNull(100) { use.join() })
+        assertEquals(waiting(UPDATE_OFFERED, 0.5), store.status.value)
+        store.deleteUnfinished()
+        store.lock.unlock()
+        use.join()
+        assertEquals(KeywordModelStatus(UPDATE_OFFERED, null), store.status.value)
+        assertEquals(listOf("1"), names())
+    }
+
+    @Test fun anotherWantedModelRemovesTheWaitingDownload() = runBlocking {
+        put("1", "download-2")
+        assertTrue(store(wanted = 2, previous = 1) { 0.5 }.install())
+
+        assertEquals(KeywordModelStatus(UPDATE_NEEDED, null), status(wanted = 3, previous = 2))
+        assertEquals(listOf("1"), names())
+    }
+
+    @Test fun aConfidenceThatCannotBeReadIsCheckedAgain() = runBlocking {
+        for (text in listOf("", "abc", "NaN", "7", "-0.1")) {
+            put("download-1")
+            File(folder.root, "download-1/confidence").writeText(text)
+
+            assertEquals(text, KeywordModelStatus(NOT_DOWNLOADED, null), status(wanted = 1))
+
+            assertTrue(store(wanted = 1) { 0.5 }.install())
+            assertEquals(text, waiting(NOT_DOWNLOADED, 0.5), status(wanted = 1))
+        }
+    }
+
+    /** Stop and Delete partial data, while the check goes on because nothing can cancel it. */
+    @Test fun aDownloadDeletedDuringAFailedCheckLeavesNothing() {
+        put("download-1")
+        lateinit var store: KeywordModelStore
+        store = store(wanted = 1) { runBlocking { store.deleteUnfinished() }; 0.5 }
+
+        assertThrows(IOException::class.java) { runBlocking { store.install() } }
+
+        assertEquals(KeywordModelStatus(NOT_DOWNLOADED, null), store.status.value)
+        assertEquals(emptyList<String>(), names())
+        assertEquals(KeywordModelStatus(NOT_DOWNLOADED, null), status(wanted = 1))
     }
 
     @Test fun taggingIsOnWithSwitchAndModel() = runBlocking {

@@ -48,7 +48,7 @@ Each model has its own GitHub release, tag `keyword-model-v<n>`, marked as a pre
 
 ### The app names its model
 
-A list in the app's code holds the **wanted** model and, from the second model on, the **previous** one. There is no index file and no check for updates over the network. An entry holds everything that belongs to one model: its number, size and SHA-256 of both files, `a` and `b` of the percentage (§4), the longest input, and the order of the kinds (§3).
+A list in the app's code holds the **wanted** model and, from the second model on, the **previous** one. There is no index file and no check for updates over the network. An entry holds everything that belongs to one model: its number, size and SHA-256 of both files, `a` and `b` of the percentage (§4), the longest input, the order of the kinds (§3), and the text of its check.
 
 ### On the phone
 
@@ -62,16 +62,29 @@ One folder per model, named by its number, in `noBackupFilesDir`. A download get
 | Any other model | Tagging paused, update needed |
 | The wanted or the previous model, but it cannot be loaded, or the app ended twice in a row while loading it | Tagging paused, download offered again |
 
+Beside each of these, a finished download can wait for the user's decision ([Check](#check-of-a-downloaded-model)). It changes none of them.
+
 - Only the wanted model is ever downloaded.
 - **One store.** `KeywordModelStore.getInstance()` owns the state and the lock below. Everything that shows, downloads, or uses a model takes this one.
 - **On** means that the switch is on **and** a model is on the phone, also while tagging is paused. Ask only `KeywordModelStore.taggingOn()`; `AppConfig.keywordTaggingSwitch` alone says nothing about the model. The first download turns the switch on; an update leaves it.
 - **`state` is null right after the start of the app, and null is not "no model".** It is set once `cleanUp()` has read the folders. A bookmark can be saved before that, for example by a share that starts the app. Whoever needs the state then waits for the first value, as `taggingOn()` does.
 - **Loading** goes through `KeywordModelStore.load`. It writes a mark into the model's folder before it loads and removes it afterwards, so an end of the app is noticed at the next start. Only the runtime's own `OrtException` means that a model cannot be loaded; any other exception says nothing about it.
 - **Deleting** a model takes its number away first, so a folder with a number is never half deleted. An unfinished download is renamed first in the same way: a stopped job that is still checking it finds all of it or nothing.
-- **`delete()`**, for the user, removes every model and every unfinished download. It waits for the store's lock, so a running tagging job has to be stopped before.
-- **Notice of a new model.** After `cleanUp()`, the start of the app adds one row to the Notification history when the model on the phone is another one than the wanted one, once per wanted model ([Notifications](notifications.md#new-keyword-model)). It needs no network.
-- A new model replaces the old one after its checksums are right, it was loaded, and it gave the expected names for one fixed input (`self-check` in `marks.json`, §7). Compare names from 95%, not scores: scores differ between processors.
+- **`delete()`**, for the user, removes every model and every download, also one that waits for a decision. It waits for the store's lock, so a running tagging job has to be stopped before.
+- **Notice of a new model.** After `cleanUp()`, the start of the app adds one row to the Notification history when the model on the phone is another one than the wanted one, once per wanted model ([Notifications](notifications.md#keyword-model)). It needs no network.
+- A new model replaces the old one after its checksums are right and it passed its check, or the user said yes to it.
 - The switch waits for a running tagging job, which holds the store's lock as long as it uses a model. Reading the state never waits for it. Afterwards every other model folder and every leftover download is deleted; if the app ends before that, the next start does it.
+
+### Check of a downloaded model
+
+Before a downloaded model is used, it reads a fixed text with three names (`KeywordModelCheck`, the same as `self-check` in `marks.json`, §7).
+
+- **Confidence** (`KeywordModel.confidence`): each of the three words has the percentage of the mark that covers all of it, also as part of a longer one such as "Ubuntu server", or 0%. The lowest of the three counts, with the curve of the downloaded model. An output that is not a number makes no mark, so it counts as 0%.
+- **90% or more:** the model is used without a question. The names on two phones that had about these percentages on a PC never fell below that at the same place, so the check finds a model that is badly wrong on this phone. It says nothing about the 5% of wrong keywords.
+- **Below 90%, the user decides** on the Keyword model screen ([Settings](ui_settings.md#31-keyword-model-keywordmodelscreenkt)). The download stays in `download-<n>`, with the confidence in the file `confidence` beside the model, so the decision needs neither a new download nor a new check, also after the app ended. Until then the model on the phone stays in use, if it still works. A file that cannot be read as a value from 0 to 1 counts as none: the next run of the job checks the model again.
+- **Use anyway** (`useUndecided()`) switches to the model, which is not checked again while it is on the phone. **Delete without using** (`deleteUnfinished()`) goes back to what was there before. When a later app version wants another model, the waiting download goes like every other old one.
+- **`status`** holds the state and the waiting confidence as one value. Whoever shows both reads only this one, so that no wrong card appears between two values.
+- A model that the runtime cannot load, or that ended the app twice in a row, is a failed download. There is nothing to choose then.
 
 ### Download
 
@@ -91,7 +104,7 @@ One unique job, `KeywordModelDownload`, started only by the user.
    - it is the stored name of the site or feed, which may itself hold such a sign, or
    - another bookmark of the same host has the same ending. The first bookmark of a site is therefore not cut when the site has no stored name.
 
-   Endings are compared by `entitySkeletonKey`; a stored name that holds a sign itself has to match exactly. Only one ending is cut, a title is never cut to nothing, and the stored title does not change. The caller looks up the stored name and the other titles.
+   `titleForKeywords` does this. Endings are compared by `entitySkeletonKey`; a stored name that holds a sign itself has to match exactly. Only one ending is cut, a title is never cut to nothing, and the stored title does not change. The caller looks up the stored name and the other titles, never the bookmark itself. Marks count their positions in the cut title, so the names are read from the same text as the marks.
 2. **The stored description**, or an empty text.
 
 Together they are one text: `title + "\n" + description`. A title holds no line break.
@@ -130,7 +143,7 @@ A mark is `[start, end, score, kind]`.
 
 ## 4. From Marks to Names
 
-Pure functions without Android and without the library. In this order:
+Pure functions without Android and without the library: `KeywordModel.names` for steps 1 to 4, `EntityTagPolicy.dropWeakerForms` for step 5, when the names are saved. In this order:
 
 1. **Repair or drop marks** that were cut: numbers, half words, brackets, quotation marks.
 2. **Split and trim** what holds several names or signs at its ends. A full stop at the end stays.
@@ -139,6 +152,8 @@ Pure functions without Android and without the library. In this order:
 5. **Two forms of one name on the page:** keep the longer one. Only when it adds nothing but a bracket at the end, keep the shorter one ("Acme 1", not "Acme 1（AB-1）").
 
 **Order of strength.** Marks are worked through from the highest score down. A weaker mark never changes a name that was found with a stronger one. A name found several times has its highest score.
+
+**Text patterns** are written so that they find the same characters on Android as on the JVM: no `\s`, `\d`, `\w`, `\b`, or `$`, and no `Regex.matchAt`, which throws on Android near characters outside the basic plane ("𠮷"). JVM tests do not show such a difference, so a change to a rule has to run on a device once.
 
 **Percentage.** With `s` limited to 0.001 to 0.9995 and `a`, `b` of the model on the phone, never rounded before it is compared with a limit:
 

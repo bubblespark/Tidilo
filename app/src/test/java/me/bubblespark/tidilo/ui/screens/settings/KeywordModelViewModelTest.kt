@@ -22,6 +22,7 @@ import me.bubblespark.tidilo.data.keywordmodel.KeywordModelFailure
 import me.bubblespark.tidilo.data.keywordmodel.KeywordModelFile
 import me.bubblespark.tidilo.data.keywordmodel.KeywordModelJob
 import me.bubblespark.tidilo.data.keywordmodel.KeywordModelState
+import me.bubblespark.tidilo.data.keywordmodel.KeywordModelStatus
 import me.bubblespark.tidilo.data.keywordmodel.KeywordModelStore
 import me.bubblespark.tidilo.data.keywordmodel.testKeywordModel
 import org.junit.After
@@ -57,7 +58,7 @@ class KeywordModelViewModelTest {
         File(folder.root, name).apply { mkdirs() }.resolve(KeywordModelStore.MODEL_FILE).writeBytes(ByteArray(bytes))
 
     private fun store(wanted: Int, previous: Int?) =
-        KeywordModelStore(folder.root, model(wanted), previous?.let(::model)) { AutoCloseable {} }
+        KeywordModelStore(folder.root, model(wanted), previous?.let(::model)) { 1.0 }
 
     /** A new one stands for a new start of the app: files, job, and stored values stay. */
     private fun viewModel(wanted: Int = 1, previous: Int? = null, store: KeywordModelStore = store(wanted, previous)): KeywordModelViewModel {
@@ -72,7 +73,8 @@ class KeywordModelViewModelTest {
     private fun failed(id: String = "a", number: Int = 1) = KeywordModelJob.Failed(KeywordModelFailure.BROKEN_FILE, number, id)
 
     @Test fun everyStateHasItsCard() {
-        fun card(state: KeywordModelState, job: KeywordModelJob, bytes: Long) = keywordModelCard(state, job, model(1), null, bytes)
+        fun card(state: KeywordModelState, job: KeywordModelJob, bytes: Long, undecided: Double? = null) =
+            keywordModelCard(KeywordModelStatus(state, undecided), job, model(1), null, bytes)
         val jobs = listOf(KeywordModelJob.None, KeywordModelJob.Waiting(true), KeywordModelJob.Waiting(false),
             KeywordModelJob.Retrying, KeywordModelJob.Running(0), failed())
         for (job in jobs) for (bytes in listOf(0L, 40L)) assertEquals(null, card(KeywordModelState.UP_TO_DATE, job, bytes))
@@ -87,11 +89,14 @@ class KeywordModelViewModelTest {
             ),
             jobs.map { card(state, it, bytes) }
         )
+
+        for (state in KeywordModelState.entries) for (job in jobs) assertEquals("$state $job",
+            if (state == KeywordModelState.UP_TO_DATE) null else KeywordModelCard.Undecided(0.5), card(state, job, 100, undecided = 0.5))
     }
 
     @Test fun receivedCompletelyMeansChecking() {
         fun card(reported: Long, files: Long) =
-            keywordModelCard(KeywordModelState.NOT_DOWNLOADED, KeywordModelJob.Running(reported), model(1), null, files)
+            keywordModelCard(KeywordModelStatus(KeywordModelState.NOT_DOWNLOADED, null), KeywordModelJob.Running(reported), model(1), null, files)
         assertEquals(KeywordModelCard.Downloading(99), card(reported = 60, files = 99))
         assertEquals(KeywordModelCard.Downloading(99), card(reported = 99, files = 60))
         assertEquals(KeywordModelCard.Checking, card(reported = 0, files = 100))
@@ -154,7 +159,7 @@ class KeywordModelViewModelTest {
             val _ = updated.await()
             updated.download(allowMetered = false)
         }
-        val broken = KeywordModelStore(folder.root, model(1), null) { AutoCloseable {} }
+        val broken = KeywordModelStore(folder.root, model(1), null) { 1.0 }
         assertThrows(OrtException::class.java) { broken.load(File(folder.root, "1")) { throw OrtException("Broken") } }
         val notLoadable = viewModel()
         assertEquals(KeywordModelState.NOT_LOADABLE, notLoadable.await().model)
@@ -178,6 +183,39 @@ class KeywordModelViewModelTest {
         viewModel.deleteModel()
         assertEquals(KeywordModelUiState(KeywordModelState.NOT_DOWNLOADED, KeywordModelCard.Offer, null, 0, 100, 100),
             viewModel.await { it.model == KeywordModelState.NOT_DOWNLOADED && it.number == null })
+    }
+
+    @Test fun theConfidenceIsCutAndNeverReadsAsTheLimit() {
+        assertEquals(listOf("89.9", "89.9", "89.9", "7.0", "0.0"),
+            listOf(0.8996, 0.899, Math.nextDown(0.9), 0.07, 0.0).map(::confidenceText))
+        assertEquals("0.0", confidenceText(1e-9))
+    }
+
+    /** A new view model stands for a new start of the app. The model in use stays on the screen until the decision. */
+    @Test fun theCardWaitsForTheDecision() {
+        fun undecided() {
+            put("1", 100)
+            put("download-2", 80)
+            File(folder.root, "download-2/vocab.txt").writeBytes(ByteArray(20))
+            assertTrue(runBlocking { KeywordModelStore(folder.root, model(2), model(1)) { 0.8996 }.install() })
+        }
+        val card = KeywordModelUiState(KeywordModelState.UPDATE_OFFERED, KeywordModelCard.Undecided(0.8996), 1, 100, 100, 0)
+
+        undecided()
+        assertEquals(card, viewModel(wanted = 2, previous = 1).await())
+        val refused = viewModel(wanted = 2, previous = 1)
+        assertEquals(card, refused.await())
+        refused.deletePartial()
+        assertEquals(KeywordModelUiState(KeywordModelState.UPDATE_OFFERED, KeywordModelCard.Offer, 1, 100, 100, 100),
+            refused.await { it.card != card.card })
+
+        undecided()
+        val accepted = viewModel(wanted = 2, previous = 1)
+        assertEquals(card, accepted.await())
+        accepted.useUndecided()
+        // The first thing that follows the card: no other card in between.
+        assertEquals(KeywordModelUiState(KeywordModelState.UP_TO_DATE, null, 2, 100, 100, 100), accepted.await { it.card != card.card })
+        assertEquals(0, enabled)
     }
 
     @Test fun aDeletionGoesOnWhenTheUserLeaves() {

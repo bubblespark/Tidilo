@@ -19,7 +19,7 @@ class KeywordModelNoticeTest {
     private var announced = 0
 
     private fun start(wanted: Int, previous: Int? = null, insert: suspend (ImportNotificationEntity) -> Unit = { rows += it }) = runBlocking {
-        val store = KeywordModelStore(folder.root, testKeywordModel(wanted), previous?.let { testKeywordModel(it) }) { AutoCloseable {} }
+        val store = KeywordModelStore(folder.root, testKeywordModel(wanted), previous?.let { testKeywordModel(it) }) { 1.0 }
         store.cleanUp()
         announceKeywordModelUpdate(store, announced, insert) { announced = it }
     }
@@ -46,6 +46,27 @@ class KeywordModelNoticeTest {
         start(wanted = 3, previous = 2)
         start(wanted = 3, previous = 2)
         assertEquals(2, rows.size)
+    }
+
+    private fun endOfCheck(confidence: Double, isScreenOpen: Boolean) = runBlocking {
+        put("download-1")
+        val store = KeywordModelStore(folder.root, testKeywordModel(1), null) { confidence }
+        assertEquals(true, store.install())
+        announceKeywordModelDecision(store, isScreenOpen) { rows += it }
+        store.delete()
+    }
+
+    @Test fun aDecisionIsToldOnlyWhileTheScreenIsClosed() {
+        endOfCheck(confidence = 0.9, isScreenOpen = false)
+        endOfCheck(confidence = 0.5, isScreenOpen = true)
+        assertEquals(emptyList<ImportNotificationEntity>(), rows)
+
+        endOfCheck(confidence = 0.5, isScreenOpen = false)
+
+        val row = rows.single()
+        assertEquals(ImportNotificationMessages.KEYWORD_MODEL_DECISION, row.message)
+        assertEquals("", row.url)
+        assertFalse(row.isRead)
     }
 
     @Test fun aNoticeThatWasNotStoredIsToldAtTheNextStart() {

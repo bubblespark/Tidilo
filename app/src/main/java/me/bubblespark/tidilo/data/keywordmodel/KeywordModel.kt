@@ -5,6 +5,9 @@ import kotlin.math.ln
 
 internal class KeywordModelFile(val bytes: Long, val sha256: String)
 
+/** A fixed text that a downloaded model reads before it is used. Each of [words] stands in [title] once and has to be marked. */
+internal class KeywordModelCheck(val title: String, val description: String, val words: List<String>)
+
 /** Everything that belongs to one published model. Its address and file names follow from [number]. */
 internal class KeywordModel(
     val number: Int,
@@ -16,7 +19,8 @@ internal class KeywordModel(
     /** Longest input in pieces. */
     val maxPieces: Int,
     /** The kinds that become keywords, in the order of the model's output. */
-    val kinds: List<String>
+    val kinds: List<String>,
+    val check: KeywordModelCheck
 ) {
     /** Both files together, which is what a download needs. */
     val bytes: Long get() = model.bytes + vocab.bytes
@@ -25,6 +29,15 @@ internal class KeywordModel(
     fun percentage(score: Double): Double {
         val s = score.coerceIn(0.001, 0.9995)
         return 1 / (1 + exp(-(a + b * ln(s / (1 - s)))))
+    }
+
+    /**
+     * How sure the model is about the text of [check], for its [marks] there: the lowest percentage among the words. A
+     * word has that of the mark that covers all of it, or 0.
+     */
+    fun confidence(marks: List<KeywordMark>): Double = check.words.minOf { word ->
+        val start = check.title.indexOf(word)
+        marks.filter { it.start <= start && it.end >= start + word.length }.maxOfOrNull { percentage(it.score) } ?: 0.0
     }
 }
 
@@ -36,7 +49,8 @@ internal val WANTED_KEYWORD_MODEL = KeywordModel(
     a = 0.07392151913873173,
     b = 0.7259132549546268,
     maxPieces = 256,
-    kinds = listOf("product", "organization", "work", "technology", "event")
+    kinds = listOf("product", "organization", "work", "technology", "event"),
+    check = KeywordModelCheck("Docker and Kubernetes on a small Ubuntu server", "Notes from one weekend.", listOf("Docker", "Kubernetes", "Ubuntu"))
 )
 
 /** Stays in use where it is on the phone, until the user updates. */

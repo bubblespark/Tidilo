@@ -342,5 +342,437 @@
     "marks": [[0, 7, 0.9, "product"], [12, 19, 0.8, "product"]],
     "names": [["Foo One", 0.9, 0.8414]],
     "kept": ["Foo One"]
+  },
+  {
+    "case": "の joins a chain of marks",
+    "title": "みどりの森のVPSを借りた",
+    "description": "",
+    "marks": [[0, 4, 0.99, "product"], [4, 6, 0.98, "product"], [6, 9, 0.985, "product"]],
+    "names": [["みどりの森のVPS", 0.98, 0.9478]],
+    "kept": ["みどりの森のVPS"]
+  },
+  {
+    "case": "の goes off the end",
+    "title": "もり屋の新作",
+    "description": "",
+    "marks": [[0, 4, 0.99, "product"]],
+    "names": [["もり屋", 0.99, 0.968]],
+    "kept": ["もり屋"]
+  },
+  {
+    "case": "の stays on two letters",
+    "title": "のりを買う",
+    "description": "",
+    "marks": [[0, 2, 0.999, "product"]],
+    "names": [["のり", 0.999, 0.9939]],
+    "kept": ["のり"]
+  },
+  {
+    "case": "a cut number, no sign between",
+    "title": "Acme 30を試す",
+    "description": "",
+    "marks": [[0, 6, 0.99, "product"]],
+    "names": [["Acme 30", 0.99, 0.968]],
+    "kept": ["Acme 30"]
+  },
+  {
+    "case": "a cut version, only its tail follows",
+    "title": "Acme 3.1.2 is out",
+    "description": "",
+    "marks": [[0, 6, 0.99, "product"]],
+    "names": [["Acme 3.1.2", 0.99, 0.968]],
+    "kept": ["Acme 3.1.2"]
+  },
+  {
+    "case": "a full-width digit does not complete a number",
+    "title": "Acme 3１を試す",
+    "description": "",
+    "marks": [[0, 6, 0.99, "product"]],
+    "names": [["Acme 3", 0.99, 0.968]],
+    "kept": ["Acme 3"]
+  },
+  {
+    "case": "leaves three katakana outside",
+    "title": "アクメストアの話",
+    "description": "",
+    "marks": [[0, 3, 0.99, "product"]],
+    "names": [["アクメ", 0.99, 0.968]],
+    "kept": ["アクメ"]
+  },
+  {
+    "case": "ends before a small letter",
+    "title": "iPhones are here",
+    "description": "",
+    "marks": [[0, 6, 0.99, "product"]],
+    "names": [],
+    "kept": []
+  },
+  {
+    "case": "before a unit after a space",
+    "title": "Acme Division grows",
+    "description": "",
+    "marks": [[0, 4, 0.99, "product"]],
+    "names": [],
+    "kept": []
+  },
+  {
+    "case": "a unit in another place does not matter",
+    "title": "Acmeのチーム",
+    "description": "",
+    "marks": [[0, 4, 0.99, "product"]],
+    "names": [["Acme", 0.99, 0.968]],
+    "kept": ["Acme"]
+  },
+  {
+    "case": "quoted, marked for less than 60%",
+    "title": "「Foo と長い長い長い長い名前の話」を見た",
+    "description": "",
+    "marks": [[1, 4, 0.99, "product"]],
+    "names": [["Foo", 0.99, 0.968]],
+    "kept": ["Foo"]
+  },
+  {
+    "case": "quoted, one mark that covers 60% from the front",
+    "title": "「Foo Barr Bazz」を見た",
+    "description": "",
+    "marks": [[1, 9, 0.99, "product"]],
+    "names": [["Foo Barr Bazz", 0.99, 0.968]],
+    "kept": ["Foo Barr Bazz"]
+  },
+  {
+    "case": "quoted, a comma stays",
+    "title": "「Foo, Bar」を見た",
+    "description": "",
+    "marks": [[1, 9, 0.99, "product"]],
+    "names": [["Foo, Bar", 0.99, 0.968]],
+    "kept": ["Foo, Bar"]
+  },
+  {
+    "case": "quoted, the mark takes the brackets along",
+    "title": "「Foo Bar」を見た",
+    "description": "",
+    "marks": [[0, 9, 0.99, "product"]],
+    "names": [["Foo Bar", 0.99, 0.968]],
+    "kept": ["Foo Bar"]
+  },
+  {
+    "case": "half of a quotation mark, the closing one",
+    "title": "Foo One」という店",
+    "description": "",
+    "marks": [[0, 12, 0.99, "product"]],
+    "names": [["Foo One", 0.99, 0.968]],
+    "kept": ["Foo One"]
+  },
+  {
+    "case": "quoted in the description",
+    "title": "",
+    "description": "新刊『海と灯台』を読む",
+    "marks": [[4, 8, 0.99, "product"]],
+    "names": [["海と灯台", 0.99, 0.968]],
+    "kept": ["海と灯台"]
+  },
+  {
+    "case": "a cut bracket, more than six characters missing",
+    "title": "Foo（第一章から続く長い名前）を買う",
+    "description": "",
+    "marks": [[0, 7, 0.99, "product"]],
+    "names": [["Foo", 0.99, 0.968]],
+    "kept": ["Foo"]
+  },
+  {
+    "case": "a bracket at the front without its partner takes the name along",
+    "title": "（Foo Oneを買う",
+    "description": "",
+    "marks": [[0, 8, 0.99, "product"]],
+    "names": [],
+    "kept": []
+  },
+  {
+    "case": "a full bracket stays",
+    "title": "Foo (AB-1) is here",
+    "description": "",
+    "marks": [[0, 10, 0.99, "product"]],
+    "names": [["Foo (AB-1)", 0.99, 0.968]],
+    "kept": ["Foo (AB-1)"]
+  },
+  {
+    "case": "list with 、",
+    "title": "Foo、バー製作所、Bazz",
+    "description": "",
+    "marks": [[0, 14, 0.99, "product"]],
+    "names": [["Foo", 0.99, 0.968], ["バー製作所", 0.99, 0.968], ["Bazz", 0.99, 0.968]],
+    "kept": ["Foo", "バー製作所", "Bazz"]
+  },
+  {
+    "case": "list with a bar",
+    "title": "Foo One | Bar Two",
+    "description": "",
+    "marks": [[0, 17, 0.99, "product"]],
+    "names": [["Foo One", 0.99, 0.968], ["Bar Two", 0.99, 0.968]],
+    "kept": ["Foo One", "Bar Two"]
+  },
+  {
+    "case": "と twice does not split",
+    "title": "FooとBarとBazzを使う",
+    "description": "",
+    "marks": [[0, 12, 0.99, "product"]],
+    "names": [["FooとBarとBazz", 0.99, 0.968]],
+    "kept": ["FooとBarとBazz"]
+  },
+  {
+    "case": "と between kanji does not split",
+    "title": "海と灯台の夜",
+    "description": "",
+    "marks": [[0, 4, 0.99, "product"]],
+    "names": [["海と灯台", 0.99, 0.968]],
+    "kept": ["海と灯台"]
+  },
+  {
+    "case": "と between katakana splits",
+    "title": "ソニーとパナソニックの話",
+    "description": "",
+    "marks": [[0, 10, 0.99, "product"]],
+    "names": [["ソニー", 0.99, 0.968], ["パナソニック", 0.99, 0.968]],
+    "kept": ["ソニー", "パナソニック"]
+  },
+  {
+    "case": "middle dot, one side is katakana",
+    "title": "Foo・バーの話",
+    "description": "",
+    "marks": [[0, 6, 0.99, "product"]],
+    "names": [["Foo・バー", 0.99, 0.968]],
+    "kept": ["Foo・バー"]
+  },
+  {
+    "case": "slash between single letters stays",
+    "title": "A/B is a test",
+    "description": "",
+    "marks": [[0, 3, 0.99, "product"]],
+    "names": [["A/B", 0.99, 0.968]],
+    "kept": ["A/B"]
+  },
+  {
+    "case": "slash with spaces and capitals",
+    "title": "Foo One / Bar Two is out",
+    "description": "",
+    "marks": [[0, 17, 0.99, "product"]],
+    "names": [["Foo One", 0.99, 0.968], ["Bar Two", 0.99, 0.968]],
+    "kept": ["Foo One", "Bar Two"]
+  },
+  {
+    "case": "plus with a small letter behind it stays",
+    "title": "Foo + bar is out",
+    "description": "",
+    "marks": [[0, 9, 0.99, "product"]],
+    "names": [["Foo + bar", 0.99, 0.968]],
+    "kept": ["Foo + bar"]
+  },
+  {
+    "case": "plus with a short part stays",
+    "title": "Foo + AB is out",
+    "description": "",
+    "marks": [[0, 8, 0.99, "product"]],
+    "names": [["Foo + AB", 0.99, 0.968]],
+    "kept": ["Foo + AB"]
+  },
+  {
+    "case": "small words go off the front",
+    "title": "with Foo One today",
+    "description": "",
+    "marks": [[0, 12, 0.99, "product"]],
+    "names": [["Foo One", 0.99, 0.968]],
+    "kept": ["Foo One"]
+  },
+  {
+    "case": "The stays in front",
+    "title": "The Foo One is out",
+    "description": "",
+    "marks": [[0, 11, 0.99, "product"]],
+    "names": [["The Foo One", 0.99, 0.968]],
+    "kept": ["The Foo One"]
+  },
+  {
+    "case": "signs go off both ends",
+    "title": "– “Foo One”, today",
+    "description": "",
+    "marks": [[2, 12, 0.99, "product"]],
+    "names": [["Foo One", 0.99, 0.968]],
+    "kept": ["Foo One"]
+  },
+  {
+    "case": "a full stop stays",
+    "title": "It runs on Windows 10. Good.",
+    "description": "",
+    "marks": [[11, 22, 0.99, "product"]],
+    "names": [["Windows 10.", 0.99, 0.968]],
+    "kept": ["Windows 10."]
+  },
+  {
+    "case": "a country before kanji stays",
+    "title": "米国株の話",
+    "description": "",
+    "marks": [[0, 3, 0.99, "product"]],
+    "names": [["米国株", 0.99, 0.968]],
+    "kept": ["米国株"]
+  },
+  {
+    "case": "a country before katakana",
+    "title": "英アクメが発表",
+    "description": "",
+    "marks": [[0, 4, 0.99, "product"]],
+    "names": [["アクメ", 0.99, 0.968]],
+    "kept": ["アクメ"]
+  },
+  {
+    "case": "the number counts in one place only",
+    "title": "Foo 3周年、Foo 3を買う",
+    "description": "",
+    "marks": [[0, 5, 0.99, "product"], [8, 13, 0.99, "product"]],
+    "names": [["Foo 3", 0.99, 0.968]],
+    "kept": ["Foo 3"]
+  },
+  {
+    "case": "the number belongs to a size",
+    "title": "Foo 13-inch is out",
+    "description": "",
+    "marks": [[0, 6, 0.99, "product"]],
+    "names": [["Foo", 0.99, 0.968]],
+    "kept": ["Foo"]
+  },
+  {
+    "case": "the number counts after a wide space",
+    "title": "Foo 3\u3000周年を祝う",
+    "description": "",
+    "marks": [[0, 5, 0.99, "product"]],
+    "names": [["Foo", 0.99, 0.968]],
+    "kept": ["Foo"]
+  },
+  {
+    "case": "a year alone",
+    "title": "2026年の話",
+    "description": "",
+    "marks": [[0, 4, 0.99, "product"]],
+    "names": [],
+    "kept": []
+  },
+  {
+    "case": "version word with a dot",
+    "title": "Ver. 3.2 and Version 4",
+    "description": "",
+    "marks": [[0, 8, 0.999, "product"], [13, 22, 0.999, "product"]],
+    "names": [],
+    "kept": []
+  },
+  {
+    "case": "a tier inside a name stays",
+    "title": "Galaxy Ultra and Ultra",
+    "description": "",
+    "marks": [[0, 12, 0.99, "product"], [17, 22, 0.99, "product"]],
+    "names": [["Galaxy Ultra", 0.99, 0.968]],
+    "kept": ["Galaxy Ultra"]
+  },
+  {
+    "case": "prices and shares",
+    "title": "30% and $20 and ¥3,000",
+    "description": "",
+    "marks": [[0, 3, 0.999, "product"], [8, 11, 0.999, "product"], [16, 22, 0.999, "product"]],
+    "names": [],
+    "kept": []
+  },
+  {
+    "case": "weak: é counts as English",
+    "title": "the café and the schön place",
+    "description": "",
+    "marks": [[4, 8, 0.99, "product"], [17, 22, 0.99, "product"]],
+    "names": [["schön", 0.99, 0.968]],
+    "kept": ["schön"]
+  },
+  {
+    "case": "weak: one capital is enough",
+    "title": "iOS and npm",
+    "description": "",
+    "marks": [[0, 3, 0.99, "product"], [8, 11, 0.99, "product"]],
+    "names": [["iOS", 0.99, 0.968]],
+    "kept": ["iOS"]
+  },
+  {
+    "case": "weak: three hiragana stay",
+    "title": "さくらで買う",
+    "description": "",
+    "marks": [[0, 3, 0.99, "product"]],
+    "names": [["さくら", 0.99, 0.968]],
+    "kept": ["さくら"]
+  },
+  {
+    "case": "weak: one katakana word of two letters stays",
+    "title": "ミロを飲む",
+    "description": "",
+    "marks": [[0, 2, 0.99, "product"]],
+    "names": [["ミロ", 0.99, 0.968]],
+    "kept": ["ミロ"]
+  },
+  {
+    "case": "one character is no name",
+    "title": "X and Y",
+    "description": "",
+    "marks": [[0, 1, 0.999, "product"]],
+    "names": [],
+    "kept": []
+  },
+  {
+    "case": "weaker names beside a stronger one",
+    "title": "Foo and Bar Two",
+    "description": "",
+    "marks": [[0, 3, 0.99, "product"], [8, 11, 0.98, "product"], [12, 15, 0.5, "product"]],
+    "names": [["Foo", 0.99, 0.968], ["Bar", 0.98, 0.9478], ["Two", 0.5, 0.5185]],
+    "kept": ["Foo", "Bar", "Two"]
+  },
+  {
+    "case": "the spelling of the stronger mark counts",
+    "title": "FOO ONE and Foo One",
+    "description": "",
+    "marks": [[0, 7, 0.8, "product"], [12, 19, 0.9, "product"]],
+    "names": [["Foo One", 0.9, 0.8414]],
+    "kept": ["Foo One"]
+  },
+  {
+    "case": "paths and links",
+    "title": "docs/api/v2 and https://example.org and docs/",
+    "description": "",
+    "marks": [[0, 11, 0.999, "product"], [16, 35, 0.999, "product"], [40, 45, 0.999, "product"]],
+    "names": [["docs", 0.999, 0.9939]],
+    "kept": ["docs"]
+  },
+  {
+    "case": "letters outside the basic plane",
+    "title": "𠮷野家の丼",
+    "description": "",
+    "marks": [[0, 4, 0.99, "product"]],
+    "names": [["𠮷野家", 0.99, 0.968]],
+    "kept": ["𠮷野家"]
+  },
+  {
+    "case": "no marks",
+    "title": "Foo",
+    "description": "",
+    "marks": [],
+    "names": [],
+    "kept": []
+  },
+  {
+    "case": "more names with a slash that stay whole",
+    "title": "UI/UX and TCP/IP and AC/DC",
+    "description": "",
+    "marks": [[0, 5, 0.99, "product"], [10, 16, 0.99, "product"], [21, 26, 0.99, "product"]],
+    "names": [["UI/UX", 0.99, 0.968], ["TCP/IP", 0.99, 0.968], ["AC/DC", 0.99, 0.968]],
+    "kept": ["UI/UX", "TCP/IP", "AC/DC"]
+  },
+  {
+    "case": "only the first line break of the text counts as a space",
+    "title": "Today",
+    "description": "Foo\n3周年",
+    "marks": [[6, 11, 0.99, "product"]],
+    "names": [["Foo", 0.99, 0.968]],
+    "kept": ["Foo"]
   }
 ]

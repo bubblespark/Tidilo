@@ -14,6 +14,9 @@ object ImportNotificationMessages {
     /** The app wants another keyword model than the one on the phone. A row without URL. */
     const val KEYWORD_MODEL_UPDATE = "Keyword model update"
 
+    /** A downloaded keyword model failed its check, and the user decides whether to use it. A row without URL. */
+    const val KEYWORD_MODEL_DECISION = "Keyword model decision"
+
     /** Followed by the number of added browser bookmarks whose page details could not be fetched. */
     const val BROWSER_DETAILS_FAILED_PREFIX = "Browser bookmark details failed: "
 

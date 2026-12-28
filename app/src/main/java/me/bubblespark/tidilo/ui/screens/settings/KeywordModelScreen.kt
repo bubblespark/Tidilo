@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import me.bubblespark.tidilo.R
@@ -73,6 +74,10 @@ internal fun KeywordModelScreen(onNavigateBack: () -> Unit) {
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val taggingSwitch by AppConfig.keywordTaggingSwitch.collectAsStateWithLifecycle()
+    LifecycleStartEffect(Unit) {
+        KeywordModelDownload.isScreenOpen = true
+        onStopOrDispose { KeywordModelDownload.isScreenOpen = false }
+    }
     KeywordModelContent(
         state = state,
         taggingSwitch = taggingSwitch,
@@ -82,7 +87,8 @@ internal fun KeywordModelScreen(onNavigateBack: () -> Unit) {
         onDownload = viewModel::download,
         onStop = viewModel::stop,
         onDeletePartial = viewModel::deletePartial,
-        onDeleteModel = viewModel::deleteModel
+        onDeleteModel = viewModel::deleteModel,
+        onUseAnyway = viewModel::useUndecided
     )
 }
 
@@ -98,7 +104,8 @@ internal fun KeywordModelContent(
     onDownload: (allowMetered: Boolean) -> Unit,
     onStop: () -> Unit,
     onDeletePartial: () -> Unit,
-    onDeleteModel: () -> Unit
+    onDeleteModel: () -> Unit,
+    onUseAnyway: () -> Unit
 ) {
     var dialog by rememberSaveable { mutableStateOf<KeywordModelDialog?>(null) }
     TidiloScreenScaffold(contentWindowInsets = screenSystemInsets(), header = {
@@ -112,7 +119,7 @@ internal fun KeywordModelContent(
                 Column(Modifier.widthIn(max = SettingsContentMaxWidth).fillMaxWidth().semantics { paneTitle = status },
                     verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     if (state.card != null) SettingsGroup {
-                        StatusCard(state, state.card, taggingSwitch, onStop, onDeletePartial,
+                        StatusCard(state, state.card, taggingSwitch, onStop, onDeletePartial, onUseAnyway,
                             onDownloadMetered = { onDownload(true) },
                             onDownload = { if (isMetered()) dialog = KeywordModelDialog.METERED else onDownload(false) })
                     }
@@ -173,7 +180,7 @@ internal fun KeywordModelContent(
 
 private fun KeywordModelCard?.isDownload() = when (this) {
     is KeywordModelCard.Waiting, is KeywordModelCard.Retrying, is KeywordModelCard.Downloading, KeywordModelCard.Checking -> true
-    KeywordModelCard.Offer, is KeywordModelCard.Stopped, is KeywordModelCard.Failed, null -> false
+    KeywordModelCard.Offer, is KeywordModelCard.Stopped, is KeywordModelCard.Failed, is KeywordModelCard.Undecided, null -> false
 }
 
 @StringRes
@@ -192,6 +199,7 @@ private fun cardTitle(card: KeywordModelCard, model: KeywordModelState): Int = w
     is KeywordModelCard.Stopped -> R.string.keyword_model_stopped
     is KeywordModelCard.Failed ->
         if (card.reason == KeywordModelFailure.NO_SPACE) R.string.keyword_model_no_space else R.string.keyword_model_broken
+    is KeywordModelCard.Undecided -> R.string.keyword_model_undecided
 }
 
 @Composable
@@ -211,6 +219,7 @@ private fun cardText(card: KeywordModelCard, state: KeywordModelUiState): String
         KeywordModelFailure.BROKEN_FILE -> stringResource(R.string.keyword_model_broken_text)
         KeywordModelFailure.NOT_LOADABLE -> stringResource(R.string.keyword_model_rejected_text)
     }
+    is KeywordModelCard.Undecided -> stringResource(R.string.keyword_model_undecided_text, confidenceText(card.confidence))
 }
 
 /** Why no page gets keywords at the moment. The second sentence would be wrong while the switch is off. */
@@ -231,6 +240,7 @@ private fun StatusCard(
     taggingSwitch: Boolean,
     onStop: () -> Unit,
     onDeletePartial: () -> Unit,
+    onUseAnyway: () -> Unit,
     onDownloadMetered: () -> Unit,
     onDownload: () -> Unit
 ) {
@@ -244,7 +254,10 @@ private fun StatusCard(
             is KeywordModelCard.Retrying -> card.bytes.takeIf { it > 0 }
             else -> null
         }
-        val texts = listOfNotNull(cardText(card, state), pausedText(state.model, taggingSwitch),
+        // The model that cannot be loaded was already downloaded again, so "until you download it again" would be wrong.
+        val paused = if (card is KeywordModelCard.Undecided && state.model == KeywordModelState.NOT_LOADABLE) null
+            else pausedText(state.model, taggingSwitch)
+        val texts = listOfNotNull(cardText(card, state), paused,
             received?.let { stringResource(R.string.keyword_model_progress, keywordModelSize(it), keywordModelSize(state.totalBytes)) })
         for (text in texts) {
             Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -271,6 +284,12 @@ private fun StatusCard(
                 }
                 is KeywordModelCard.Waiting -> if (card.unmetered) FilledTonalButton(onDownloadMetered, Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.keyword_model_use_mobile))
+                }
+                is KeywordModelCard.Undecided -> {
+                    Button(onUseAnyway, Modifier.fillMaxWidth()) { Text(stringResource(R.string.keyword_model_use_anyway)) }
+                    OutlinedButton(onDeletePartial, Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.keyword_model_delete_unused))
+                    }
                 }
                 is KeywordModelCard.Retrying, is KeywordModelCard.Downloading, KeywordModelCard.Checking -> Unit
             }

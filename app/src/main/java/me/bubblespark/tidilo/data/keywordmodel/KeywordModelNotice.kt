@@ -21,3 +21,17 @@ internal suspend fun announceKeywordModelUpdate(
         message = ImportNotificationMessages.KEYWORD_MODEL_UPDATE))
     remember(wanted)
 }
+
+/**
+ * Tells that a downloaded model waits for the user's decision, unless its card is on the screen. Call it when the check
+ * has ended.
+ */
+internal suspend fun announceKeywordModelDecision(
+    store: KeywordModelStore,
+    isScreenOpen: Boolean,
+    insert: suspend (ImportNotificationEntity) -> Unit
+) {
+    if (isScreenOpen || store.status.value?.undecided == null) return
+    insert(ImportNotificationEntity(type = NotificationType.INFO.name, domain = "", url = "",
+        message = ImportNotificationMessages.KEYWORD_MODEL_DECISION))
+}

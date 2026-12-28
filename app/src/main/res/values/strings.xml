@@ -75,6 +75,10 @@
     <string name="keyword_model_broken_text">The downloaded file was damaged. Try again.</string>
     <string name="keyword_model_rejected_text">This device could not load the downloaded model.</string>
     <string name="keyword_model_try_again">Try again</string>
+    <string name="keyword_model_undecided">The model did not pass its check</string>
+    <string name="keyword_model_undecided_text">Its confidence on a test text was %s%%, below Tidilo\'s limit of 90%%. Keywords may not be right on this device.</string>
+    <string name="keyword_model_use_anyway">Use anyway</string>
+    <string name="keyword_model_delete_unused">Delete without using</string>
     <string name="keyword_model_update_offered">A new model is available</string>
     <string name="keyword_model_update_offered_text">Until you update, the current model stays in use.</string>
     <string name="keyword_model_update_needed">The model needs an update</string>
@@ -100,6 +104,7 @@
     <string name="keyword_model_entry_text">Works without AICore</string>
     <string name="keyword_model_storage_text">%s, not part of the cache</string>
     <string name="keyword_model_notice">You can update to a new model.</string>
+    <string name="keyword_model_decision_notice">The model needs your decision.</string>
     <string name="keyword_model_open">Open Keyword model</string>
     <string name="keyword_model_ready">The keyword model is ready.</string>
     <string name="settings_ai_analysis_both">AICore, Keyword model</string>

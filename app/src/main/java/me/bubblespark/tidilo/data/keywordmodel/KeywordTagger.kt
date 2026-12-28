@@ -17,6 +17,11 @@ internal interface KeywordTagger : AutoCloseable {
 /** Null when the phone has no model that the app can use. Call it while holding [KeywordModelStore.lock], and keep that until the tagger is closed. */
 internal fun KeywordModelStore.openTagger(): KeywordTagger? = loadCurrent(::OnnxKeywordTagger)
 
+/** Loads the downloaded model in [file] and reads the text of its check, see [KeywordModel.confidence]. */
+internal fun checkKeywordModel(model: KeywordModel, file: File): Double = OnnxKeywordTagger(model, file).use {
+    model.confidence(it.marks(model.check.title, model.check.description))
+}
+
 private class OnnxKeywordTagger(override val model: KeywordModel, file: File) : KeywordTagger {
     private val vocabulary = KeywordVocabulary(File(file.parentFile, KeywordModelStore.VOCAB_FILE))
     private val runtime = openKeywordModelRuntime()

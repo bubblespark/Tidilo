@@ -70,6 +70,10 @@
     <string name="keyword_model_broken_text">ダウンロードしたファイルが壊れていました。もう一度お試しください。</string>
     <string name="keyword_model_rejected_text">ダウンロードしたモデルを、この端末で読み込めませんでした。</string>
     <string name="keyword_model_try_again">もう一度試す</string>
+    <string name="keyword_model_undecided">モデルの動作確認で、基準を下回りました</string>
+    <string name="keyword_model_undecided_text">確認用の文での確信度が%s%%で、Tidiloの基準の90%%を下回りました。この端末では、キーワードが正しく付かない可能性があります。</string>
+    <string name="keyword_model_use_anyway">このまま使う</string>
+    <string name="keyword_model_delete_unused">使わずに削除</string>
     <string name="keyword_model_update_offered">新しいモデルがあります</string>
     <string name="keyword_model_update_offered_text">更新するまでは、今のモデルを使い続けます。</string>
     <string name="keyword_model_update_needed">モデルの更新が必要です</string>
@@ -95,6 +99,7 @@
     <string name="keyword_model_entry_text">AICoreなしで動作します</string>
     <string name="keyword_model_storage_text">%s・キャッシュには含まれません</string>
     <string name="keyword_model_notice">新しいモデルに更新できます。</string>
+    <string name="keyword_model_decision_notice">モデルの確認が必要です。</string>
     <string name="keyword_model_open">キーワードモデルを開く</string>
     <string name="keyword_model_ready">キーワードモデルを使えます。</string>
     <string name="settings_ai_analysis_both">AICore、キーワードモデル</string>

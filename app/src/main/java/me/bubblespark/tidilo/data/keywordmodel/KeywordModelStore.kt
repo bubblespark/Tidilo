@@ -21,21 +21,29 @@ import me.bubblespark.tidilo.config.AppConfig
 
 internal enum class KeywordModelState { NOT_DOWNLOADED, UP_TO_DATE, UPDATE_OFFERED, UPDATE_NEEDED, NOT_LOADABLE }
 
+/** [undecided] is the confidence of a download that failed its check and waits for the user's decision, or null. */
+internal data class KeywordModelStatus(val model: KeywordModelState, val undecided: Double?)
+
 /** [number] is null without a model. [unfinishedBytes] belong to the download of the wanted model. */
 internal data class KeywordModelFiles(val number: Int?, val bytes: Long, val unfinishedBytes: Long)
 
 /**
- * The models on the phone, one folder each under [root], named by number. A folder with a number is complete; an
- * unfinished download is in `download-<number>`. The app uses only [getInstance], because [state] and [lock] have to
- * be the same for everyone.
+ * The models on the phone, one folder each under [root], named by number. A folder with a number is complete; a
+ * download is in `download-<number>` while it is unfinished or waits for the user's decision. The app uses only
+ * [getInstance], because [state] and [lock] have to be the same for everyone.
  */
 internal class KeywordModelStore(
     private val root: File,
     val wanted: KeywordModel,
     private val previous: KeywordModel?,
-    private val open: (File) -> AutoCloseable
+    /** Loads a downloaded model and gives its confidence from 0 to 1. */
+    private val check: (File) -> Double
 ) {
+    private val _status = MutableStateFlow<KeywordModelStatus?>(null)
     private val _state = MutableStateFlow<KeywordModelState?>(null)
+
+    /** [state] and the waiting download as one value, so that nobody sees one without the other. Null until [cleanUp] has read it. */
+    val status: StateFlow<KeywordModelStatus?> = _status.asStateFlow()
 
     /** Null until [cleanUp] has read it. Never waits for [lock]. */
     val state: StateFlow<KeywordModelState?> = _state.asStateFlow()
@@ -92,28 +100,49 @@ internal class KeywordModelStore(
     }
 
     /**
-     * Replaces every other model with the checked files in [download]. False when the runtime rejects the model. Any
-     * other failure is thrown and leaves [download] as it is.
+     * Lets the model in [download], whose files are right, read its check. From [MIN_CONFIDENCE] it replaces every other
+     * model; below that it stays where it is, and [status] tells that the user has to decide. False when the runtime
+     * rejects the model. Any other failure is thrown and leaves [download] as it is.
      */
     suspend fun install(): Boolean = withContext(Dispatchers.IO) {
         lock.withLock {
             if (!canBeLoaded(download)) return@withLock false
-            try {
-                load(download, open).close()
+            val confidence = try {
+                load(download, check)
             } catch (error: OrtException) {
                 val _ = runCatching { Log.w("KeywordModel", "The downloaded model cannot be loaded", error) }
                 return@withLock false
             }
-            val folder = File(root, wanted.number.toString())
-            // Only there when it could not be loaded any more.
-            delete(folder)
-            val moved = download.renameTo(folder)
-            publish()
-            if (!moved) throw IOException("Could not move the keyword model")
-            deleteAllBut(folder)
+            if (confidence >= MIN_CONFIDENCE) {
+                if (!useDownload()) throw IOException("Could not move the keyword model")
+            } else {
+                // Fails when the user has deleted the download in the meantime. Nothing may bring its folder back.
+                File(download, CONFIDENCE_FILE).writeText(confidence.toString())
+                publish()
+            }
             true
         }
     }
+
+    /** The user's yes to a model that failed its check. Does nothing when no download waits any more. */
+    suspend fun useUndecided() = withContext(Dispatchers.IO) {
+        lock.withLock { if (undecided() != null) useDownload() }
+    }
+
+    /** False when the folder could not be moved; it then waits as before. Call it while holding [lock]. */
+    private fun useDownload(): Boolean {
+        val folder = File(root, wanted.number.toString())
+        // Only there when it could not be loaded any more.
+        delete(folder)
+        val moved = download.renameTo(folder)
+        publish()
+        if (moved) deleteAllBut(folder)
+        return moved
+    }
+
+    /** A file that cannot be read as a confidence counts as none, so the next [install] checks the model again. */
+    private fun undecided(): Double? =
+        runCatching { File(download, CONFIDENCE_FILE).readText().toDouble() }.getOrNull()?.takeIf { it in 0.0..1.0 }
 
     /** Reads the state, then deletes what an update or an end of the app left behind. */
     suspend fun cleanUp() = withContext(Dispatchers.IO) {
@@ -145,7 +174,10 @@ internal class KeywordModelStore(
      * Does not wait for [lock], because tagging never reads an unfinished download. A stopped job can still be in
      * [install]: it then finds either the complete download or none.
      */
-    suspend fun deleteUnfinished() = withContext(Dispatchers.IO) { delete(download) }
+    suspend fun deleteUnfinished() = withContext(Dispatchers.IO) {
+        delete(download)
+        publish()
+    }
 
     private fun deleteAllBut(folder: File) {
         root.listFiles { file -> file != folder }?.forEach(::delete)
@@ -162,7 +194,11 @@ internal class KeywordModelStore(
     }
 
     /** Reading and publishing are one step, so that an older reading never replaces a newer one. */
-    private fun publish() = synchronized(this) { _state.value = read() }
+    private fun publish() = synchronized(this) {
+        val status = KeywordModelStatus(read(), undecided())
+        _status.value = status
+        _state.value = status.model
+    }
 
     private fun numbers() = root.list().orEmpty().mapNotNull(String::toIntOrNull)
 
@@ -187,6 +223,8 @@ internal class KeywordModelStore(
         const val MODEL_FILE = "model.onnx"
         const val VOCAB_FILE = "vocab.txt"
         private const val MARKS_FILE = "loading"
+        private const val CONFIDENCE_FILE = "confidence"
+        private const val MIN_CONFIDENCE = 0.9
         private const val DOWNLOAD_PREFIX = "download-"
         private const val MAX_MARKS = 2
 
@@ -198,6 +236,6 @@ internal class KeywordModelStore(
 
         // Not cacheDir: clearing the cache must not remove the model.
         internal fun create(context: Context) = KeywordModelStore(File(context.noBackupFilesDir, "keyword-models"),
-            WANTED_KEYWORD_MODEL, PREVIOUS_KEYWORD_MODEL) { openKeywordModelRuntime().createSession(it.path) }
+            WANTED_KEYWORD_MODEL, PREVIOUS_KEYWORD_MODEL) { checkKeywordModel(WANTED_KEYWORD_MODEL, it) }
     }
 }

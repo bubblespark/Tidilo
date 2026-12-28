@@ -81,8 +81,8 @@ class KeywordModelDownloadTest {
     private fun file(bytes: ByteArray) = KeywordModelFile(bytes.size.toLong(),
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) })
 
-    private fun store(wanted: Int = 1, previous: Int? = null, open: (File) -> AutoCloseable = { AutoCloseable {} }) =
-        KeywordModelStore(root, testKeywordModel(wanted, file(modelBytes), file(vocabBytes)), previous?.let { testKeywordModel(it) }, open)
+    private fun store(wanted: Int = 1, previous: Int? = null, check: (File) -> Double = { 1.0 }) =
+        KeywordModelStore(root, testKeywordModel(wanted, file(modelBytes), file(vocabBytes)), previous?.let { testKeywordModel(it) }, check)
 
     private val progress = CopyOnWriteArrayList<Long>()
 
@@ -210,6 +210,20 @@ class KeywordModelDownloadTest {
 
         assertNull(download(connect = connect(allowMetered = true)))
         assertInstalled()
+    }
+
+    @Test fun aDownloadThatWaitsForTheUserIsNeitherLoadedNorCheckedAgain() {
+        var checks = 0
+        assertNull(download(store { checks++; 0.5 }))
+        assertEquals(2, requests.size)
+
+        val next = store { checks++; 0.5 }
+        assertNull(download(next))
+
+        assertEquals(KeywordModelStatus(KeywordModelState.NOT_DOWNLOADED, 0.5), next.status.value)
+        assertEquals(1, checks)
+        assertEquals(2, requests.size)
+        assertTrue(modelBytes.contentEquals(partFile().readBytes()))
     }
 
     @Test fun aModelThatDoesNotLoadIsDeletedAndTheOldOneStays() {

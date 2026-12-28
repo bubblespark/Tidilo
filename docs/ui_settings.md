@@ -64,10 +64,12 @@ Downloads, switches, updates, and deletes the [keyword model](keyword_model.md) 
   | Retrying | The connection is there, but the last attempt failed | Stop |
   | Stopped | An unfinished download is on the phone | Resume, Delete partial data |
   | Failed | Too little space, a damaged file, or a model that cannot be loaded | Try again, Delete partial data if there is any |
+  | Undecided | The downloaded model read its check with less than 90% ([Keyword model §2](keyword_model.md#check-of-a-downloaded-model)). It names the confidence, cut to one decimal so that it never reads as 90.0% | Use anyway, Delete without using |
 
-- **Paused tagging**: while an update is needed or the model cannot be loaded, every card also says that no keywords are added. That pages saved in the meantime get theirs later is said only while the switch is on.
+- **Paused tagging**: while an update is needed or the model cannot be loaded, every card also says that no keywords are added, except Undecided while the model cannot be loaded, because the new download is already there. That pages saved in the meantime get theirs later is said only while the switch is on.
 - **Metered network**: Download, Update, Resume, and Try again ask first and name what is still missing. **Wait for Wi-Fi** queues the job, **Download** allows a metered network for this one download, and leaving the dialog starts nothing.
-- **Switch, model, and Delete model** are there whenever a model is on the phone, also when it cannot be loaded. Delete model asks first and is disabled while a download is under way. Deleting partial data does not ask, because it can be downloaded again.
+- **Switch, model, and Delete model** are there whenever a model is on the phone, also when it cannot be loaded. Delete model asks first and is disabled while a download is under way. Deleting partial data and **Delete without using** do not ask, because the model can be downloaded again. Delete model also deletes a download that waits for the decision.
+- **Undecided** stays until one of its buttons is tapped, also after leaving the screen or a new start of the app. **Use anyway** does not change the switch.
 - **Progress** is a `LinearWavyProgressIndicator`, indeterminate while checking. Sizes are decimal (`keywordModelSize`), so the model has 49 MB here, in Storage, and in its release.
 - **TalkBack**: the title of the card is the pane title of the content, so each change of the state is announced, also the end of a download. The progress is not.
 - **Licence**: the row opens nothing yet, because there is no Licenses page.

@@ -71,7 +71,8 @@ private fun marksFrom(floor: Double, words: List<Word>, text: String, kinds: Lis
     val names = mutableListOf<MutableList<Word>>()
     var open = false
     for (word in words) {
-        if (word.score < floor) {
+        // This way round, so that a score that is not a number becomes no mark.
+        if (!(word.score >= floor)) {
             open = false
             continue
         }

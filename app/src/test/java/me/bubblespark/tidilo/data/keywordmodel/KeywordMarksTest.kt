@@ -81,6 +81,16 @@ class KeywordMarksTest {
         assertEquals(listOf(KeywordMark(0, 1, 1.0, "product")), found)
     }
 
+    /** "Ⅱ" became "II", and the second piece holds one half of it and the letter behind it. */
+    @Test fun aPieceThatStartsInsideACharacterKeepsTheLettersBehindIt() {
+        fun output(begins: Double, goesOn: Double) =
+            FloatArray(29) { -30f }.also { it[0] = ln(1 - begins - goesOn).toFloat(); it[1] = ln(begins).toFloat(); it[2] = ln(goesOn).toFloat() }
+        val logits = arrayOf(output(0.8, 0.1), output(0.1, 0.8), output(0.1, 0.8), output(0.1, 0.8))
+        val pieces = KeywordPieces(LongArray(4), intArrayOf(0, 0, 2, 4), intArrayOf(1, 2, 3, 7))
+
+        assertEquals(listOf(KeywordMark(0, 7, 0.9, "product")), readMarks(logits, pieces, "ⅡDX Foo", kinds))
+    }
+
     @Test fun percentagesMatchTheReferenceData() {
         var compared = 0
         for (file in listOf("marks.json", "names.json")) {

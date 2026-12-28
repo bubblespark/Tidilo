@@ -46,8 +46,9 @@ private fun words(logits: Array<FloatArray>, pieces: KeywordPieces, text: String
         val end = pieces.to[piece]
         val last = groups.lastOrNull()
         if (last != null && start < last.end) {
-            // One character can become several pieces, which then have the same range.
+            // One character can become several, and the pieces can split between them.
             last.pieces += piece
+            last.end = maxOf(last.end, end)
         } else if (last != null && start == last.end && isLatin(text[start - 1]) && isLatin(text[start])) {
             last.pieces += piece
             last.end = end

@@ -34,6 +34,7 @@ class ShareSaveViewModelTest {
             model.start(url)
             runCurrent()
             assertEquals(ShareState.Done(result), model.state.value)
+            model.onShown(result)
             model.close()
         }
         assertTrue(unseen.isEmpty())
@@ -87,7 +88,7 @@ class ShareSaveViewModelTest {
         advanceTimeBy(SHARE_WAIT_MILLIS)
         assertEquals(ShareState.Saving, model.state.value)
         runCurrent()
-        assertEquals(ShareState.Done(ShareResult.STILL_SAVING), model.state.value)
+        assertEquals(ShareState.Done(ShareResult.STILL_SAVING, ended = false), model.state.value)
         advanceTimeBy(1_001)
         assertEquals(ShareState.Done(ShareResult.SAVED), model.state.value)
         assertTrue(unseen.isEmpty())
@@ -100,6 +101,48 @@ class ShareSaveViewModelTest {
         model.close()
         advanceTimeBy(2_000)
         assertEquals(ShareState.Closed, model.state.value)
+        assertEquals(listOf(ShareResult.SAVED), unseen)
+    }
+
+    @Test fun aResultThatNoCardShowedIsReportedOnceOnClosing() = runTest {
+        val model = model { delay(5_100); saved }
+        model.start(url)
+        advanceTimeBy(5_200)
+        assertEquals(ShareState.Done(ShareResult.SAVED), model.state.value)
+        repeat(2) { model.close() }
+        assertEquals(listOf(ShareResult.SAVED), unseen)
+    }
+
+    @Test fun aShownResultAndAnUnseenFailureAreNotReportedOnClosing() = runTest {
+        val seen = model { saved }
+        seen.start(url)
+        runCurrent()
+        seen.onShown(ShareResult.SAVED)
+        seen.close()
+        val failed = model { ImportOutcome.Failed(url) }
+        failed.start(url)
+        runCurrent()
+        failed.close()
+        assertTrue(unseen.isEmpty())
+    }
+
+    @Test fun closingBeforeStillSavingIsShownReportsOnlyTheEnd() = runTest {
+        val model = model { delay(6_000); saved }
+        model.start(url)
+        advanceTimeBy(SHARE_WAIT_MILLIS + 1)
+        model.close()
+        assertTrue(unseen.isEmpty())
+        advanceTimeBy(1_000)
+        assertEquals(listOf(ShareResult.SAVED), unseen)
+    }
+
+    @Test fun aResultThatComesWhileStillSavingLeavesIsReported() = runTest {
+        val model = model { delay(6_000); saved }
+        model.start(url)
+        advanceTimeBy(SHARE_WAIT_MILLIS + 1)
+        model.onShown(ShareResult.STILL_SAVING)
+        advanceTimeBy(1_000)
+        model.close()
         assertEquals(listOf(ShareResult.SAVED), unseen)
     }
 }

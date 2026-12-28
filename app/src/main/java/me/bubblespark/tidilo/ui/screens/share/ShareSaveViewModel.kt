@@ -26,7 +26,8 @@ internal enum class ShareResult(@StringRes val text: Int) {
 
 internal sealed interface ShareState {
     data object Saving : ShareState
-    data class Done(val result: ShareResult) : ShareState
+    /** Not [ended] is [ShareResult.STILL_SAVING] while the import goes on; its result follows. */
+    data class Done(val result: ShareResult, val ended: Boolean = true) : ShareState
     data object Closed : ShareState
 }
 
@@ -35,7 +36,7 @@ internal const val SHARE_WAIT_MILLIS = 5_000L
 
 /**
  * Runs the import of one share. [scope] outlives the Activity, so closing never stops the import.
- * [onUnseen] gets a result that no card can show any more; a failure is left out because it has its notification.
+ * [onUnseen] gets a result that no card showed or can show any more; a failure is left out because it has its notification.
  */
 internal class ShareSaveViewModel(
     private val scope: CoroutineScope,
@@ -48,6 +49,9 @@ internal class ShareSaveViewModel(
     var started = false
         private set
 
+    /** The result the card shows, or showed last. */
+    private var shown: ShareResult? = null
+
     /** Starts once. A null [url] ends as [ShareResult.NO_LINK]. */
     fun start(url: String?) {
         if (started) return
@@ -59,18 +63,28 @@ internal class ShareSaveViewModel(
         scope.launch {
             val patience = launch {
                 delay(SHARE_WAIT_MILLIS)
-                _state.compareAndSet(ShareState.Saving, ShareState.Done(ShareResult.STILL_SAVING))
+                _state.compareAndSet(ShareState.Saving, ShareState.Done(ShareResult.STILL_SAVING, ended = false))
             }
             val result = import(url)
             patience.cancel()
             val before = _state.getAndUpdate { if (it == ShareState.Closed) it else ShareState.Done(result) }
-            if (before == ShareState.Closed && result != ShareResult.FAILED) onUnseen(result)
+            if (before == ShareState.Closed) reportUnseen(result)
         }
     }
 
-    /** The Activity is leaving; a result that comes later goes to [onUnseen]. */
+    /** The card begins to show [result]. A new result waits for the running change first. */
+    fun onShown(result: ShareResult) {
+        shown = result
+    }
+
+    /** The Activity is leaving; a result that has not been shown, or that comes later, goes to [onUnseen]. */
     fun close() {
-        _state.value = ShareState.Closed
+        val before = _state.getAndUpdate { ShareState.Closed }
+        if (before is ShareState.Done && before.ended && before.result != shown) reportUnseen(before.result)
+    }
+
+    private fun reportUnseen(result: ShareResult) {
+        if (result != ShareResult.FAILED) onUnseen(result)
     }
 
     override fun onCleared() = close()

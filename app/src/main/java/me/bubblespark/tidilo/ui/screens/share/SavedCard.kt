@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastFirstOrNull
 import androidx.compose.ui.util.lerp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -115,23 +116,32 @@ private class CardStage(first: ShareResult?, settled: Boolean) {
 /**
  * The answer to a share: a loading indicator that turns into a card with an animated check.
  *
- * [result] is null while saving. Without [animate] the first content is there at once and does not vibrate, for an
- * Activity recreated after showing it. [onDone] runs when the card has left.
+ * [result] is null while saving, and again once the window closes, which the card ignores. Without [animate] the first
+ * content is there at once and does not vibrate, for an Activity recreated after showing it. [onShown] gets each result
+ * as the card begins to show it, and [onDone] runs when the card has left.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun SavedCard(result: ShareResult?, animate: Boolean, onDone: () -> Unit, modifier: Modifier = Modifier) {
+internal fun SavedCard(
+    result: ShareResult?,
+    animate: Boolean,
+    onShown: (ShareResult) -> Unit,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val stage = remember { CardStage(result, settled = !animate) }
     val latest by rememberUpdatedState(result)
+    val showing by rememberUpdatedState(onShown)
     val done by rememberUpdatedState(onDone)
     val haptics = LocalHapticFeedback.current
     val accessibility = LocalAccessibilityManager.current
     LaunchedEffect(stage) {
+        stage.shown?.let(showing)
         if (animate) stage.shown?.haptic?.let(haptics::performHapticFeedback)
         stage.entered.animateTo(1f, tween(ENTER_MILLIS, easing = LinearEasing))
         val stay = accessibility?.calculateRecommendedTimeoutMillis(STAY_MILLIS, containsIcons = true, containsText = true)
             ?: STAY_MILLIS
-        suspend fun nextResult() = snapshotFlow { latest }.first { it != stage.shown }
+        suspend fun nextResult() = snapshotFlow { latest }.filterNotNull().first { it != stage.shown }
         do {
             stage.left.snapTo(0f)
             while (true) {
@@ -140,10 +150,11 @@ internal fun SavedCard(result: ShareResult?, animate: Boolean, onDone: () -> Uni
                     delay(MARK_MILLIS.toLong())
                     next.haptic?.let(haptics::performHapticFeedback)
                 }
+                showing(next)
                 stage.changeTo(next)
             }
             stage.left.animateTo(1f, tween(LEAVE_MILLIS, easing = LinearEasing))
-        } while (latest != stage.shown) // A result that came while "still saving" was leaving is shown after all.
+        } while (latest != null && latest != stage.shown) // A result that came while "still saving" was leaving is shown after all.
         done()
     }
 

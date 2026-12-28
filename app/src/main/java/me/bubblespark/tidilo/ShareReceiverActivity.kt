@@ -73,14 +73,22 @@ class ShareReceiverActivity : ComponentActivity() {
             val theme by AppConfig.currentTheme.collectAsStateWithLifecycle()
             TidiloTheme(theme = theme, blurEnabled = false) {
                 Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = ShareCardTravel), Alignment.Center) {
-                    SavedCard((state as? ShareState.Done)?.result, animate = isNew, onDone = model::close)
+                    SavedCard((state as? ShareState.Done)?.result, animate = isNew, onShown = model::onShown, onDone = model::close)
                 }
             }
         }
         placeWindow()
     }
 
+    // Android may destroy the Activity much later, so leaving closes the model itself: Back in finish, Home and another
+    // Activity in onStop. A rotation keeps it open.
+    override fun onStop() {
+        if (!isChangingConfigurations) model.close()
+        super.onStop()
+    }
+
     override fun finish() {
+        model.close()
         super.finish()
         disableActivityTransitions()
     }

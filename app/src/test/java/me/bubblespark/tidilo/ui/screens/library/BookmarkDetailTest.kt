@@ -545,6 +545,21 @@ class BookmarkDetailTest {
             }
         }
     }
+
+    /**
+     * Black and white bound every image and every page that scrolls under the buttons. The blur of the shadow does not
+     * run here: 0.18 is what one shadow covers right next to the icon, measured on screenshots.
+     */
+    @Test
+    fun floatingButtonIconIsReadableOverAnyImage() {
+        for (dark in listOf(true, false)) for (behind in listOf(Color.Black, Color.White)) {
+            val look = detailButtonLook(dark)
+            var edge = look.tint.compositeOver(behind)
+            repeat(look.shadows) { edge = look.tint.copy(alpha = 0.18f).compositeOver(edge) }
+            val contrast = contrastRatio(look.icon, edge)
+            assertTrue("dark=$dark over $behind has contrast $contrast", contrast >= 3f)
+        }
+    }
 }
 
 private class DummyImageBitmap : androidx.compose.ui.graphics.ImageBitmap {

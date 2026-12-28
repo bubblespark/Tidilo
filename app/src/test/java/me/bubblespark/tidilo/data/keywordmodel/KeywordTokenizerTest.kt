@@ -56,6 +56,18 @@ class KeywordTokenizerTest {
         assertEquals(listOf(1 to 5, 6 to 8), pieces.ranges().filter { it.first >= 0 })
     }
 
+    @Test fun textBehindTheLimitChangesNothing() {
+        // One unknown piece reaches over the limit, so its range would show every character that is read behind it.
+        val start = "a" + "?".repeat(9_999)
+        val (first, second) = listOf("?".repeat(50) + " a", "a".repeat(1_000)).map { behind ->
+            encode(plain("a"), readablePart(start + behind), vocabulary = listOf("▁a -1", "a -1"))
+        }
+
+        assertEquals(first.ids.toList(), second.ids.toList())
+        assertEquals(first.ranges(), second.ranges())
+        assertEquals(listOf(0 to 1, -1 to -1, 2 to 3, 3 to 10_002, -1 to -1), first.ranges().drop(1))
+    }
+
     @Test fun emptyTextHasNoPieceAndLongTextIsCut() {
         val vocabulary = listOf("▁a -1")
 

@@ -106,7 +106,7 @@ The first five kinds are keywords: product, organization, work, technology, even
 
 ### From text to `ids`
 
-Title and description go through these steps one by one, each on its own:
+Title and description go through these steps one by one, each on its own. Only the first 10,000 UTF-16 units of each are read, so that a very long description of a feed does not take seconds; the model reads about 1,000 characters, and no measured text was longer than 5,843:
 
 1. **Normalize.** A character and the combining marks behind it (class other than 0, above U+02FF, and U+3099, U+309A, U+FF9E, U+FF9F) become NFKC together. White space (U+0009 to U+000D, U+001C to U+0020, U+0085, and every Unicode space, line, or paragraph separator) becomes one space, none at the start or the end. All other control, format, private, unassigned, and surrogate characters are dropped. Each resulting character remembers the range of the original text it came from. Android uses its ICU (`android.icu`) for this, because the character data of a JVM can have another Unicode version.
 2. **Split** into the vocabulary pieces with the highest sum of scores (unigram model, Viterbi), after "▁" (U+2581) was put in front and in place of every space. A character without a piece is unknown and scores 10 below the lowest piece; unknown characters side by side are one piece. Of equal sums, the piece that starts first stays. An empty text has no piece, so `ids` of two empty texts are 1, 2, 2.

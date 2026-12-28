@@ -22,10 +22,17 @@ private fun isDropped(char: Int) = when (Character.getType(char).toByte()) {
     else -> false
 }
 
+// A feed can hold a description of a million characters, which would take seconds. The model reads about 1,000 of them.
+private const val MAX_TEXT_LENGTH = 10_000
+
+/** The part of a title or a description that is read at all. */
+internal fun readablePart(text: String) = text.take(MAX_TEXT_LENGTH)
+
 /** The form of a text that the vocabulary was made for. Runs on Android only. */
-internal fun normalizeForKeywords(original: String): NormalizedText {
+internal fun normalizeForKeywords(text: String): NormalizedText {
+    val original = readablePart(text)
     val nfkc = Normalizer2.getNFKCInstance()
-    val text = StringBuilder(original.length)
+    val result = StringBuilder(original.length)
     val from = ArrayList<Int>(original.length)
     val to = ArrayList<Int>(original.length)
     var start = 0
@@ -36,17 +43,17 @@ internal fun normalizeForKeywords(original: String): NormalizedText {
         }
         nfkc.normalize(original.substring(start, end)).codePoints().forEach { char ->
             val isSpace = isKeywordSpace(char)
-            val skipped = if (isSpace) text.isEmpty() || text.last() == ' ' else isDropped(char)
+            val skipped = if (isSpace) result.isEmpty() || result.last() == ' ' else isDropped(char)
             if (skipped) return@forEach
-            text.appendCodePoint(if (isSpace) ' '.code else char)
-            while (from.size < text.length) {
+            result.appendCodePoint(if (isSpace) ' '.code else char)
+            while (from.size < result.length) {
                 from += start
                 to += end
             }
         }
         start = end
     }
-    val normalized = text.removeSuffix(" ").toString()
+    val normalized = result.removeSuffix(" ").toString()
     return NormalizedText(normalized, IntArray(normalized.length) { from[it] }, IntArray(normalized.length) { to[it] })
 }
 

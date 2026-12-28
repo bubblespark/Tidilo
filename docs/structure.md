@@ -60,7 +60,7 @@ app/src/main/java/me/bubblespark/tidilo/
     │   ├── TidiloSurface.kt / TidiloBackground.kt / AnimatedBackground.kt / BackgroundShaders.kt / BackgroundMotionClock.kt / BackgroundPresence.kt / CenteredCardLight.kt / ScreenBackdrop.kt / AmbientLighting.kt
     │   ├── TidiloChip.kt / TidiloIconButton.kt / TidiloAlertDialog.kt / TidiloDropdownMenu.kt / TidiloModalBottomSheet.kt / ClosingSheetController.kt / SelectionPanel.kt
     │   ├── AiCoreStatusText.kt / TagProposal.kt  # AICore status text; keyword chips and classification rows of Tagging Sessions and Detail AI review
-    │   ├── ChromeBlurBackground.kt / OverlayBlurBackground.kt / OverlayBlurHost.kt / OverlayLayerRegistry.kt / NativeOverlayModifier.kt / ScreenInsets.kt
+    │   ├── ChromeBlurBackground.kt / OverlayBlurBackground.kt / OverlayBlurHost.kt / NativeOverlayModifier.kt / ScreenInsets.kt
     │   ├── PlateCarousel.kt                # Plate card row with width fit, end-edge depth, and page dots
     │   └── CacheVisualSource.kt / DomainWatermark.kt / DomainIconState.kt / FeedIconState.kt / OgImageState.kt
     │

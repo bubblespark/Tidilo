@@ -13,6 +13,7 @@ import me.bubblespark.tidilo.ui.theme.OnSurfaceLight
 import me.bubblespark.tidilo.ui.theme.OnSurfaceVariantDark
 import me.bubblespark.tidilo.ui.theme.OnSurfaceVariantLight
 import me.bubblespark.tidilo.ui.theme.contrastRatio
+import me.bubblespark.tidilo.ui.theme.resolveThemeSurfaces
 import me.bubblespark.tidilo.ui.theme.themeCases
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -543,6 +544,16 @@ class BookmarkDetailTest {
                 assertTrue("$theme noImage=$showFallback $accent: $text, $largeText, $errorIcon",
                     text >= 4.5f && largeText >= 3f && errorIcon >= 3f)
             }
+        }
+    }
+
+    /** Black and white bound every image, blurred or not, and every page that scrolls under the buttons. */
+    @Test
+    fun floatingButtonIconIsReadableOverAnyImage() {
+        for (theme in themeCases) for (behind in listOf(Color.Black, Color.White)) with(theme) {
+            val button = detailButtonColor(resolveThemeSurfaces(style.theme, dark, scheme, style)).compositeOver(behind)
+            val contrast = contrastRatio(scheme.onSurface, button)
+            assertTrue("$theme over $behind has contrast $contrast", contrast >= 3f)
         }
     }
 }

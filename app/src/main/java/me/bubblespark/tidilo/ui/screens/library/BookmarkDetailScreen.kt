@@ -14,12 +14,15 @@ import androidx.compose.foundation.layout.only
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
 import kotlinx.coroutines.ensureActive
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import me.bubblespark.tidilo.ui.theme.collectionMembershipColor
 import me.bubblespark.tidilo.ui.components.TidiloClassificationContent
+import me.bubblespark.tidilo.ui.components.ChromeBlurBackground
 import me.bubblespark.tidilo.ui.components.TidiloSurface
 import me.bubblespark.tidilo.ui.components.TidiloIconButton
 import me.bubblespark.tidilo.ui.components.TidiloIconToggleButton
+import me.bubblespark.tidilo.ui.theme.ResolvedThemeSurfaces
 import me.bubblespark.tidilo.ui.theme.SurfaceRole
 import me.bubblespark.tidilo.ui.theme.SurfaceVariant
 import me.bubblespark.tidilo.ui.theme.ThemeSurfaceState
@@ -67,6 +70,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -99,6 +104,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.viewModelScope
@@ -1384,22 +1390,34 @@ private fun DetailFloatingHeaderOverlay(
 
 @Composable
 private fun DetailHeaderButton(icon: ImageVector, label: String, tag: String, onClick: () -> Unit) {
-    TidiloSurface(
-        onClick = onClick,
-        role = SurfaceRole.FLOATING_BAR,
-        blurBackground = true,
-        modifier = Modifier.size(48.dp).testTag(tag)
+    val surfaces = currentThemeSurfaces()
+    val color = detailButtonColor(surfaces)
+    val content = MaterialTheme.colorScheme.onSurface
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .testTag(tag)
+            .clip(CircleShape)
+            .clickable(interactionSource = null, indication = ripple(color = content), role = Role.Button, onClick = onClick)
+            .border(1.dp, surfaces.floatingOutline, CircleShape),
+        contentAlignment = Alignment.Center
     ) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(22.dp)
-            )
-        }
+        ChromeBlurBackground(
+            shape = CircleShape,
+            containerColor = color.copy(alpha = 1f),
+            modifier = Modifier.matchParentSize(),
+            outline = false,
+            // Without blur, sharp text and icons of the page would mix with the icon at the lighter tint.
+            unavailableColor = color.copy(alpha = 0.85f),
+            tintAlpha = color.alpha
+        )
+        Icon(imageVector = icon, contentDescription = label, tint = content, modifier = Modifier.size(22.dp))
     }
 }
+
+/** Lets the image show through, but keeps the icon at 3:1 over any image or page. Light Dynamic Color needs 0.55. */
+internal fun detailButtonColor(surfaces: ResolvedThemeSurfaces): Color =
+    surfaces.resolve(SurfaceRole.FLOATING_BAR).containerColor.copy(alpha = if (surfaces.isDark) 0.65f else 0.58f)
 
 /** Disposes the lookup with its editors and resets the snapshot on reopen or retry. */
 @Composable

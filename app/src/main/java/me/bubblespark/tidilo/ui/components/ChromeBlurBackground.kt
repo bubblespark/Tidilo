@@ -29,6 +29,7 @@ internal fun ChromeBlurBackground(
     mask: Brush? = null,
     outline: Boolean = true,
     unavailableColor: Color = Color.Unspecified,
+    tintAlpha: Float = if (currentThemeSurfaces().isDark) .78f else .82f,
     input: HazeInput.Sources? = rememberScreenBackdropInput()
 ) {
     if (input == null) {
@@ -36,7 +37,7 @@ internal fun ChromeBlurBackground(
         return
     }
     val surfaces = currentThemeSurfaces()
-    val tint = containerColor.copy(alpha = containerColor.alpha * if (surfaces.isDark) .78f else .82f)
+    val tint = containerColor.copy(alpha = containerColor.alpha * tintAlpha)
     val style = remember(containerColor) { HazeBlurStyle {
         blurRadius(20.dp)
         noiseFactor(0f)

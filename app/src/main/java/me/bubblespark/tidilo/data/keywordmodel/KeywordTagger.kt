@@ -50,7 +50,10 @@ private class OnnxKeywordTagger(override val model: KeywordModel, file: File) : 
     }
 
     override fun close() {
-        session.close()
-        options.close()
+        try {
+            session.close()
+        } finally {
+            options.close()
+        }
     }
 }

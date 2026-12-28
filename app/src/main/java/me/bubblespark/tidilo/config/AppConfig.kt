@@ -20,6 +20,7 @@ object AppConfig {
     private const val KEY_BACKGROUND_MOTION = "background_motion"
     private const val KEY_BACKGROUND_PALETTE = "background_palette"
     private const val KEY_OVERLAY_BLUR_ENABLED = "overlay_blur_enabled"
+    private const val KEY_SHARE_ANIMATION_ENABLED = "share_animation_enabled"
     private const val KEY_PRIVATE_CONTENT_VISIBLE = "private_content_visible"
     private const val KEY_LEGACY_NSFW_CONTENT_VISIBLE = "nsfw_content_visible"
     private const val KEY_PRIVATE_CONTENT_BOOKMARKABLE = "private_content_bookmarkable"
@@ -96,6 +97,17 @@ object AppConfig {
 
     internal fun readOverlayBlurPreference(preferences: SharedPreferences): Boolean =
         runCatching { preferences.getBoolean(KEY_OVERLAY_BLUR_ENABLED, true) }.getOrDefault(true)
+
+    // The indicator and result card over the app a page is shared from (default: true)
+    private val _shareAnimationEnabled = MutableStateFlow(
+        runCatching { prefs.getBoolean(KEY_SHARE_ANIMATION_ENABLED, true) }.getOrDefault(true)
+    )
+    val shareAnimationEnabled: StateFlow<Boolean> = _shareAnimationEnabled.asStateFlow()
+
+    fun setShareAnimationEnabled(enabled: Boolean) {
+        _shareAnimationEnabled.value = enabled
+        val _ = runCatching { prefs.edit { putBoolean(KEY_SHARE_ANIMATION_ENABLED, enabled) } }
+    }
 
     internal fun readBooleanPreferenceWithLegacyFallback(
         preferences: SharedPreferences,

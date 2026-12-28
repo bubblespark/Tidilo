@@ -4,8 +4,13 @@ What changes for users in each version of Tidilo. Earlier versions are on the [R
 
 ## [Unreleased]
 
+### New features
+
+- **Confirmation after sharing**: When you share a page to Tidilo, an indicator shows while the page is being saved, then turns into a check mark. It also tells you when the page was already saved or could not be saved. You can turn this off in Settings > Notification.
+
 ### Other changes
 
+- **Fewer error notifications**: Sharing or adding a page that is already saved no longer sends an Import Errors notification while the result is shown on screen.
 - **Buttons on the detail page**: The Back and Close all details buttons over the image are lighter, so more of the image shows through.
 - **Automatic keywords**: Words that say little on their own, such as "Release", "Beta" or "Sale", are no longer added or suggested as keywords. When a page gives two forms of one name, such as "Nintendo Switch 2" and "Switch 2", only one is used. Keywords you already have, and those you type yourself, do not change.
 - **Updated date**: The "Updated" date on a bookmark's detail page no longer changes when Tidilo adds a keyword by itself.

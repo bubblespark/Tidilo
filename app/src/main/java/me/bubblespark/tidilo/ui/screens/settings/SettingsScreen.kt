@@ -89,6 +89,7 @@ fun SettingsScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { chosenLanguage = context.chosenAppLanguage() }
     var showLanguageDialog by rememberSaveable { mutableStateOf(false) }
     var showThemeDialog by rememberSaveable { mutableStateOf(false) }
+    var showNotificationDialog by rememberSaveable { mutableStateOf(false) }
     var showResetDialog by rememberSaveable { mutableStateOf(false) }
     val resetScope = rememberCoroutineScope()
     val resetDone = stringResource(R.string.settings_discover_reset_done)
@@ -123,11 +124,7 @@ fun SettingsScreen(
                     SettingsDivider()
                     SettingsNavigationRow(stringResource(R.string.settings_notification_title),
                         stringResource(R.string.settings_notification_description), ImageVector.vectorResource(R.drawable.ic_notifications),
-                        onClick = {
-                            val intent = NotificationCoordinator.getInstance(context).settingsIntent()
-                            if (context !is android.app.Activity) intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                            context.startActivity(intent)
-                        })
+                        onClick = { showNotificationDialog = true })
                     SettingsDivider()
                     SettingsNavigationRow(stringResource(R.string.settings_ai_analysis_title),
                         stringResource(if (aiAnalysisMode == AiAnalysisMode.AICORE) R.string.settings_ai_analysis_aicore
@@ -255,6 +252,17 @@ fun SettingsScreen(
             },
             shape = dialogSurface.shape
         )
+    }
+
+    if (showNotificationDialog) {
+        val shareAnimationEnabled by AppConfig.shareAnimationEnabled.collectAsStateWithLifecycle()
+        NotificationSettingsDialog(shareAnimationEnabled, AppConfig::setShareAnimationEnabled,
+            onOpenSystemSettings = {
+                val intent = NotificationCoordinator.getInstance(context).settingsIntent()
+                if (context !is android.app.Activity) intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(intent)
+            },
+            onDismiss = { showNotificationDialog = false })
     }
 
     if (showThemeDialog) {

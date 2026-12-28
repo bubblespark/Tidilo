@@ -21,7 +21,8 @@ import me.bubblespark.tidilo.data.notifications.NotificationCoordinator
 
 class TidiloApplication : Application() {
 
-    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    /** For work that must outlive the Activity that started it. */
+    internal val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     var isAppInForeground: Boolean = false
         private set
@@ -133,7 +134,7 @@ class TidiloApplication : Application() {
             }
 
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
-                // Not for ShareReceiverActivity: it shows nothing, and recreating it would import the page twice.
+                // Not for ShareReceiverActivity: its card is gone in seconds, and the next screen gets the language.
                 if (activity is MainActivity) showHandedOverLanguage(activity)
             }
             override fun onActivityResumed(activity: Activity) {

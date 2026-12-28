@@ -43,7 +43,7 @@
             </intent-filter>
         </activity>
 
-        <!-- 共有メニュー (ACTION_SEND) をバックグラウンド的に処理する透明Activity -->
+        <!-- Saves pages shared from other apps and shows the result over them in a small transparent window. -->
         <activity
             android:name=".ShareReceiverActivity"
             android:theme="@style/Theme.Tidilo.Transparent"

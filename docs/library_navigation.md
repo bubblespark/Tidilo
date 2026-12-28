@@ -48,7 +48,13 @@ Uses `ModalWideNavigationRail(hideOnCollapse = true)` so closed state preserves 
 
 ## External entry points and constraints
 
-- Normal launch starts at Discover. The optional `TidiloApp(sharedUrl)` path imports once and switches to Library. `ShareReceiverActivity` keeps its current background-ingestion-and-finish behavior.
+- Normal launch starts at Discover. The optional `TidiloApp(sharedUrl)` path imports once and switches to Library.
+- **Share window (`ShareReceiverActivity`, `screens/share/`)**: a share from another app opens a transparent window as high as its content at the bottom of that app. `ShareSaveViewModel` runs the import in the application scope, so closing the window never stops it.
+  - `SavedCard` shows a `LoadingIndicator` that turns into a card once the import ends: saved, already saved, still saving, could not be saved, or no link (without the indicator). The card leaves after 2.5 seconds, or later when the accessibility settings ask for more time, and vibrates once for a success or a failure.
+  - After 5 seconds the card says that the page is still being saved. If the import ends while that card is visible, the card changes to the result.
+  - Android delivers no touch to the app behind while the window is open. The first touch anywhere, Back, Home, or a second share therefore closes it. A result that comes later, or that came but was not shown yet, then comes as a toast, except for a failure, which has its notification. Android shows a toast from the background only when Tidilo may post notifications.
+  - Rotation keeps the running import. After process death the window closes without importing again.
+  - With **Sharing animation** off (Settings > Notification) no window appears: the import runs in the background, and only notifications report it.
 - Route old `import` notification intents to Notification on cold and warm start. New import error notices target Notification; manual AI review retains its existing in-screen feedback. Existing RSS completion and RSS settings destinations retain their behavior. OS channels remain separate from the in-app history.
 - Use existing Compose Material 3 (BOM-managed `1.5.0` via Compose BOM `2026.12.00`), Navigation Compose, Room, Coroutines/Flow, and shared theme surfaces. All content remains local; use English default resources and Japanese translations.
 - The implementation uses focused navigation and notification components. Automated coverage includes route compatibility, error generations, storage completion/failure, draft restoration, Library position restoration, and compact/large-font rail access.

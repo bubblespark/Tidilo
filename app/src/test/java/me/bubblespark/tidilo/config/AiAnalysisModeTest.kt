@@ -4,9 +4,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class AiAnalysisModeTest {
-    @Test fun unknownOrMissingPreferenceDefaultsToAiCore() {
-        assertEquals(AiAnalysisMode.AICORE, AiAnalysisMode.fromCode(null))
-        assertEquals(AiAnalysisMode.AICORE, AiAnalysisMode.fromCode("unknown"))
+    @Test fun unknownOrMissingPreferenceDefaultsToDisable() {
+        assertEquals(AiAnalysisMode.DISABLE, AiAnalysisMode.fromCode(null))
+        assertEquals(AiAnalysisMode.DISABLE, AiAnalysisMode.fromCode("unknown"))
     }
 
     @Test fun persistedCodesRoundTrip() {

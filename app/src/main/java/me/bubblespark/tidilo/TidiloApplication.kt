@@ -2,6 +2,7 @@ package me.bubblespark.tidilo
 
 import android.app.Activity
 import android.app.Application
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Bundle
 import android.os.LocaleList
@@ -11,11 +12,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import me.bubblespark.tidilo.config.AICORE_PACKAGE_NAME
 import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.config.AppLanguage
 import me.bubblespark.tidilo.config.chooseAppLanguage
 import me.bubblespark.tidilo.config.chosenAppLanguage
-import me.bubblespark.tidilo.config.detectFreshInstallation
+import me.bubblespark.tidilo.config.isPackageInstalled
 import me.bubblespark.tidilo.data.debug.CrashLogManager
 import me.bubblespark.tidilo.data.notifications.NotificationCoordinator
 
@@ -45,11 +47,11 @@ class TidiloApplication : Application() {
         // Before any text is read: after an update, a background worker can start the process before the first screen.
         handOverLegacyLanguage()
         applicationScope.launch {
-            val isFreshInstallation = detectFreshInstallation {
-                val info = packageManager.getPackageInfo(packageName, 0)
-                info.firstInstallTime to info.lastUpdateTime
+            AppConfig.initializeAiAnalysisMode {
+                isPackageInstalled {
+                    packageManager.getPackageInfo(AICORE_PACKAGE_NAME, PackageManager.PackageInfoFlags.of(0))
+                }
             }
-            AppConfig.initializeAiAnalysisMode(isFreshInstallation)
         }
         applicationScope.launch { AiCoreUsageRepository.getInstance(this@TidiloApplication).initialize() }
         // Deletes a temporary file, possibly with Private content, that a killed backup left behind.

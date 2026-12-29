@@ -32,7 +32,7 @@ Model 1, measured on 2026-12-27 with the rules in this document, on 1,500 pages 
 | The same with every doubtful name counted as wrong | 3.6% | 3.2% |
 | Pages with a keyword, library of 500 (lowest value) | 74% | 52% |
 
-Three rules for names were corrected after this measurement: numbers that count nothing, 部門 at the end, and the full stop of ".NET". On its stored marks, this adds, drops, or rates no name from 50% on differently; one is spelled with its full stop. So the figures stand.
+Three rules for names were corrected after this measurement: when a number is taken off, 部門 at the end, and the full stop of ".NET". On its stored marks, this adds, drops, or rates no name from 50% on differently; one is spelled with its full stop. So the figures stand.
 
 A change to the model, the percentages, the rules for names, the words that are never a keyword, or the limits in §5 needs a new measurement on pages never used before. The app's own code has to give the same keywords as this measurement on the same pages.
 

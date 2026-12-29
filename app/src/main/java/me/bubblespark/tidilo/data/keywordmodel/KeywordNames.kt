@@ -218,8 +218,8 @@ private fun isAllowed(name: String) = !EntityTagPolicy.isAutomaticNoise(name) &&
     !TIER.matches(name) && !NUMBER_OR_PRICE.matches(name)
 
 /**
- * "Foo 3" becomes "Foo" when the number counts something wherever the name stands: "Foo 3周年". "ABC-5" stays, because
- * a hyphen would be left at the end.
+ * "Foo 3" becomes "Foo" when the number counts something wherever the name stands: "Foo 3周年". "ABC-5" and "F1" stay,
+ * because a hyphen at the end or a single character would be left.
  */
 private fun withoutCount(name: String, body: String): String {
     if (name.isEmpty() || name.last() !in '0'..'9') return name
@@ -228,5 +228,5 @@ private fun withoutCount(name: String, body: String): String {
         val after = body.substring(place + name.length)
         COUNTER.containsMatchIn(after.trimWhiteStart()) || HYPHEN_AND_UNIT.containsMatchIn(after)
     }
-    return if (counts) name.replaceFirst(NUMBER_AT_END, "").takeUnless { it.endsWith("-") } ?: name else name
+    return if (counts) name.replaceFirst(NUMBER_AT_END, "").takeUnless { it.length < 2 || it.endsWith("-") } ?: name else name
 }

@@ -174,6 +174,8 @@ class KeywordTaggingRoomTest {
         db.domainPolicyDao().upsert(DomainPolicyEntity("example.com", displayName = "Example News"))
         assertEquals("Example News", tagging.siteName("a"))
         assertEquals("the newest 50 of the same site", (51 downTo 2).map { "t$it" }, tagging.otherTitles("a"))
+        repository.moveToTrash("a")
+        assertNull("removed during a run", tagging.siteName("a"))
     }
 
     @Test fun maintenancePromotesNamesOnlyWhileTaggingIsOn() = runBlocking {

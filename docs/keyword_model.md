@@ -222,7 +222,7 @@ percentage = 1 / (1 + exp(-(a + b * ln(s / (1 - s)))))
 - Except after a share or manual save, nothing starts while tagging is off or no bookmark is ready. A start during a run adds one more run behind it, because the run may have passed its last look at the database.
 - **Order:** fewest attempts first, then the newest.
 - **Title:** `titleForKeywords` gets the display name of the domain as the site's name. When that is empty or only the host, it is the title of the feed. The other titles are the newest 50 of the same domain.
-- **Attempts** are counted before the model reads and taken back when Android stops the job. A bookmark with two is checked without keywords, so one page cannot end the app again and again.
+- **Attempts** are counted before anything reads the page and taken back when Android stops the job. A bookmark with two is checked without keywords, so one page cannot end the app again and again.
 - **The job never ends as failed**, because that would fail the run behind it too. After a failed write the rest waits for the next start.
 - **Discover** is marked stale once at the end of a run, and only when a bookmark dated before the present Discover day got a keyword ([Discover](rediscovery.md)).
 - **Switching off** stops the job, and `followKeywordTagging` then turns Waiting into Left over. That also happens at the start of the app, in case it ended in between.

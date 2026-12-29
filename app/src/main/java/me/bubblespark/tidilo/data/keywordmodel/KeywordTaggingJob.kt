@@ -150,13 +150,13 @@ internal class KeywordTaggingRun(
     private suspend fun tag(waiting: KeywordTaggingEntity, tagger: KeywordTagger) {
         val id = waiting.bookmarkId
         if (waiting.attempts >= MAX_ATTEMPTS) return save(id, emptyList())
-        val bookmark = bookmarks.getBookmarkById(id) ?: return
-        val title = titleForKeywords(bookmark.title, states.siteName(id), states.otherTitles(id))
         try {
-            // Before the model reads, because reading can end the app.
+            // Before anything reads the page, because that can fail or end the app every time.
             states.countAttempt(id)
             val names = try {
-                tagger.model.names(title + "\n" + bookmark.description, tagger.marks(title, bookmark.description))
+                read(id, tagger) ?: return states.takeBackAttempt(id)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 val _ = runCatching { Log.w("KeywordTagging", "The model could not read a bookmark", error) }
                 return
@@ -166,6 +166,13 @@ internal class KeywordTaggingRun(
             withContext(NonCancellable) { states.takeBackAttempt(id) }
             throw cancelled
         }
+    }
+
+    /** Null when the bookmark was deleted or moved to Trash in the meantime. */
+    private suspend fun read(id: String, tagger: KeywordTagger): List<ModelName>? {
+        val bookmark = bookmarks.getBookmarkById(id) ?: return null
+        val title = titleForKeywords(bookmark.title, states.siteName(id) ?: return null, states.otherTitles(id))
+        return tagger.model.names(title + "\n" + bookmark.description, tagger.marks(title, bookmark.description))
     }
 
     private suspend fun save(id: String, names: List<ModelName>) {

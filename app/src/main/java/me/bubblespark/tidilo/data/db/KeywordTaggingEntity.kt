@@ -58,12 +58,15 @@ interface KeywordTaggingDao {
     @Query("UPDATE keyword_tagging SET attempts = MAX(attempts - 1, 0) WHERE bookmarkId = :bookmarkId")
     suspend fun takeBackAttempt(bookmarkId: String)
 
-    /** The stored name of the bookmark's site, else of its feed, or empty. A page without a site name stores its host. */
+    /**
+     * The stored name of the bookmark's site, else of its feed, or empty. A page without a site name stores its host.
+     * Null when the bookmark was deleted or moved to Trash.
+     */
     @Query("""SELECT COALESCE(
         (SELECT p.displayName FROM domain_policies p WHERE p.domain = b.domain AND LOWER(TRIM(p.displayName)) NOT IN ('', b.domain, 'www.' || b.domain)),
         (SELECT f.title FROM rss_feeds f WHERE f.id = b.rssFeedId), '')
         FROM bookmarks b WHERE b.id = :bookmarkId""")
-    suspend fun siteName(bookmarkId: String): String
+    suspend fun siteName(bookmarkId: String): String?
 
     /** The newest titles of other bookmarks of the same site, few enough for a site with thousands of them. */
     @Query("""SELECT o.title FROM bookmarks b JOIN bookmarks o ON o.domain = b.domain AND o.id != b.id

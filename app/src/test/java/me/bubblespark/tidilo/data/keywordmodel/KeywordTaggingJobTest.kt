@@ -120,6 +120,36 @@ class KeywordTaggingJobTest {
         assertEquals(listOf("Acme"), library.keywords("good"))
     }
 
+    @Test fun aBookmarkWhoseTitleCannotBePreparedHoldsUpNoOther() = runBlocking {
+        add("bad", "Bad")
+        add("older", "Acme")
+        library.tagging.onSiteName = { if (it == "bad") error("The title is too long") else "" }
+        tagAll()
+        assertEquals(listOf("Acme"), read)
+        assertEquals(listOf("Acme"), library.keywords("older"))
+        assertEquals(listOf(TaggingState.CHECKED, TaggingState.CHECKED), listOf(state("bad"), state("older")))
+        assertEquals(emptyList<String>(), library.keywords("bad"))
+    }
+
+    @Test fun aBookmarkDeletedBeforeItIsReadIsSkipped() = runBlocking {
+        add("gone", "Gone")
+        add("older", "Acme")
+        // SQL gives a deleted bookmark neither a name nor a next turn.
+        library.tagging.onSiteName = { id -> if (id == "gone") null.also { library.tagging.rows.remove(id) } else "" }
+        tagAll()
+        assertEquals(listOf("Acme"), read)
+        assertEquals(listOf("Acme"), library.keywords("older"))
+    }
+
+    @Test fun aStopWhileAPageIsReadGivesTheAttemptBack() = runBlocking {
+        add("a", "Acme")
+        assertThrows(CancellationException::class.java) { runBlocking { tagAll { throw CancellationException("stopped") } } }
+        assertEquals(0, attempts("a"))
+        library.tagging.onSiteName = { throw CancellationException("stopped") }
+        assertThrows(CancellationException::class.java) { runBlocking { tagAll() } }
+        assertEquals(listOf(TaggingState.WAITING, 0), listOf(state("a"), attempts("a")))
+    }
+
     /** An Error stands for the end of the app: nothing after it runs. */
     @Test fun anEndOfTheAppCountsAsAnAttempt() = runBlocking {
         add("a", "Acme")

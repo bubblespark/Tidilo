@@ -27,6 +27,12 @@ interface BackupDao {
     @Query("SELECT * FROM entity_candidates WHERE bookmarkId IN (:ids) AND source = 'PAGE' ORDER BY bookmarkId, position")
     suspend fun pageTags(ids: List<String>): List<EntityCandidateEntity>
 
+    @Query("SELECT * FROM entity_candidates WHERE bookmarkId IN (:ids) AND source = 'MODEL' ORDER BY bookmarkId, position")
+    suspend fun modelCandidates(ids: List<String>): List<EntityCandidateEntity>
+
+    @Query("SELECT * FROM keyword_tagging WHERE bookmarkId IN (:ids)")
+    suspend fun taggingStates(ids: List<String>): List<KeywordTaggingEntity>
+
     @Query("SELECT * FROM engagement_events WHERE bookmarkId IN (:ids) ORDER BY bookmarkId, at, id")
     suspend fun events(ids: List<String>): List<EngagementEventEntity>
 
@@ -96,6 +102,12 @@ interface BackupDao {
 
     @Query("DELETE FROM engagement_events WHERE bookmarkId IN (:ids)")
     suspend fun deleteEvents(ids: List<String>)
+
+    @Query("DELETE FROM keyword_tagging WHERE bookmarkId IN (:ids)")
+    suspend fun deleteTaggingStates(ids: List<String>)
+
+    @Query("DELETE FROM keyword_run_additions WHERE bookmarkId IN (:ids)")
+    suspend fun deleteRunAdditions(ids: List<String>)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertMissingSuppressions(rows: List<RediscoverySuppressionEntity>)

@@ -11,6 +11,7 @@ import me.bubblespark.tidilo.data.Category
 import me.bubblespark.tidilo.data.CollectionPolicy
 import me.bubblespark.tidilo.data.DomainIconManager
 import me.bubblespark.tidilo.data.DomainPolicyStore
+import me.bubblespark.tidilo.data.ModelName
 import me.bubblespark.tidilo.data.Subcategory
 import me.bubblespark.tidilo.data.db.BookmarkEntity
 import me.bubblespark.tidilo.data.db.CollectionEntity
@@ -21,6 +22,7 @@ import me.bubblespark.tidilo.data.db.EntityMergeDismissalEntity
 import me.bubblespark.tidilo.data.db.RediscoverySuppressionEntity
 import me.bubblespark.tidilo.data.db.RediscoveryTopicMuteEntity
 import me.bubblespark.tidilo.data.db.RssFeedEntity
+import me.bubblespark.tidilo.data.db.TaggingState
 import me.bubblespark.tidilo.data.discover.TopicAxis
 import me.bubblespark.tidilo.data.engagement.EngagementSurface
 import me.bubblespark.tidilo.data.engagement.EngagementType
@@ -73,7 +75,9 @@ internal class BackupBookmark(
     val collectionIds: List<String>,
     val pageTags: List<String>,
     val events: List<EngagementEventEntity>,
-    val suppression: RediscoverySuppressionEntity?
+    val suppression: RediscoverySuppressionEntity?,
+    val taggingState: TaggingState? = null,
+    val modelCandidates: List<ModelName> = emptyList()
 )
 
 /** Everything in the file except the bookmarks. An unsubscribed feed has `deleted = true`. */
@@ -169,10 +173,10 @@ internal class BackupFileReader(private val clock: () -> Long = System::currentT
 
     private fun JsonReader.item(): Map<*, *>? = value() as? Map<*, *>
 
-    /** One value as a Map, List, String, Long, or Boolean. Anything else, or nested too deep for the format, is null. */
+    /** One value as a Map, List, String, Long, Double, or Boolean. Anything else, or nested too deep for the format, is null. */
     private fun JsonReader.value(depth: Int = 0): Any? = when (peek()) {
         JsonToken.STRING -> nextString()
-        JsonToken.NUMBER -> nextString().toLongOrNull()
+        JsonToken.NUMBER -> nextString().let { raw -> raw.toLongOrNull() ?: raw.toDoubleOrNull()?.takeIf { it.isFinite() } }
         JsonToken.BOOLEAN -> nextBoolean()
         JsonToken.BEGIN_OBJECT -> if (depth == MAX_DEPTH) skip() else buildMap<String, Any?> {
             beginObject()
@@ -270,7 +274,18 @@ private class ItemReader(private val exportedAt: Long?, private val includesPriv
             },
             suppression = (item?.get("suppression") as? Map<*, *>)?.let {
                 RediscoverySuppressionEntity(id, it.long("until"), it.boolean("permanent") ?: false)
-            }?.takeIf { it.permanent || it.until != null }
+            }?.takeIf { it.permanent || it.until != null },
+            taggingState = when (item.string("taggingState")) {
+                "WAITING", "LEFT_OVER" -> TaggingState.LEFT_OVER
+                "CHECKED" -> TaggingState.CHECKED
+                else -> null
+            },
+            modelCandidates = item.list("modelCandidates").mapNotNull { entry ->
+                val candidate = entry as? Map<*, *>
+                val value = candidate.string("value")?.ifBlank { null } ?: return@mapNotNull null
+                val percentage = candidate.double("percentage")?.takeIf { it in 0.0..1.0 } ?: return@mapNotNull null
+                ModelName(value, percentage)
+            }
         )
     }
 
@@ -391,6 +406,7 @@ private class ItemReader(private val exportedAt: Long?, private val includesPriv
 
     private fun Map<*, *>?.string(key: String) = this?.get(key) as? String
     private fun Map<*, *>?.long(key: String) = this?.get(key) as? Long
+    private fun Map<*, *>?.double(key: String): Double? = (this?.get(key) as? Number)?.toDouble()
     private fun Map<*, *>?.int(key: String) = long(key)?.takeIf { it in Int.MIN_VALUE..Int.MAX_VALUE }?.toInt()
     private fun Map<*, *>?.boolean(key: String) = this?.get(key) as? Boolean
     private fun Map<*, *>?.list(key: String): List<*> = this?.get(key) as? List<*> ?: emptyList<Any?>()

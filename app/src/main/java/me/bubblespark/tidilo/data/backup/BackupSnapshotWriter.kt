@@ -13,6 +13,7 @@ import me.bubblespark.tidilo.data.db.EngagementEventEntity
 import me.bubblespark.tidilo.data.db.EntityCandidateEntity
 import me.bubblespark.tidilo.data.db.RediscoverySuppressionEntity
 import me.bubblespark.tidilo.data.db.RssFeedEntity
+import me.bubblespark.tidilo.data.db.TaggingState
 
 /** Whether [url] is on one of [privateDomains]. Feeds keep the case of their XML, and extractDomain expects a lower-case scheme and "www.". */
 internal fun isOnPrivateDomain(url: String?, privateDomains: Set<String>): Boolean =
@@ -113,11 +114,16 @@ internal class BackupSnapshotWriter(
             val ids = page.map { it.id }
             val memberships = dao.memberships(ids).groupBy { it.bookmarkId }
             val pageTags = dao.pageTags(ids).groupBy { it.bookmarkId }
+            val modelCandidates = dao.modelCandidates(ids).groupBy { it.bookmarkId }
+            val taggingStates = dao.taggingStates(ids).associateBy({ it.bookmarkId }, { it.state })
             val events = dao.events(ids).groupBy { it.bookmarkId }
             val suppressions = dao.suppressions(ids).associateBy { it.bookmarkId }
             for (bookmark in page) {
                 val id = bookmark.id
-                writeBookmark(bookmark, memberships[id].orEmpty(), pageTags[id].orEmpty(), events[id].orEmpty(), suppressions[id])
+                writeBookmark(
+                    bookmark, memberships[id].orEmpty(), pageTags[id].orEmpty(),
+                    modelCandidates[id].orEmpty(), taggingStates[id], events[id].orEmpty(), suppressions[id]
+                )
             }
             after = ids.last()
             done += page.size
@@ -131,6 +137,8 @@ internal class BackupSnapshotWriter(
         bookmark: BookmarkEntity,
         memberships: List<BookmarkCollectionCrossRef>,
         pageTags: List<EntityCandidateEntity>,
+        modelCandidates: List<EntityCandidateEntity>,
+        taggingState: TaggingState?,
         events: List<EngagementEventEntity>,
         suppression: RediscoverySuppressionEntity?
     ) {
@@ -153,6 +161,17 @@ internal class BackupSnapshotWriter(
         name("rssPublishedAt").value(bookmark.rssPublishedAt)
         strings("collectionIds", memberships.map { it.collectionId })
         strings("pageTags", pageTags.map { it.value })
+        name("taggingState").value(
+            when (taggingState) {
+                null -> null
+                TaggingState.WAITING, TaggingState.LEFT_OVER -> TaggingState.LEFT_OVER.name
+                TaggingState.CHECKED -> TaggingState.CHECKED.name
+            }
+        )
+        array("modelCandidates", modelCandidates.filter { it.percentage != null && it.percentage in 0.0..1.0 }) {
+            name("value").value(it.value)
+            name("percentage").value(it.percentage!!)
+        }
         array("events", events) {
             name("type").value(it.type)
             name("surface").value(it.surface)

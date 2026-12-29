@@ -68,6 +68,8 @@ class BackupSnapshotRoomTest {
         db.collectionDao().insertMemberships(listOf(BookmarkCollectionCrossRef("a", "c")))
         db.entityCandidateDao().insertAll(listOf(EntityCandidateEntity("a", 0, "Compose"),
             EntityCandidateEntity("a", 0, "FromTheModel", source = CandidateSource.MODEL, percentage = 0.8)))
+        db.keywordTaggingDao().insertNew(listOf(KeywordTaggingEntity("a", TaggingState.CHECKED, inRun = true)))
+        db.keywordTaggingDao().insertAdditions(listOf(KeywordRunAddition("a", "zqleftout")))
         db.engagementDao().insertAll(listOf(
             EngagementEventEntity(bookmarkId = "a", type = 2, surface = 1, at = 22),
             EngagementEventEntity(bookmarkId = "a", type = 3, surface = 2, at = 21)
@@ -91,12 +93,14 @@ class BackupSnapshotRoomTest {
                "category": "Article", "subcategory": "Tech", "entities": ["Android", "Kotlin"], "isPrivate": true, "isLiked": true,
                "createdAt": 20, "updatedAt": 21, "lastInteractedAt": 22, "ogImageUrl": "https://f.example/a.png",
                "rssFeedId": "f", "rssPublishedAt": 19, "collectionIds": ["c"], "pageTags": ["Compose"],
+               "taggingState": "CHECKED", "modelCandidates": [{"value": "FromTheModel", "percentage": 0.8}],
                "events": [{"type": 3, "surface": 2, "at": 21}, {"type": 2, "surface": 1, "at": 22}],
                "suppression": {"until": null, "permanent": true}},
               {"id": "b", "url": "https://b.example/b", "title": "Plain", "description": "", "note": "",
                "category": null, "subcategory": null, "entities": [], "isPrivate": false, "isLiked": false,
                "createdAt": 30, "updatedAt": 31, "lastInteractedAt": null, "ogImageUrl": null,
-               "rssFeedId": null, "rssPublishedAt": null, "collectionIds": [], "pageTags": [], "events": [], "suppression": null}
+               "rssFeedId": null, "rssPublishedAt": null, "collectionIds": [], "pageTags": [],
+               "taggingState": null, "modelCandidates": [], "events": [], "suppression": null}
             ],
             "collections": [{"id": "c", "title": "Reading", "description": "Later", "presetIconId": "folder", "customSymbol": null,
               "colorIndex": 3, "createdAt": 10, "updatedAt": 11, "pinnedAt": 12},
@@ -133,7 +137,11 @@ class BackupSnapshotRoomTest {
                 subcategory = "${secret}sub", rssFeedId = "$secret-origin")
         ))
         db.collectionDao().insertMemberships(listOf(BookmarkCollectionCrossRef("$secret-id", "c")))
-        db.entityCandidateDao().insertAll(listOf(EntityCandidateEntity("$secret-id", 0, "${secret}tag")))
+        db.entityCandidateDao().insertAll(listOf(
+            EntityCandidateEntity("$secret-id", 0, "${secret}tag"),
+            EntityCandidateEntity("$secret-id", 0, "${secret}model", source = CandidateSource.MODEL, percentage = 0.85)
+        ))
+        db.keywordTaggingDao().insertNew(listOf(KeywordTaggingEntity("$secret-id", TaggingState.CHECKED)))
         db.discoverDao().upsertSuppression(RediscoverySuppressionEntity("$secret-id", null, true))
         // Values with "gone" are what a deleted Private bookmark leaves behind.
         db.domainPolicyDao().upsertAll(listOf(
@@ -202,6 +210,29 @@ class BackupSnapshotRoomTest {
             assertEquals(section, 0, json.getJSONArray(section).length())
         }
         assertEquals(BackupCounts(0, 0, 0), counts)
+    }
+
+    @Test fun waitingBookmarksAreSavedAsLeftOverWithoutRunRecord(): Unit = runBlocking {
+        db.bookmarkDao().insertAll(listOf(
+            bookmark("a"),
+            bookmark("b", entities = listOf("Kotlin")),
+            bookmark("c"),
+            bookmark("d")
+        ))
+        db.keywordTaggingDao().insertNew(listOf(
+            KeywordTaggingEntity("b", TaggingState.WAITING, inRun = true),
+            KeywordTaggingEntity("c", TaggingState.LEFT_OVER, inRun = true),
+            KeywordTaggingEntity("d", TaggingState.CHECKED, inRun = true)
+        ))
+        db.keywordTaggingDao().insertAdditions(listOf(KeywordRunAddition("b", "kotlin")))
+
+        val text = write()
+        assertFalse(text.contains("inRun"))
+        assertFalse(text.contains("WAITING"))
+        val saved = JSONObject(text).getJSONArray("bookmarks")
+        val states = List(saved.length()) { saved.getJSONObject(it) }
+            .associate { it.getString("id") to if (it.isNull("taggingState")) null else it.getString("taggingState") }
+        assertEquals(mapOf("a" to null, "b" to "LEFT_OVER", "c" to "LEFT_OVER", "d" to "CHECKED"), states)
     }
 
     @Test fun pagesCoverEveryBookmark(): Unit = runBlocking {

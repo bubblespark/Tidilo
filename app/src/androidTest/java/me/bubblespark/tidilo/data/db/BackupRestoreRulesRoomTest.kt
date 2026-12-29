@@ -277,4 +277,137 @@ class BackupRestoreRulesRoomTest {
         assertEquals(TrashMutationResult.Deleted, repository.deleteFromTrash("a"))
         assertNotNull(get("a"))
     }
+
+    @Test fun taggingStateAndModelCandidatesRoundTrip(): Unit = runBlocking {
+        db.domainPolicyDao().upsert(DomainPolicyEntity("site.example"))
+        insert(
+            entity("none"),
+            entity("waiting", entities = listOf("Kotlin")),
+            entity("left"),
+            entity("checked")
+        )
+        db.keywordTaggingDao().insertNew(listOf(
+            KeywordTaggingEntity("waiting", TaggingState.WAITING, inRun = true),
+            KeywordTaggingEntity("left", TaggingState.LEFT_OVER, inRun = true),
+            KeywordTaggingEntity("checked", TaggingState.CHECKED, inRun = true)
+        ))
+        db.keywordTaggingDao().insertAdditions(listOf(KeywordRunAddition("waiting", "kotlin")))
+        db.entityCandidateDao().insertAll(listOf(
+            EntityCandidateEntity("checked", 0, "Acme"),
+            EntityCandidateEntity("checked", 0, "Acme", source = CandidateSource.MODEL, percentage = 0.8),
+            EntityCandidateEntity("checked", 1, "Beta", source = CandidateSource.MODEL, percentage = 0.55)
+        ))
+
+        val exported = fixture.snapshot()
+        db.bookmarkDao().deleteAll()
+        db.keywordTaggingDao().deleteOrphanStates()
+        db.keywordTaggingDao().deleteOrphanAdditions()
+
+        assertEquals(4, fixture.restore(exported).added)
+        assertNull(db.keywordTaggingDao().find("none"))
+        assertEquals(KeywordTaggingEntity("waiting", TaggingState.LEFT_OVER, inRun = false), db.keywordTaggingDao().find("waiting"))
+        assertEquals(listOf("Kotlin"), get("waiting")!!.entities)
+        assertEquals(KeywordTaggingEntity("left", TaggingState.LEFT_OVER, inRun = false), db.keywordTaggingDao().find("left"))
+        assertEquals(KeywordTaggingEntity("checked", TaggingState.CHECKED, inRun = false), db.keywordTaggingDao().find("checked"))
+        assertEquals(emptyList<KeywordRunAddition>(), db.keywordTaggingDao().additions())
+
+        val candidates = db.entityCandidateDao().forBookmark("checked")
+        assertEquals(
+            listOf(
+                Triple(CandidateSource.MODEL, "Acme", 0.8),
+                Triple(CandidateSource.MODEL, "Beta", 0.55),
+                Triple(CandidateSource.PAGE, "Acme", null)
+            ),
+            candidates.map { Triple(it.source, it.value, it.percentage) }
+        )
+        assertEquals(emptyList<String>(), get("checked")!!.entities)
+        assertEquals(plain(exported), plain(fixture.snapshot()))
+    }
+
+    @Test fun restoredBookmarkReplacesOrClearsOldTaggingState(): Unit = runBlocking {
+        val repository = BookmarkRepository(db, autoInitialize = false)
+        // Orphan rows left after permanent deletion, plus a trashed same-URL copy, an existing active bookmark, and an ID collision.
+        db.keywordTaggingDao().insertNew(listOf(
+            KeywordTaggingEntity("orphan-none", TaggingState.CHECKED, inRun = true),
+            KeywordTaggingEntity("orphan-left", TaggingState.CHECKED, inRun = true),
+            KeywordTaggingEntity("trashed-none", TaggingState.CHECKED, inRun = true),
+            KeywordTaggingEntity("trashed-wait", TaggingState.CHECKED, inRun = true),
+            KeywordTaggingEntity("active", TaggingState.CHECKED, inRun = false),
+            KeywordTaggingEntity("collided", TaggingState.CHECKED, inRun = false),
+            KeywordTaggingEntity(sample.id, TaggingState.CHECKED, inRun = true)
+        ))
+        db.keywordTaggingDao().insertAdditions(listOf(
+            KeywordRunAddition("orphan-none", "acme"),
+            KeywordRunAddition("trashed-none", "acme"),
+            KeywordRunAddition(sample.id, "android")
+        ))
+        insert(
+            entity("trashed-none"),
+            entity("trashed-wait"),
+            entity("active"),
+            entity("collided", url = "https://other.example/keep"),
+            sample
+        )
+        db.entityCandidateDao().insertAll(listOf(EntityCandidateEntity("active", 0, "Mine", source = CandidateSource.MODEL, percentage = 0.8)))
+        repository.moveToTrash("trashed-none")
+        repository.moveToTrash("trashed-wait")
+
+        val file = backup(
+            bookmark("orphan-none"),
+            bookmark("orphan-left", values = arrayOf("taggingState" to "LEFT_OVER")),
+            bookmark("trashed-none", values = arrayOf("taggingState" to null)),
+            bookmark("trashed-wait", values = arrayOf("taggingState" to "WAITING")),
+            bookmark("active", values = arrayOf("taggingState" to null,
+                "modelCandidates" to listOf(json("value" to "Other", "percentage" to 0.9)))),
+            bookmark("collided", url = "https://new.example/collided", values = arrayOf("taggingState" to "LEFT_OVER",
+                "modelCandidates" to listOf(json("value" to "Fresh", "percentage" to 0.75))))
+        )
+        assertEquals(5, fixture.restore(file).added)
+
+        assertNull(db.keywordTaggingDao().find("orphan-none"))
+        assertEquals(KeywordTaggingEntity("orphan-left", TaggingState.LEFT_OVER, inRun = false), db.keywordTaggingDao().find("orphan-left"))
+        assertNull(db.keywordTaggingDao().find("trashed-none"))
+        assertEquals(KeywordTaggingEntity("trashed-wait", TaggingState.LEFT_OVER, inRun = false), db.keywordTaggingDao().find("trashed-wait"))
+        assertEquals(KeywordTaggingEntity("active", TaggingState.CHECKED, inRun = false), db.keywordTaggingDao().find("active"))
+        assertEquals(listOf("Mine"), db.entityCandidateDao().forBookmark("active").map { it.value })
+        assertEquals(KeywordTaggingEntity("collided", TaggingState.CHECKED, inRun = false), db.keywordTaggingDao().find("collided"))
+        val reassignedId = byUrl("https://new.example/collided")!!.id
+        assertNotEquals("collided", reassignedId)
+        assertEquals(KeywordTaggingEntity(reassignedId, TaggingState.LEFT_OVER, inRun = false), db.keywordTaggingDao().find(reassignedId))
+        assertEquals(listOf("Fresh"), db.entityCandidateDao().forBookmark(reassignedId).map { it.value })
+        assertNull("Untouched sample removed along with its state", db.keywordTaggingDao().find(sample.id))
+        assertEquals(emptyList<KeywordRunAddition>(), db.keywordTaggingDao().additions())
+    }
+
+    @Test fun restoredModelCandidatesResolveAliasesWithoutPromotion(): Unit = runBlocking {
+        val file = backup(
+            bookmark("a", values = arrayOf(
+                "entities" to listOf("Kotlin"),
+                "pageTags" to listOf("Acme"),
+                "modelCandidates" to listOf(
+                    json("value" to "Kotlin", "percentage" to 0.9),
+                    json("value" to "JS", "percentage" to 0.6),
+                    json("value" to "JavaScript", "percentage" to 0.8),
+                    json("value" to "Acme", "percentage" to 0.85)
+                )
+            )),
+            bookmark("b", values = arrayOf(
+                "modelCandidates" to listOf(json("value" to "Acme", "percentage" to 0.85))
+            )),
+            aliases = listOf(json("fromKey" to "js", "fromValue" to "JS", "fromPrivateOnly" to false,
+                "toKey" to "javascript", "toValue" to "JavaScript", "createdAt" to 1L))
+        )
+        assertEquals(2, fixture.restore(file).added)
+        assertEquals(listOf("Kotlin"), get("a")!!.entities)
+        assertEquals(emptyList<String>(), get("b")!!.entities)
+        assertEquals(listOf("Acme"), db.backupDao().pageTags(listOf("a")).map { it.value })
+        assertEquals(
+            listOf("JavaScript" to 0.8, "Acme" to 0.85),
+            db.backupDao().modelCandidates(listOf("a")).map { it.value to it.percentage }
+        )
+        assertEquals(
+            listOf("Acme" to 0.85),
+            db.backupDao().modelCandidates(listOf("b")).map { it.value to it.percentage }
+        )
+    }
 }

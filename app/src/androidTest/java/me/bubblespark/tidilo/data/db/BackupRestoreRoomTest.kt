@@ -14,6 +14,7 @@ import me.bubblespark.tidilo.data.db.RestoreFixture.Companion.bookmark
 import me.bubblespark.tidilo.data.db.RestoreFixture.Companion.event
 import me.bubblespark.tidilo.data.db.RestoreFixture.Companion.json
 import me.bubblespark.tidilo.data.db.RestoreFixture.Companion.plain
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -33,11 +34,16 @@ class BackupRestoreRoomTest {
     private fun sample() = JSONObject(InstrumentationRegistry.getInstrumentation().context.assets
         .open("backup-v1.json").bufferedReader().use { it.readText() })
 
-    /** The file as the restored library writes it again. Only RSS dates change, and collections gain the later `pinnedAt` key. */
+    /** The file as the restored library writes it again. Only RSS dates change, and collections/bookmarks gain later optional keys. */
     private fun expected(source: JSONObject): JSONObject = JSONObject(source.toString()).apply {
         remove("exportedAt")
         getJSONArray("collections").let { rows -> repeat(rows.length()) { rows.getJSONObject(it).put("pinnedAt", JSONObject.NULL) } }
-        val rss = getJSONArray("bookmarks").let { rows -> List(rows.length()) { rows.getJSONObject(it) } }.filter { !it.isNull("rssFeedId") }
+        val bookmarks = getJSONArray("bookmarks").let { rows -> List(rows.length()) { rows.getJSONObject(it) } }
+        bookmarks.forEach { row ->
+            row.put("taggingState", JSONObject.NULL)
+            row.put("modelCandidates", JSONArray())
+        }
+        val rss = bookmarks.filter { !it.isNull("rssFeedId") }
         rss.sortedByDescending { it.getLong("createdAt") }.forEachIndexed { rank, row ->
             if (row.isNull("lastInteractedAt")) row.put("createdAt", fixture.now - rank) else row.put("lastInteractedAt", fixture.now)
         }

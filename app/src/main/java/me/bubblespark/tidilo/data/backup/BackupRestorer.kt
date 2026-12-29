@@ -8,12 +8,16 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import me.bubblespark.tidilo.data.CollectionPolicy
+import me.bubblespark.tidilo.data.ModelName
 import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.db.BookmarkCollectionCrossRef
 import me.bubblespark.tidilo.data.db.BookmarkEntity
+import me.bubblespark.tidilo.data.db.CandidateSource
 import me.bubblespark.tidilo.data.db.DomainPolicyEntity
 import me.bubblespark.tidilo.data.db.EngagementEventEntity
 import me.bubblespark.tidilo.data.db.EntityCandidateEntity
+import me.bubblespark.tidilo.data.db.KeywordTaggingEntity
+import me.bubblespark.tidilo.data.db.TaggingState
 import me.bubblespark.tidilo.data.entitySkeletonKey
 
 /** [reassign] also puts bookmarks already in the library back into their collections. */
@@ -212,6 +216,8 @@ internal class BackupRestorer(
             untouchedSample(backup.sampleDates)?.let {
                 bookmarkDao.deleteById(it.id)
                 dao.deleteEvents(listOf(it.id))
+                dao.deleteTaggingStates(listOf(it.id))
+                dao.deleteRunAdditions(listOf(it.id))
                 database.discoverDao().deleteSuppression(it.id)
             }
             val privateDomains = writeDomains()
@@ -359,6 +365,8 @@ internal class BackupRestorer(
             database.domainPolicyDao().insertAllIgnore(unlisted)
             domains += unlisted
             writePageTags(added)
+            writeModelCandidates(added)
+            writeTaggingStates(added)
             writeEvents(added)
             val suppressions = added.mapNotNull { (id, bookmark) -> bookmark.suppression?.copy(bookmarkId = id) }
             if (suppressions.isNotEmpty()) dao.insertMissingSuppressions(suppressions)
@@ -380,6 +388,46 @@ internal class BackupRestorer(
 
         private suspend fun writePageTags(added: List<Pair<String, BackupBookmark>>) = insertPageTags(database,
             added.map { (id, bookmark) -> PageTags(id, bookmark.pageTags, bookmark.entity.entities) })
+
+        private suspend fun writeModelCandidates(added: List<Pair<String, BackupBookmark>>) {
+            val values = added.flatMapTo(LinkedHashSet()) { (_, bookmark) ->
+                if (bookmark.modelCandidates.isEmpty()) emptyList() else bookmark.modelCandidates.map { it.value } + bookmark.entity.entities
+            }.toList()
+            if (values.isEmpty()) return
+            val resolved = values.zip(bookmarkDao.resolveAliasSpellings(values)).toMap()
+            val rows = added.flatMap { (id, bookmark) ->
+                if (bookmark.modelCandidates.isEmpty()) return@flatMap emptyList()
+                val owned = bookmark.entity.entities.mapTo(HashSet()) { entitySkeletonKey(resolved.getValue(it)) }
+                val kept = LinkedHashMap<String, ModelName>()
+                for (candidate in bookmark.modelCandidates) {
+                    val value = resolved.getValue(candidate.value)
+                    val key = entitySkeletonKey(value)
+                    if (key.isEmpty() || key in owned) continue
+                    val current = kept[key]
+                    if (current == null || candidate.percentage > current.percentage) {
+                        kept[key] = ModelName(value, candidate.percentage)
+                    }
+                }
+                kept.values.mapIndexed { position, candidate ->
+                    EntityCandidateEntity(id, position, candidate.value, source = CandidateSource.MODEL, percentage = candidate.percentage)
+                }
+            }
+            if (rows.isNotEmpty()) database.entityCandidateDao().insertAll(rows)
+        }
+
+        private suspend fun writeTaggingStates(added: List<Pair<String, BackupBookmark>>) {
+            val ids = added.map { it.first }
+            // Tagging state and run additions outlive deletion and Trash, so an old row for this ID can still sit on the phone.
+            dao.deleteTaggingStates(ids)
+            dao.deleteRunAdditions(ids)
+            val rows = added.mapNotNull { (id, bookmark) ->
+                bookmark.taggingState?.let { state ->
+                    val restored = if (state == TaggingState.WAITING) TaggingState.LEFT_OVER else state
+                    KeywordTaggingEntity(id, restored, inRun = false)
+                }
+            }
+            if (rows.isNotEmpty()) database.keywordTaggingDao().insertNew(rows)
+        }
 
         /** Maintenance takes the highest row ID for the latest event, so the events of a bookmark go in by time. */
         private suspend fun writeEvents(added: List<Pair<String, BackupBookmark>>) {

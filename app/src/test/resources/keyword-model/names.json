@@ -776,6 +776,22 @@
     "kept": ["Foo"]
   },
   {
+    "case": "ends in 部門",
+    "title": "クラウド部門の発表",
+    "description": "",
+    "marks": [[0, 6, 0.999, "product"]],
+    "names": [],
+    "kept": []
+  },
+  {
+    "case": "本部 ends real names",
+    "title": "みどり県防災本部の発表",
+    "description": "",
+    "marks": [[0, 8, 0.999, "product"]],
+    "names": [["みどり県防災本部", 0.999, 0.9939]],
+    "kept": ["みどり県防災本部"]
+  },
+  {
     "case": ".NET keeps its full stop",
     "title": ".NETとは",
     "description": "",

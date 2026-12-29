@@ -17,7 +17,9 @@ private const val WORD_END = "(?!$LETTER)"
 private val REST_OF_NUMBER = Regex("""^(?:[0-9]+(?:\.[0-9]+)*|(?:\.[0-9]+)+)""")
 private val NUMBER_SIGN = Regex("^#[0-9]")
 private val UNIT = Regex("^[$WHITE]?(?:事業部|事業本部|本部|部門|開発部|Department|Division|チーム)")
-private val UNIT_NAME = Regex("""[$WHITE](?:Department|Division|Dept\.?)\z|(?:事業部|事業本部|開発部|チーム)\z""")
+
+/** Without 本部, unlike [UNIT]: real authorities and headquarters end in it. */
+private val UNIT_NAME = Regex("""[$WHITE](?:Department|Division|Dept\.?)\z|(?:部門|事業部|事業本部|開発部|チーム)\z""")
 
 private val QUOTED = Regex("[「『]([^「」『』]+)[」』]")
 private val OPEN_BRACKET = Regex("""[(（][^)）]*\z""")

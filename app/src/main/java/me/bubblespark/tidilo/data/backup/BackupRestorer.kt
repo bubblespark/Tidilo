@@ -17,7 +17,6 @@ import me.bubblespark.tidilo.data.db.DomainPolicyEntity
 import me.bubblespark.tidilo.data.db.EngagementEventEntity
 import me.bubblespark.tidilo.data.db.EntityCandidateEntity
 import me.bubblespark.tidilo.data.db.KeywordTaggingEntity
-import me.bubblespark.tidilo.data.db.TaggingState
 import me.bubblespark.tidilo.data.entitySkeletonKey
 
 /** [reassign] also puts bookmarks already in the library back into their collections. */
@@ -421,10 +420,7 @@ internal class BackupRestorer(
             dao.deleteTaggingStates(ids)
             dao.deleteRunAdditions(ids)
             val rows = added.mapNotNull { (id, bookmark) ->
-                bookmark.taggingState?.let { state ->
-                    val restored = if (state == TaggingState.WAITING) TaggingState.LEFT_OVER else state
-                    KeywordTaggingEntity(id, restored, inRun = false)
-                }
+                bookmark.taggingState?.let { KeywordTaggingEntity(id, it, inRun = false) }
             }
             if (rows.isNotEmpty()) database.keywordTaggingDao().insertNew(rows)
         }

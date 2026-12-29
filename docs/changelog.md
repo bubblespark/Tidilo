@@ -68,5 +68,5 @@ After an update, the What's New sheet (`WhatsNewSheet`) shows the section of the
 
 **Layout**
 
-- A full-screen bottom sheet with the `SHEET` surface. The title, version, and full-width **Close** button stay in place while the entries scroll. When the sheet's content is lower than 480dp, the title and version scroll too.
+- A full-screen bottom sheet with the `SHEET` surface (`FullScreenSheet`, `PinnedSheetFrame`; [Licenses](ui_settings.md#12-licenses-licensesscreenkt) uses it too). The title, version, and full-width **Close** button stay in place while the entries scroll. When the sheet's content is lower than 480dp, the title and version scroll too.
 - Each section is a heading over a group of connected entries: `SETTINGS_GROUP` color, 3dp apart, with `ThemeCorner.SHEET` outer and `ThemeCorner.SMALL` inner corners. Descriptions are never shortened. The versions in the list form one such group.

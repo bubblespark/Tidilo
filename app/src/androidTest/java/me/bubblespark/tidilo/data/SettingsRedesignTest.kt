@@ -62,12 +62,13 @@ class SettingsRedesignTest {
         var debug = 0
         var background = 0
         var changelog = 0
+        var licenses = 0
         composeRule.setContent {
             TidiloTheme(blurEnabled = false, dynamicColor = false) {
                 SettingsScreen({}, { ai++ }, onNavigateToPrivateContent = { privateContent++ },
                     onNavigateToRss = { rss++ }, onNavigateToKeywords = { keywords++ }, onNavigateToStorage = { summary++ },
                     onNavigateToBackup = { backup++ }, onNavigateToBackground = { background++ },
-                    onNavigateToChangelog = { changelog++ }, onNavigateToDebug = { debug++ })
+                    onNavigateToChangelog = { changelog++ }, onNavigateToLicenses = { licenses++ }, onNavigateToDebug = { debug++ })
             }
         }
         for (label in listOf(R.string.settings_ai_analysis_title, R.string.settings_private_title)) {
@@ -76,9 +77,9 @@ class SettingsRedesignTest {
         }
         listOf(R.string.background_title, R.string.settings_ai_analysis_title, R.string.settings_private_title, R.string.rss_title,
             R.string.settings_keywords_title, R.string.summary_title, R.string.backup_title, R.string.changelog_title,
-            R.string.settings_debug_title)
+            R.string.licenses_title, R.string.settings_debug_title)
             .forEach { row(string(it)).performScrollTo().performClick() }
-        assertEquals(List(9) { 1 }, listOf(ai, privateContent, rss, keywords, summary, backup, changelog, debug, background))
+        assertEquals(List(10) { 1 }, listOf(ai, privateContent, rss, keywords, summary, backup, changelog, licenses, debug, background))
 
         // Scrolling back up re-shows the header over the top row, so the click goes through semantics.
         row(string(R.string.settings_language_title)).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)

@@ -1,5 +1,6 @@
 package me.bubblespark.tidilo.ui.screens.changelog
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -82,7 +83,7 @@ internal fun WhatsNewSheet(
 /** A sheet over the whole screen. The content's close action, Back, a swipe and the scrim all end in [onClosed]. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FullScreenSheet(
+internal fun FullScreenSheet(
     onClosed: () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable (onClose: () -> Unit) -> Unit
@@ -115,14 +116,32 @@ internal fun PinnedSheetContent(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
+) = PinnedSheetFrame(title, subtitle, closeLabel, onClose, modifier) { scrollingTitle ->
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+        scrollingTitle?.invoke()
+        content()
+    }
+}
+
+/**
+ * Keeps a title and a close button in place around [body], which scrolls by itself. In a low window the title is not in
+ * place but passed to [body], to scroll as its first part.
+ */
+@Composable
+internal fun PinnedSheetFrame(
+    title: String,
+    subtitle: String,
+    closeLabel: String,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    body: @Composable (scrollingTitle: (@Composable () -> Unit)?) -> Unit
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val fixedTitle = maxHeight >= MIN_FIXED_TITLE_HEIGHT
         Column(Modifier.fillMaxSize()) {
             if (fixedTitle) SheetTitle(title, subtitle, Modifier.padding(horizontal = 20.dp))
-            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-                if (!fixedTitle) SheetTitle(title, subtitle, Modifier.padding(horizontal = 4.dp))
-                content()
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                body(if (fixedTitle) null else ({ SheetTitle(title, subtitle, Modifier.padding(horizontal = 4.dp)) }))
             }
             Button(onClose, Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 56.dp)) {
                 Text(closeLabel, style = modernRaisedTextStyle(LocalTextStyle.current))

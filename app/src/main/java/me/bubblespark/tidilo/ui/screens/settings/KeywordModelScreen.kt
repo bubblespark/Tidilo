@@ -53,10 +53,12 @@ import me.bubblespark.tidilo.data.keywordmodel.KeywordModelFailure
 import me.bubblespark.tidilo.data.keywordmodel.KeywordModelState
 import me.bubblespark.tidilo.data.keywordmodel.KeywordModelStore
 import me.bubblespark.tidilo.data.keywordmodel.KeywordTaggingJob
+import me.bubblespark.tidilo.data.licenses.KEYWORD_MODEL_LICENSE
 import me.bubblespark.tidilo.ui.components.TidiloAlertDialog
 import me.bubblespark.tidilo.ui.components.TidiloPageHeader
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
+import me.bubblespark.tidilo.ui.screens.licenses.LicenseSheet
 
 /** Settings > AI Analysis > Manage model. */
 @Composable
@@ -95,7 +97,7 @@ internal fun KeywordModelScreen(onNavigateBack: () -> Unit) {
     )
 }
 
-private enum class KeywordModelDialog { METERED, DELETE }
+private enum class KeywordModelDialog { METERED, DELETE, LICENSE }
 
 @Composable
 internal fun KeywordModelContent(
@@ -145,8 +147,8 @@ internal fun KeywordModelContent(
                         }
                     }
                     SettingsGroup {
-                        // The Licenses page does not exist yet.
-                        SettingsNavigationRow(stringResource(R.string.keyword_model_license), subtitle = null, icon = null, onClick = null)
+                        SettingsNavigationRow(stringResource(R.string.keyword_model_license), subtitle = null, icon = null,
+                            onClick = { dialog = KeywordModelDialog.LICENSE })
                     }
                 }
             }
@@ -177,6 +179,7 @@ internal fun KeywordModelContent(
                 }
             }
         )
+        KeywordModelDialog.LICENSE -> LicenseSheet(KEYWORD_MODEL_LICENSE, onClosed = { dialog = null })
         null -> Unit
     }
 }

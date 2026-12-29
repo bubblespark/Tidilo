@@ -71,3 +71,24 @@ Overlay backdrop blur uses `dev.chrisbanes.haze:haze-blur:2.3.0` with explicit s
 | **Kotlinx Coroutines Test** | `1.11.0` | Deterministic coroutine dispatchers and `runTest` for JVM unit tests (`kotlinx-coroutines-test`). |
 | **WorkManager Testing** | `2.12.0` | `WorkManagerTestInitHelper` and worker test harnesses (`androidx-work-testing`). |
 | **Compose UI Test & Manifest** | BOM managed | Compose UI test rules/assertions (`androidx-ui-test-junit4`) and debug test host (`androidx-ui-test-manifest`). |
+
+---
+
+## 5. Licences
+
+The app shows the licences of everything it contains ([Settings §1.2](ui_settings.md#12-licenses-licensesscreenkt)). The list in `data/licenses/Licenses.kt` and the texts in `app/src/main/assets/licenses/` are kept by hand. `LicensesTest` checks that every entry has its text, but it does not notice a library without an entry.
+
+- **A new dependency needs an entry**, also for the libraries it brings along. Compare `./gradlew :app:dependencies --configuration releaseRuntimeClasspath` before and after the change.
+- **An update** needs a look at the licence of the new version, and at its copyright line for MIT texts.
+- **One entry per project**, such as AndroidX or Kotlin. Apache 2.0 is stored once. MIT texts are stored per project, and so are the `NOTICE` files that a project brings along.
+- **ONNX Runtime**: take `LICENSE` and `ThirdPartyNotices.txt` from the tag of the version. The library itself does not contain them.
+- **ML Kit and Play services** are under Google's terms, so their entries link to these. The notices inside the libraries are collected into `google-notices.txt`:
+
+  ```powershell
+  ./gradlew -q :app:dependencies --configuration releaseRuntimeClasspath | python tools/collect_google_notices.py
+  ```
+
+- **Keyword model**: see [Keyword model §8](keyword_model.md#8-publishing-the-next-model).
+- **Icons** are Material Symbols and have one entry.
+
+**Left out**, because the release app contains no code of them: BOMs, `listenablefuture`, `reactive-streams`, and libraries that only hold annotations for compilers (`jsr305`, `error_prone_annotations`, `j2objc-annotations`, `checker-qual`, `jspecify`, `org.jetbrains:annotations`). `app/build/outputs/mapping/release/mapping.txt` shows the classes that remain after R8.

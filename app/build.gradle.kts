@@ -5,11 +5,11 @@ plugins {
     alias(libs.plugins.androidx.room)
 }
 
-/** Copies the root changelogs into the assets, so the app shows the same files as the repository. */
-abstract class CopyChangelogs : DefaultTask() {
+/** Copies files of the repository root into the assets, so the app shows the same files as the repository. */
+abstract class CopyRootFiles : DefaultTask() {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NAME_ONLY)
-    abstract val changelogs: ConfigurableFileCollection
+    abstract val files: ConfigurableFileCollection
 
     @get:OutputDirectory
     abstract val outputDir: DirectoryProperty
@@ -20,19 +20,19 @@ abstract class CopyChangelogs : DefaultTask() {
     @TaskAction
     fun copy() {
         fileSystem.sync {
-            from(changelogs)
+            from(files)
             into(outputDir)
         }
     }
 }
 
-val changelogFiles = rootProject.files("CHANGELOG.md", "CHANGELOG.ja.md")
+val bundledRootFiles = rootProject.files("CHANGELOG.md", "CHANGELOG.ja.md", "LICENSE")
 
 androidComponents {
     onVariants { variant ->
         val name = variant.name.replaceFirstChar(Char::uppercase)
-        val copy = tasks.register<CopyChangelogs>("copy${name}Changelogs") { changelogs.from(changelogFiles) }
-        variant.sources.assets?.addGeneratedSourceDirectory(copy, CopyChangelogs::outputDir)
+        val copy = tasks.register<CopyRootFiles>("copy${name}RootFiles") { files.from(bundledRootFiles) }
+        variant.sources.assets?.addGeneratedSourceDirectory(copy, CopyRootFiles::outputDir)
 
         // Only ONNX Runtime is left out. The other libraries stay for every processor, or Android refuses the update there.
         val unusedAbis = listOf("armeabi-v7a", "x86") + if (variant.buildType == "debug") emptyList() else listOf("x86_64")
@@ -40,9 +40,10 @@ androidComponents {
     }
 }
 
-// ChangelogFilesTest reads the files, so editing only a changelog must run the tests again.
+// ChangelogFilesTest and LicensesTest read the files, so editing only a text must run the tests again.
 tasks.withType<Test>().configureEach {
-    inputs.files(changelogFiles).withPathSensitivity(PathSensitivity.NAME_ONLY)
+    inputs.files(bundledRootFiles).withPathSensitivity(PathSensitivity.NAME_ONLY)
+    inputs.dir("src/main/assets/licenses").withPathSensitivity(PathSensitivity.NAME_ONLY)
 }
 
 android {

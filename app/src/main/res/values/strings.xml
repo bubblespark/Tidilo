@@ -1093,6 +1093,11 @@
     <string name="whats_new_version">Version %1$s</string>
     <string name="whats_new_history">See past changes</string>
     <string name="changelog_title">Changelog</string>
+    <string name="licenses_title">Licenses</string>
+    <string name="licenses_libraries">Libraries</string>
+    <string name="licenses_open_terms">Open terms</string>
+    <string name="licenses_included_notices">Included notices</string>
+    <string name="licenses_model_note">The MIT license of Tidilo does not cover this model.</string>
 
     <!-- How to use Tidilo -->
     <string name="how_to_title">How to use Tidilo</string>

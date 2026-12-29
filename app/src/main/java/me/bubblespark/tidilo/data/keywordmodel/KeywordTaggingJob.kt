@@ -71,6 +71,10 @@ internal object KeywordTaggingJob {
     }
 
     private suspend fun start(context: Context, delayMillis: Long) = onIo {
+        val store = KeywordModelStore.getInstance(context)
+        store.ensureState()
+        // After a pause, [followKeywordTagging] starts the job.
+        if (store.state.value?.isUsable != true) return@onIo
         lock.withLock {
             val manager = WorkManager.getInstance(context)
             val policy = policy(manager.getWorkInfosForUniqueWork(NAME).get(), System.currentTimeMillis() + delayMillis) ?: return@withLock
@@ -203,7 +207,7 @@ internal suspend fun followKeywordTagging(state: Flow<KeywordModelState?>, switc
     combine(state.filterNotNull(), switch) { model, on ->
         when {
             !on || model == KeywordModelState.NOT_DOWNLOADED -> TaggingPhase.OFF
-            model == KeywordModelState.UP_TO_DATE || model == KeywordModelState.UPDATE_OFFERED -> TaggingPhase.READY
+            model.isUsable -> TaggingPhase.READY
             else -> TaggingPhase.PAUSED
         }
     }.distinctUntilChanged().collect { phase ->

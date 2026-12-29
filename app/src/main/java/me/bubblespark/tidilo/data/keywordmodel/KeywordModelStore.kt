@@ -19,7 +19,12 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import me.bubblespark.tidilo.config.AppConfig
 
-internal enum class KeywordModelState { NOT_DOWNLOADED, UP_TO_DATE, UPDATE_OFFERED, UPDATE_NEEDED, NOT_LOADABLE }
+internal enum class KeywordModelState {
+    NOT_DOWNLOADED, UP_TO_DATE, UPDATE_OFFERED, UPDATE_NEEDED, NOT_LOADABLE;
+
+    /** Tagging can use the model that is on the phone. */
+    val isUsable get() = this == UP_TO_DATE || this == UPDATE_OFFERED
+}
 
 /** [undecided] is the confidence of a download that failed its check and waits for the user's decision, or null. */
 internal data class KeywordModelStatus(val model: KeywordModelState, val undecided: Double?)

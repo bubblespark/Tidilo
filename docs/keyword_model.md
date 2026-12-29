@@ -219,7 +219,7 @@ percentage = 1 / (1 + exp(-(a + b * ln(s / (1 - s)))))
 | The app comes to the front | After the first frame |
 | Tagging is switched on, or a model can be used again after a pause | At once |
 
-- Except after a share or manual save, nothing starts while tagging is off or no bookmark is ready. A start during a run adds one more run behind it, because the run may have passed its last look at the database.
+- Nothing starts while the model cannot be used. Except after a share or manual save, nothing starts while tagging is off or no bookmark is ready either. A start during a run adds one more run behind it, because the run may have passed its last look at the database.
 - **Order:** fewest attempts first, then the newest.
 - **Title:** `titleForKeywords` gets the display name of the domain as the site's name. When that is empty or only the host, it is the title of the feed. The other titles are the newest 50 of the same domain.
 - **Attempts** are counted before anything reads the page and taken back when Android stops the job. A bookmark with two is checked without keywords, so one page cannot end the app again and again.

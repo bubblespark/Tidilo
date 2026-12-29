@@ -24,7 +24,8 @@ private val OPEN_BRACKET = Regex("""[(（][^)）]*\z""")
 private val REST_OF_BRACKET = Regex("""^[^()（）\n]*[)）]""")
 private val OPEN_QUOTE = Regex("""[「『][^」』]*\z""")
 
-private val SIGNS_IN_FRONT = Regex("""^[$WHITE,.:;・、。"“”'‘’!?！？\-–—|/&+]+""")
+/** Without a full stop directly before a Latin letter: ".NET". */
+private val SIGNS_IN_FRONT = Regex("""^(?:(?!\.[A-Za-z])[$WHITE,.:;・、。"“”'‘’!?！？\-–—|/&+])+""")
 private val SIGNS_AT_END = Regex("""[$WHITE,:;・、。"“”'‘’\-–—|/&]+\z""")
 private val SMALL_WORDS_AT_END = Regex("""(?:[$WHITE](?:and|or|for|with|on|in|at|from|to|of|by|is|the|a|&))+\z""", RegexOption.IGNORE_CASE)
 private val SMALL_WORD_IN_FRONT = Regex("^(?:and|or|with|for|on|in|from|to|by)[$WHITE]+")

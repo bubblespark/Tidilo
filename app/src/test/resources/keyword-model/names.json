@@ -774,5 +774,29 @@
     "marks": [[6, 11, 0.99, "product"]],
     "names": [["Foo", 0.99, 0.968]],
     "kept": ["Foo"]
+  },
+  {
+    "case": ".NET keeps its full stop",
+    "title": ".NETとは",
+    "description": "",
+    "marks": [[0, 4, 0.999, "product"]],
+    "names": [[".NET", 0.999, 0.9939]],
+    "kept": [".NET"]
+  },
+  {
+    "case": ".NET with a version",
+    "title": ".NET 10を使う",
+    "description": "",
+    "marks": [[0, 7, 0.999, "product"]],
+    "names": [[".NET 10", 0.999, 0.9939]],
+    "kept": [".NET 10"]
+  },
+  {
+    "case": "other signs in front go",
+    "title": ". Acmeの話",
+    "description": "",
+    "marks": [[0, 6, 0.999, "product"]],
+    "names": [["Acme", 0.999, 0.9939]],
+    "kept": ["Acme"]
   }
 ]

@@ -238,4 +238,16 @@ class KeywordTaggingJobTest {
         model.value = KeywordModelState.NOT_DOWNLOADED
         expect("stop")
     }
+
+    @Test fun aFailedStopDoesNotEndTheFollowing() = runTest {
+        val switch = MutableStateFlow(false)
+        val calls = mutableListOf<String>()
+        backgroundScope.launch {
+            followKeywordTagging(MutableStateFlow(KeywordModelState.UP_TO_DATE), switch, { calls += "stop"; throw IOException("disk full") }, { calls += "start" })
+        }
+        testScheduler.runCurrent()
+        switch.value = true
+        testScheduler.runCurrent()
+        assertEquals(listOf("stop", "start"), calls)
+    }
 }

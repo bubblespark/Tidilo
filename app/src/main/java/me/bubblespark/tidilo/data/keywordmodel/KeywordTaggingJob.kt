@@ -60,17 +60,17 @@ internal object KeywordTaggingJob {
     suspend fun startSoon(context: Context) = start(context, SAVE_DELAY_MILLIS)
 
     /** Does nothing while tagging is off or no bookmark is ready. */
-    suspend fun startIfWaiting(context: Context) = logged {
+    suspend fun startIfWaiting(context: Context) = onIo {
         val tagging = keywordTagging(context)
         tagging.prepare()
         if (tagging.isOn && AppDatabase.getInstance(context).keywordTaggingDao().nextWaiting() != null) start(context, 0)
     }
 
-    suspend fun stop(context: Context) = withContext(Dispatchers.IO) {
+    suspend fun stop(context: Context) = onIo {
         val _ = WorkManager.getInstance(context).cancelUniqueWork(NAME).result.get()
     }
 
-    private suspend fun start(context: Context, delayMillis: Long) = logged {
+    private suspend fun start(context: Context, delayMillis: Long) = onIo {
         lock.withLock {
             val manager = WorkManager.getInstance(context)
             val policy = policy(manager.getWorkInfosForUniqueWork(NAME).get(), System.currentTimeMillis() + delayMillis) ?: return@withLock
@@ -89,15 +89,17 @@ internal object KeywordTaggingJob {
         else -> ExistingWorkPolicy.REPLACE
     }
 
-    /** No caller may fail because tagging could not start. The next start does it. */
-    private suspend fun logged(block: suspend () -> Unit) = withContext(Dispatchers.IO) {
-        try {
-            block()
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            Log.w("KeywordTagging", "Could not start the job", error)
-        }
+    private suspend fun onIo(block: suspend () -> Unit) = withContext(Dispatchers.IO) { logged(block) }
+}
+
+/** No caller may fail because the job could not be started or stopped. The next start does it. */
+private suspend fun logged(block: suspend () -> Unit) {
+    try {
+        block()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        val _ = runCatching { Log.w("KeywordTagging", "Could not start or stop the job", error) }
     }
 }
 
@@ -205,7 +207,7 @@ internal suspend fun followKeywordTagging(state: Flow<KeywordModelState?>, switc
             else -> TaggingPhase.PAUSED
         }
     }.distinctUntilChanged().collect { phase ->
-        if (phase == TaggingPhase.OFF) stop() else if (phase == TaggingPhase.READY && !isFirst) start()
+        logged { if (phase == TaggingPhase.OFF) stop() else if (phase == TaggingPhase.READY && !isFirst) start() }
         isFirst = false
     }
 }

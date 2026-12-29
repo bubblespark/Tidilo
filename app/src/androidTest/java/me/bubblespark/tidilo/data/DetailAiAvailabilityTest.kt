@@ -94,12 +94,12 @@ class DetailAiAvailabilityTest {
         click(aiAction())
         await(text(R.string.ai_analysis_off_message))
         click(await(text(R.string.ai_analysis_open_settings)))
-        await(text(R.string.ai_model_ready))
+        await(text(R.string.ai_model_off_hint))
         assertEquals("Settings must open after the AI dialog closes", false, dialogVisibleAtNavigation["settings"])
         assertEquals(AiAnalysisMode.DISABLE, AppConfig.aiAnalysisMode.value)
         composeRule.waitUntil(8_000) { nodes(description(R.string.detail_action_ai_summary)).isEmpty() }
         click(await(description(R.string.common_back)))
-        composeRule.waitUntil(8_000) { nodes(text(R.string.ai_model_ready)).isEmpty() }
+        composeRule.waitUntil(8_000) { nodes(text(R.string.ai_model_off_hint)).isEmpty() }
         assertEquals(position, await(editedNote).boundsInRoot.top, 2f)
     }
 
@@ -246,7 +246,7 @@ class DetailAiAvailabilityTest {
                         }
                         composable("settings") {
                             AiAnalysisScreen({ nav.popBackStack() }, {}, checkAiCoreReadiness = {
-                                AiCoreReadiness.Status(FeatureStatus.AVAILABLE)
+                                error("Disabled settings screen must not check AICore")
                             })
                         }
                     }

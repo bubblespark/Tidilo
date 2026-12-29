@@ -61,6 +61,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.mlkit.genai.common.FeatureStatus
 import kotlinx.coroutines.flow.Flow
 import me.bubblespark.tidilo.R
+import me.bubblespark.tidilo.config.AiAnalysisMode
 import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.data.AiCoreAvailability
 import me.bubblespark.tidilo.data.AiCoreReadiness
@@ -101,10 +102,15 @@ internal fun SettingsDebugScreen(
     val coroutineScope = rememberCoroutineScope()
     val clipboard = LocalClipboard.current
     val applicationInfo = context.applicationInfo
+    val aiMode by AppConfig.aiAnalysisMode.collectAsStateWithLifecycle()
+    val aiEnabled = aiMode == AiAnalysisMode.AICORE
     var readiness by remember { mutableStateOf<AiCoreReadiness?>(null) }
     var statusRequest by remember { mutableIntStateOf(0) }
     val currentCheck by rememberUpdatedState(checkAiCoreReadiness)
-    LaunchedEffect(statusRequest) { readiness = currentCheck() }
+    LaunchedEffect(aiMode, statusRequest) {
+        readiness = null
+        if (aiMode == AiAnalysisMode.AICORE) readiness = currentCheck()
+    }
     val resolvedHealthFlow = remember(vocabularyHealthFlow, appContext) {
         vocabularyHealthFlow ?: observeVocabularyHealth(
             AppDatabase.getInstance(appContext).discoverDao(),
@@ -232,7 +238,7 @@ internal fun SettingsDebugScreen(
                     val result = readiness
                     InfoRow(
                         label = stringResource(R.string.debug_prompt_api_readiness),
-                        value = stringResource(when (result) {
+                        value = stringResource(if (!aiEnabled) R.string.ai_analysis_off_state else when (result) {
                             null -> R.string.settings_ai_analysis_checking
                             AiCoreReadiness.Failed -> R.string.settings_ai_analysis_check_failed
                             is AiCoreReadiness.Status -> when (result.code) {
@@ -244,7 +250,7 @@ internal fun SettingsDebugScreen(
                             }
                         })
                     )
-                    if (result is AiCoreReadiness.Status) {
+                    if (aiEnabled && result is AiCoreReadiness.Status) {
                         InfoRow(
                             label = stringResource(R.string.debug_prompt_api_status_code),
                             value = result.code.toString()
@@ -252,12 +258,12 @@ internal fun SettingsDebugScreen(
                     }
                     OutlinedButton(
                         onClick = {
-                            if (readiness != null) {
+                            if (aiEnabled && readiness != null) {
                                 readiness = null
                                 statusRequest++
                             }
                         },
-                        enabled = result != null,
+                        enabled = aiEnabled && result != null,
                         shape = themeCorner(ThemeCorner.FIELD)
                     ) {
                         Icon(ImageVector.vectorResource(R.drawable.ic_refresh), contentDescription = null, modifier = Modifier.size(16.dp))
@@ -298,6 +304,7 @@ internal fun SettingsDebugScreen(
 
                     Button(
                         onClick = {
+                            if (!aiEnabled) return@Button
                             coroutineScope.launch {
                                 genAiState = GenAiTestState.Loading("Running on-device inference via AICore...")
                                 try {
@@ -315,7 +322,7 @@ internal fun SettingsDebugScreen(
                                 }
                             }
                         },
-                        enabled = genAiState !is GenAiTestState.Loading,
+                        enabled = aiEnabled && genAiState !is GenAiTestState.Loading,
                         shape = themeCorner(ThemeCorner.FIELD),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary
@@ -336,7 +343,9 @@ internal fun SettingsDebugScreen(
                     when (val state = genAiState) {
                         is GenAiTestState.Idle -> {
                             Text(
-                                text = stringResource(R.string.debug_prompt_api_test_hint),
+                                text = stringResource(
+                                    if (aiEnabled) R.string.debug_prompt_api_test_hint else R.string.debug_prompt_api_off_hint
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

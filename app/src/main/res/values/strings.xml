@@ -121,6 +121,7 @@
     <string name="ai_model_download">Download model</string>
     <string name="ai_model_download_failed">Could not download Gemini Nano. Check the connection and available storage, then try again.</string>
     <string name="ai_model_check_again">Check again</string>
+    <string name="ai_model_off_hint">AI analysis is off. Select AICore above to check availability.</string>
     <string name="ai_analysis_off_state">AI analysis off</string>
     <string name="ai_analysis_off_message">AI analysis is off. Open AI Analysis settings to check the model and change your selection.</string>
     <string name="ai_analysis_open_settings">Open AI Analysis settings</string>
@@ -388,6 +389,7 @@
     <string name="debug_prompt_api_check_status">Check Status</string>
     <string name="debug_prompt_api_run_test">Run Test</string>
     <string name="debug_prompt_api_test_hint">Run Test sends a sample prompt to Gemini Nano.</string>
+    <string name="debug_prompt_api_off_hint">Turn on AI Analysis in Settings to check status or run a test.</string>
     <string name="debug_mlkit_genai_title">ML Kit GenAI Prompt API Test</string>
     <string name="debug_parser_prompt">Prompt</string>
     <string name="debug_parser_prompt_description">Filtered body • before the 800-character limit</string>

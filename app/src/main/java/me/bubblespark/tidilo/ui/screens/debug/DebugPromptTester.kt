@@ -1,8 +1,11 @@
 package me.bubblespark.tidilo.ui.screens.debug
 
+import me.bubblespark.tidilo.config.AiAnalysisMode
+import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.data.AiCoreUsageRepository
 import me.bubblespark.tidilo.data.AiUsageSource
 import me.bubblespark.tidilo.data.openGenerativeModel
+import me.bubblespark.tidilo.service.AiGenerationBlocked
 import android.content.Context
 import com.google.mlkit.genai.prompt.GenerativeModel
 import com.google.mlkit.genai.prompt.TextPart
@@ -31,12 +34,15 @@ object DebugPromptTester {
      */
     suspend fun testGenerateContent(
         prompt: String = "Reply with 'Hello from Gemini Nano!' in English.",
-        config: GenerateContentRequestState? = null
+        config: GenerateContentRequestState? = null,
+        readMode: () -> AiAnalysisMode = { AppConfig.aiAnalysisMode.value },
+        openModel: () -> GenerativeModel = ::openGenerativeModel
     ): Pair<String, Long> = withContext(Dispatchers.IO) {
+        if (readMode() == AiAnalysisMode.DISABLE) throw AiGenerationBlocked(null)
         var model: GenerativeModel? = null
         val startTime = System.currentTimeMillis()
         try {
-            model = openGenerativeModel()
+            model = openModel()
 
             val request = generateContentRequest(TextPart(prompt)) {
                 if (config != null) {

@@ -4,7 +4,6 @@ import com.google.mlkit.genai.common.GenAiException
 import com.google.mlkit.genai.common.FeatureStatus
 import com.google.mlkit.genai.prompt.GenerateContentRequest
 import com.google.mlkit.genai.prompt.GenerateTypedContentRequest
-import com.google.mlkit.genai.prompt.Generation
 import com.google.mlkit.genai.prompt.GenerativeModel
 import com.google.mlkit.genai.prompt.TextPart
 import com.google.mlkit.genai.prompt.generateContentRequest
@@ -17,6 +16,7 @@ import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.config.AppLanguage
 import me.bubblespark.tidilo.data.AiCoreAvailability
 import me.bubblespark.tidilo.data.AiCoreReadiness
+import me.bubblespark.tidilo.data.openGenerativeModel
 import me.bubblespark.tidilo.data.BookmarkRepository
 import me.bubblespark.tidilo.data.DomainIconManager
 import me.bubblespark.tidilo.data.DomainPolicyManager
@@ -188,7 +188,7 @@ object GeminiTaggingService {
             val readMode = { AppConfig.aiAnalysisMode.value }
             val (input, proposal) = runWithAvailableAiCore(
                 readMode = readMode,
-                openModel = { Generation.getClient() },
+                openModel = ::openGenerativeModel,
                 prepare = {
                     prepareProposal(url, DirectArticleNetwork.shared(TidiloApplication.instance)) {
                         TaggingSessionRepository.getInstance().vocabulary(AppConfig.isPrivateContentVisible.value)

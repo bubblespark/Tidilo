@@ -6,7 +6,6 @@ import com.google.mlkit.genai.common.GenAiException.ErrorCode
 import com.google.mlkit.genai.prompt.Feature
 import com.google.mlkit.genai.prompt.GenerateContentRequest
 import com.google.mlkit.genai.prompt.GenerateTypedContentRequest
-import com.google.mlkit.genai.prompt.Generation
 import com.google.mlkit.genai.prompt.GenerativeModel
 import com.google.mlkit.genai.prompt.PromptPrefix
 import com.google.mlkit.genai.prompt.TextPart
@@ -24,6 +23,7 @@ import me.bubblespark.tidilo.config.AiAnalysisMode
 import me.bubblespark.tidilo.data.AiCoreAvailability
 import me.bubblespark.tidilo.data.AiCoreUsageRepository
 import me.bubblespark.tidilo.data.AiUsageSource
+import me.bubblespark.tidilo.data.openGenerativeModel
 
 data class TaggingFeatures(val structuredOutput: Boolean, val prefixCaching: Boolean)
 
@@ -158,7 +158,7 @@ internal suspend fun openSessionModel(
     readMode: () -> AiAnalysisMode,
     usage: AiCoreUsageRepository,
     usePrefix: Boolean,
-    openModel: () -> GenerativeModel = { Generation.getClient() }
+    openModel: () -> GenerativeModel = ::openGenerativeModel
 ): SessionModel? = withContext(Dispatchers.IO) { openOnCaller(readMode, usage, usePrefix, openModel) }
 
 private suspend fun openOnCaller(

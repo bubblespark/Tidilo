@@ -15,6 +15,7 @@ What changes for users in each version of Tidilo. Earlier versions are on the [R
 - **Buttons on the detail page**: The Back and Close all details buttons over the image are lighter, so more of the image shows through.
 - **Automatic keywords**: Words that say little on their own, such as "Release", "Beta" or "Sale", are no longer added or suggested as keywords. When a page gives two forms of one name, such as "Nintendo Switch 2" and "Switch 2", only one is used. Keywords you already have, and those you type yourself, do not change.
 - **Updated date**: The "Updated" date on a bookmark's detail page no longer changes when Tidilo adds a keyword by itself.
+- **AI Analysis off**: While AI Analysis is off, Tidilo no longer starts Google ML Kit when you open the app, except for one check after installation and when you open Settings > AI Analysis.
 
 ## [0.6.6] - 2026-12-27
 

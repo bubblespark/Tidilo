@@ -2,8 +2,8 @@ package me.bubblespark.tidilo.ui.screens.debug
 
 import me.bubblespark.tidilo.data.AiCoreUsageRepository
 import me.bubblespark.tidilo.data.AiUsageSource
+import me.bubblespark.tidilo.data.openGenerativeModel
 import android.content.Context
-import com.google.mlkit.genai.prompt.Generation
 import com.google.mlkit.genai.prompt.GenerativeModel
 import com.google.mlkit.genai.prompt.TextPart
 import com.google.mlkit.genai.prompt.generateContentRequest
@@ -36,7 +36,7 @@ object DebugPromptTester {
         var model: GenerativeModel? = null
         val startTime = System.currentTimeMillis()
         try {
-            model = Generation.getClient()
+            model = openGenerativeModel()
 
             val request = generateContentRequest(TextPart(prompt)) {
                 if (config != null) {

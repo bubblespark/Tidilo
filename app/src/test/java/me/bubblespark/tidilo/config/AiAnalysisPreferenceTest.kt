@@ -88,7 +88,7 @@ class AiAnalysisPreferenceTest {
         assertEquals(listOf(AiAnalysisMode.DISABLE), saved)
     }
 
-    @Test fun launchRunsExactlyOneCheck() = runBlocking {
+    @Test fun launchRunsExactlyOneCheckWhenEnabledOrFresh() = runBlocking {
         for (available in listOf(true, false)) {
             var calls = 0
             val fresh = AiAnalysisPreference(null) {}
@@ -101,12 +101,58 @@ class AiAnalysisPreferenceTest {
         upgrade.initializeWithLaunchCheck(false) { upgradeCalls++; false }
         assertEquals(1, upgradeCalls)
         assertEquals(AiAnalysisMode.AICORE, upgrade.mode.value)
-        for (mode in AiAnalysisMode.entries) {
+        for (isFresh in listOf(true, false)) {
             var calls = 0
-            val existing = AiAnalysisPreference(mode) { error("Do not overwrite saved choices") }
-            existing.initializeWithLaunchCheck(true) { calls++; mode == AiAnalysisMode.DISABLE }
+            val existing = AiAnalysisPreference(AiAnalysisMode.AICORE) { error("Do not overwrite saved choices") }
+            existing.initializeWithLaunchCheck(isFresh) { calls++; false }
             assertEquals(1, calls)
-            assertEquals(mode, existing.mode.value)
+            assertEquals(AiAnalysisMode.AICORE, existing.mode.value)
         }
+    }
+
+    @Test fun disabledLaunchSkipsCheckAndLeavesModeUnchanged() = runBlocking {
+        for (isFresh in listOf(true, false)) {
+            var calls = 0
+            val disabled = AiAnalysisPreference(AiAnalysisMode.DISABLE) { error("Do not overwrite saved choices") }
+            disabled.initializeWithLaunchCheck(isFresh) { calls++; true }
+            assertEquals(0, calls)
+            assertEquals(AiAnalysisMode.DISABLE, disabled.mode.value)
+        }
+    }
+
+    @Test fun manualDisableBeforeLaunchCheckSkipsCheck() = runBlocking {
+        for (isFresh in listOf(true, false)) {
+            val saved = mutableListOf<AiAnalysisMode>()
+            val preference = AiAnalysisPreference(null) { saved.add(it) }
+            preference.setMode(AiAnalysisMode.DISABLE)
+            var calls = 0
+            preference.initializeWithLaunchCheck(isFresh) { calls++; true }
+            assertEquals(0, calls)
+            assertEquals(listOf(AiAnalysisMode.DISABLE), saved)
+            assertEquals(AiAnalysisMode.DISABLE, preference.mode.value)
+        }
+    }
+
+    @Test fun manualDisableDuringFreshCheckDoesNotRunSecondCheck() = runBlocking {
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val saved = mutableListOf<AiAnalysisMode>()
+        val preference = AiAnalysisPreference(null) { saved.add(it) }
+        var calls = 0
+        val launch = async {
+            preference.initializeWithLaunchCheck(true) {
+                calls++
+                started.complete(Unit)
+                release.await()
+                true
+            }
+        }
+        started.await()
+        preference.setMode(AiAnalysisMode.DISABLE)
+        release.complete(Unit)
+        launch.await()
+        assertEquals(1, calls)
+        assertEquals(listOf(AiAnalysisMode.DISABLE), saved)
+        assertEquals(AiAnalysisMode.DISABLE, preference.mode.value)
     }
 }

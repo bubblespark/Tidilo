@@ -3,7 +3,6 @@ package me.bubblespark.tidilo.service
 import com.google.mlkit.genai.prompt.Feature
 import com.google.mlkit.genai.prompt.GenerateContentRequest
 import com.google.mlkit.genai.prompt.GenerateTypedContentRequest
-import com.google.mlkit.genai.prompt.Generation
 import com.google.mlkit.genai.prompt.GenerativeModel
 import com.google.mlkit.genai.prompt.TextPart
 import com.google.mlkit.genai.prompt.generateContentRequest
@@ -17,6 +16,7 @@ import me.bubblespark.tidilo.config.AiAnalysisMode
 import me.bubblespark.tidilo.data.AiCoreAvailability
 import me.bubblespark.tidilo.data.AiCoreUsageRepository
 import me.bubblespark.tidilo.data.AiUsageSource
+import me.bubblespark.tidilo.data.openGenerativeModel
 
 /** Structured Output answer of the merge closed choice. Kept by R8 (see proguard-rules.pro). */
 @Generable("Which spelling names this subject")
@@ -113,7 +113,7 @@ internal class GeminiMergeChoiceModel(
 internal suspend fun openMergeChoiceModel(
     readMode: () -> AiAnalysisMode,
     usage: AiCoreUsageRepository,
-    openModel: () -> GenerativeModel = { Generation.getClient() }
+    openModel: () -> GenerativeModel = ::openGenerativeModel
 ): MergeChoiceModel? = withContext(Dispatchers.IO) {
     if (readMode() == AiAnalysisMode.DISABLE) return@withContext null
     val model = try {

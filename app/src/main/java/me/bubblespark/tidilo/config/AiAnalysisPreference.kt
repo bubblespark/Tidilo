@@ -39,14 +39,14 @@ internal class AiAnalysisPreference(initialMode: AiAnalysisMode?, private val pe
     }
 }
 
-/** Runs the launch's single passive [check]; a fresh-install selection reuses it instead of checking twice. */
+/** Runs the launch's single passive [check] unless AI Analysis is off; a fresh-install selection still checks once and reuses it. */
 internal suspend fun AiAnalysisPreference.initializeWithLaunchCheck(
     isFreshInstallation: Boolean,
     check: suspend () -> Boolean
 ) {
     var checked = false
     initialize(isFreshInstallation) { checked = true; check() }
-    if (!checked) {
+    if (!checked && mode.value != AiAnalysisMode.DISABLE) {
         val _ = check()
     }
 }

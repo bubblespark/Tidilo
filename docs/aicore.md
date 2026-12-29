@@ -45,14 +45,14 @@ A Tagging Session (`ui/screens/tagging/`) reviews up to 10 bookmarks that have n
 - **Underlying Engine**: Google AICore System Service powering **Gemini Nano**.
 - **Execution Target**: Dedicated hardware NPU (e.g., Google Tensor G3 / G4 on Pixel 8 / 9 / 10 / 11 devices).
 - **Execution Thread**: `Dispatchers.IO` for all model preparation, IPC dispatch, and post-processing.
-- **Resource Lifecycle**: Every `GenerativeModel` instance created via `Generation.getClient()` must be explicitly released via `model.close()` inside a `finally` block (including manual review) to free binder tokens and GPU/NPU memory.
+- **Resource Lifecycle**: `openGenerativeModel()` in `AiCoreAvailability.kt` is the only way to open a `GenerativeModel`; it calls `MlKit.initialize(TidiloApplication.instance)` once per process before `Generation.getClient()`. Every opened instance must be explicitly released via `model.close()` inside a `finally` block (including manual review) to free binder tokens and GPU/NPU memory.
 
 ## 2. Device Readiness & Status Checking
 
 Before dispatching prompts, the system verifies model availability through the AICore client:
 
 ```kotlin
-val model = Generation.getClient()
+val model = openGenerativeModel()
 try {
     val status = model.checkStatus()
     when (status) {
@@ -232,7 +232,7 @@ Manual review displays generation failures in the review UI. Acquisition and per
 
 ## 9. Diagnostic & Test Tooling
 
-- **`AiCoreAvailability.kt`**: Shared passive Prompt API status query for Debug, AI Analysis, Bookmark Detail, and the manual generation service. The same file provides explicit model setup for AI Analysis settings. Readiness checks distinguish a failed check from an unavailable model. Every check records its result in `AiCoreStatusStore`, persisted in SharedPreferences and exposed as a `StateFlow`; a failed check clears the stored status. One passive check runs per app launch off the main thread; on a fresh install, the check that selects the initial AI Analysis mode is that check. Bookmark Detail reads the stored status to hide its AI action on unsupported devices.
+- **`AiCoreAvailability.kt`**: Shared passive Prompt API status query for Debug, AI Analysis, Bookmark Detail, and the manual generation service, plus `openGenerativeModel()` (the sole entry point that initializes ML Kit once per process before calling `Generation.getClient()`). `MlKitInitProvider` is removed from `AndroidManifest.xml` while `MlKitComponentDiscoveryService` stays so ML Kit discovers its components on demand. The same file provides explicit model setup for AI Analysis settings. Readiness checks distinguish a failed check from an unavailable model. Every check records its result in `AiCoreStatusStore`, persisted in SharedPreferences and exposed as a `StateFlow`; a failed check clears the stored status. One passive check runs per app launch off the main thread while AI Analysis is enabled; on a fresh install, the check that selects the initial AI Analysis mode is that check. While AI Analysis is disabled, app launch skips the check and does not initialize ML Kit, leaving the remembered status unchanged; opening AI Analysis settings or Debug checks on demand. Bookmark Detail reads the stored status to hide its AI action on unsupported devices.
 - **Settings ➔ Debug**: Status inspection checks on entry and supports manual refresh. The ML Kit GenAI Prompt API Test card runs a single explicit prompt through `DebugPromptTester.kt` to inspect latency and output on supported physical devices.
 
 ### Release SDK initialization and shrinking

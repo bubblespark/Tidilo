@@ -776,6 +776,182 @@
     "kept": ["Foo"]
   },
   {
+    "case": "本体 begins with a counter",
+    "title": "Acme Box 2本体の在庫",
+    "description": "",
+    "marks": [[0, 10, 0.999, "product"]],
+    "names": [["Acme Box 2", 0.999, 0.9939]],
+    "kept": ["Acme Box 2"]
+  },
+  {
+    "case": "人気",
+    "title": "Acme Box 2 人気ソフト10選",
+    "description": "",
+    "marks": [[0, 10, 0.999, "product"]],
+    "names": [["Acme Box 2", 0.999, 0.9939]],
+    "kept": ["Acme Box 2"]
+  },
+  {
+    "case": "日本語",
+    "title": "Acme 11 日本語版を入れる",
+    "description": "",
+    "marks": [[0, 7, 0.999, "product"]],
+    "names": [["Acme 11", 0.999, 0.9939]],
+    "kept": ["Acme 11"]
+  },
+  {
+    "case": "分解",
+    "title": "Acme 17 分解レポート",
+    "description": "",
+    "marks": [[0, 7, 0.999, "product"]],
+    "names": [["Acme 17", 0.999, 0.9939]],
+    "kept": ["Acme 17"]
+  },
+  {
+    "case": "本日",
+    "title": "AB5 本日発売",
+    "description": "",
+    "marks": [[0, 3, 0.999, "product"]],
+    "names": [["AB5", 0.999, 0.9939]],
+    "kept": ["AB5"]
+  },
+  {
+    "case": "選手",
+    "title": "Acme 2 選手の紹介",
+    "description": "",
+    "marks": [[0, 6, 0.999, "product"]],
+    "names": [["Acme 2", 0.999, 0.9939]],
+    "kept": ["Acme 2"]
+  },
+  {
+    "case": "周辺",
+    "title": "Acme Box 2周辺機器",
+    "description": "",
+    "marks": [[0, 10, 0.999, "product"]],
+    "names": [["Acme Box 2", 0.999, 0.9939]],
+    "kept": ["Acme Box 2"]
+  },
+  {
+    "case": "年末",
+    "title": "Acme Box 2 年末セール",
+    "description": "",
+    "marks": [[0, 10, 0.999, "product"]],
+    "names": [["Acme Box 2", 0.999, 0.9939]],
+    "kept": ["Acme Box 2"]
+  },
+  {
+    "case": "本 that counts",
+    "title": "Acme 5本の名作を選ぶ",
+    "description": "",
+    "marks": [[0, 6, 0.999, "product"]],
+    "names": [["Acme", 0.999, 0.9939]],
+    "kept": ["Acme"]
+  },
+  {
+    "case": "日目 counts",
+    "title": "Acme Calendar 17日目の記事",
+    "description": "",
+    "marks": [[0, 16, 0.999, "product"]],
+    "names": [["Acme Calendar", 0.999, 0.9939]],
+    "kept": ["Acme Calendar"]
+  },
+  {
+    "case": "時間 counts",
+    "title": "Acme 24時間稼働",
+    "description": "",
+    "marks": [[0, 7, 0.999, "product"]],
+    "names": [["Acme", 0.999, 0.9939]],
+    "kept": ["Acme"]
+  },
+  {
+    "case": "人組 counts",
+    "title": "Acme 3人組の新曲",
+    "description": "",
+    "marks": [[0, 6, 0.999, "product"]],
+    "names": [["Acme", 0.999, 0.9939]],
+    "kept": ["Acme"]
+  },
+  {
+    "case": "作品 counts",
+    "title": "Acme 4作品を収録",
+    "description": "",
+    "marks": [[0, 6, 0.999, "product"]],
+    "names": [["Acme", 0.999, 0.9939]],
+    "kept": ["Acme"]
+  },
+  {
+    "case": "decimal that counts",
+    "title": "Acme 1.5倍のセール",
+    "description": "",
+    "marks": [[0, 8, 0.999, "product"]],
+    "names": [["Acme", 0.999, 0.9939]],
+    "kept": ["Acme"]
+  },
+  {
+    "case": "decimal before an English counter",
+    "title": "Acme 3.5 million users",
+    "description": "",
+    "marks": [[0, 8, 0.999, "product"]],
+    "names": [["Acme", 0.999, 0.9939]],
+    "kept": ["Acme"]
+  },
+  {
+    "case": "thousands separator",
+    "title": "Acme 3,000円引き",
+    "description": "",
+    "marks": [[0, 10, 0.999, "product"]],
+    "names": [["Acme", 0.999, 0.9939]],
+    "kept": ["Acme"]
+  },
+  {
+    "case": "hyphen before the number stays",
+    "title": "ABC-5 人気の理由",
+    "description": "",
+    "marks": [[0, 5, 0.999, "product"]],
+    "names": [["ABC-5", 0.999, 0.9939]],
+    "kept": ["ABC-5"]
+  },
+  {
+    "case": "hyphen before a number that counts: nothing is taken off",
+    "title": "ABC-5周年の記念",
+    "description": "",
+    "marks": [[0, 5, 0.999, "product"]],
+    "names": [["ABC-5", 0.999, 0.9939]],
+    "kept": ["ABC-5"]
+  },
+  {
+    "case": "hyphen and a unit",
+    "title": "Acme 13-inch review",
+    "description": "",
+    "marks": [[0, 7, 0.999, "product"]],
+    "names": [["Acme", 0.999, 0.9939]],
+    "kept": ["Acme"]
+  },
+  {
+    "case": "hyphen and another word",
+    "title": "ABC-5-mini is out",
+    "description": "",
+    "marks": [[0, 5, 0.999, "product"]],
+    "names": [["ABC-5", 0.999, 0.9939]],
+    "kept": ["ABC-5"]
+  },
+  {
+    "case": "hyphen and a word, letter before the number",
+    "title": "Acme V8-engined car",
+    "description": "",
+    "marks": [[0, 7, 0.999, "product"]],
+    "names": [["Acme V8", 0.999, 0.9939]],
+    "kept": ["Acme V8"]
+  },
+  {
+    "case": "hyphen and a pre-release",
+    "title": "Acme 27.0.0-alpha is out",
+    "description": "",
+    "marks": [[0, 11, 0.999, "product"]],
+    "names": [["Acme 27.0.0", 0.999, 0.9939]],
+    "kept": ["Acme 27.0.0"]
+  },
+  {
     "case": "ends in 部門",
     "title": "クラウド部門の発表",
     "description": "",

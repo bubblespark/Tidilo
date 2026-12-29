@@ -4,9 +4,10 @@ import me.bubblespark.tidilo.data.EntityTagPolicy
 import me.bubblespark.tidilo.data.ModelName
 import me.bubblespark.tidilo.data.entitySkeletonKey
 
-// The rules were measured as they stand here, docs/keyword_model.md §1: a change needs a new measurement. In the
-// patterns, \s, \d, \w, \b, and $ are avoided, because they find other characters on Android than on the JVM.
-// Regex.matchAt is avoided too: on Android it throws near characters like "𠮷", which take two UTF-16 units.
+// The rules were measured, docs/keyword_model.md §1, and corrected afterwards without a change in the measured result.
+// Another change needs a new measurement, also one of a word or a sign in a pattern. In the patterns, \s, \d, \w, \b,
+// and $ are avoided, because they find other characters on Android than on the JVM. Regex.matchAt is avoided too: on
+// Android it throws near characters like "𠮷", which take two UTF-16 units.
 
 /** From this raw score on, a weak word is a name. */
 private const val SURE_SCORE = 0.995
@@ -47,10 +48,18 @@ private val SHORT_JAPANESE = Regex("[ぁ-ん一-龥]{1,2}")
 private val TIER = Regex("""(?:Free|Pro|Max|Ultra|Team|Enterprise|Plus|Mini|Lite|Nano|Air|Standard|Premium)|(?:Beta|Version|Ver\.?|Alpha|RC) ?[0-9.]+""",
     RegexOption.IGNORE_CASE)
 private val NUMBER_OR_PRICE = Regex("[0-9.,%$¥€]+")
-private val COUNTER = Regex("""^(?:周年|周|年|月|日|時|分|秒|週|歳|才|人|名|本|台|個|枚|冊|回|度|円|万|億|千|百|割|倍|作|話|巻|章|選|点|社|件|種|つ|コマ|%|％|""" +
+
+/** Not where a counter begins another word: 本体, 人気, 日本語. */
+private val COUNTER = Regex("""^(?:周年|周(?![辺波囲])|年(?![末始内齢賀])|月(?![額刊曜])|日(?![本常])|時(?![代短計])|""" +
+    """分(?![解析割野離類散岐])|秒(?!速)|週(?![末刊])|歳(?!末)|才(?!能)|人(?![気間物材工類生事])|""" +
+    """名(?![作前称門言刺])|本(?![体日格当社気編]|大会)|台(?![湾風])|個(?![人別性室])|枚|冊(?!子)|""" +
+    """回(?![復転路線避答収])|度|円(?![安高形滑])|万(?![能博全])|億|千(?!葉)|百(?![貨科])|割(?![安高合])|""" +
+    """倍(?![率速])|作(?![成業者り曲戦家製])|話(?!題)|巻|章|選(?![手抜択挙考定び])|点(?!検)|社(?![長員内会外名])|""" +
+    """件(?!名)|種(?!別)|つ(?![いくなけかき])|コマ(?!ンド)|%|％|""" +
     """(?:years?|months?|weeks?|days?|hours?|minutes?|times|percent|million|billion|ways|tips|things|reasons)$WORD_END)""", RegexOption.IGNORE_CASE)
-private val HYPHEN_AND_LETTER = Regex("^-[A-Za-z]")
-private val NUMBER_AT_END = Regex("""[$WHITE]*[0-9]+\z""")
+private val HYPHEN_AND_UNIT = Regex("""^-(?:inch|in|foot|feet|ounce|pound|year|month|week|day|hour|minute|""" +
+    """second|piece|pack|page|step|part|way|star|person|player)$WORD_END""", RegexOption.IGNORE_CASE)
+private val NUMBER_AT_END = Regex("""[$WHITE]*[0-9]+(?:[.,][0-9]+)*\z""")
 
 private class Span(val start: Int, val end: Int, val score: Double) {
     val length get() = end - start
@@ -208,13 +217,16 @@ private fun isWeak(name: String, score: Double) = score < SURE_SCORE &&
 private fun isAllowed(name: String) = !EntityTagPolicy.isAutomaticNoise(name) && !UNIT_NAME.containsMatchIn(name) &&
     !TIER.matches(name) && !NUMBER_OR_PRICE.matches(name)
 
-/** "Foo 3" becomes "Foo" when the number counts something wherever the name stands: "Foo 3周年". */
+/**
+ * "Foo 3" becomes "Foo" when the number counts something wherever the name stands: "Foo 3周年". "ABC-5" stays, because
+ * a hyphen would be left at the end.
+ */
 private fun withoutCount(name: String, body: String): String {
     if (name.isEmpty() || name.last() !in '0'..'9') return name
     val places = generateSequence(body.indexOf(name)) { body.indexOf(name, it + 1) }.takeWhile { it >= 0 }.toList()
     val counts = places.isNotEmpty() && places.all { place ->
         val after = body.substring(place + name.length)
-        COUNTER.containsMatchIn(after.trimWhiteStart()) || HYPHEN_AND_LETTER.containsMatchIn(after)
+        COUNTER.containsMatchIn(after.trimWhiteStart()) || HYPHEN_AND_UNIT.containsMatchIn(after)
     }
-    return if (counts) name.replaceFirst(NUMBER_AT_END, "") else name
+    return if (counts) name.replaceFirst(NUMBER_AT_END, "").takeUnless { it.endsWith("-") } ?: name else name
 }

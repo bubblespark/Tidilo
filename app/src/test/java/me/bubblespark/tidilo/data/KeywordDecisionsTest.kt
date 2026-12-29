@@ -14,13 +14,14 @@ import me.bubblespark.tidilo.data.db.KeywordTaggingEntity
 import me.bubblespark.tidilo.data.db.TaggingState
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** From names of the keyword model to keywords and candidates. The tables only hold and join rows here; `KeywordTaggingRoomTest` covers the SQL. */
 class KeywordDecisionsTest {
-    private class Library(private val modelOn: Boolean = true) {
+    internal class Library(private val modelOn: Boolean = true) {
         val rows = sortedMapOf<String, BookmarkEntity>()
         val aliases = mutableListOf<EntityAliasEntity>()
         val tagging = InMemoryKeywordTaggingDao()
@@ -46,6 +47,7 @@ class KeywordDecisionsTest {
             override suspend fun entityPrivacy(key: String) =
                 rows.values.filter { row -> row.entities.any { entitySkeletonKey(it) == key } }.map { it.isPrivate }
         }
+        val database = fakeAppDatabase(bookmarkDao = bookmarks, entityCandidateDao = candidates, keywordTaggingDao = tagging)
         val store = EntityCandidateStore(candidates, bookmarks, tagging, modelOn)
 
         suspend fun add(id: String, keywords: List<String> = emptyList(), pageTags: List<String> = emptyList(), isPrivate: Boolean = false,
@@ -72,7 +74,7 @@ class KeywordDecisionsTest {
             for (it in bookmarks) library.add(it.getString("id"), it.getJSONArray("keywords").strings(), it.getJSONArray("pageTags").strings(), it.getBoolean("private"))
             for (it in bookmarks) {
                 val names = it.getJSONArray("names").let { all -> (0 until all.length()).map(all::getJSONArray) }
-                assertTrue(library.store.saveModelNames(it.getString("id"), names.map { name -> ModelName(name.getString(0), name.getDouble(1)) }))
+                assertNotNull(library.store.saveModelNames(it.getString("id"), names.map { name -> ModelName(name.getString(0), name.getDouble(1)) }))
             }
             library.store.promote(bookmarks.flatMap { it.getJSONArray("pageTags").strings() }.map(::entitySkeletonKey))
 
@@ -93,20 +95,20 @@ class KeywordDecisionsTest {
         val sure = listOf(ModelName("Acme", 0.97))
         for (state in listOf(TaggingState.LEFT_OVER, TaggingState.CHECKED)) {
             library.add(state.name, state = state)
-            assertFalse(library.store.saveModelNames(state.name, sure))
+            assertNull(library.store.saveModelNames(state.name, sure))
             assertEquals(state, library.tagging.find(state.name)?.state)
             assertEquals(emptyList<String>(), library.keywords(state.name))
         }
-        assertFalse(library.store.saveModelNames("no state", sure))
+        assertNull(library.store.saveModelNames("no state", sure))
         // Deleted or in Trash: the state stays as it is, so a restored bookmark is still read.
         library.tagging.insertNew(listOf(KeywordTaggingEntity("gone", TaggingState.WAITING)))
-        assertFalse(library.store.saveModelNames("gone", sure))
+        assertNull(library.store.saveModelNames("gone", sure))
         assertEquals(TaggingState.WAITING, library.tagging.find("gone")?.state)
 
         library.add("a")
-        assertTrue(library.store.saveModelNames("a", emptyList()))
+        assertNotNull(library.store.saveModelNames("a", emptyList()))
         assertEquals(TaggingState.CHECKED, library.tagging.find("a")?.state)
-        assertFalse(library.store.saveModelNames("a", sure))
+        assertNull(library.store.saveModelNames("a", sure))
         assertEquals(emptyList<String>(), library.keywords("a"))
     }
 
@@ -153,7 +155,7 @@ class KeywordDecisionsTest {
         val library = Library()
         for ((id, percentage) in listOf("a" to 0.8, "b" to 0.8, "c" to 0.99)) {
             library.add(id, inRun = true)
-            assertTrue(library.store.saveModelNames(id, listOf(ModelName("…", percentage))))
+            assertNotNull(library.store.saveModelNames(id, listOf(ModelName("…", percentage))))
             assertEquals(emptyList<String>(), library.keywords(id) + library.names(id))
         }
         assertEquals(emptyList<KeywordRunAddition>(), library.tagging.additions)

@@ -7,6 +7,8 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.discover.DiscoverRepository
+import me.bubblespark.tidilo.data.keywordmodel.KeywordTaggingJob
+import me.bubblespark.tidilo.data.keywordmodel.keywordTagging
 import me.bubblespark.tidilo.data.rss.RssPreferences
 import me.bubblespark.tidilo.data.rss.isValidatedWifi
 import me.bubblespark.tidilo.data.rss.validatedNetworks
@@ -30,12 +32,14 @@ class BookmarkEnrichmentWorker(context: Context, parameters: WorkerParameters) :
         val waitingForNetwork = try {
             val enricher = BookmarkEnricher(AppDatabase.getInstance(context),
                 fetch = { url -> WebArticleExtractor.extract(url, network) },
-                markDiscoverStale = { DiscoverRepository.getInstance(context).markStale() })
+                markDiscoverStale = { DiscoverRepository.getInstance(context).markStale() },
+                keywordTagging = keywordTagging(context))
             !enricher.run()
         } finally {
             synchronized(transports) { transports.values.forEach { it.shutdown() } }
         }
         BookmarkEnrichmentScheduler.schedule(context, finishingWorkId = id, waitingForNetwork = waitingForNetwork)
+        KeywordTaggingJob.startIfWaiting(context)
         return Result.success()
     }
 }

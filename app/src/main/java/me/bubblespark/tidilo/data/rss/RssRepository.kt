@@ -74,7 +74,7 @@ internal class RssRepository internal constructor(private val context: Context,
         }
     }
     private val operation = Mutex()
-    private val store = RssIngestionStore(db, domainPolicyStore)
+    private val store = RssIngestionStore(db, domainPolicyStore, me.bubblespark.tidilo.data.keywordmodel.keywordTagging(context))
     val feeds = dao.observeFeeds()
     val settings = preferences.state
 
@@ -297,6 +297,7 @@ internal class RssRepository internal constructor(private val context: Context,
             } ?: return@withLock
             try {
                 acquireTask(feed, task, articleNetwork(feed = feed))
+                me.bubblespark.tidilo.data.keywordmodel.KeywordTaggingJob.startIfWaiting(context)
             } catch (_: RssWifiUnavailable) {
                 // Connectivity waits belong to this task, not the uncaught handler.
                 db.withTransaction {

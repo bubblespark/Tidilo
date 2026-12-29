@@ -283,7 +283,7 @@ Only folders that directly hold bookmarks become collections. Nested folders are
 | Only in Trash | Added as new. The Trash row stays |
 | Saved by a manual save or share at the same time | No special handling: that save's own duplicate check finds the bookmark |
 
-Added bookmarks have an empty description, no image or classification, no Like, no `lastInteractedAt`, and no engagement events. They are Private when their domain is Private here. No AI keywords are generated.
+Added bookmarks have an empty description, no image or classification, no Like, no `lastInteractedAt`, and no engagement events. They are Private when their domain is Private here. While the [keyword model](keyword_model.md#the-job) is on, they wait for it: it reads them once their page details have arrived or failed, or at once when fetching details is switched off.
 
 ### Result
 

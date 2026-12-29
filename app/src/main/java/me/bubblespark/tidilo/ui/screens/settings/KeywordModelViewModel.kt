@@ -83,7 +83,9 @@ internal class KeywordModelViewModel(
     private val stopJob: () -> Unit,
     dismissed: Flow<String?>,
     private val dismiss: (id: String) -> Unit,
-    private val enableTagging: () -> Unit
+    private val enableTagging: () -> Unit,
+    private val stopTagging: suspend () -> Unit,
+    private val startTagging: suspend () -> Unit
 ) : ViewModel() {
     /** Opened off the main thread, because it looks for its folder. */
     private val store by lazy(openStore)
@@ -107,12 +109,20 @@ internal class KeywordModelViewModel(
 
     fun stop() = stopJob()
 
-    fun useUndecided() = change { it.useUndecided() }
+    /** A running tagging job would keep the model until it is done with every bookmark. */
+    fun useUndecided() = change {
+        stopTagging()
+        it.useUndecided()
+        startTagging()
+    }
 
     /** Also deletes a download that waits for the user's decision. */
     fun deletePartial() = change { it.deleteUnfinished() }
 
-    fun deleteModel() = change { it.delete() }
+    fun deleteModel() = change {
+        stopTagging()
+        it.delete()
+    }
 
     /** Goes on when the user leaves the screen right after the tap. */
     private fun change(files: suspend (KeywordModelStore) -> Unit) {

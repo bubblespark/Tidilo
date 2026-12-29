@@ -19,7 +19,9 @@ import me.bubblespark.tidilo.data.db.BookmarkEntity
 import me.bubblespark.tidilo.data.db.CollectionEntity
 import me.bubblespark.tidilo.data.db.DiscoverSnapshotMetaEntity
 import me.bubblespark.tidilo.data.db.DomainPolicyEntity
+import me.bubblespark.tidilo.data.db.TaggingState
 import me.bubblespark.tidilo.data.db.TrashedBookmarkEntity
+import me.bubblespark.tidilo.data.keywordmodel.FakeKeywordTagging
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -35,6 +37,7 @@ class BrowserBookmarkAdderTest {
     private val file = File.createTempFile("bookmarks", ".html", context.cacheDir)
     private val now = 1_800_000_000_000
     private var onCommit: () -> Unit = {}
+    private val tagging = FakeKeywordTagging(false)
     private var committedDomains = emptyList<DomainPolicyEntity>()
     private val adder = BrowserBookmarkAdder(
         database = db,
@@ -43,6 +46,7 @@ class BrowserBookmarkAdderTest {
         untitledFolder = { "Untitled folder" },
         onDomainsCommitted = { committedDomains = it },
         refreshers = emptyList(),
+        keywordTagging = tagging,
         clock = { now }
     )
 
@@ -122,6 +126,23 @@ class BrowserBookmarkAdderTest {
         assertEquals(collections, db.backupDao().collections())
         assertTrue(second.collections.isEmpty())
         assertFalse(second.hasChanges)
+    }
+
+    @Test fun newBookmarksWaitOnlyWhileTaggingIsOn(): Unit = runBlocking {
+        suspend fun state(url: String) = db.keywordTaggingDao().find(bookmark(url).id)?.state
+        write(link("https://news.example/off"))
+        add()
+        assertEquals(null, state("https://news.example/off"))
+
+        tagging.isOn = true
+        write(link("https://news.example/off"), link("https://news.example/on"))
+        add()
+        assertEquals("already in the library", null, state("https://news.example/off"))
+        assertEquals(TaggingState.WAITING, state("https://news.example/on"))
+        assertEquals("its details are on the way", null, db.keywordTaggingDao().nextWaiting())
+        write(link("https://news.example/plain"))
+        add(BrowserBookmarkOptions(fetchDetails = false))
+        assertEquals(bookmark("https://news.example/plain").id, db.keywordTaggingDao().nextWaiting()?.bookmarkId)
     }
 
     @Test fun existingBookmark_isUntouched(): Unit = runBlocking {

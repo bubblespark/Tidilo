@@ -20,6 +20,8 @@ import me.bubblespark.tidilo.data.db.RssImageCleanupEntity
 import me.bubblespark.tidilo.data.discover.discoverDay
 import me.bubblespark.tidilo.data.discover.weekStartDay
 import me.bubblespark.tidilo.data.engagement.engagementCutoff
+import me.bubblespark.tidilo.data.keywordmodel.KeywordTagging
+import me.bubblespark.tidilo.data.keywordmodel.keywordTagging
 
 private fun defaultMaintenanceTransactionRunner(database: AppDatabase): TransactionRunner =
     object : TransactionRunner {
@@ -33,6 +35,7 @@ internal class LibraryMaintenanceRepository(
     private val mediaCacheStore: MediaCacheStore = MediaCacheStore.getInstance(context),
     private val transactionRunner: TransactionRunner = defaultMaintenanceTransactionRunner(database),
     private val zone: () -> ZoneId = ZoneId::systemDefault,
+    private val keywordTagging: KeywordTagging = keywordTagging(context),
     private val nowMillis: () -> Long = System::currentTimeMillis
 ) {
     suspend fun cleanOgImages(now: Long) = withContext(Dispatchers.IO) {
@@ -117,7 +120,8 @@ internal class LibraryMaintenanceRepository(
 
     /** Promotes candidates whose key has since become an entity on another bookmark. */
     suspend fun promoteEntityCandidates() = withContext(Dispatchers.IO) {
-        transactionRunner.run { EntityCandidateStore(database, modelOn = false).promoteMatchingEntities() }
+        keywordTagging.prepare()
+        transactionRunner.run { EntityCandidateStore(database, modelOn = keywordTagging.isOn).promoteMatchingEntities() }
     }
 
     suspend fun run() {

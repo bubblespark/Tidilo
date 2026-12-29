@@ -20,6 +20,7 @@ import me.bubblespark.tidilo.data.db.BookmarkEnrichmentEntity
 import me.bubblespark.tidilo.data.db.CandidateSource
 import me.bubblespark.tidilo.data.db.ImportNotificationEntity
 import me.bubblespark.tidilo.data.db.NotificationType
+import me.bubblespark.tidilo.data.keywordmodel.KeywordTagging
 import me.bubblespark.tidilo.data.rss.selectRssNetwork
 import me.bubblespark.tidilo.data.selectPageTags
 import me.bubblespark.tidilo.parser.ArticleHttpFailure
@@ -35,6 +36,7 @@ internal class BookmarkEnricher(
     private val database: AppDatabase,
     private val fetch: suspend (url: String) -> WebArticle,
     private val markDiscoverStale: suspend () -> Unit = { database.discoverDao().markAllStale() },
+    private val keywordTagging: KeywordTagging = KeywordTagging.Off,
     private val clock: () -> Long = System::currentTimeMillis
 ) {
     private val queue = database.bookmarkEnrichmentDao()
@@ -46,6 +48,7 @@ internal class BookmarkEnricher(
         val filled = AtomicBoolean(false)
         val waiting = AtomicBoolean(false)
         try {
+            keywordTagging.prepare()
             while (!waiting.get()) {
                 val due = queue.due(clock(), BATCH)
                 if (due.isEmpty()) break
@@ -113,7 +116,7 @@ internal class BookmarkEnricher(
         if (pageTags.isNotEmpty()) {
             // collect() replaces a bookmark's candidates, so the file's TAGS go first.
             val fromFile = database.entityCandidateDao().forBookmark(id).filter { it.source == CandidateSource.PAGE }.map { it.value }
-            EntityCandidateStore(database, modelOn = false).collect(id, fromFile + pageTags)
+            EntityCandidateStore(database, modelOn = keywordTagging.isOn).collect(id, fromFile + pageTags)
         }
         queue.delete(id)
     }

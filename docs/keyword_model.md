@@ -3,7 +3,7 @@
 An optional on-device model that finds names in a bookmark's title and description and suggests them as keywords, without AICore and in the background.
 
 > [!NOTE]
-> **Being built for v0.7.0.** The app can download, switch, update, and delete the model ([Settings](ui_settings.md#31-keyword-model-keywordmodelscreenkt)); it does not tag bookmarks yet. This document fixes what the parts of the feature agree on: the model's files, marks, percentages, names, tagging states, and candidates. Each part describes its own screens and classes in the document of its area when it lands.
+> **Being built for v0.7.0.** The app can download, switch, update, and delete the model ([Settings](ui_settings.md#31-keyword-model-keywordmodelscreenkt)); new pages get their keywords in the background (§6). The card for the bookmarks from before is still missing. This document fixes what the parts of the feature agree on: the model's files, marks, percentages, names, tagging states, and candidates. Each part describes its own screens and classes in the document of its area when it lands.
 >
 > It describes the model that the app wants now. **A new model replaces the figures here; none is added beside them.** Values that belong to one model (checksums, percentage curve) stand only in the app's list (§2).
 
@@ -68,11 +68,11 @@ Beside each of these, a finished download can wait for the user's decision ([Che
 
 - Only the wanted model is ever downloaded.
 - **One store.** `KeywordModelStore.getInstance()` owns the state and the lock below. Everything that shows, downloads, or uses a model takes this one.
-- **On** means that the switch is on **and** a model is on the phone, also while tagging is paused. Ask only `KeywordModelStore.taggingOn()`; `AppConfig.keywordTaggingSwitch` alone says nothing about the model. The first download turns the switch on; an update leaves it.
-- **`state` is null right after the start of the app, and null is not "no model".** It is set once `cleanUp()` has read the folders. A bookmark can be saved before that, for example by a share that starts the app. Whoever needs the state then waits for the first value, as `taggingOn()` does.
+- **On** means that the switch is on **and** a model is on the phone, also while tagging is paused. Ask only `KeywordModelStore.taggingOn()`, or `KeywordTagging` in code that writes bookmarks; `AppConfig.keywordTaggingSwitch` alone says nothing about the model. The first download turns the switch on; an update leaves it.
+- **`state` is null right after the start of the app, and null is not "no model".** It is set once `cleanUp()` has read the folders. A bookmark can be saved before that, for example by a share that starts the app. Whoever needs the state then waits for the first value, as `taggingOn()` does. **A save never waits**: `KeywordTagging.prepare()` reads the folders itself before the transaction, and inside it only the present value counts.
 - **Loading** goes through `KeywordModelStore.load`. It writes a mark into the model's folder before it loads and removes it afterwards, so an end of the app is noticed at the next start. Only the runtime's own `OrtException` means that a model cannot be loaded; any other exception says nothing about it.
 - **Deleting** a model takes its number away first, so a folder with a number is never half deleted. An unfinished download is renamed first in the same way: a stopped job that is still checking it finds all of it or nothing.
-- **`delete()`**, for the user, removes every model and every download, also one that waits for a decision. It waits for the store's lock, so a running tagging job has to be stopped before.
+- **`delete()`**, for the user, removes every model and every download, also one that waits for a decision. It waits for the store's lock, so the screen stops a running tagging job before. **Use anyway** does the same and starts the job again afterwards.
 - **Notice of a new model.** After `cleanUp()`, the start of the app adds one row to the Notification history when the model on the phone is another one than the wanted one, once per wanted model ([Notifications](notifications.md#keyword-model)). It needs no network.
 - A new model replaces the old one after its checksums are right and it passed its check, or the user said yes to it.
 - The switch waits for a running tagging job, which holds the store's lock as long as it uses a model. Reading the state never waits for it. Afterwards every other model folder and every leftover download is deleted; if the app ends before that, the next start does it.
@@ -206,6 +206,30 @@ percentage = 1 / (1 + exp(-(a + b * ln(s / (1 - s)))))
 - **Paused is not off.** While the model cannot be used (§2), bookmarks go on waiting.
 - **The card** counts active bookmarks that are Left over, and those with None that have no keyword. It replaces Tagging Sessions, which are removed in the same version; "AI review" here always means the one on Detail.
 - **The job** reads bookmarks that are Waiting, outside Trash, and whose page details are not still on the way.
+
+### The job
+
+`KeywordTaggingJob`, one unique job without a notification. It holds the store's lock, loads the model once, writes after each bookmark, and goes on until nothing waits, also with pages saved in the meantime. What waits is in the database, so a start only wakes the job up, and a stopped one goes on where it was.
+
+| Event | Start |
+| :--- | :--- |
+| Share or manual save | After 1 minute. Later saves join and do not postpone it |
+| End of an RSS fetch or of a single article's retry | At once |
+| Browser bookmarks added; end of a run that fills in their page details | At once, for those whose details arrived, failed, or are switched off |
+| The app comes to the front | After the first frame |
+| Tagging is switched on, or a model can be used again after a pause | At once |
+
+- Nothing starts while the model cannot be used. Except after a share or manual save, nothing starts while tagging is off or no bookmark is ready either. A start during a run adds one more run behind it, because the run may have passed its last look at the database.
+- **Order:** fewest attempts first, then the newest.
+- **Title:** `titleForKeywords` gets the display name of the domain as the site's name. When that is empty or only the host, it is the title of the feed. The other titles are the newest 50 of the same domain.
+- **Attempts** are counted before anything reads the page and taken back when Android stops the job. A bookmark with two is checked without keywords, so one page cannot end the app again and again.
+- **The job never ends as failed**, because that would fail the run behind it too. After a failed write the rest waits for the next start.
+- **Discover** is marked stale once at the end of a run, and only when a bookmark dated before the present Discover day got a keyword ([Discover](rediscovery.md)).
+- **Switching off** stops the job, and `followKeywordTagging` then turns Waiting into Left over. That also happens at the start of the app, in case it ended in between.
+
+### Keywords added while the tag editor is open
+
+The editor knows the keywords from when it opened, also after a rotation or an end of the process. Saving writes the user's list and then what was added since, up to 10 keywords; what does not fit is left out. Only a keyword that was there when the editor opened counts as removed by the user.
 
 ### Candidates
 

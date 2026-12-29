@@ -8,12 +8,14 @@ import kotlinx.coroutines.runBlocking
 import me.bubblespark.tidilo.data.BookmarkRepository
 import me.bubblespark.tidilo.data.EntityCandidateStore
 import me.bubblespark.tidilo.data.ModelName
+import me.bubblespark.tidilo.data.keywordmodel.FakeKeywordTagging
+import me.bubblespark.tidilo.data.keywordmodel.KeywordTagging
 import me.bubblespark.tidilo.data.maintenance.LibraryMaintenanceRepository
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
 import me.bubblespark.tidilo.ui.screens.library.Tag
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -64,8 +66,8 @@ class KeywordTaggingRoomTest {
         wait("added", "removed")
         edit("added", "Old", "Mine")
         edit("removed", "Old")
-        assertTrue(save("added", "Acme" to 0.97, "Gone" to 0.97))
-        assertFalse(save("removed", "Acme" to 0.97, "Gone" to 0.97))
+        assertNotNull(save("added", "Acme" to 0.97, "Gone" to 0.97))
+        assertNull(save("removed", "Acme" to 0.97, "Gone" to 0.97))
         assertEquals(listOf("Old", "Mine", "Acme", "Gone"), entities("added"))
         assertEquals(listOf("Old"), entities("removed"))
         assertEquals(TaggingState.CHECKED, state("removed"))
@@ -92,7 +94,7 @@ class KeywordTaggingRoomTest {
         edit("a")
         maintain()
         assertEquals(emptyList<String>(), entities("a"))
-        assertFalse(save("a", "Acme" to 0.97))
+        assertNull(save("a", "Acme" to 0.97))
     }
 
     @Test fun aNameTurnedOffInReviewLeavesBothSources() = runBlocking {
@@ -131,12 +133,60 @@ class KeywordTaggingRoomTest {
         db.entityCandidateDao().insertAll(ids.map { EntityCandidateEntity(it, 0, "Acme $it", source = CandidateSource.MODEL, percentage = 0.8) })
         assertEquals(ids.map { listOf("Acme $it") }, ids.map { candidates(it) })
         for (id in ids) assertTrue(repository.moveToTrash(id))
-        assertFalse(save("WAITING", "Acme" to 0.97))
+        assertNull(save("WAITING", "Acme" to 0.97))
         LibraryMaintenanceRepository(context, db).pruneKeywordTagging()
         for (id in ids) repository.restoreFromTrash(id)
         assertUnchanged()
         assertEquals("waiting names do not come back", emptyList<String>(), ids.flatMap { candidates(it) })
-        assertTrue(save("WAITING", "Acme" to 0.97))
+        assertNotNull(save("WAITING", "Acme" to 0.97))
+    }
+
+    @Test fun theNextBookmarkIsReadyAndHasTheFewestAttempts() = runBlocking {
+        seed(row("old", createdAt = 1), row("new", createdAt = 3), row("fetching", createdAt = 9), row("trashed", createdAt = 8), row("checked", createdAt = 7))
+        wait("old", "new", "fetching", "trashed", "checked", "gone")
+        tagging.check("checked")
+        repository.moveToTrash("trashed")
+        db.bookmarkEnrichmentDao().insertAll(listOf(BookmarkEnrichmentEntity("fetching")))
+        assertEquals("new", tagging.nextWaiting()?.bookmarkId)
+        tagging.countAttempt("new")
+        assertEquals("old", tagging.nextWaiting()?.bookmarkId)
+        tagging.takeBackAttempt("new")
+        tagging.takeBackAttempt("new")
+        assertEquals(KeywordTaggingEntity("new", TaggingState.WAITING), tagging.nextWaiting())
+
+        tagging.check("new")
+        tagging.check("old")
+        assertNull(tagging.nextWaiting())
+        db.bookmarkEnrichmentDao().delete("fetching")
+        assertEquals("fetching", tagging.nextWaiting()?.bookmarkId)
+    }
+
+    @Test fun theStoredNameAndOtherTitlesOfASite() = runBlocking {
+        db.rssDao().putFeed(RssFeedEntity("feed", "https://example.com/feed", "Feed title"))
+        seed(row("a").copy(rssFeedId = "feed"), row("other").copy(url = "https://other.example/x"))
+        seed(*Array(52) { row("t$it", createdAt = 100L + it) })
+        assertEquals("Feed title", tagging.siteName("a"))
+        assertEquals("", tagging.siteName("t0"))
+        for (host in listOf("example.com", "www.example.com", " ")) {
+            db.domainPolicyDao().upsert(DomainPolicyEntity("example.com", displayName = host))
+            assertEquals("Feed title", tagging.siteName("a"))
+        }
+        db.domainPolicyDao().upsert(DomainPolicyEntity("example.com", displayName = "Example News"))
+        assertEquals("Example News", tagging.siteName("a"))
+        assertEquals("the newest 50 of the same site", (51 downTo 2).map { "t$it" }, tagging.otherTitles("a"))
+        repository.moveToTrash("a")
+        assertNull("removed during a run", tagging.siteName("a"))
+    }
+
+    @Test fun maintenancePromotesNamesOnlyWhileTaggingIsOn() = runBlocking {
+        seed(row("a"), row("b"))
+        wait("a")
+        save("a", "Acme" to 0.8)
+        edit("b", "Acme")
+        LibraryMaintenanceRepository(context, db, keywordTagging = KeywordTagging.Off).promoteEntityCandidates()
+        assertEquals(emptyList<String>(), entities("a"))
+        LibraryMaintenanceRepository(context, db, keywordTagging = FakeKeywordTagging()).promoteEntityCandidates()
+        assertEquals(listOf("Acme"), entities("a"))
     }
 
     @Test fun switchingOffReachesTrash() = runBlocking {

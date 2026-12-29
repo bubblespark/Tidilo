@@ -37,6 +37,11 @@ import me.bubblespark.tidilo.data.db.ImportNotificationEntity
 import me.bubblespark.tidilo.data.db.NotificationType
 import me.bubblespark.tidilo.data.db.ImportTaskDao
 import me.bubblespark.tidilo.data.db.ImportTaskEntity
+import me.bubblespark.tidilo.data.db.KeywordTaggingEntity
+import me.bubblespark.tidilo.data.db.TaggingState
+import me.bubblespark.tidilo.data.keywordmodel.KeywordTagging
+import me.bubblespark.tidilo.data.keywordmodel.KeywordTaggingJob
+import me.bubblespark.tidilo.data.keywordmodel.keywordTagging
 
 import me.bubblespark.tidilo.parser.WebPageParser
 import me.bubblespark.tidilo.parser.DirectArticleNetwork
@@ -129,8 +134,8 @@ private sealed class FinalSaveResult {
 
 private fun defaultCandidateExtractor(): EntityCandidateExtractor = EntityCandidateExtractor.default()
 
-private fun defaultPageTagCollector(database: AppDatabase?): suspend (String, List<String>) -> Unit =
-    if (database == null) { _, _ -> } else { id, tags -> EntityCandidateStore(database, modelOn = false).collect(id, tags) }
+private fun defaultPageTagCollector(database: AppDatabase?, keywordTagging: KeywordTagging): suspend (String, List<String>) -> Unit =
+    if (database == null) { _, _ -> } else { id, tags -> EntityCandidateStore(database, modelOn = keywordTagging.isOn).collect(id, tags) }
 
 private fun defaultTransactionRunner(database: AppDatabase?): TransactionRunner {
     val fallbackMutex = Mutex()
@@ -183,8 +188,11 @@ class ImportRepository internal constructor(
     private val repositoryScope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
     private val articleAcquirer: suspend (String) -> WebArticle = { error("Article network is not configured") },
     private val candidateExtractor: EntityCandidateExtractor = defaultCandidateExtractor(),
+    private val keywordTagging: KeywordTagging = KeywordTagging.Off,
+    /** Wakes the tagging job after a new save. */
+    private val startTagging: suspend () -> Unit = {},
     /** Stores a Direct save's page tags as entity candidates; runs inside the save transaction. */
-    private val collectPageTags: suspend (bookmarkId: String, pageTags: List<String>) -> Unit = defaultPageTagCollector(database),
+    private val collectPageTags: suspend (bookmarkId: String, pageTags: List<String>) -> Unit = defaultPageTagCollector(database, keywordTagging),
     private val transactionRunner: TransactionRunner = defaultTransactionRunner(database),
     private val domainPolicyAdapter: ImportDomainPolicyAdapter = ImportDomainPolicyAdapter.NO_OP,
     private val mediaCacheAdapter: ImportMediaCacheAdapter = ImportMediaCacheAdapter.NO_OP,
@@ -244,6 +252,7 @@ class ImportRepository internal constructor(
         if (url != null) {
             onEnteringTransaction?.invoke(url)
         }
+        keywordTagging.prepare()
         return transactionRunner.run(block)
     }
 
@@ -942,9 +951,17 @@ class ImportRepository internal constructor(
         }
     }
 
-    /** Persists a Direct save and, in the same transaction, stores its page tags as entity candidates. */
+    /**
+     * Persists a Direct save and, in the same transaction, lets the keyword model wait for it and stores its page tags as
+     * entity candidates. Only for a page that is not in the library yet.
+     */
     private suspend fun persistDirectSave(target: ImportTask): BookmarkItem =
         persistDirectBookmarkInTransaction(skippedBookmark(target)).also { saved ->
+            if (keywordTagging.isOn) {
+                database?.keywordTaggingDao()?.insertNew(listOf(KeywordTaggingEntity(saved.id, TaggingState.WAITING)))
+                // Not part of the transaction: the job starts later and finds nothing if this save is rolled back.
+                repositoryScope.launch { startTagging() }
+            }
             if (target.rssFeedId == null) collectPageTags(saved.id, EntityTagPolicy.filterAutomatic(target.pageTags, MAX_PAGE_TAGS))
         }
 
@@ -1221,6 +1238,8 @@ class ImportRepository internal constructor(
                     }
                 },
                 isPrivateContentBookmarkable = isPrivateBookmarkable,
+                keywordTagging = keywordTagging(appContext),
+                startTagging = { KeywordTaggingJob.startSoon(appContext) },
                 rssAdapter = defaultRssAdapter(
                     database = db,
                     isPrivateContentBookmarkable = isPrivateBookmarkable,

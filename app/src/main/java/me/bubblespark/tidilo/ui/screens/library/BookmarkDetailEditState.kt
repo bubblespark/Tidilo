@@ -15,7 +15,8 @@ internal data class NoteWrite(val text: String, val edits: Map<Unit, Long>)
 /** Entities and replacements contain display spelling, never raw input. */
 private data class EntityTagDraft(val entities: List<String>, val replacements: Map<String, String> = emptyMap())
 internal data class EntityTagConflict(val entered: String, val existing: String, val skeletonKey: String)
-internal data class TagCommit(val tag: Tag, val isPrivate: Boolean, val replacements: Map<String, String>)
+/** [opened] holds the stored keywords from when the editor opened. */
+internal data class TagCommit(val tag: Tag, val isPrivate: Boolean, val replacements: Map<String, String>, val opened: List<String>)
 
 /** [entered] is a display spelling, already cleaned: alias targets must keep a leading '#' that cleaning would strip. */
 private fun entityTagConflict(entered: String, draft: EntityTagDraft, library: Map<String, String>): EntityTagConflict? {
@@ -82,6 +83,8 @@ internal class BookmarkDetailEditState(initialNote: String, noteEdited: Boolean 
         private set
     var draftEntities by mutableStateOf<List<String>>(emptyList())
         private set
+    /** What the user saw when the editor opened; only a keyword of this list can be removed by the user. */
+    private var openedEntities = emptyList<String>()
     var draftIsPrivate by mutableStateOf(false)
         private set
     var draftReplacements by mutableStateOf<Map<String, String>>(emptyMap())
@@ -113,6 +116,7 @@ internal class BookmarkDetailEditState(initialNote: String, noteEdited: Boolean 
         val showAddEntityDialog: Boolean,
         val showEntityBottomSheet: Boolean,
         val draftTag: Tag,
+        val openedEntities: List<String>,
         val draftIsPrivate: Boolean,
         val draftReplacements: Map<String, String>,
         val tagSaveFailed: Boolean,
@@ -148,6 +152,7 @@ internal class BookmarkDetailEditState(initialNote: String, noteEdited: Boolean 
         draftCategory = tag.category
         draftSubcategory = tag.subcategory
         draftEntities = tag.entities
+        openedEntities = tag.entities
         draftIsPrivate = isPrivate
         draftReplacements = emptyMap()
         tagSaveFailed = false
@@ -174,7 +179,8 @@ internal class BookmarkDetailEditState(initialNote: String, noteEdited: Boolean 
         return TagCommit(
             tag = Tag.fromDisplayValues(draftCategory, draftSubcategory, draftEntities),
             isPrivate = draftIsPrivate,
-            replacements = draftReplacements
+            replacements = draftReplacements,
+            opened = openedEntities
         )
     }
 
@@ -309,6 +315,7 @@ internal class BookmarkDetailEditState(initialNote: String, noteEdited: Boolean 
         showAddEntityDialog = showAddEntityDialog,
         showEntityBottomSheet = showEntityBottomSheet,
         draftTag = Tag(draftCategory, draftSubcategory, draftEntities),
+        openedEntities = openedEntities,
         draftIsPrivate = draftIsPrivate,
         draftReplacements = draftReplacements,
         tagSaveFailed = tagSaveFailed,
@@ -328,6 +335,7 @@ internal class BookmarkDetailEditState(initialNote: String, noteEdited: Boolean 
                 draftCategory = saved.draftTag.category
                 draftSubcategory = saved.draftTag.subcategory
                 draftEntities = saved.draftTag.entities
+                openedEntities = saved.openedEntities
                 draftIsPrivate = saved.draftIsPrivate
                 draftReplacements = saved.draftReplacements
                 tagSaveFailed = saved.tagSaveFailed
@@ -348,6 +356,7 @@ internal class BookmarkDetailEditState(initialNote: String, noteEdited: Boolean 
                     putBoolean("add", snapshot.showAddEntityDialog)
                     putBoolean("picker", snapshot.showEntityBottomSheet)
                     putTag("draft", snapshot.draftTag)
+                    putStringArrayList("opened", ArrayList(snapshot.openedEntities))
                     putBoolean("draftPrivate", snapshot.draftIsPrivate)
                     putMap("draftPending", snapshot.draftReplacements)
                     putBoolean("tagSaveFailed", snapshot.tagSaveFailed)
@@ -367,6 +376,7 @@ internal class BookmarkDetailEditState(initialNote: String, noteEdited: Boolean 
                         showAddEntityDialog = saved.getBoolean("add"),
                         showEntityBottomSheet = saved.getBoolean("picker"),
                         draftTag = saved.tag("draft"),
+                        openedEntities = saved.getStringArrayList("opened").orEmpty(),
                         draftIsPrivate = saved.getBoolean("draftPrivate"),
                         draftReplacements = saved.map("draftPending"),
                         tagSaveFailed = saved.getBoolean("tagSaveFailed"),

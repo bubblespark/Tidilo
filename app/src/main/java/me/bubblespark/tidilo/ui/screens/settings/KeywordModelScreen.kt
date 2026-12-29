@@ -52,6 +52,7 @@ import me.bubblespark.tidilo.data.keywordmodel.KeywordModelDownload
 import me.bubblespark.tidilo.data.keywordmodel.KeywordModelFailure
 import me.bubblespark.tidilo.data.keywordmodel.KeywordModelState
 import me.bubblespark.tidilo.data.keywordmodel.KeywordModelStore
+import me.bubblespark.tidilo.data.keywordmodel.KeywordTaggingJob
 import me.bubblespark.tidilo.ui.components.TidiloAlertDialog
 import me.bubblespark.tidilo.ui.components.TidiloPageHeader
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
@@ -69,7 +70,9 @@ internal fun KeywordModelScreen(onNavigateBack: () -> Unit) {
             stopJob = { KeywordModelDownload.stop(context) },
             dismissed = AppConfig.dismissedKeywordModelFailure,
             dismiss = AppConfig::dismissKeywordModelFailure,
-            enableTagging = { AppConfig.setKeywordTaggingSwitch(true) }
+            enableTagging = { AppConfig.setKeywordTaggingSwitch(true) },
+            stopTagging = { KeywordTaggingJob.stop(context) },
+            startTagging = { KeywordTaggingJob.startIfWaiting(context) }
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()

@@ -37,6 +37,7 @@ internal fun openMigratedDatabase(context: Context, name: String): AppDatabase =
             AppDatabase.MIGRATION_27_28,
             AppDatabase.MIGRATION_28_29,
             AppDatabase.MIGRATION_29_30,
+            AppDatabase.MIGRATION_30_31,
         )
         .addCallback(AppDatabase.DERIVED_DATA_CALLBACK)
         .build()
@@ -75,7 +76,10 @@ internal fun restoreLegacyAiSkippedColumns(execSql: (String) -> Unit) {
     execSql("ALTER TABLE trashed_bookmarks ADD COLUMN isAiSkipped INTEGER NOT NULL DEFAULT 0")
 }
 
-/** Undoes v30 on a current-schema database: removes the keyword model's tables and puts the page tag table of v29 back. */
+/** Undoes v31 on a current-schema database: removes the count of attempts. */
+internal fun undoVersion31(execSql: (String) -> Unit) = execSql("ALTER TABLE `keyword_tagging` DROP COLUMN `attempts`")
+
+/** Undoes v31 and v30 on a current-schema database: removes the keyword model's tables and puts the page tag table of v29 back. */
 internal fun undoVersion30(execSql: (String) -> Unit) {
     execSql("DROP TABLE `keyword_tagging`")
     execSql("DROP TABLE `keyword_run_additions`")

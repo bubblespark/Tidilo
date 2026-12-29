@@ -10,6 +10,7 @@ import kotlinx.coroutines.CancellationException
 import androidx.room.withTransaction
 import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.db.RssNotificationRunEntity
+import me.bubblespark.tidilo.data.keywordmodel.KeywordTaggingJob
 import me.bubblespark.tidilo.data.notifications.NotificationCoordinator
 import java.util.UUID
 import java.util.concurrent.TimeUnit
@@ -44,7 +45,10 @@ class RssFetchWorker(context: Context, parameters: WorkerParameters) : Coroutine
             NotificationCoordinator.getInstance(applicationContext).publishCompletedRssRuns()
             RssScheduler.reschedule(applicationContext, finishingWorkId = id)
             saved?.let { workDataOf(MANUAL_SAVED_COUNT to it) } ?: Data.EMPTY
-        })
+        }).also {
+            // Also for a run that is tried again: what it has saved so far need not wait for the rest.
+            KeywordTaggingJob.startIfWaiting(applicationContext)
+        }
     }
 }
 

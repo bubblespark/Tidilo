@@ -76,12 +76,12 @@ class EntityCandidateStore(
     /**
      * Stores what the keyword model found in [bookmarkId], sure names as keywords and the rest as candidates, promotes them,
      * and marks the bookmark as checked. Replaces only the model's own candidates. Keywords that a bookmark of the
-     * Discover card's run brings are recorded for Undo. False, changing nothing, when the bookmark is gone, in Trash, or
-     * no longer waiting.
+     * Discover card's run brings are recorded for Undo. Returns every keyword added, also on other bookmarks; null, changing
+     * nothing, when the bookmark is gone, in Trash, or no longer waiting.
      */
-    suspend fun saveModelNames(bookmarkId: String, names: List<ModelName>): Boolean {
-        val state = tagging.find(bookmarkId)?.takeIf { it.state == TaggingState.WAITING } ?: return false
-        val bookmark = bookmarks.getBookmarkById(bookmarkId) ?: return false
+    suspend fun saveModelNames(bookmarkId: String, names: List<ModelName>): List<KeywordRunAddition>? {
+        val state = tagging.find(bookmarkId)?.takeIf { it.state == TaggingState.WAITING } ?: return null
+        val bookmark = bookmarks.getBookmarkById(bookmarkId) ?: return null
         val stored = names.filter { it.percentage >= SUGGESTION_PERCENTAGE && entitySkeletonKey(it.value).isNotEmpty() }.sortedByDescending { it.percentage }
         val spellings = bookmarks.findCanonicalEntitySpellings(stored.map { entitySkeletonKey(it.value) })
         val percentages = stored.map { it.copy(value = spellings[entitySkeletonKey(it.value)] ?: it.value) }
@@ -98,9 +98,9 @@ class EntityCandidateStore(
         }
         if (rows.isNotEmpty()) candidates.insertAll(rows)
         tagging.check(bookmarkId)
-        val promoted = promote(found.map(::entitySkeletonKey))
-        if (state.inRun) tagging.insertAdditions(keywords.map { KeywordRunAddition(bookmarkId, entitySkeletonKey(it)) } + promoted)
-        return true
+        val added = keywords.map { KeywordRunAddition(bookmarkId, entitySkeletonKey(it)) } + promote(found.map(::entitySkeletonKey))
+        if (state.inRun) tagging.insertAdditions(added)
+        return added
     }
 
     /** A name that became a keyword leaves both sources, or it could come back after the user removed it. */

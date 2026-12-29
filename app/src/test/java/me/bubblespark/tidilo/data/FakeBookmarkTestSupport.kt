@@ -214,6 +214,14 @@ internal class InMemoryKeywordTaggingDao : KeywordTaggingDao by unusedDaoProxy()
         rows[bookmarkId] = KeywordTaggingEntity(bookmarkId, TaggingState.CHECKED, rows[bookmarkId]?.inRun == true)
     }
     override suspend fun insertAdditions(rows: List<KeywordRunAddition>) { additions += rows }
+    /** In the order they were added; which bookmarks are ready is SQL. */
+    override suspend fun nextWaiting() = rows.values.filter { it.state == TaggingState.WAITING }.minByOrNull { it.attempts }
+    override suspend fun countAttempt(bookmarkId: String) { rows.computeIfPresent(bookmarkId) { _, row -> row.copy(attempts = row.attempts + 1) } }
+    override suspend fun takeBackAttempt(bookmarkId: String) { rows.computeIfPresent(bookmarkId) { _, row -> row.copy(attempts = maxOf(row.attempts - 1, 0)) } }
+    /** Null stands for a bookmark that is gone. */
+    var onSiteName: (String) -> String? = { "" }
+    override suspend fun siteName(bookmarkId: String) = onSiteName(bookmarkId)
+    override suspend fun otherTitles(bookmarkId: String) = emptyList<String>()
 }
 
 /** In-memory [EngagementDao]; orphan pruning needs real tables and is covered by instrumentation tests. */

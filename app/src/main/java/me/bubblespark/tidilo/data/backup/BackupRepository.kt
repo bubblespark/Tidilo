@@ -29,6 +29,8 @@ import me.bubblespark.tidilo.data.browserimport.BookmarkEnrichmentScheduler
 import me.bubblespark.tidilo.data.browserimport.BrowserBookmarkAdder
 import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.discover.DiscoverRepository
+import me.bubblespark.tidilo.data.keywordmodel.KeywordTaggingJob
+import me.bubblespark.tidilo.data.keywordmodel.keywordTagging
 import me.bubblespark.tidilo.data.rss.RssPreferences
 import me.bubblespark.tidilo.data.rss.RssScheduler
 
@@ -489,7 +491,9 @@ class BackupRepository internal constructor(
                     snapshotLock = { block -> discover.withSnapshotLock { block() } },
                     untitledFolder = { context.getString(R.string.browser_bookmarks_untitled_folder) },
                     onDomainsCommitted = { domains.mergeCommitted(it) },
-                    refreshers = listOf({ discover.recomputeToday() }, { BookmarkEnrichmentScheduler.schedule(context) })
+                    refreshers = listOf({ discover.recomputeToday() }, { BookmarkEnrichmentScheduler.schedule(context) },
+                        { KeywordTaggingJob.startIfWaiting(context) }),
+                    keywordTagging = keywordTagging(context)
                 )
             )
         }

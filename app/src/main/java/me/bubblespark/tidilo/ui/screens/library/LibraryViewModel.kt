@@ -488,12 +488,12 @@ class LibraryViewModel internal constructor(
     internal val tagSaves: StateFlow<Map<String, TagSaveStatus>> = mutableTagSaves.asStateFlow()
 
     /** Commits a tag-dialog edit once; the result stays in [tagSaves] until [consumeTagSave]. */
-    fun commitBookmarkTags(id: String, tag: Tag, isPrivate: Boolean, replacements: Map<String, String>) {
+    fun commitBookmarkTags(id: String, tag: Tag, isPrivate: Boolean, replacements: Map<String, String>, opened: List<String>) {
         if (mutableTagSaves.value[id] == TagSaveStatus.Saving) return
         mutableTagSaves.update { it + (id to TagSaveStatus.Saving) }
         scope.launch {
             val result = try {
-                store.updateBookmarkTags(id, tag, isPrivate, replacements)
+                store.updateBookmarkTags(id, tag, isPrivate, replacements, opened)
                 TagSaveStatus.Saved
             } catch (e: CancellationException) {
                 throw e

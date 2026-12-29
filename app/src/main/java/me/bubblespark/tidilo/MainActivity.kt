@@ -2,6 +2,7 @@ package me.bubblespark.tidilo
 
 import android.content.Intent
 import androidx.compose.runtime.computedStateOf
+import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.launch
 import me.bubblespark.tidilo.data.notifications.NotificationCoordinator
 import android.os.Bundle
@@ -28,7 +29,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -45,6 +49,7 @@ import androidx.navigation.compose.rememberNavController
 import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.config.BackgroundMotion
 import me.bubblespark.tidilo.data.ImportOutcome
+import me.bubblespark.tidilo.data.keywordmodel.KeywordTaggingJob
 import me.bubblespark.tidilo.ui.components.AmbientLightingState
 import me.bubblespark.tidilo.ui.components.BackgroundMotionClock
 import me.bubblespark.tidilo.ui.components.BackgroundMotionEffect
@@ -99,6 +104,13 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         notificationDestination.value = notificationRoute(intent)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                // The second frame begins after the first one was drawn.
+                repeat(2) { val _ = awaitFrame() }
+                KeywordTaggingJob.startIfWaiting(applicationContext)
+            }
+        }
 
         setContent {
             val selectedTheme by AppConfig.currentTheme.collectAsStateWithLifecycle()

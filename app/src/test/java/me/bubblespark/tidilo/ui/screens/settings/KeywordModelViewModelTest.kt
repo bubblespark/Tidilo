@@ -43,6 +43,7 @@ class KeywordModelViewModelTest {
     private val dismissed = MutableStateFlow<String?>(null)
     private val starts = mutableListOf<Boolean>()
     private var enabled = 0
+    private val tagging = java.util.Collections.synchronizedList(mutableListOf<String>())
     private val viewModels = mutableListOf<KeywordModelViewModel>()
 
     @Before fun setMain() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -63,7 +64,7 @@ class KeywordModelViewModelTest {
     /** A new one stands for a new start of the app: files, job, and stored values stay. */
     private fun viewModel(wanted: Int = 1, previous: Int? = null, store: KeywordModelStore = store(wanted, previous)): KeywordModelViewModel {
         runBlocking { store.cleanUp() }
-        return KeywordModelViewModel({ store }, job, { starts += it }, {}, dismissed, { dismissed.value = it }, { enabled++ })
+        return KeywordModelViewModel({ store }, job, { starts += it }, {}, dismissed, { dismissed.value = it }, { enabled++ }, { tagging += "stop" }, { tagging += "start" })
             .also(viewModels::add)
     }
 
@@ -216,6 +217,9 @@ class KeywordModelViewModelTest {
         // The first thing that follows the card: no other card in between.
         assertEquals(KeywordModelUiState(KeywordModelState.UP_TO_DATE, null, 2, 100, 100, 100), accepted.await { it.card != card.card })
         assertEquals(0, enabled)
+        // The card goes away before the job starts again.
+        runBlocking { withTimeout(5_000) { while (tagging.size < 2) delay(5) } }
+        assertEquals("a running job would keep the old model", listOf("stop", "start"), tagging)
     }
 
     @Test fun aDeletionGoesOnWhenTheUserLeaves() {
@@ -227,5 +231,6 @@ class KeywordModelViewModelTest {
         owner.clear()
 
         runBlocking { withTimeout(5_000) { while (folder.root.list().orEmpty().isNotEmpty()) delay(10) } }
+        assertEquals("a running job would keep the model", listOf("stop"), tagging)
     }
 }

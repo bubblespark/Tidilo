@@ -11,11 +11,15 @@ import me.bubblespark.tidilo.data.DomainPolicyStore
 import me.bubblespark.tidilo.data.EntityTagPolicy
 import me.bubblespark.tidilo.data.db.BookmarkEntity
 import me.bubblespark.tidilo.data.db.ImportTaskEntity
+import me.bubblespark.tidilo.data.db.KeywordTaggingEntity
 import me.bubblespark.tidilo.data.db.RssSeenItemEntity
+import me.bubblespark.tidilo.data.db.TaggingState
+import me.bubblespark.tidilo.data.keywordmodel.KeywordTagging
 
 internal class RssIngestionStore(
     private val database: AppDatabase,
-    private val domainPolicyStore: DomainPolicyStore? = null
+    private val domainPolicyStore: DomainPolicyStore? = null,
+    private val keywordTagging: KeywordTagging = KeywordTagging.Off
 ) {
     private val rss = database.rssDao()
 
@@ -65,6 +69,7 @@ internal class RssIngestionStore(
         runId: String? = null,
         classification: me.bubblespark.tidilo.parser.StandardClassification? = null): Boolean {
         domainPolicyStore?.awaitReady()
+        keywordTagging.prepare()
         return database.withTransaction {
         val current = rss.feed(feed.id) ?: return@withTransaction false
         if (current.deleted || !current.enabled || current.revision != feed.revision) return@withTransaction false
@@ -96,6 +101,7 @@ internal class RssIngestionStore(
                     createdAt = task.createdAt,
                     updatedAt = System.currentTimeMillis(), isPrivate = isPrivate,
                     ogImageUrl = article.ogImageUrl, rssFeedId = feed.id, rssPublishedAt = task.rssPublishedAt))
+                if (keywordTagging.isOn) database.keywordTaggingDao().insertNew(listOf(KeywordTaggingEntity(task.id, TaggingState.WAITING)))
             }
             database.importTaskDao().deleteById(task.id)
             recordOutcome(runId, task.id, "DIRECT")

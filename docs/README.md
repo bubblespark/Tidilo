@@ -44,7 +44,7 @@ cd Tidilo
 | [library_navigation.md](library_navigation.md) | Top-level layers and floating toolbar, modal navigation rail, header actions, and manual import dialog. |
 | [library_maintenance.md](library_maintenance.md) | Daily network-independent RSS bookmark expiration and orphan cache cleanup. |
 | [aicore.md](aicore.md) | Optional AI Analysis: AICore integration, prompt design, output parsing, quota handling, fallback. |
-| [keyword_model.md](keyword_model.md) | Planned for v0.7.0: on-device keyword model without AICore, its files, marks, percentages, tagging states, and reference data. |
+| [keyword_model.md](keyword_model.md) | On-device keyword model without AICore: its files, marks, percentages, background job, tagging states, and reference data. |
 | [notifications.md](notifications.md) | Android notification channels and import/RSS result reporting. |
 | [og_image_cache.md](og_image_cache.md) | Preview image cache and card image priority. |
 | [domain_icon_cache.md](domain_icon_cache.md) | Domain icon recovery and caching. |

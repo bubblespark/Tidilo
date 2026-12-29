@@ -82,7 +82,7 @@ The app shows the licences of everything it contains ([Settings §1.2](ui_settin
 - **An update** needs a look at the licence of the new version, and at its copyright line for MIT texts.
 - **One entry per project**, such as AndroidX or Kotlin. Apache 2.0 is stored once. MIT texts are stored per project, and so are the `NOTICE` files that a project brings along.
 - **ONNX Runtime**: take `LICENSE` and `ThirdPartyNotices.txt` from the tag of the version. The library itself does not contain them.
-- **ML Kit and Play services** are under Google's terms, so their entries link to these. The notices inside the libraries are collected into `google-notices.txt`:
+- **ML Kit and Play services** are under Google's terms, so their entries link to these. The notices inside the libraries are collected into `google-notices.txt`. Build the app first, because the script reads the downloaded libraries:
 
   ```powershell
   ./gradlew -q :app:dependencies --configuration releaseRuntimeClasspath | python tools/collect_google_notices.py

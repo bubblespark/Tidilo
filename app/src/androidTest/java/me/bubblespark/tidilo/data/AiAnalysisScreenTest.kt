@@ -129,6 +129,8 @@ class AiAnalysisScreenTest {
         await(string(R.string.ai_model_ready))
         click("Disable")
         awaitMode(AiAnalysisMode.DISABLE)
+        await(string(R.string.ai_model_off_hint))
+        assertTrue(nodes(hasText(string(R.string.ai_model_check_again))).isEmpty())
         composeRule.waitUntil(5_000) { nodes(hasText("GenerateContentRequest")).isEmpty() }
         await("Disable")
         click("AICore")
@@ -198,13 +200,12 @@ class AiAnalysisScreenTest {
             awaitMode(AiAnalysisMode.DISABLE)
 
             ready = true
-            click(string(R.string.ai_model_check_again))
-            await(string(R.string.ai_model_ready))
             back.performSemanticsAction(SemanticsActions.RequestFocus)
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
             awaitFocus(string(R.string.settings_ai_analysis_aicore))
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_SPACE)
             awaitMode(AiAnalysisMode.AICORE)
+            await(string(R.string.ai_model_ready))
         } finally {
             instrumentation.setInTouchMode(true)
         }
@@ -212,11 +213,14 @@ class AiAnalysisScreenTest {
 
     @Test fun downloadFailureCanBeRetriedAndCompletionKeepsAiDisabled() {
         var available = false
+        var checks = 0
         var attempts = 0
         val finishDownload = CompletableDeferred<Unit>()
         val progressUpdates = CompletableDeferred<(Float?) -> Unit>()
+        composeRule.runOnUiThread { AppConfig.setAiAnalysisMode(AiAnalysisMode.DISABLE) }
         show(
             checkReadiness = {
+                checks++
                 AiCoreReadiness.Status(if (available) FeatureStatus.AVAILABLE else FeatureStatus.DOWNLOADABLE)
             },
             requestDownload = { reportProgress ->
@@ -229,10 +233,13 @@ class AiAnalysisScreenTest {
                 }
             }
         )
-        click(string(R.string.settings_ai_analysis_disable))
-        awaitMode(AiAnalysisMode.DISABLE)
+        await(string(R.string.ai_model_off_hint))
+        assertEquals(0, checks)
+        assertEquals(0, attempts)
+        click(string(R.string.settings_ai_analysis_aicore))
         val download = string(R.string.ai_model_download)
         await(download)
+        assertEquals(1, checks)
         assertEquals(0, attempts)
         click(download)
         val failed = await(string(R.string.ai_model_download_failed))

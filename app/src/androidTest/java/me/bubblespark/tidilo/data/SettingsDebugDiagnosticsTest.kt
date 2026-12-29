@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -30,19 +31,33 @@ import java.util.Locale
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import me.bubblespark.tidilo.R
+import me.bubblespark.tidilo.config.AiAnalysisMode
+import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.data.VocabularyHealth
 import me.bubblespark.tidilo.ui.screens.settings.InfoRow
 import me.bubblespark.tidilo.ui.screens.settings.SettingsDebugScreen
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
 class SettingsDebugDiagnosticsTest {
     @get:Rule val composeRule = createComposeRule()
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private var previousMode = AiAnalysisMode.DISABLE
+
+    @Before fun setUp() {
+        previousMode = AppConfig.aiAnalysisMode.value
+        composeRule.runOnUiThread { AppConfig.setAiAnalysisMode(AiAnalysisMode.AICORE) }
+    }
+
+    @After fun tearDown() {
+        composeRule.runOnUiThread { AppConfig.setAiAnalysisMode(previousMode) }
+    }
 
     private fun await(text: String): SemanticsNode {
         composeRule.waitUntil(5_000) {
@@ -52,6 +67,7 @@ class SettingsDebugDiagnosticsTest {
     }
 
     @Test fun checksOnEntryAndRefreshesTheSameStatus() {
+        composeRule.runOnUiThread { AppConfig.setAiAnalysisMode(AiAnalysisMode.DISABLE) }
         val initial = CompletableDeferred<AiCoreReadiness>()
         val refresh = CompletableDeferred<AiCoreReadiness>()
         var requests = 0
@@ -64,6 +80,15 @@ class SettingsDebugDiagnosticsTest {
                 }
             }
         }
+        await(context.getString(R.string.ai_analysis_off_state))
+        await(context.getString(R.string.debug_prompt_api_off_hint))
+        composeRule.onNode(hasText(context.getString(R.string.debug_prompt_api_check_status)) and hasClickAction())
+            .assertIsNotEnabled()
+        composeRule.onNode(hasText(context.getString(R.string.debug_prompt_api_run_test)) and hasClickAction())
+            .assertIsNotEnabled()
+        assertEquals(0, requests)
+
+        composeRule.runOnUiThread { AppConfig.setAiAnalysisMode(AiAnalysisMode.AICORE) }
         await(context.getString(R.string.settings_ai_analysis_checking))
         initial.complete(AiCoreReadiness.Status(FeatureStatus.DOWNLOADABLE))
         await(context.getString(R.string.debug_prompt_api_download_required))

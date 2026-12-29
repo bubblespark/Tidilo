@@ -7,8 +7,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -58,15 +58,31 @@ import me.bubblespark.tidilo.data.AiCoreStatusStore
 import me.bubblespark.tidilo.data.TaggingSessionRepository
 import me.bubblespark.tidilo.data.downloadAiCoreModel
 import me.bubblespark.tidilo.ui.components.TidiloPageHeader
+import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
 import me.bubblespark.tidilo.ui.components.aiCoreStatusText
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
-import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
 
 internal data class AiModelSetupState(
+    val checking: Boolean = false,
     val readiness: AiCoreReadiness? = null,
     val downloading: Boolean = false,
     val downloadFailed: Boolean = false
 )
+
+internal fun isAiCoreChoiceEnabled(mode: AiAnalysisMode, state: AiModelSetupState): Boolean = when {
+    state.checking || state.downloading -> false
+    mode == AiAnalysisMode.AICORE -> state.readiness?.isAvailable == true
+    else -> state.readiness != AiCoreReadiness.Status(FeatureStatus.UNAVAILABLE) &&
+        state.readiness != AiCoreReadiness.Status(FeatureStatus.DOWNLOADABLE)
+}
+
+internal fun aiModelSetupStatusText(mode: AiAnalysisMode, state: AiModelSetupState): Int = when {
+    state.downloading -> R.string.ai_model_downloading
+    state.downloadFailed -> R.string.ai_model_download_failed
+    state.checking -> R.string.settings_ai_analysis_checking
+    state.readiness == null -> if (mode == AiAnalysisMode.DISABLE) R.string.ai_model_off_hint else R.string.settings_ai_analysis_checking
+    else -> aiCoreStatusText(state.readiness)
+}
 
 internal class AiModelSetupViewModel : ViewModel() {
     private val _state = MutableStateFlow(AiModelSetupState())
@@ -75,17 +91,43 @@ internal class AiModelSetupViewModel : ViewModel() {
     val progress = _progress.asStateFlow()
     private var operation: Job? = null
 
-    fun initialize(inspect: suspend () -> AiCoreReadiness) {
-        if (operation == null) refresh(inspect)
+    /** Checks readiness on entry only when AI Analysis is already on. */
+    fun initialize(mode: AiAnalysisMode, inspect: suspend () -> AiCoreReadiness) {
+        if (mode == AiAnalysisMode.AICORE && operation == null) refresh(inspect)
+    }
+
+    /** Checks readiness on demand when the user selects AICore, enabling it only if ready. */
+    fun selectAiCore(inspect: suspend () -> AiCoreReadiness, onEnable: () -> Unit) {
+        if (operation?.isCompleted == false) return
+        if (_state.value.readiness?.isAvailable == true) {
+            onEnable()
+            return
+        }
+        _state.value = AiModelSetupState(checking = true)
+        operation = viewModelScope.launch {
+            val readiness = inspectSafely(inspect)
+            ensureActive()
+            _state.value = AiModelSetupState(readiness = readiness)
+            if (readiness.isAvailable) onEnable()
+        }
+    }
+
+    /** Cancels any active check or download and returns the setup panel to the idle off state. */
+    fun selectDisable(onDisable: () -> Unit) {
+        operation?.cancel()
+        operation = null
+        _progress.value = null
+        _state.value = AiModelSetupState()
+        onDisable()
     }
 
     fun refresh(inspect: suspend () -> AiCoreReadiness) {
         if (operation?.isCompleted == false) return
-        _state.value = AiModelSetupState()
+        _state.value = AiModelSetupState(checking = true)
         operation = viewModelScope.launch {
             val readiness = inspectSafely(inspect)
             ensureActive()
-            _state.value = AiModelSetupState(readiness)
+            _state.value = AiModelSetupState(readiness = readiness)
         }
     }
 
@@ -121,7 +163,7 @@ internal class AiModelSetupViewModel : ViewModel() {
     }
 }
 
-/** Availability restricts selection without changing the user's persisted mode. */
+/** Availability restricts selection without changing the user's persisted mode unless explicitly chosen. */
 @Composable
 internal fun AiAnalysisScreen(
     onNavigateBack: () -> Unit,
@@ -142,21 +184,23 @@ internal fun AiAnalysisScreen(
     val taggingCount by countFlow.collectAsStateWithLifecycle(initialValue = null)
     val setupModel = viewModel<AiModelSetupViewModel>()
     val modelState by setupModel.state.collectAsStateWithLifecycle()
-    LaunchedEffect(setupModel) { setupModel.initialize(checkAiCoreReadiness) }
+    LaunchedEffect(setupModel) { setupModel.initialize(mode, checkAiCoreReadiness) }
 
     AiAnalysisContent(
         mode = mode,
-
         readiness = modelState.readiness,
         onNavigateBack = onNavigateBack,
         onModeChange = { selected ->
-            if (selected == AiAnalysisMode.DISABLE || setupModel.state.value.readiness?.isAvailable == true) {
-                AppConfig.setAiAnalysisMode(selected)
+            when (selected) {
+                AiAnalysisMode.DISABLE -> setupModel.selectDisable { AppConfig.setAiAnalysisMode(AiAnalysisMode.DISABLE) }
+                AiAnalysisMode.AICORE -> setupModel.selectAiCore(checkAiCoreReadiness) {
+                    AppConfig.setAiAnalysisMode(AiAnalysisMode.AICORE)
+                }
             }
         },
-
         onNavigateToParameters = onNavigateToGenerateContentRequest,
         modifier = modifier,
+        checking = modelState.checking,
         downloading = modelState.downloading,
         downloadProgress = setupModel.progress,
         downloadFailed = modelState.downloadFailed,
@@ -171,13 +215,12 @@ internal fun AiAnalysisScreen(
 @Composable
 internal fun AiAnalysisContent(
     mode: AiAnalysisMode,
-
     readiness: AiCoreReadiness?,
     onNavigateBack: () -> Unit,
     onModeChange: (AiAnalysisMode) -> Unit,
-
     onNavigateToParameters: () -> Unit,
     modifier: Modifier = Modifier,
+    checking: Boolean = false,
     downloading: Boolean = false,
     downloadProgress: StateFlow<Float?>? = null,
     downloadFailed: Boolean = false,
@@ -188,15 +231,16 @@ internal fun AiAnalysisContent(
     /** Null on a phone that cannot run the keyword model. */
     onNavigateToKeywordModel: (() -> Unit)? = null
 ) {
+    val setupState = AiModelSetupState(checking, readiness, downloading, downloadFailed)
     TidiloScreenScaffold(contentWindowInsets = screenSystemInsets(), modifier = modifier, header = {
         TidiloPageHeader(title = stringResource(R.string.settings_ai_analysis_title), onNavigateBack = onNavigateBack)
     }) { contentPadding ->
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding)
             .padding(bottom = 32.dp)) {
             SettingsSectionTitle(stringResource(R.string.settings_ai_analysis_using_model_title))
-            AiModelChoices(mode, readiness, onModeChange)
+            AiModelChoices(mode, setupState, onModeChange)
             Spacer(Modifier.height(20.dp))
-            AiModelSetup(readiness, downloading, downloadProgress, downloadFailed, onRefresh, onDownload)
+            AiModelSetup(mode, setupState, downloadProgress, onRefresh, onDownload)
             // Shown only while AI is ready (mode AICORE and the remembered status AVAILABLE).
             if (taggingCount != null) {
                 Spacer(Modifier.height(20.dp))
@@ -243,10 +287,10 @@ internal fun AiAnalysisContent(
 }
 
 @Composable
-private fun AiModelChoices(mode: AiAnalysisMode, readiness: AiCoreReadiness?, onModeChange: (AiAnalysisMode) -> Unit) {
+private fun AiModelChoices(mode: AiAnalysisMode, state: AiModelSetupState, onModeChange: (AiAnalysisMode) -> Unit) {
     SettingsGroup(Modifier.selectableGroup()) {
         SettingsRadioRow(stringResource(R.string.settings_ai_analysis_aicore), mode == AiAnalysisMode.AICORE,
-            onClick = { onModeChange(AiAnalysisMode.AICORE) }, enabled = readiness?.isAvailable == true,
+            onClick = { onModeChange(AiAnalysisMode.AICORE) }, enabled = isAiCoreChoiceEnabled(mode, state),
             subtitle = stringResource(R.string.settings_ai_analysis_aicore_desc))
         SettingsDivider()
         SettingsRadioRow(stringResource(R.string.settings_ai_analysis_disable), mode == AiAnalysisMode.DISABLE,
@@ -256,19 +300,14 @@ private fun AiModelChoices(mode: AiAnalysisMode, readiness: AiCoreReadiness?, on
 
 @Composable
 private fun AiModelSetup(
-    readiness: AiCoreReadiness?,
-    downloading: Boolean,
+    mode: AiAnalysisMode,
+    state: AiModelSetupState,
     progress: StateFlow<Float?>?,
-    downloadFailed: Boolean,
     onRefresh: (() -> Unit)?,
     onDownload: (() -> Unit)?
 ) {
     SettingsSectionTitle(stringResource(R.string.ai_model_status_title))
-    val status = when {
-        downloading -> R.string.ai_model_downloading
-        downloadFailed -> R.string.ai_model_download_failed
-        else -> aiCoreStatusText(readiness)
-    }
+    val status = aiModelSetupStatusText(mode, state)
     SettingsGroup {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
@@ -279,17 +318,19 @@ private fun AiModelSetup(
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.bodyMedium
             )
-            if (downloading) {
+            if (state.downloading) {
                 DownloadProgress(progress)
-            } else if (readiness == AiCoreReadiness.Status(FeatureStatus.DOWNLOADING)) {
+            } else if (state.readiness == AiCoreReadiness.Status(FeatureStatus.DOWNLOADING)) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
-            if (!downloading && readiness == AiCoreReadiness.Status(FeatureStatus.DOWNLOADABLE) && onDownload != null) {
+            if (!state.checking && !state.downloading &&
+                state.readiness == AiCoreReadiness.Status(FeatureStatus.DOWNLOADABLE) && onDownload != null) {
                 Button(onClick = onDownload) {
-                    Text(stringResource(if (downloadFailed) R.string.common_retry else R.string.ai_model_download))
+                    Text(stringResource(if (state.downloadFailed) R.string.common_retry else R.string.ai_model_download))
                 }
             }
-            if (!downloading && readiness != null && onRefresh != null) {
+            if (mode == AiAnalysisMode.AICORE && !state.checking && !state.downloading &&
+                state.readiness != null && onRefresh != null) {
                 TextButton(onClick = onRefresh) { Text(stringResource(R.string.ai_model_check_again)) }
             }
         }

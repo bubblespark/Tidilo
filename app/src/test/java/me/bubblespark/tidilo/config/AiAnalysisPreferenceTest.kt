@@ -1,5 +1,7 @@
 package me.bubblespark.tidilo.config
 
+import android.content.pm.PackageManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
@@ -7,106 +9,143 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AiAnalysisPreferenceTest {
-    @Test fun failedPackageInspectionStillCompletesInitializationWithExistingDefault() = runBlocking {
-        val saved = mutableListOf<AiAnalysisMode>()
-        val preference = AiAnalysisPreference(null) { saved.add(it) }
-        val initialized = async {
-            preference.initialize(detectFreshInstallation { error("Package inspection failed") }) {
-                error("Unknown install history must not probe AICore")
-            }
-        }
-        kotlinx.coroutines.withTimeout(1000) { initialized.await() }
-        assertEquals(listOf(AiAnalysisMode.AICORE), saved)
-        assertEquals(AiAnalysisMode.AICORE, preference.mode.value)
-    }
-
     @Test fun installationDetectionPreservesCancellationAndRecognizesUpdates() {
         assertTrue(detectFreshInstallation { 100L to 100L })
         assertFalse(detectFreshInstallation { 100L to 200L })
-        val cancellation = kotlinx.coroutines.CancellationException("Cancelled")
+        assertFalse(detectFreshInstallation { error("Package inspection failed") })
+        val cancellation = CancellationException("Cancelled")
         try {
             detectFreshInstallation { throw cancellation }
             fail("Cancellation must propagate")
-        } catch (caught: kotlinx.coroutines.CancellationException) {
+        } catch (caught: CancellationException) {
             assertSame(cancellation, caught)
         }
     }
-    @Test fun freshInstallationUsesAvailableStatusOnlyOnce() = runBlocking {
-        for (available in listOf(true, false)) {
-            val saved = mutableListOf<AiAnalysisMode>()
-            val preference = AiAnalysisPreference(null) { saved.add(it) }
-            var calls = 0
-            preference.initialize(true) { calls++; available }
-            preference.initialize(true) { error("Must not check on subsequent launches") }
-            val expected = if (available) AiAnalysisMode.AICORE else AiAnalysisMode.DISABLE
-            assertEquals(expected, preference.mode.value)
-            assertEquals(listOf(expected), saved)
-            assertEquals(1, calls)
+
+    @Test fun packageInstalledCheckDistinguishesMissingPackageFromUnexpectedErrors() {
+        assertTrue(isPackageInstalled { })
+        assertFalse(isPackageInstalled { throw PackageManager.NameNotFoundException("com.google.android.aicore") })
+        assertTrue(isPackageInstalled { throw IllegalStateException("Transient PM error") })
+        val cancellation = CancellationException("Cancelled")
+        try {
+            isPackageInstalled { throw cancellation }
+            fail("Cancellation must propagate")
+        } catch (caught: CancellationException) {
+            assertSame(cancellation, caught)
         }
     }
 
-    @Test fun upgradesAndExplicitSelectionsNeverGetOverwritten() = runBlocking {
-        val saved = mutableListOf<AiAnalysisMode>()
-        val upgrade = AiAnalysisPreference(null) { saved.add(it) }
-        upgrade.initialize(false) { error("Do not probe existing installs") }
-        assertEquals(listOf(AiAnalysisMode.AICORE), saved)
-        for (mode in AiAnalysisMode.entries) {
-            val existing = AiAnalysisPreference(mode) { error("Do not overwrite saved choices") }
-            existing.initialize(true) { error("Do not check saved choices") }
-            assertEquals(mode, existing.mode.value)
-        }
-    }
-
-    @Test fun manualChoiceWinsWhileFirstAvailabilityCheckIsInFlight() = runBlocking {
-        val started = CompletableDeferred<Unit>()
-        val release = CompletableDeferred<Unit>()
+    @Test fun missingSavedModeStartsDisabledWithoutCheckingOrQueryingPackages() = runBlocking {
         val saved = mutableListOf<AiAnalysisMode>()
         val preference = AiAnalysisPreference(null) { saved.add(it) }
-        val initialization = async {
-            preference.initialize(true) { started.complete(Unit); release.await(); true }
-        }
-        started.await()
-        preference.setMode(AiAnalysisMode.DISABLE)
-        release.complete(Unit)
-        initialization.await()
+        assertEquals(AiAnalysisMode.DISABLE, preference.mode.value)
+
+        preference.initializeAtLaunch(
+            isAiCoreAppInstalled = { error("Missing mode must not query PackageManager") },
+            check = { error("Missing mode must not start ML Kit") }
+        )
+
         assertEquals(listOf(AiAnalysisMode.DISABLE), saved)
         assertEquals(AiAnalysisMode.DISABLE, preference.mode.value)
     }
 
-    @Test fun cancelledInitializationDoesNotPersistADecision() = runBlocking {
-        val started = CompletableDeferred<Unit>()
-        val saved = mutableListOf<AiAnalysisMode>()
-        val preference = AiAnalysisPreference(null) { saved.add(it) }
-        val initialization = async {
-            preference.initialize(true) { started.complete(Unit); kotlinx.coroutines.awaitCancellation() }
-        }
-        started.await()
-        initialization.cancel()
-        initialization.join()
-        assertTrue(saved.isEmpty())
-        preference.initialize(true) { false }
-        assertEquals(listOf(AiAnalysisMode.DISABLE), saved)
+    @Test fun savedDisableSkipsLaunchCheckAndDoesNotWrite() = runBlocking {
+        val preference = AiAnalysisPreference(AiAnalysisMode.DISABLE) { error("Must not overwrite saved DISABLE") }
+
+        preference.initializeAtLaunch(
+            isAiCoreAppInstalled = { error("Disabled mode must not query PackageManager") },
+            check = { error("Disabled mode must not start ML Kit") }
+        )
+
+        assertEquals(AiAnalysisMode.DISABLE, preference.mode.value)
     }
 
-    @Test fun launchRunsExactlyOneCheck() = runBlocking {
+    @Test fun savedAiCoreWithoutAiCoreAppSavesDisableWithoutStartingMlKit() = runBlocking {
+        val saved = mutableListOf<AiAnalysisMode>()
+        val preference = AiAnalysisPreference(AiAnalysisMode.AICORE) { saved.add(it) }
+        var packageChecks = 0
+
+        preference.initializeAtLaunch(
+            isAiCoreAppInstalled = { packageChecks++; false },
+            check = { error("Must not start ML Kit when com.google.android.aicore is absent") }
+        )
+
+        assertEquals(1, packageChecks)
+        assertEquals(listOf(AiAnalysisMode.DISABLE), saved)
+        assertEquals(AiAnalysisMode.DISABLE, preference.mode.value)
+    }
+
+    @Test fun savedAiCoreWithAiCoreAppInstalledRunsOneCheckAndKeepsAiCoreRegardlessOfResult() = runBlocking {
         for (available in listOf(true, false)) {
-            var calls = 0
-            val fresh = AiAnalysisPreference(null) {}
-            fresh.initializeWithLaunchCheck(true) { calls++; available }
-            assertEquals(1, calls)
-            assertEquals(if (available) AiAnalysisMode.AICORE else AiAnalysisMode.DISABLE, fresh.mode.value)
+            val saved = mutableListOf<AiAnalysisMode>()
+            val preference = AiAnalysisPreference(AiAnalysisMode.AICORE) { saved.add(it) }
+            var packageChecks = 0
+            var mlKitChecks = 0
+
+            preference.initializeAtLaunch(
+                isAiCoreAppInstalled = { packageChecks++; true },
+                check = { mlKitChecks++; available }
+            )
+
+            assertEquals(1, packageChecks)
+            assertEquals(1, mlKitChecks)
+            assertTrue("Saved AICORE must not be overwritten when AICore app is installed", saved.isEmpty())
+            assertEquals(AiAnalysisMode.AICORE, preference.mode.value)
         }
-        var upgradeCalls = 0
-        val upgrade = AiAnalysisPreference(null) {}
-        upgrade.initializeWithLaunchCheck(false) { upgradeCalls++; false }
-        assertEquals(1, upgradeCalls)
-        assertEquals(AiAnalysisMode.AICORE, upgrade.mode.value)
-        for (mode in AiAnalysisMode.entries) {
-            var calls = 0
-            val existing = AiAnalysisPreference(mode) { error("Do not overwrite saved choices") }
-            existing.initializeWithLaunchCheck(true) { calls++; mode == AiAnalysisMode.DISABLE }
-            assertEquals(1, calls)
-            assertEquals(mode, existing.mode.value)
+    }
+
+    @Test fun savedAiCoreWithUnexpectedPackageLookupErrorKeepsAiCoreAndChecksOnce() = runBlocking {
+        val saved = mutableListOf<AiAnalysisMode>()
+        val preference = AiAnalysisPreference(AiAnalysisMode.AICORE) { saved.add(it) }
+        var mlKitChecks = 0
+
+        preference.initializeAtLaunch(
+            isAiCoreAppInstalled = { isPackageInstalled { throw IllegalStateException("Transient PM error") } },
+            check = { mlKitChecks++; true }
+        )
+
+        assertEquals(1, mlKitChecks)
+        assertTrue(saved.isEmpty())
+        assertEquals(AiAnalysisMode.AICORE, preference.mode.value)
+    }
+
+    @Test fun manualDisableDuringPackageCheckSkipsMlKitCheck() = runBlocking {
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val saved = mutableListOf<AiAnalysisMode>()
+        val preference = AiAnalysisPreference(AiAnalysisMode.AICORE) { saved.add(it) }
+        val launch = async {
+            preference.initializeAtLaunch(
+                isAiCoreAppInstalled = {
+                    started.complete(Unit)
+                    runBlocking { release.await() }
+                    true
+                },
+                check = { error("Must not start ML Kit after user switched to DISABLE") }
+            )
         }
+        started.await()
+        preference.setMode(AiAnalysisMode.DISABLE)
+        release.complete(Unit)
+        launch.await()
+
+        assertEquals(listOf(AiAnalysisMode.DISABLE), saved)
+        assertEquals(AiAnalysisMode.DISABLE, preference.mode.value)
+    }
+
+    @Test fun manualAiCoreBeforeLaunchInitChecksNormally() = runBlocking {
+        val saved = mutableListOf<AiAnalysisMode>()
+        val preference = AiAnalysisPreference(null) { saved.add(it) }
+        preference.setMode(AiAnalysisMode.AICORE)
+        var mlKitChecks = 0
+
+        preference.initializeAtLaunch(
+            isAiCoreAppInstalled = { true },
+            check = { mlKitChecks++; true }
+        )
+
+        assertEquals(1, mlKitChecks)
+        assertEquals(listOf(AiAnalysisMode.AICORE), saved)
+        assertEquals(AiAnalysisMode.AICORE, preference.mode.value)
     }
 }

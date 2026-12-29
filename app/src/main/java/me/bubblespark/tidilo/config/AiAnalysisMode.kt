@@ -7,6 +7,6 @@ enum class AiAnalysisMode(val code: String) {
 
     companion object {
         fun fromCode(code: String?): AiAnalysisMode =
-            entries.firstOrNull { it.code == code } ?: AICORE
+            entries.firstOrNull { it.code == code } ?: DISABLE
     }
 }

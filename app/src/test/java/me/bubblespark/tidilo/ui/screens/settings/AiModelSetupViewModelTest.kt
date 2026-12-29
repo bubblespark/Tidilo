@@ -8,6 +8,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.config.AiAnalysisMode
 import me.bubblespark.tidilo.data.AiCoreDownloadResult
 import me.bubblespark.tidilo.data.AiCoreReadiness
@@ -141,6 +142,11 @@ class AiModelSetupViewModelTest {
         finish.complete(AiCoreDownloadResult.FAILED)
         assertTrue(model.state.value.downloadFailed)
         assertNull(model.progress.value)
+    }
+
+    @Test fun initialStatusTextShowsOffHintOnlyWhenDisabled() {
+        assertEquals(R.string.ai_model_off_hint, aiModelSetupStatusText(AiAnalysisMode.DISABLE, AiModelSetupState()))
+        assertEquals(R.string.settings_ai_analysis_checking, aiModelSetupStatusText(AiAnalysisMode.AICORE, AiModelSetupState()))
     }
 
     @Test fun debugPromptTesterRefusesToOpenModelWhenAiAnalysisIsDisabled() = runTest {

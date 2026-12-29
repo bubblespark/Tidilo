@@ -63,14 +63,7 @@ internal class AiAnalysisPreference(initialMode: AiAnalysisMode?, private val pe
         }
         if (!shouldInspect) return@withLock
 
-        val installed = try {
-            isAiCoreAppInstalled()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            true
-        }
-        if (!installed) {
+        if (!isAiCoreAppInstalled()) {
             synchronized(selectionLock) {
                 if (currentMode.value == AiAnalysisMode.AICORE) setMode(AiAnalysisMode.DISABLE)
             }

@@ -76,6 +76,14 @@ internal fun isAiCoreChoiceEnabled(mode: AiAnalysisMode, state: AiModelSetupStat
         state.readiness != AiCoreReadiness.Status(FeatureStatus.DOWNLOADABLE)
 }
 
+internal fun aiModelSetupStatusText(mode: AiAnalysisMode, state: AiModelSetupState): Int = when {
+    state.downloading -> R.string.ai_model_downloading
+    state.downloadFailed -> R.string.ai_model_download_failed
+    state.checking -> R.string.settings_ai_analysis_checking
+    state.readiness == null -> if (mode == AiAnalysisMode.DISABLE) R.string.ai_model_off_hint else R.string.settings_ai_analysis_checking
+    else -> aiCoreStatusText(state.readiness)
+}
+
 internal class AiModelSetupViewModel : ViewModel() {
     private val _state = MutableStateFlow(AiModelSetupState())
     val state = _state.asStateFlow()
@@ -299,13 +307,7 @@ private fun AiModelSetup(
     onDownload: (() -> Unit)?
 ) {
     SettingsSectionTitle(stringResource(R.string.ai_model_status_title))
-    val status = when {
-        state.downloading -> R.string.ai_model_downloading
-        state.downloadFailed -> R.string.ai_model_download_failed
-        state.checking -> R.string.settings_ai_analysis_checking
-        state.readiness == null -> R.string.ai_model_off_hint
-        else -> aiCoreStatusText(state.readiness)
-    }
+    val status = aiModelSetupStatusText(mode, state)
     SettingsGroup {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),

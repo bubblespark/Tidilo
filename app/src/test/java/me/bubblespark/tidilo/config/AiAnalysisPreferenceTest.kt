@@ -94,6 +94,21 @@ class AiAnalysisPreferenceTest {
         }
     }
 
+    @Test fun savedAiCoreWithUnexpectedPackageLookupErrorKeepsAiCoreAndChecksOnce() = runBlocking {
+        val saved = mutableListOf<AiAnalysisMode>()
+        val preference = AiAnalysisPreference(AiAnalysisMode.AICORE) { saved.add(it) }
+        var mlKitChecks = 0
+
+        preference.initializeAtLaunch(
+            isAiCoreAppInstalled = { isPackageInstalled { throw IllegalStateException("Transient PM error") } },
+            check = { mlKitChecks++; true }
+        )
+
+        assertEquals(1, mlKitChecks)
+        assertTrue(saved.isEmpty())
+        assertEquals(AiAnalysisMode.AICORE, preference.mode.value)
+    }
+
     @Test fun manualDisableDuringPackageCheckSkipsMlKitCheck() = runBlocking {
         val started = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()

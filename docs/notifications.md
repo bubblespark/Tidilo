@@ -44,9 +44,11 @@ For a saved duplicate or an RSS promotion, Notification history offers **Open sa
 
 Manual AI review reports generation errors inside the review screen.
 
-## New keyword model
+## Keyword model
 
 When the app wants another [keyword model](keyword_model.md) than the one on the phone, its start adds one unread row to the Notification history, once per wanted model (`announceKeywordModelUpdate`). There is no OS notification. The row is stored in `import_notifications` with `type = INFO`, empty `url` and `domain`, and the message `Keyword model update`. It shows no URL and has the button **Open Keyword model**.
+
+When the [check of a downloaded model](keyword_model.md#check-of-a-downloaded-model) ends below its limit while the Keyword model screen is not on the display, the download job adds one unread row of the same form with the message `Keyword model decision` (`announceKeywordModelDecision`). An app in the background counts as not on the display.
 
 ## Page details of added browser bookmarks
 

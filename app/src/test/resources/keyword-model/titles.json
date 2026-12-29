@@ -103,5 +103,82 @@
     "siteName": "Green Bench",
     "otherTitles": [],
     "result": "Green Bench | Fixing a chair"
+  },
+  {
+    "case": "the title is a stored name that holds a sign",
+    "title": "Tech - Blog",
+    "siteName": "Tech - Blog",
+    "otherTitles": ["Fixing a chair - Tech - Blog"],
+    "result": "Tech - Blog"
+  },
+  {
+    "case": "this title is the only one with the ending",
+    "title": "A - B",
+    "siteName": "",
+    "otherTitles": [],
+    "result": "A - B"
+  },
+  {
+    "case": "the ending is a chapter that another page shares",
+    "title": "Fixing a chair | Part 1",
+    "siteName": "Green Bench",
+    "otherTitles": ["Fixing a door | Part 1"],
+    "result": "Fixing a chair"
+  },
+  {
+    "case": "a wide space around the sign",
+    "title": "椅子を直す\u3000｜\u3000みどり工房",
+    "siteName": "みどり工房",
+    "otherTitles": [],
+    "result": "椅子を直す"
+  },
+  {
+    "case": "the stored name with spaces around it",
+    "title": "Fixing a chair | Green Bench",
+    "siteName": " Green Bench ",
+    "otherTitles": [],
+    "result": "Fixing a chair"
+  },
+  {
+    "case": "an ASCII colon is no sign",
+    "title": "Fixing a chair: Green Bench",
+    "siteName": "Green Bench",
+    "otherTitles": [],
+    "result": "Fixing a chair: Green Bench"
+  },
+  {
+    "case": "a full stop and hyphen do not matter",
+    "title": "Fixing a chair | greenbench.",
+    "siteName": "Green-Bench",
+    "otherTitles": [],
+    "result": "Fixing a chair"
+  },
+  {
+    "case": "nothing but the sign in front",
+    "title": " | Green Bench",
+    "siteName": "Green Bench",
+    "otherTitles": [],
+    "result": " | Green Bench"
+  },
+  {
+    "case": "another page has the ending behind another sign",
+    "title": "Fixing a chair | Green Bench",
+    "siteName": "",
+    "otherTitles": ["Doors – Green Bench"],
+    "result": "Fixing a chair"
+  },
+  {
+    "case": "a stored name with a sign has to match exactly",
+    "title": "Fixing a chair - tech blog - green bench",
+    "siteName": "Tech Blog - Green Bench",
+    "otherTitles": [],
+    "result": "Fixing a chair - tech blog - green bench"
+  },
+  {
+    "case": "empty title",
+    "title": "",
+    "siteName": "Green Bench",
+    "otherTitles": [],
+    "result": ""
   }
 ]

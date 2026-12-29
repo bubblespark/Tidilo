@@ -31,7 +31,7 @@ Storage is scanned on entry and on every resume (including resume without stop),
 
 ## Keyword model
 
-A row of its own below the cache card shows the size of the [keyword model](keyword_model.md) and of an unfinished download, and opens the screen where both can be deleted ([Settings](ui_settings.md#31-keyword-model-keywordmodelscreenkt)). It is not part of the cache: clearing the cache keeps it. The size is read each time the screen becomes visible, is decimal (49 MB, as in the release), and the row is hidden when nothing is on the phone.
+A row of its own below the cache card shows the size of the [keyword model](keyword_model.md) and of a download that is unfinished or waits for the user's decision, and opens the screen where both can be deleted ([Settings](ui_settings.md#31-keyword-model-keywordmodelscreenkt)). It is not part of the cache: clearing the cache keeps it. The size is read each time the screen becomes visible, is decimal (49 MB, as in the release), and the row is hidden when nothing is on the phone.
 
 ## Validation
 

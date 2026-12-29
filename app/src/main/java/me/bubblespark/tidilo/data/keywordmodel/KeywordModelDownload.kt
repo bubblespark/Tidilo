@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import me.bubblespark.tidilo.data.db.AppDatabase
 
 /** Why a download ended for good. The user has to start it again. */
 internal enum class KeywordModelFailure { NO_SPACE, BROKEN_FILE, NOT_LOADABLE }
@@ -91,6 +92,9 @@ internal object KeywordModelDownload {
     /** Output of a failed job: the number of the model that it wanted. */
     const val NUMBER = "number"
     internal const val ALLOW_METERED = "allowMetered"
+
+    /** Whether the user sees the Keyword model screen. */
+    @Volatile var isScreenOpen = false
 
     /**
      * Starts the download or goes on with an unfinished one. [allowMetered] is the user's yes to the size on a metered
@@ -151,8 +155,13 @@ internal class KeywordModelDownloadWorker @JvmOverloads constructor(
             val failure = downloadKeywordModel(store, releases, { connect(it, allowMetered) }) {
                 setProgress(workDataOf(KeywordModelDownload.BYTES to it))
             }
-            if (failure == null) Result.success()
-            else Result.failure(workDataOf(KeywordModelDownload.FAILURE to failure.name, KeywordModelDownload.NUMBER to store.wanted.number))
+            if (failure != null) {
+                return@withLock Result.failure(workDataOf(KeywordModelDownload.FAILURE to failure.name, KeywordModelDownload.NUMBER to store.wanted.number))
+            }
+            announceKeywordModelDecision(store, KeywordModelDownload.isScreenOpen) {
+                val _ = AppDatabase.getInstance(applicationContext).importNotificationDao().insert(it)
+            }
+            Result.success()
         } catch (error: IOException) {
             Log.w("KeywordModel", "The download will be resumed", error)
             Result.retry()
@@ -190,7 +199,8 @@ private const val KEYWORD_MODEL_RELEASES = "https://github.com/bubblespark/Tidil
 private const val TIMEOUT_MILLIS = 30_000
 
 /**
- * Downloads what is missing of the wanted model, checks it, and switches to it. Null when that model is in use.
+ * Downloads what is missing of the wanted model, checks it, and switches to it. Null when that model is in use, or
+ * when it waits for the user's decision ([KeywordModelStatus.undecided]).
  * An [IOException] means that a later call can go on from here.
  */
 internal suspend fun downloadKeywordModel(
@@ -203,7 +213,8 @@ internal suspend fun downloadKeywordModel(
 ): KeywordModelFailure? = withContext(Dispatchers.IO) {
     store.cleanUp()
     // Android can end the app between the switch and the end of the job, and then starts the job again.
-    if (store.state.value == KeywordModelState.UP_TO_DATE) return@withContext null
+    val status = store.status.value
+    if (status?.model == KeywordModelState.UP_TO_DATE || status?.undecided != null) return@withContext null
 
     val model = store.wanted
     val address = "$releases/keyword-model-v${model.number}/tidilo-keyword-model-v${model.number}"

@@ -165,7 +165,7 @@ internal fun HistoryRow(row: NotificationListItem.History, zone: ZoneId,
         Text(
             when {
                 failedDetails != null -> stringResource(R.string.browser_bookmarks_section)
-                kind == HistoryKind.KEYWORD_MODEL_UPDATE -> stringResource(R.string.keyword_model_title)
+                kind.opensKeywordModel -> stringResource(R.string.keyword_model_title)
                 else -> notification.domain
             },
             style = MaterialTheme.typography.titleSmall)
@@ -177,10 +177,10 @@ internal fun HistoryRow(row: NotificationListItem.History, zone: ZoneId,
             },
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
         // The summary of a fill stands for many bookmarks and the model for none, so they have no URL.
-        NotificationMetadata(notification.url.takeIf { failedDetails == null && kind != HistoryKind.KEYWORD_MODEL_UPDATE }, row.createdAt, zone)
+        NotificationMetadata(notification.url.takeIf { failedDetails == null && !kind.opensKeywordModel }, row.createdAt, zone)
         if (kind.opensSavedPage) {
             TextButton(onClick = { onOpenSavedPage(row) }) { Text(stringResource(R.string.import_open_saved_page)) }
-        } else if (kind == HistoryKind.KEYWORD_MODEL_UPDATE) {
+        } else if (kind.opensKeywordModel) {
             TextButton(onClick = onOpenKeywordModel) { Text(stringResource(R.string.keyword_model_open)) }
         }
     }

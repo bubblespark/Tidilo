@@ -11,6 +11,7 @@ class NotificationHistoryMessageTest {
         assertEquals(HistoryKind.DUPLICATE_IN_QUEUE, historyKind("Duplicate URL (Already in Queue)"))
         assertEquals(HistoryKind.PROMOTED_TO_LIBRARY, historyKind("Promoted from RSS to Library"))
         assertEquals(HistoryKind.KEYWORD_MODEL_UPDATE, historyKind("Keyword model update"))
+        assertEquals(HistoryKind.KEYWORD_MODEL_DECISION, historyKind("Keyword model decision"))
     }
 
     @Test fun constantsKeepStoredValues() {
@@ -18,6 +19,7 @@ class NotificationHistoryMessageTest {
         assertEquals("Duplicate URL (Already in Queue)", ImportNotificationMessages.DUPLICATE_IN_QUEUE)
         assertEquals("Promoted from RSS to Library", ImportNotificationMessages.PROMOTED_TO_LIBRARY)
         assertEquals("Keyword model update", ImportNotificationMessages.KEYWORD_MODEL_UPDATE)
+        assertEquals("Keyword model decision", ImportNotificationMessages.KEYWORD_MODEL_DECISION)
     }
 
     @Test fun browserDetailsSummaryCarriesItsCount() {
@@ -39,5 +41,10 @@ class NotificationHistoryMessageTest {
     @Test fun onlyLibraryDuplicatesAndPromotionsOpenSavedPage() {
         assertEquals(setOf(HistoryKind.DUPLICATE_IN_LIBRARY, HistoryKind.PROMOTED_TO_LIBRARY),
             HistoryKind.entries.filter { it.opensSavedPage }.toSet())
+    }
+
+    @Test fun bothNoticesOfTheKeywordModelOpenItsScreen() {
+        assertEquals(setOf(HistoryKind.KEYWORD_MODEL_UPDATE, HistoryKind.KEYWORD_MODEL_DECISION),
+            HistoryKind.entries.filter { it.opensKeywordModel }.toSet())
     }
 }

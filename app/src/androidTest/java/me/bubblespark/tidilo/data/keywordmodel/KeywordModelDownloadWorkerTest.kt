@@ -28,7 +28,8 @@ class KeywordModelDownloadWorkerTest {
         val vocab = "▁a\t-1.0\n".toByteArray()
         val root = File(context.cacheDir, "keyword-model-download-test").apply { deleteRecursively() }
         val store = KeywordModelStore(root, testModel(2, model, vocab), testModel(1, model, vocab)) {
-            openKeywordModelRuntime().createSession(it.path)
+            openKeywordModelRuntime().createSession(it.path).close()
+            1.0
         }
         val ranges = CopyOnWriteArrayList<String>()
         val server = ServerSocket(0)
@@ -82,7 +83,7 @@ class KeywordModelDownloadWorkerTest {
     }
 
     private fun testModel(number: Int, model: ByteArray, vocab: ByteArray) =
-        KeywordModel(number, file(model), file(vocab), 0.0, 1.0, 256, emptyList())
+        KeywordModel(number, file(model), file(vocab), 0.0, 1.0, 256, emptyList(), KeywordModelCheck("", "", emptyList()))
 
     private fun file(bytes: ByteArray) = KeywordModelFile(bytes.size.toLong(),
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) })

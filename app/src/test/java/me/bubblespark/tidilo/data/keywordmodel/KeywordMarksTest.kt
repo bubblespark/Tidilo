@@ -91,6 +91,17 @@ class KeywordMarksTest {
         assertEquals(listOf(KeywordMark(0, 7, 0.9, "product")), readMarks(logits, pieces, "ⅡDX Foo", kinds))
     }
 
+    /** A runtime that is badly wrong on a phone can give no number at all. */
+    @Test fun aScoreThatIsNoNumberBecomesNoMark() {
+        fun output(chance: Double) = FloatArray(29) { -30f }.also { it[0] = ln(1 - chance).toFloat(); it[1] = ln(chance).toFloat() }
+        val pieces = KeywordPieces(LongArray(3), intArrayOf(0, 4, 8), intArrayOf(3, 7, 11))
+        val broken = output(0.9).also { it[5] = Float.NaN }
+
+        assertEquals(listOf(KeywordMark(0, 3, 0.9, "product"), KeywordMark(8, 11, 0.8, "product")),
+            readMarks(arrayOf(output(0.9), broken, output(0.8)), pieces, "Foo Bar Baz", kinds))
+        assertEquals(emptyList<KeywordMark>(), readMarks(Array(3) { broken }, pieces, "Foo Bar Baz", kinds))
+    }
+
     @Test fun percentagesMatchTheReferenceData() {
         var compared = 0
         for (file in listOf("marks.json", "names.json")) {

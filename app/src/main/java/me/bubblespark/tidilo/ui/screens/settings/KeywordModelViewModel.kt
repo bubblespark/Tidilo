@@ -2,6 +2,8 @@ package me.bubblespark.tidilo.ui.screens.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import java.math.BigDecimal
+import java.math.RoundingMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -22,6 +24,7 @@ import me.bubblespark.tidilo.data.keywordmodel.KeywordModel
 import me.bubblespark.tidilo.data.keywordmodel.KeywordModelFailure
 import me.bubblespark.tidilo.data.keywordmodel.KeywordModelJob
 import me.bubblespark.tidilo.data.keywordmodel.KeywordModelState
+import me.bubblespark.tidilo.data.keywordmodel.KeywordModelStatus
 import me.bubblespark.tidilo.data.keywordmodel.KeywordModelStore
 
 /** What the card on top of the Keyword model screen is about. Bytes are what is on the phone of the wanted model. */
@@ -34,17 +37,24 @@ internal sealed interface KeywordModelCard {
     data object Checking : KeywordModelCard
     data class Stopped(val bytes: Long) : KeywordModelCard
     data class Failed(val reason: KeywordModelFailure, val bytes: Long) : KeywordModelCard
+    /** The download failed its check. The user uses it anyway or deletes it. */
+    data class Undecided(val confidence: Double) : KeywordModelCard
 }
+
+/** In percent with one decimal, cut and not rounded, so that 89.96% never reads as the limit of 90%. */
+internal fun confidenceText(confidence: Double): String =
+    BigDecimal.valueOf(confidence).movePointRight(2).setScale(1, RoundingMode.DOWN).toPlainString()
 
 /** Null when there is nothing to do. [dismissed] is the id of a failure that the user has already answered. */
 internal fun keywordModelCard(
-    state: KeywordModelState,
+    status: KeywordModelStatus,
     job: KeywordModelJob,
     wanted: KeywordModel,
     dismissed: String?,
     unfinishedBytes: Long
 ): KeywordModelCard? = when {
-    state == KeywordModelState.UP_TO_DATE -> null
+    status.model == KeywordModelState.UP_TO_DATE -> null
+    status.undecided != null -> KeywordModelCard.Undecided(status.undecided)
     job is KeywordModelJob.Running -> maxOf(job.bytes, unfinishedBytes).let {
         if (it >= wanted.bytes) KeywordModelCard.Checking else KeywordModelCard.Downloading(it)
     }
@@ -77,14 +87,14 @@ internal class KeywordModelViewModel(
 ) : ViewModel() {
     /** Opened off the main thread, because it looks for its folder. */
     private val store by lazy(openStore)
-    /** Deleting an unfinished download changes neither the job nor the state of the store. */
-    private val deletions = MutableStateFlow(0)
+    /** Deleting an unfinished download changes neither the job nor the status of the store. */
+    private val changes = MutableStateFlow(0)
 
     /** Null until the store was read. */
     val state: StateFlow<KeywordModelUiState?> = flow {
-        emitAll(combine(store.state.filterNotNull(), job, dismissed, deletions) { model, job, dismissed, _ ->
+        emitAll(combine(store.status.filterNotNull(), job, dismissed, changes) { status, job, dismissed, _ ->
             val files = store.files()
-            KeywordModelUiState(model, keywordModelCard(model, job, store.wanted, dismissed, files.unfinishedBytes),
+            KeywordModelUiState(status.model, keywordModelCard(status, job, store.wanted, dismissed, files.unfinishedBytes),
                 files.number, files.bytes, store.wanted.bytes, store.wanted.bytes - files.unfinishedBytes)
         })
     }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
@@ -97,19 +107,22 @@ internal class KeywordModelViewModel(
 
     fun stop() = stopJob()
 
-    fun deletePartial() = delete { it.deleteUnfinished() }
+    fun useUndecided() = change { it.useUndecided() }
 
-    fun deleteModel() = delete { it.delete() }
+    /** Also deletes a download that waits for the user's decision. */
+    fun deletePartial() = change { it.deleteUnfinished() }
+
+    fun deleteModel() = change { it.delete() }
 
     /** Goes on when the user leaves the screen right after the tap. */
-    private fun delete(files: suspend (KeywordModelStore) -> Unit) {
+    private fun change(files: suspend (KeywordModelStore) -> Unit) {
         val _ = viewModelScope.launch {
             withContext(NonCancellable + Dispatchers.IO) {
                 val failure = job.first() as? KeywordModelJob.Failed
                 files(store)
-                // Last, so that the card does not change before the files are gone.
+                // Last, so that the card does not change before the files did.
                 if (failure != null) dismiss(failure.id)
-                deletions.update { it + 1 }
+                changes.update { it + 1 }
             }
         }
     }

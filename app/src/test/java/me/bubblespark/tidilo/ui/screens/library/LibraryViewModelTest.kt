@@ -108,7 +108,7 @@ class LibraryViewModelTest {
         override suspend fun recordDetailView(id: String, surface: EngagementSurface) { engagementFailure?.let { throw it } }
         override suspend fun recordSummaryPeek(id: String, surface: EngagementSurface) { engagementFailure?.let { throw it } }
         override suspend fun saveNote(id: String, note: String) = Unit
-        override suspend fun updateBookmarkTags(id: String, tag: Tag, isPrivate: Boolean, replacements: Map<String, String>) {
+        override suspend fun updateBookmarkTags(id: String, tag: Tag, isPrivate: Boolean, replacements: Map<String, String>, opened: List<String>) {
             tagSaveCalls++
             tagSaveGate?.await()
             tagSaveFailure?.let { throw it }
@@ -594,10 +594,10 @@ class LibraryViewModelTest {
         val store = FakeLibraryStore().apply { tagSaveGate = gate }
         fixture(store) { f ->
             val tag = Tag("Tool", "Tech", listOf("Kotlin"))
-            f.model.commitBookmarkTags("b1", tag, isPrivate = true, replacements = emptyMap())
+            f.model.commitBookmarkTags("b1", tag, isPrivate = true, replacements = emptyMap(), opened = emptyList())
             assertEquals(TagSaveStatus.Saving, f.model.tagSaves.value["b1"])
             // A duplicate commit while Saving must be ignored.
-            f.model.commitBookmarkTags("b1", tag, isPrivate = true, replacements = emptyMap())
+            f.model.commitBookmarkTags("b1", tag, isPrivate = true, replacements = emptyMap(), opened = emptyList())
             runCurrent()
             assertEquals(1, store.tagSaveCalls)
             assertEquals(TagSaveStatus.Saving, f.model.tagSaves.value["b1"])
@@ -614,7 +614,7 @@ class LibraryViewModelTest {
     @Test fun commitBookmarkTagsFailureReportsFailedAndConsumeClears() = runTest {
         val store = FakeLibraryStore().apply { tagSaveFailure = IOException("disk error") }
         fixture(store) { f ->
-            f.model.commitBookmarkTags("b1", Tag("Tool", "Tech", listOf("Kotlin")), isPrivate = true, replacements = emptyMap())
+            f.model.commitBookmarkTags("b1", Tag("Tool", "Tech", listOf("Kotlin")), isPrivate = true, replacements = emptyMap(), opened = emptyList())
             runCurrent()
             assertEquals(TagSaveStatus.Failed, f.model.tagSaves.value["b1"])
 
@@ -626,7 +626,7 @@ class LibraryViewModelTest {
     @Test fun commitBookmarkTagsCancellationPropagatesWithoutFailedState() = runTest {
         val store = FakeLibraryStore().apply { tagSaveFailure = CancellationException("cancelled") }
         fixture(store) { f ->
-            f.model.commitBookmarkTags("b1", Tag("Tool", "Tech", listOf("Kotlin")), isPrivate = true, replacements = emptyMap())
+            f.model.commitBookmarkTags("b1", Tag("Tool", "Tech", listOf("Kotlin")), isPrivate = true, replacements = emptyMap(), opened = emptyList())
             runCurrent()
             assertEquals(TagSaveStatus.Saving, f.model.tagSaves.value["b1"])
         }

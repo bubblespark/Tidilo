@@ -128,7 +128,7 @@ class LibraryLayerTest {
         override suspend fun recordDetailView(id: String, surface: EngagementSurface) = Unit
         override suspend fun recordSummaryPeek(id: String, surface: EngagementSurface) { peeks += id to surface }
         override suspend fun saveNote(id: String, note: String) = Unit
-        override suspend fun updateBookmarkTags(id: String, tag: Tag, isPrivate: Boolean, replacements: Map<String, String>) = Unit
+        override suspend fun updateBookmarkTags(id: String, tag: Tag, isPrivate: Boolean, replacements: Map<String, String>, opened: List<String>) = Unit
         override suspend fun applyAiProposal(id: String, description: String?, category: String?, subcategory: String?,
             entities: List<String>?, pageTags: List<String>, added: List<String>, declined: List<String>) = true
         override suspend fun moveToTrash(id: String) = true

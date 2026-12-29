@@ -607,7 +607,7 @@ internal fun BookmarkDetailScreen(
     fun confirmTagEditor() {
         if (isTagSaving) return
         val commit = edit.beginTagCommit()
-        viewModel.commitBookmarkTags(bookmark.id, commit.tag, commit.isPrivate, commit.replacements)
+        viewModel.commitBookmarkTags(bookmark.id, commit.tag, commit.isPrivate, commit.replacements, commit.opened)
     }
 
     TidiloScreenScaffold(contentWindowInsets = screenSystemInsets(),

@@ -20,6 +20,8 @@ import me.bubblespark.tidilo.parser.PreparedArticle
 import me.bubblespark.tidilo.parser.RssEntry
 import me.bubblespark.tidilo.parser.RssFeedParser
 import me.bubblespark.tidilo.parser.StandardClassification
+import me.bubblespark.tidilo.data.db.TaggingState
+import me.bubblespark.tidilo.data.keywordmodel.KeywordTagging
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -153,6 +155,25 @@ class RssIngestionStoreTest {
             val task = db.importTaskDao().getAllTasks().single()
             assertTrue(store.complete(feed, task, article(task.url)))
             assertEquals(listOf("Design Patterns"), db.bookmarkDao().getBookmarkByUrl(task.url)!!.entities)
+        } finally { db.close() }
+    }
+
+    @Test fun aNewArticleWaitsOnlyWhileTaggingIsOn() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(InstrumentationRegistry.getInstrumentation().targetContext, AppDatabase::class.java).build()
+        try {
+            val feed = RssFeedEntity("feed", "https://example.com/feed", "Feed")
+            db.rssDao().putFeed(feed)
+            suspend fun save(url: String, on: Boolean): String {
+                val store = RssIngestionStore(db, keywordTagging = object : KeywordTagging {
+                    override suspend fun prepare() = Unit
+                    override val isOn = on
+                })
+                assertTrue(store.stage(feed, listOf(RssEntry(url, url, "Post", "", "", null, null, emptyList())), 100))
+                assertTrue(store.complete(feed, db.importTaskDao().getAllTasks().single(), article(url)))
+                return db.bookmarkDao().getBookmarkByUrl(url)!!.id
+            }
+            assertEquals(TaggingState.WAITING, db.keywordTaggingDao().find(save("https://example.com/on", true))?.state)
+            assertEquals(null, db.keywordTaggingDao().find(save("https://example.com/off", false)))
         } finally { db.close() }
     }
 

@@ -100,6 +100,16 @@ class BookmarkDetailEditStateTest {
     }
 
     @Test
+    fun theCommitCarriesTheKeywordsFromTheOpening() {
+        val edit = BookmarkDetailEditState("")
+        edit.openTagEditor(Tag("Article", "Tech", listOf("Kotlin")), isPrivate = false)
+        edit.adoptPageTag("Rust")
+        val commit = edit.beginTagCommit()
+        assertEquals(listOf("Kotlin", "Rust"), commit.tag.entities)
+        assertEquals(listOf("Kotlin"), commit.opened)
+    }
+
+    @Test
     fun openTagEditor_startsDraftFromStoredValues() {
         val bookmark = createBookmark(tag = Tag("Media", "Game", listOf("Nintendo")), isPrivate = true)
         val edit = BookmarkDetailEditState(bookmark.note)

@@ -55,6 +55,14 @@ internal class KeywordModelStore(
     fun taggingOn(switch: Flow<Boolean> = AppConfig.keywordTaggingSwitch): Flow<Boolean> =
         combine(state.filterNotNull(), switch) { state, on -> on && state != KeywordModelState.NOT_DOWNLOADED }.distinctUntilChanged()
 
+    /** The present value of [taggingOn]; false before the state was read, see [ensureState]. */
+    fun isTaggingOn(): Boolean = AppConfig.keywordTaggingSwitch.value && state.value.let { it != null && it != KeywordModelState.NOT_DOWNLOADED }
+
+    /** Reads the state from the disk when [cleanUp] has not done it yet. */
+    fun ensureState() {
+        if (_state.value == null) publish()
+    }
+
     /** A tagging job holds it as long as it uses a model, so that no switch takes the model away. */
     val lock = Mutex()
 

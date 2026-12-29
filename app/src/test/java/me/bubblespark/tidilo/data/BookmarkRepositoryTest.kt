@@ -705,6 +705,36 @@ class BookmarkRepositoryTest {
         }
     }
 
+    @Test
+    fun keywordsAddedWhileTheEditorIsOpenFollowTheUsersList() = runBlocking {
+        val ten = List(EntityTagPolicy.MAX_ENTITIES) { "E$it" }
+        // Opened with, stored when saving, the user's list, result, whether the user removed one.
+        val cases = listOf(
+            listOf(listOf("Old"), listOf("Old", "Later"), listOf("Old", "Mine"), listOf("Old", "Mine", "Later")) to false,
+            listOf(listOf("Old", "Gone"), listOf("Old", "Gone", "Later"), listOf("Old"), listOf("Old", "Later")) to true,
+            listOf(ten, ten, ten, ten) to false,
+            listOf(ten.drop(1), ten.drop(1) + "Later", ten, ten) to false,
+            listOf(listOf("Old"), listOf("Old", "Later"), listOf("Old", "later"), listOf("Old", "Later")) to false
+        )
+        for ((lists, removed) in cases) {
+            val (opened, stored, draft, expected) = lists
+            val bookmarkDao = InMemoryBookmarkDao()
+            val tagging = InMemoryKeywordTaggingDao()
+            val scope = CoroutineScope(coroutineContext + SupervisorJob())
+            try {
+                bookmarkDao.insertAll(listOf(BookmarkEntity(id = "b1", title = "One", url = "https://example.com/1", description = "",
+                    entities = stored, createdAt = 1L, updatedAt = 1L)))
+                tagging.insertNew(listOf(KeywordTaggingEntity("b1", TaggingState.WAITING)))
+                testRepository(bookmarkDao, InMemoryTrashDao(), scope, taggingDao = tagging)
+                    .updateBookmarkTags("b1", Tag(null, null, draft), false, opened = opened)
+                assertEquals(expected.map { it.lowercase() }, bookmarkDao.rows.getValue("b1").entities.map { it.lowercase() })
+                assertEquals(if (removed) TaggingState.CHECKED else TaggingState.WAITING, tagging.find("b1")?.state)
+            } finally {
+                scope.coroutineContext[Job]?.cancelAndJoin()
+            }
+        }
+    }
+
     private fun withStoredBookmark(
         block: suspend (BookmarkRepository, InMemoryBookmarkDao) -> Unit
     ) = runBlocking {

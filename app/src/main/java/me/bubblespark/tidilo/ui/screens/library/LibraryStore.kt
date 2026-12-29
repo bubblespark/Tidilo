@@ -62,7 +62,8 @@ internal interface LibraryStore {
     suspend fun recordDetailView(id: String, surface: EngagementSurface)
     suspend fun recordSummaryPeek(id: String, surface: EngagementSurface)
     suspend fun saveNote(id: String, note: String)
-    suspend fun updateBookmarkTags(id: String, tag: Tag, isPrivate: Boolean, replacements: Map<String, String>)
+    /** [opened] holds the keywords from when the editor opened. */
+    suspend fun updateBookmarkTags(id: String, tag: Tag, isPrivate: Boolean, replacements: Map<String, String>, opened: List<String>)
     /** Returns `false` only when no bookmark has [id]; `true` otherwise, including the no-op when both values are null. */
     suspend fun applyAiProposal(
         id: String, description: String?, category: String?, subcategory: String?, entities: List<String>?, pageTags: List<String>,
@@ -137,8 +138,8 @@ internal class RepositoryLibraryStore(
         bookmarks.saveNote(id, note)
     }
 
-    override suspend fun updateBookmarkTags(id: String, tag: Tag, isPrivate: Boolean, replacements: Map<String, String>) {
-        bookmarks.updateBookmarkTags(id, tag, isPrivate, replacements)
+    override suspend fun updateBookmarkTags(id: String, tag: Tag, isPrivate: Boolean, replacements: Map<String, String>, opened: List<String>) {
+        bookmarks.updateBookmarkTags(id, tag, isPrivate, replacements, opened = opened)
     }
 
     override suspend fun applyAiProposal(

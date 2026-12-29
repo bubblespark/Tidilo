@@ -23,6 +23,7 @@ import me.bubblespark.tidilo.data.db.ImportNotificationEntity
 import me.bubblespark.tidilo.data.db.ImportTaskDao
 import me.bubblespark.tidilo.data.db.ImportTaskEntity
 import me.bubblespark.tidilo.data.db.TagCount
+import me.bubblespark.tidilo.data.db.TaggingState
 import me.bubblespark.tidilo.parser.StandardClassification
 import me.bubblespark.tidilo.parser.WebArticle
 import me.bubblespark.tidilo.parser.preparedArticle
@@ -111,6 +112,37 @@ class ImportDuplicateRejectionTest {
             assertEquals("HTML Description", bookmark.description)
             assertNull(bookmark.rssFeedId)
         } finally { job.cancel(); job.join() }
+    }
+
+    @Test fun aNewSaveWaitsForTheModelOnlyWhileTaggingIsOn() = runBlocking {
+        for (on in listOf(true, false)) {
+            val bookmarks = TestBookmarkDao()
+            val states = InMemoryKeywordTaggingDao()
+            val starts = java.util.concurrent.atomic.AtomicInteger()
+            val job = kotlinx.coroutines.SupervisorJob()
+            val url = "https://example.com/new"
+            try {
+                val repository = ImportRepository(taskDao = TestImportTaskDao(), bookmarkDao = bookmarks,
+                    database = fakeAppDatabase(bookmarkDao = bookmarks, keywordTaggingDao = states),
+                    repositoryScope = CoroutineScope(coroutineContext + job), transactionRunner = directTransactionRunner(),
+                    keywordTagging = me.bubblespark.tidilo.data.keywordmodel.FakeKeywordTagging(on), startTagging = { starts.incrementAndGet() },
+                    articleAcquirer = { createFakeParsedPage(it) })
+                suspend fun save(): Result<ImportOutcome> {
+                    val done = kotlinx.coroutines.CompletableDeferred<Result<ImportOutcome>>()
+                    repository.importUrl(url) { done.complete(it) }
+                    return kotlinx.coroutines.withTimeout(5000) { done.await() }
+                }
+                assertTrue(save().getOrThrow() is ImportOutcome.BookmarkSaved)
+                val id = bookmarks.getBookmarkByUrl(url)!!.id
+                assertEquals(if (on) TaggingState.WAITING else null, states.find(id)?.state)
+                kotlinx.coroutines.withTimeout(5000) { while (on && starts.get() == 0) delay(5) }
+
+                states.check(id)
+                assertTrue(save().isFailure)
+                assertEquals(TaggingState.CHECKED, states.find(id)?.state)
+                assertEquals(if (on) 1 else 0, starts.get())
+            } finally { job.cancel(); job.join() }
+        }
     }
 
     private class TestBookmarkDao : BookmarkDao() {

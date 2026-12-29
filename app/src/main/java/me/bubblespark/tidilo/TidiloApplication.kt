@@ -81,6 +81,19 @@ class TidiloApplication : Application() {
             catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
             catch (error: Exception) { android.util.Log.w("KeywordModel", "Could not check the models", error) }
         }
+        applicationScope.launch {
+            try {
+                me.bubblespark.tidilo.data.keywordmodel.followKeywordTagging(
+                    me.bubblespark.tidilo.data.keywordmodel.KeywordModelStore.getInstance(this@TidiloApplication).state, AppConfig.keywordTaggingSwitch,
+                    stop = {
+                        me.bubblespark.tidilo.data.keywordmodel.KeywordTaggingJob.stop(this@TidiloApplication)
+                        me.bubblespark.tidilo.data.db.AppDatabase.getInstance(this@TidiloApplication).keywordTaggingDao().leaveAllOver()
+                    },
+                    start = { me.bubblespark.tidilo.data.keywordmodel.KeywordTaggingJob.startIfWaiting(this@TidiloApplication) })
+            }
+            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            catch (error: Exception) { android.util.Log.w("KeywordTagging", "Could not follow the switch", error) }
+        }
         nameNotificationChannels()
         NotificationCoordinator.getInstance(this).start(applicationScope)
         registerLifecycleCallbacks()

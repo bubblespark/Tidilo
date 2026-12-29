@@ -27,6 +27,9 @@ import me.bubblespark.tidilo.data.db.BookmarkEnrichmentEntity
 import me.bubblespark.tidilo.data.db.BookmarkEntity
 import me.bubblespark.tidilo.data.db.CollectionEntity
 import me.bubblespark.tidilo.data.db.DomainPolicyEntity
+import me.bubblespark.tidilo.data.db.KeywordTaggingEntity
+import me.bubblespark.tidilo.data.db.TaggingState
+import me.bubblespark.tidilo.data.keywordmodel.KeywordTagging
 
 /** A read browser bookmark file. [names] gives the collection title of each folder path. */
 internal class InspectedBrowserFile(
@@ -48,6 +51,7 @@ internal class BrowserBookmarkAdder(
     /** Gets the committed domain settings. Must not fail or read the database. */
     private val onDomainsCommitted: (List<DomainPolicyEntity>) -> Unit,
     private val refreshers: List<suspend () -> Unit>,
+    private val keywordTagging: KeywordTagging = KeywordTagging.Off,
     private val clock: () -> Long = System::currentTimeMillis
 ) : FileTransfer<InspectedBrowserFile, BrowserBookmarkOptions> {
     override val maxBytes: Long = MAX_BROWSER_BOOKMARK_FILE_BYTES
@@ -93,6 +97,7 @@ internal class BrowserBookmarkAdder(
         onProgress: (done: Int, total: Int) -> Unit, onCommit: () -> Unit
     ): BrowserBookmarkResult {
         lateinit var result: BrowserBookmarkResult
+        keywordTagging.prepare()
         snapshotLock {
             val writer = Writer(inspected, options, onProgress)
             result = database.withTransaction {
@@ -211,6 +216,7 @@ internal class BrowserBookmarkAdder(
             domains += unlisted
             insertPageTags(database, tags)
             if (options.fetchDetails) database.bookmarkEnrichmentDao().insertAll(rows.map { BookmarkEnrichmentEntity(it.id) })
+            if (keywordTagging.isOn) database.keywordTaggingDao().insertNew(rows.map { KeywordTaggingEntity(it.id, TaggingState.WAITING) })
         }
 
         private suspend fun writeMemberships(rows: List<BookmarkCollectionCrossRef>) {

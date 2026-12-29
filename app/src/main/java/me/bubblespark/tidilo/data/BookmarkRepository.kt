@@ -38,6 +38,8 @@ import me.bubblespark.tidilo.data.db.CandidateSource
 import me.bubblespark.tidilo.data.db.LikeRow
 import me.bubblespark.tidilo.data.db.SelectedRow
 import me.bubblespark.tidilo.data.db.TrashedBookmarkEntity
+import me.bubblespark.tidilo.data.keywordmodel.KeywordTagging
+import me.bubblespark.tidilo.data.keywordmodel.keywordTagging
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
 import me.bubblespark.tidilo.ui.screens.library.Tag
 import me.bubblespark.tidilo.ui.screens.library.TrashedBookmarkItem
@@ -83,7 +85,8 @@ class BookmarkRepository internal constructor(
     private val repositoryScope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
     autoInitialize: Boolean = true,
     private val clock: () -> Long = System::currentTimeMillis,
-    private val domainPolicyStore: DomainPolicyStore? = null
+    private val domainPolicyStore: DomainPolicyStore? = null,
+    private val keywordTagging: KeywordTagging = KeywordTagging.Off
 ) {
 
     private val bookmarkDao = database.bookmarkDao()
@@ -280,6 +283,7 @@ class BookmarkRepository internal constructor(
         declined: List<String> = emptyList(),
         isReview: Boolean = false
     ): List<String>? = withContext(NonCancellable + Dispatchers.IO) {
+        keywordTagging.prepare()
         transactionRunner.run {
             val current = bookmarkDao.getBookmarkById(id) ?: return@run null
             val declinedKeys = declined.map(::entitySkeletonKey)
@@ -292,7 +296,7 @@ class BookmarkRepository internal constructor(
             val storedEntities = bookmarkDao.getBookmarkById(id)?.entities ?: newEntities ?: current.entities
             if (newEntities != null) entityCandidateDao.deleteKeys(id, storedEntities.map(::entitySkeletonKey))
             if (current.rssFeedId == null) {
-                EntityCandidateStore(entityCandidateDao, bookmarkDao, keywordTaggingDao, modelOn = false).collect(id, pageTags, promoteSelf = false)
+                EntityCandidateStore(entityCandidateDao, bookmarkDao, keywordTaggingDao, modelOn = keywordTagging.isOn).collect(id, pageTags, promoteSelf = false)
             }
             // After collect, which stores a declined page tag again; outside its branch, because old candidates count too.
             if (declinedKeys.isNotEmpty()) entityCandidateDao.deleteKeys(id, declinedKeys)
@@ -323,18 +327,24 @@ class BookmarkRepository internal constructor(
      * Commits a tag-dialog edit: classification, Private status, and staged cross-bookmark spelling
      * replacements persist together or not at all. The note and other fields are left untouched.
      * Applies explicit library spellings before re-resolving a possibly stale display-value draft.
+     * [opened] holds the keywords from when the editor opened, by default those stored now. Keywords added since then
+     * follow the user's list as far as the limit allows, and only a keyword of [opened] counts as removed.
      */
     suspend fun updateBookmarkTags(
         id: String,
         tag: Tag,
         isPrivate: Boolean,
         replacements: Map<String, String> = emptyMap(),
-        updatedAt: Long = clock()
+        updatedAt: Long = clock(),
+        opened: List<String>? = null
     ) = withContext(NonCancellable + Dispatchers.IO) {
         transactionRunner.run {
-            val before = requireNotNull(bookmarkDao.getBookmarkById(id)) { "Bookmark no longer exists" }.entities.map(::entitySkeletonKey)
+            val now = requireNotNull(bookmarkDao.getBookmarkById(id)) { "Bookmark no longer exists" }.entities
+            // A merge can have renamed a keyword since the editor opened.
+            val before = bookmarkDao.resolveAliasSpellings(opened ?: now).map(::entitySkeletonKey)
             bookmarkDao.replaceEntitySpellings(replacements, updatedAt)
-            val entities = tag.entities.map { replacements[entitySkeletonKey(it)] ?: it }
+            val draft = tag.entities.map { replacements[entitySkeletonKey(it)] ?: it }
+            val entities = draft + now.filter { entitySkeletonKey(it) !in before }
             bookmarkDao.updateTagAndPrivate(id, tag.category, tag.subcategory, entities, isPrivate, updatedAt)
             // An entity matching a page tag adopts that candidate; removing the entity later never restores it.
             // Stored entities are read back because aliases may have resolved a typed spelling to its target.
@@ -638,7 +648,8 @@ class BookmarkRepository internal constructor(
             return BookmarkRepository(
                 database = AppDatabase.getInstance(appContext),
                 legacyAdapter = adapter,
-                domainPolicyStore = DomainPolicyStore.getInstance(appContext)
+                domainPolicyStore = DomainPolicyStore.getInstance(appContext),
+                keywordTagging = keywordTagging(appContext)
             )
         }
 

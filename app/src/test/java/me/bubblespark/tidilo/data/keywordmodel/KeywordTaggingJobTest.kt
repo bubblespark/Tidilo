@@ -22,8 +22,12 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-internal class FakeKeywordTagging(override var isOn: Boolean = true) : KeywordTagging {
-    override suspend fun prepare() = Unit
+/** Off until [prepare] was called, like the real one before the state of the model was read. */
+internal class FakeKeywordTagging(isOn: Boolean = true) : KeywordTagging {
+    private var prepared = false
+    override var isOn: Boolean = isOn
+        get() = field && prepared
+    override suspend fun prepare() { prepared = true }
 }
 
 /** One run over the waiting bookmarks with a fake model. `KeywordTaggingRoomTest` covers which bookmark comes next. */

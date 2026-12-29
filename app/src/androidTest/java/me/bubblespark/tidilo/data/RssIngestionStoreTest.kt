@@ -21,7 +21,7 @@ import me.bubblespark.tidilo.parser.RssEntry
 import me.bubblespark.tidilo.parser.RssFeedParser
 import me.bubblespark.tidilo.parser.StandardClassification
 import me.bubblespark.tidilo.data.db.TaggingState
-import me.bubblespark.tidilo.data.keywordmodel.KeywordTagging
+import me.bubblespark.tidilo.data.keywordmodel.FakeKeywordTagging
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -164,10 +164,7 @@ class RssIngestionStoreTest {
             val feed = RssFeedEntity("feed", "https://example.com/feed", "Feed")
             db.rssDao().putFeed(feed)
             suspend fun save(url: String, on: Boolean): String {
-                val store = RssIngestionStore(db, keywordTagging = object : KeywordTagging {
-                    override suspend fun prepare() = Unit
-                    override val isOn = on
-                })
+                val store = RssIngestionStore(db, keywordTagging = FakeKeywordTagging(on))
                 assertTrue(store.stage(feed, listOf(RssEntry(url, url, "Post", "", "", null, null, emptyList())), 100))
                 assertTrue(store.complete(feed, db.importTaskDao().getAllTasks().single(), article(url)))
                 return db.bookmarkDao().getBookmarkByUrl(url)!!.id

@@ -8,6 +8,7 @@ import kotlinx.coroutines.runBlocking
 import me.bubblespark.tidilo.data.BookmarkRepository
 import me.bubblespark.tidilo.data.EntityCandidateStore
 import me.bubblespark.tidilo.data.ModelName
+import me.bubblespark.tidilo.data.keywordmodel.FakeKeywordTagging
 import me.bubblespark.tidilo.data.keywordmodel.KeywordTagging
 import me.bubblespark.tidilo.data.maintenance.LibraryMaintenanceRepository
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
@@ -182,11 +183,7 @@ class KeywordTaggingRoomTest {
         edit("b", "Acme")
         LibraryMaintenanceRepository(context, db, keywordTagging = KeywordTagging.Off).promoteEntityCandidates()
         assertEquals(emptyList<String>(), entities("a"))
-        val on = object : KeywordTagging {
-            override suspend fun prepare() = Unit
-            override val isOn = true
-        }
-        LibraryMaintenanceRepository(context, db, keywordTagging = on).promoteEntityCandidates()
+        LibraryMaintenanceRepository(context, db, keywordTagging = FakeKeywordTagging()).promoteEntityCandidates()
         assertEquals(listOf("Acme"), entities("a"))
     }
 

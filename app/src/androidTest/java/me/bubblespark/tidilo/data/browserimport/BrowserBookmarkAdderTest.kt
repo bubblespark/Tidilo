@@ -21,7 +21,7 @@ import me.bubblespark.tidilo.data.db.DiscoverSnapshotMetaEntity
 import me.bubblespark.tidilo.data.db.DomainPolicyEntity
 import me.bubblespark.tidilo.data.db.TaggingState
 import me.bubblespark.tidilo.data.db.TrashedBookmarkEntity
-import me.bubblespark.tidilo.data.keywordmodel.KeywordTagging
+import me.bubblespark.tidilo.data.keywordmodel.FakeKeywordTagging
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -37,7 +37,7 @@ class BrowserBookmarkAdderTest {
     private val file = File.createTempFile("bookmarks", ".html", context.cacheDir)
     private val now = 1_800_000_000_000
     private var onCommit: () -> Unit = {}
-    private var taggingOn = false
+    private val tagging = FakeKeywordTagging(false)
     private var committedDomains = emptyList<DomainPolicyEntity>()
     private val adder = BrowserBookmarkAdder(
         database = db,
@@ -46,10 +46,7 @@ class BrowserBookmarkAdderTest {
         untitledFolder = { "Untitled folder" },
         onDomainsCommitted = { committedDomains = it },
         refreshers = emptyList(),
-        keywordTagging = object : KeywordTagging {
-            override suspend fun prepare() = Unit
-            override val isOn get() = taggingOn
-        },
+        keywordTagging = tagging,
         clock = { now }
     )
 
@@ -137,7 +134,7 @@ class BrowserBookmarkAdderTest {
         add()
         assertEquals(null, state("https://news.example/off"))
 
-        taggingOn = true
+        tagging.isOn = true
         write(link("https://news.example/off"), link("https://news.example/on"))
         add()
         assertEquals("already in the library", null, state("https://news.example/off"))

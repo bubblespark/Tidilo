@@ -231,5 +231,6 @@ class KeywordModelViewModelTest {
         owner.clear()
 
         runBlocking { withTimeout(5_000) { while (folder.root.list().orEmpty().isNotEmpty()) delay(10) } }
+        assertEquals("a running job would keep the model", listOf("stop"), tagging)
     }
 }

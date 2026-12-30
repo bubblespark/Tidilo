@@ -14,6 +14,7 @@ What changes for users in each version of Tidilo. Earlier versions are on the [R
 
 - **Editing tags**: A keyword that Tidilo adds by itself while you edit a bookmark's tags is no longer lost when you save.
 - **Error when saving tags**: When a bookmark's tags cannot be saved, the message now always appears above the buttons. Before, you could have to scroll to see it.
+- **Error when choosing collections**: When a change in Choose collections cannot be saved, the message and Retry now always appear below the list. Before, with many collections, you had to scroll to the end to see them, and TalkBack did not read the message.
 
 ### Other changes
 

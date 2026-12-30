@@ -24,6 +24,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
@@ -41,6 +45,7 @@ import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.data.CollectionRepository
 import me.bubblespark.tidilo.data.db.AppDatabase
 import java.util.UUID
+import kotlin.math.roundToInt
 
 @Composable
 fun CollectionMembershipBottomSheet(
@@ -189,9 +194,25 @@ internal fun CollectionMembershipContent(
                 style = modernRaisedTextStyle(MaterialTheme.typography.titleLarge))
             val error = state.error
             val rowSpacing = 12.dp
+            val sidePadding = 24.dp
             val bottomPadding = 24.dp
-            Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(scrollState)
-                .padding(horizontal = 24.dp).padding(bottom = if (error == null) 0.dp else bottomPadding),
+            var changedId by remember { mutableStateOf<String?>(null) }
+            // Kept for every row, since a write can fail before the row that was tapped is laid out again.
+            val rowCoordinates = remember { mutableMapOf<String, LayoutCoordinates>() }
+            var listHeight by remember { mutableIntStateOf(0) }
+            // The error takes its height from the list. Scrolling in the same layout pass keeps the changed row in sight
+            // all the time. If it is hidden even for a moment, TalkBack moves its focus away and can leave out the error.
+            val keepChangedRowInSight = Modifier.onSizeChanged { size ->
+                rowCoordinates[changedId]?.takeIf { it.isAttached }?.let { row ->
+                    val offset = scrollState.value
+                    val top = row.positionInParent().y.roundToInt()
+                    val hidden = minOf(top + row.size.height - (offset + size.height), top - offset)
+                    if (hidden > 0 && top < offset + listHeight) scrollState.dispatchRawDelta(hidden.toFloat())
+                }
+                listHeight = size.height
+            }
+            Column(Modifier.weight(1f, fill = false).fillMaxWidth().then(keepChangedRowInSight).verticalScroll(scrollState)
+                .padding(horizontal = sidePadding).padding(bottom = if (error == null) rowSpacing else 0.dp),
                 verticalArrangement = Arrangement.spacedBy(rowSpacing)) {
                 if (state.loading) CircularProgressIndicator()
                 else if (state.rows.isEmpty() && state.error == null) {
@@ -229,6 +250,7 @@ internal fun CollectionMembershipContent(
                                     Modifier
                                 }
                             )
+                            .onPlaced { rowCoordinates[row.collection.id] = it }
                         val membership = when (row.collection.id) {
                             in state.selectedIds -> ToggleableState.On
                             in state.partialIds -> ToggleableState.Indeterminate
@@ -240,7 +262,10 @@ internal fun CollectionMembershipContent(
                                     state = membership,
                                     enabled = row.collection.id !in state.pendingIds && !closing,
                                     role = Role.Checkbox,
-                                    onClick = { onToggle(row.collection.id) }
+                                    onClick = {
+                                        changedId = row.collection.id
+                                        onToggle(row.collection.id)
+                                    }
                                 )
                                 .padding(8.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -250,8 +275,15 @@ internal fun CollectionMembershipContent(
                         }
                     }
                 }
+            }
+            // Below the list, not in it: a long list would keep the error out of sight and unannounced.
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = sidePadding)
+                    .padding(top = if (error == null) 0.dp else rowSpacing, bottom = if (error == null) 0.dp else bottomPadding),
+                verticalArrangement = Arrangement.spacedBy(rowSpacing)
+            ) {
                 Box(
-                    // The empty region and its preceding gap occupy the existing bottom padding.
+                    // The empty region and the gap below the last row make up the bottom padding.
                     Modifier.fillMaxWidth().heightIn(min = if (error == null) bottomPadding - rowSpacing else 0.dp)
                         .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
                 ) {

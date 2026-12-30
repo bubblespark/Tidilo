@@ -204,7 +204,7 @@ class KeywordTaggingRoomTest {
         save("outside", "Acme" to 0.8)
         tagging.insertNew(listOf(KeywordTaggingEntity("rest", TaggingState.LEFT_OVER)))
         tagging.check("checked")
-        tagging.startRun(listOf("none", "rest", "checked"))
+        tagging.startRun(showPrivate = true)
         assertEquals(listOf(TaggingState.WAITING, TaggingState.WAITING, TaggingState.CHECKED), listOf("none", "rest", "checked").map { state(it) })
 
         save("none", "Rust" to 0.97, "Acme" to 0.8)
@@ -213,10 +213,9 @@ class KeywordTaggingRoomTest {
         assertTrue(tagging.find("none")!!.inRun)
 
         tagging.stopRun()
-        assertEquals(listOf(TaggingState.LEFT_OVER, TaggingState.WAITING, TaggingState.CHECKED), listOf("rest", "new", "none").map { state(it) })
-        tagging.endRun()
-        assertEquals(KeywordTaggingEntity("rest", TaggingState.CHECKED), tagging.find("rest"))
-        assertEquals(TaggingState.WAITING, state("new"))
+        assertEquals(listOf(KeywordTaggingEntity("rest", TaggingState.LEFT_OVER), KeywordTaggingEntity("none", TaggingState.CHECKED)),
+            listOf("rest", "none").map { tagging.find(it) })
+        assertEquals("a new page is not part of a run", TaggingState.WAITING, state("new"))
         assertEquals(emptyList<KeywordRunAddition>(), tagging.additions())
     }
 
@@ -236,7 +235,7 @@ class KeywordTaggingRoomTest {
 
     @Test fun maintenanceDropsStatesOfDeletedBookmarks() = runBlocking {
         seed(row("kept"), row("trashed"), row("gone"))
-        tagging.startRun(listOf("kept", "trashed", "gone"))
+        wait("kept", "trashed", "gone")
         tagging.insertAdditions(listOf("kept", "trashed", "gone").map { KeywordRunAddition(it, "acme") })
         repository.moveToTrash("trashed")
         repository.deletePermanently(listOf("gone"))

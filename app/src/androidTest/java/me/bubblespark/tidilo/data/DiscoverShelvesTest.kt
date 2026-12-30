@@ -32,6 +32,9 @@ import me.bubblespark.tidilo.data.discover.MapBubble
 import me.bubblespark.tidilo.data.discover.OnThisDayPeriod
 import me.bubblespark.tidilo.data.discover.RisingGroup
 import me.bubblespark.tidilo.data.engagement.EngagementSurface
+import me.bubblespark.tidilo.data.keywordmodel.KeywordRunCard
+import me.bubblespark.tidilo.data.keywordmodel.KeywordRunPlace
+import me.bubblespark.tidilo.data.keywordmodel.KeywordRuns
 import me.bubblespark.tidilo.ui.components.LocalCacheVisualSource
 import me.bubblespark.tidilo.ui.screens.discover.DiscoverScreen
 import me.bubblespark.tidilo.ui.screens.discover.DiscoverSource
@@ -79,6 +82,14 @@ class DiscoverShelvesTest {
 
     private class FakeSource(snapshot: DiscoverSnapshot) : DiscoverSource {
         override val privateVisible = MutableStateFlow(true)
+        val keywordCard = MutableStateFlow<KeywordRunCard?>(null)
+        val keywordCalls = CopyOnWriteArrayList<String>()
+        override val keywordRuns = object : KeywordRuns {
+            override fun card(place: KeywordRunPlace) = keywordCard
+            override suspend fun start() { keywordCalls += "start" }
+            override suspend fun stop() { keywordCalls += "stop" }
+            override suspend fun close(card: KeywordRunCard) { keywordCalls += "close $card" }
+        }
         val snapshot = MutableStateFlow(snapshot)
         val justSaved = MutableStateFlow<List<BookmarkItem>>(emptyList())
         val freshRss = MutableStateFlow<List<DiscoverPick>>(emptyList())
@@ -129,6 +140,7 @@ class DiscoverShelvesTest {
                     onOpenEntity = { calls.entities += it },
                     onSaveUrl = { calls.saves.incrementAndGet() },
                     onRetryImport = {},
+                    onOpenKeywordModel = { source.keywordCalls += "open" },
                     onOpenHowTo = { calls.guides.incrementAndGet() },
                     onMoveFromBrowser = { calls.browserMoves.incrementAndGet() },
                     viewModel = remember { DiscoverViewModel(source) }
@@ -222,5 +234,45 @@ class DiscoverShelvesTest {
         await(next).performClick()
         await(deal)
         assertEquals(listOf("d0", "d1", "d2", "d3"), source.flicks.toList())
+    }
+
+    /** Shows each card and taps its buttons, which are then expected to be all it has. */
+    private fun tapKeywordCards(vararg cards: Pair<KeywordRunCard, List<Pair<String, String>>>) {
+        val source = FakeSource(fullSnapshot())
+        source.deck = listOf(item("deck"))
+        show(source)
+        await(card("hero"))
+        val labels = listOf("Start", "Stop", "Close", "Open Keyword model", "Don’t show again")
+        for ((card, buttons) in cards) {
+            source.keywordCard.value = card
+            for ((label, call) in buttons) {
+                clickButton(label)
+                composeRule.waitUntil("$label on $card", 5_000) { source.keywordCalls.toList() == listOf(call) }
+                source.keywordCalls.clear()
+            }
+            for (label in labels - buttons.map { it.first }.toSet()) composeRule.onNode(hasClickAction() and hasText(label)).assertDoesNotExist()
+        }
+        source.keywordCard.value = null
+        composeRule.waitForIdle()
+        for (label in labels) composeRule.onNode(hasClickAction() and hasText(label)).assertDoesNotExist()
+    }
+
+    @Test fun theKeywordCardRunsAndCloses() {
+        val offer = KeywordRunCard.Offer(120)
+        val finished = KeywordRunCard.Finished(190, 120, 35)
+        tapKeywordCards(
+            offer to listOf("Start" to "start", "Close" to "close $offer"),
+            KeywordRunCard.Running(48, 120) to listOf("Stop" to "stop"),
+            finished to listOf("Close" to "close $finished")
+        )
+    }
+
+    @Test fun theKeywordCardLeadsToTheModel() {
+        val needed = KeywordRunCard.ModelNeeded(120, reload = false)
+        tapKeywordCards(
+            KeywordRunCard.NoModel to listOf("Open Keyword model" to "open", "Don’t show again" to "close ${KeywordRunCard.NoModel}"),
+            needed to listOf("Open Keyword model" to "open", "Close" to "close $needed"),
+            KeywordRunCard.Waiting(72, 120, reload = true) to listOf("Open Keyword model" to "open", "Stop" to "stop")
+        )
     }
 }

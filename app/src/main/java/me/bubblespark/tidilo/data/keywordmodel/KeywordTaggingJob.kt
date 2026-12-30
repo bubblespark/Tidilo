@@ -96,14 +96,14 @@ internal object KeywordTaggingJob {
     private suspend fun onIo(block: suspend () -> Unit) = withContext(Dispatchers.IO) { logged(block) }
 }
 
-/** No caller may fail because the job could not be started or stopped. The next start does it. */
-private suspend fun logged(block: suspend () -> Unit) {
+/** No caller may fail because tagging could not be started, stopped, or finished. The next start does it. */
+internal suspend fun logged(block: suspend () -> Unit) {
     try {
         block()
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (error: Exception) {
-        val _ = runCatching { Log.w("KeywordTagging", "Could not start or stop the job", error) }
+        val _ = runCatching { Log.w("KeywordTagging", "Could not start, stop, or finish", error) }
     }
 }
 

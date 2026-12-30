@@ -96,6 +96,14 @@ class TidiloApplication : Application() {
             catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
             catch (error: Exception) { android.util.Log.w("KeywordTagging", "Could not follow the switch", error) }
         }
+        applicationScope.launch {
+            try {
+                val tagging = me.bubblespark.tidilo.data.db.AppDatabase.getInstance(this@TidiloApplication).keywordTaggingDao()
+                me.bubblespark.tidilo.data.keywordmodel.finishRuns(tagging.observeRunIsOver(), tagging::finishRun)
+            }
+            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            catch (error: Exception) { android.util.Log.w("KeywordTagging", "Could not follow the run", error) }
+        }
         nameNotificationChannels()
         NotificationCoordinator.getInstance(this).start(applicationScope)
         registerLifecycleCallbacks()

@@ -2,7 +2,6 @@ package me.bubblespark.tidilo.data
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.performScrollTo
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.ui.screens.library.Tag
 import org.junit.Assert.assertEquals
@@ -57,7 +56,7 @@ class TagEditorTest : TagEditorTestBase() {
         type("Typed")
         sql.execSQL("CREATE TRIGGER refuse BEFORE UPDATE ON bookmarks BEGIN SELECT RAISE(ABORT, 'refused'); END")
         press(R.string.common_ok, EDITOR)
-        await(hasText(context.getString(R.string.common_save_failed)) and inWindow(EDITOR)).performScrollTo().assertIsDisplayed()
+        await(hasText(context.getString(R.string.common_save_failed)) and inWindow(EDITOR)).assertIsDisplayed()
         assertEquals(listOf("Kept", "Removed"), stored(EDITED).entities)
 
         sql.execSQL("DROP TRIGGER refuse")

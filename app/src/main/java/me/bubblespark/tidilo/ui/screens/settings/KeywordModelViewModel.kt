@@ -26,6 +26,9 @@ import me.bubblespark.tidilo.data.keywordmodel.KeywordModelJob
 import me.bubblespark.tidilo.data.keywordmodel.KeywordModelState
 import me.bubblespark.tidilo.data.keywordmodel.KeywordModelStatus
 import me.bubblespark.tidilo.data.keywordmodel.KeywordModelStore
+import me.bubblespark.tidilo.data.keywordmodel.KeywordRunCard
+import me.bubblespark.tidilo.data.keywordmodel.KeywordRunPlace
+import me.bubblespark.tidilo.data.keywordmodel.KeywordRuns
 
 /** What the card on top of the Keyword model screen is about. Bytes are what is on the phone of the wanted model. */
 internal sealed interface KeywordModelCard {
@@ -85,7 +88,8 @@ internal class KeywordModelViewModel(
     private val dismiss: (id: String) -> Unit,
     private val enableTagging: () -> Unit,
     private val stopTagging: suspend () -> Unit,
-    private val startTagging: suspend () -> Unit
+    private val startTagging: suspend () -> Unit,
+    private val runs: KeywordRuns
 ) : ViewModel() {
     /** Opened off the main thread, because it looks for its folder. */
     private val store by lazy(openStore)
@@ -94,12 +98,24 @@ internal class KeywordModelViewModel(
 
     /** Null until the store was read. */
     val state: StateFlow<KeywordModelUiState?> = flow {
-        emitAll(combine(store.status.filterNotNull(), job, dismissed, changes) { status, job, dismissed, _ ->
+        emitAll(combine(store.status.filterNotNull(), job, dismissed, changes) { _, job, dismissed, _ ->
+            // The present one: combine can deliver a dismissal before the status that was published ahead of it.
+            val status = checkNotNull(store.status.value)
             val files = store.files()
             KeywordModelUiState(status.model, keywordModelCard(status, job, store.wanted, dismissed, files.unfinishedBytes),
                 files.number, files.bytes, store.wanted.bytes, store.wanted.bytes - files.unfinishedBytes)
         })
     }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    /** The card for existing bookmarks, or null. */
+    val runCard: StateFlow<KeywordRunCard?> = runs.card(KeywordRunPlace.MODEL_SCREEN)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    fun startRun() { val _ = viewModelScope.launch { runs.start() } }
+
+    fun stopRun() { val _ = viewModelScope.launch { runs.stop() } }
+
+    fun closeRun(card: KeywordRunCard) { val _ = viewModelScope.launch { runs.close(card) } }
 
     /** The first download turns tagging on. An update leaves the choice of the user. */
     fun download(allowMetered: Boolean) {

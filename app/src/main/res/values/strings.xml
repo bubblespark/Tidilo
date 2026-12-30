@@ -106,6 +106,42 @@
     <string name="keyword_model_notice">You can update to a new model.</string>
     <string name="keyword_model_decision_notice">The model needs your decision.</string>
     <string name="keyword_model_open">Open Keyword model</string>
+    <string name="keyword_run_offer_title">Add keywords to existing bookmarks</string>
+    <plurals name="keyword_run_offer_text">
+        <item quantity="one">Adds names of products, companies, and more from the title and description of %1$d bookmark as keywords. This makes bookmarks on the same topic easier to find.</item>
+        <item quantity="other">Adds names of products, companies, and more from the titles and descriptions of %1$d bookmarks as keywords. This makes bookmarks on the same topic easier to find.</item>
+    </plurals>
+    <string name="keyword_run_start">Start</string>
+    <string name="keyword_run_running_title">Adding keywords</string>
+    <string name="keyword_run_running_text">%1$d of %2$d. Continues when you leave this screen.</string>
+    <string name="keyword_run_waiting_update_title">Waiting for the model update</string>
+    <plurals name="keyword_run_waiting_update_text">
+        <item quantity="one">%1$d of %2$d is left. Continues by itself after the update.</item>
+        <item quantity="other">%1$d of %2$d are left. Continues by itself after the update.</item>
+    </plurals>
+    <string name="keyword_run_waiting_reload_title">Waiting for a new download of the model</string>
+    <plurals name="keyword_run_waiting_reload_text">
+        <item quantity="one">%1$d of %2$d is left. Continues by itself after a new download.</item>
+        <item quantity="other">%1$d of %2$d are left. Continues by itself after a new download.</item>
+    </plurals>
+    <string name="keyword_run_finished_title">Finished adding keywords</string>
+    <plurals name="keyword_run_finished_added">
+        <item quantity="one">Added %1$d keyword.</item>
+        <item quantity="other">Added %1$d keywords.</item>
+    </plurals>
+    <string name="keyword_run_finished_empty">Bookmarks without keywords went from %1$d to %2$d.</string>
+    <!-- The two sentences above -->
+    <string name="keyword_run_finished_both">%1$s %2$s</string>
+    <string name="keyword_run_finished_none">There were no new keywords to add.</string>
+    <plurals name="keyword_run_needed_update_text">
+        <item quantity="one">After the update, you can add keywords to %1$d bookmark.</item>
+        <item quantity="other">After the update, you can add keywords to %1$d bookmarks.</item>
+    </plurals>
+    <plurals name="keyword_run_needed_reload_text">
+        <item quantity="one">After a new download, you can add keywords to %1$d bookmark.</item>
+        <item quantity="other">After a new download, you can add keywords to %1$d bookmarks.</item>
+    </plurals>
+    <string name="keyword_run_no_model_text">Finds names of products, companies and more for new pages and existing bookmarks. Everything runs on this device. Needs a model to be downloaded.</string>
     <string name="keyword_model_ready">The keyword model is ready.</string>
     <string name="settings_ai_analysis_both">AICore, Keyword model</string>
     <string name="settings_ai_analysis_checking">Checking AICore availability…</string>
@@ -815,12 +851,6 @@
     <string name="tagging_end_quota">On-device AI reached its usage limit. You can start again after %1$s.</string>
     <string name="tagging_end_quota_tomorrow">On-device AI reached its usage limit. You can start again tomorrow after %1$s.</string>
     <string name="tagging_end_unavailable">On-device AI is not available right now.</string>
-    <plurals name="discover_tagging_card_title">
-        <item quantity="one">Tag %1$d bookmark without keywords</item>
-        <item quantity="other">Tag %1$d bookmarks without keywords</item>
-    </plurals>
-    <string name="discover_tagging_card_body">On-device AI suggests keywords for up to 10 bookmarks. You choose what to keep.</string>
-    <string name="discover_tagging_card_action">Start</string>
     <string name="settings_tagging_title">Start a tagging session</string>
     <string name="settings_tagging_subtitle">Review AI keywords for bookmarks that have none</string>
     <string name="settings_tagging_none">No bookmarks need keywords</string>

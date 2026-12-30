@@ -22,6 +22,9 @@ import me.bubblespark.tidilo.data.discover.DiscoverSnapshot
 import me.bubblespark.tidilo.data.discover.MapBubble
 import me.bubblespark.tidilo.data.discover.OnThisDayPeriod
 import me.bubblespark.tidilo.data.engagement.EngagementSurface
+import me.bubblespark.tidilo.data.keywordmodel.FakeKeywordRuns
+import me.bubblespark.tidilo.data.keywordmodel.KeywordRunCard
+import me.bubblespark.tidilo.data.keywordmodel.KeywordRunPlace
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
 import me.bubblespark.tidilo.ui.screens.library.Tag
 import org.junit.Assert.assertEquals
@@ -52,8 +55,7 @@ class DiscoverViewModelTest {
         val freshRss = MutableStateFlow<List<DiscoverPick>>(emptyList())
         val processing = MutableStateFlow<List<ImportTask>>(emptyList())
         val errors = MutableStateFlow<List<ImportTask>>(emptyList())
-        val tagging = MutableStateFlow<Int?>(null)
-        override fun taggingCount() = tagging
+        override val keywordRuns = FakeKeywordRuns()
         var deck: List<BookmarkItem> = emptyList()
         var deals = 0
         var dealGate: CompletableDeferred<Unit>? = null
@@ -132,20 +134,23 @@ class DiscoverViewModelTest {
         assertEquals(DiscoverShelf.HERO, state.value.presentShelves.first())
     }
 
-    @Test fun taggingCountFlowsIntoState() = runTest(UnconfinedTestDispatcher()) {
+    @Test fun theKeywordCardFlowsIntoStateAndReachesItsRun() = runTest(UnconfinedTestDispatcher()) {
         val source = FakeSource()
         source.snapshot.value = snapshot(10)
         val state = viewModel(source)
-        assertEquals(0, state.value.taggingCount)
-        source.tagging.value = 12
-        assertEquals(12, state.value.taggingCount)
-        source.tagging.value = null
-        assertEquals(0, state.value.taggingCount)
-    }
-
-    @Test fun taggingCardNeedsFiveEligible() {
-        assertFalse(showTaggingCard(4))
-        assertTrue(showTaggingCard(5))
+        val card = source.keywordRuns.cards.getValue(KeywordRunPlace.DISCOVER)
+        assertNull(state.value.keywordCard)
+        val finished = KeywordRunCard.Finished(190, 120, 35)
+        card.value = finished
+        assertEquals(finished, state.value.keywordCard)
+        lastVm!!.startKeywords()
+        lastVm!!.stopKeywords()
+        // Another card has taken its place meanwhile.
+        card.value = KeywordRunCard.Offer(5)
+        lastVm!!.closeKeywords(finished)
+        assertEquals(listOf("start", "stop", "close $finished"), source.keywordRuns.calls)
+        card.value = null
+        assertNull(state.value.keywordCard)
     }
 
     @Test fun justSavedPutsManualVisibleImportsFirst() = runTest(UnconfinedTestDispatcher()) {

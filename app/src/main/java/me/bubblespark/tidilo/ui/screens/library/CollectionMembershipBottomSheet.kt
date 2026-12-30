@@ -24,6 +24,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
@@ -41,6 +44,7 @@ import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.data.CollectionRepository
 import me.bubblespark.tidilo.data.db.AppDatabase
 import java.util.UUID
+import kotlin.math.roundToInt
 
 @Composable
 fun CollectionMembershipBottomSheet(
@@ -191,7 +195,17 @@ internal fun CollectionMembershipContent(
             val rowSpacing = 12.dp
             val sidePadding = 24.dp
             val bottomPadding = 24.dp
-            Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(scrollState)
+            var changedId by remember { mutableStateOf<String?>(null) }
+            var changedRowBottom by remember { mutableIntStateOf(0) }
+            var listHeight by remember { mutableIntStateOf(0) }
+            // The error takes its height from the list. Scrolling in the same layout pass keeps the changed row in sight
+            // all the time. If it is hidden even for a moment, TalkBack moves its focus away and can leave out the error.
+            val keepChangedRowInSight = Modifier.onSizeChanged { size ->
+                val hidden = changedRowBottom - (scrollState.value + size.height)
+                if (hidden > 0 && changedRowBottom <= scrollState.value + listHeight) scrollState.dispatchRawDelta(hidden.toFloat())
+                listHeight = size.height
+            }
+            Column(Modifier.weight(1f, fill = false).fillMaxWidth().then(keepChangedRowInSight).verticalScroll(scrollState)
                 .padding(horizontal = sidePadding).padding(bottom = if (error == null) rowSpacing else 0.dp),
                 verticalArrangement = Arrangement.spacedBy(rowSpacing)) {
                 if (state.loading) CircularProgressIndicator()
@@ -230,6 +244,13 @@ internal fun CollectionMembershipContent(
                                     Modifier
                                 }
                             )
+                            .then(
+                                if (row.collection.id == changedId) {
+                                    Modifier.onGloballyPositioned { changedRowBottom = it.positionInParent().y.roundToInt() + it.size.height }
+                                } else {
+                                    Modifier
+                                }
+                            )
                         val membership = when (row.collection.id) {
                             in state.selectedIds -> ToggleableState.On
                             in state.partialIds -> ToggleableState.Indeterminate
@@ -241,7 +262,10 @@ internal fun CollectionMembershipContent(
                                     state = membership,
                                     enabled = row.collection.id !in state.pendingIds && !closing,
                                     role = Role.Checkbox,
-                                    onClick = { onToggle(row.collection.id) }
+                                    onClick = {
+                                        changedId = row.collection.id
+                                        onToggle(row.collection.id)
+                                    }
                                 )
                                 .padding(8.dp),
                             verticalAlignment = Alignment.CenterVertically

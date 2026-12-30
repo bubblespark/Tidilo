@@ -3,6 +3,7 @@ package me.bubblespark.tidilo.ui.screens.settings
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.ui.theme.ThemeCorner
 import me.bubblespark.tidilo.ui.theme.themeCorner
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,18 +64,18 @@ internal fun SettingsDivider() {
     HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
 }
 
-/** Without [onClick] the row only looks as if it opens something: its target does not exist yet. */
 @Composable
 internal fun SettingsNavigationRow(
     title: String,
     subtitle: String?,
     icon: ImageVector?,
-    onClick: (() -> Unit)?,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    @DrawableRes endIcon: Int = R.drawable.ic_arrow_forward_ios
 ) {
     Row(modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
-        .then(if (onClick == null) Modifier else Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick))
+        .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
         .alpha(if (enabled) 1f else 0.38f).padding(20.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) {
@@ -83,7 +84,7 @@ internal fun SettingsNavigationRow(
         }
         SettingsRowText(title, subtitle, Modifier.weight(1f))
         Spacer(Modifier.width(8.dp))
-        Icon(ImageVector.vectorResource(R.drawable.ic_arrow_forward_ios), contentDescription = null,
+        Icon(ImageVector.vectorResource(endIcon), contentDescription = null,
             tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(16.dp))
     }
 }

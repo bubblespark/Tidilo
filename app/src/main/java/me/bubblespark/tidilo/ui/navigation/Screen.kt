@@ -15,6 +15,7 @@ sealed class Screen(val route: String) {
     data object Storage : Screen("settings_storage")
     data object BackupRestore : Screen("settings_backup")
     data object Changelog : Screen("settings_changelog")
+    data object Licenses : Screen("settings_licenses")
     data object HowTo : Screen("how_to")
     data object HowToFeature : Screen("how_to/{page}") {
         fun createRoute(page: HowToPage): String = "how_to/${page.name}"

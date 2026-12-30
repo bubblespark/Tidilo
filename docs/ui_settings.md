@@ -9,7 +9,7 @@
 - **Groups**:
   - **General**: Language, Theme, **Background** (§1.1), Notification (opens a dialog), AI Analysis, Private Content.
   - **Data Management**: Storage, **Backup & restore** ([backup_restore.md](backup_restore.md)), RSS, **Keywords** (§6), and **Reset rediscovery history**. Reset asks for confirmation (Cancel / Reset in the error color), then clears engagement events, hidden cards, muted topics, and Discover snapshots (`DiscoverRepository.resetHistory`) and recomputes today's shelves. Bookmarks, notes, and collections are unchanged. A toast confirms success. The clears run in one transaction, so a failure there leaves the history unchanged; if recomputing today's shelves fails after the clears committed, the history stays cleared and Discover recomputes on its next open. Either failure shows no toast.
-  - **About Tidilo**: **Changelog**, with the installed version as its subtitle. Opens the list of past versions ([changelog.md](changelog.md#5-in-the-app)).
+  - **About Tidilo**: **Changelog**, with the installed version as its subtitle. Opens the list of past versions ([changelog.md](changelog.md#5-in-the-app)). **Licenses** (§1.2), without a subtitle.
   - **Debug**: Web Parser, Prompt Test, etc.
 - **Layout**: The scrolling list stays full window inside the scaffold's system/cutout padding; its groups are capped at `840.dp` and centered on wider windows, keeping compact margins unchanged. Foldable hinge avoidance is not applied yet.
 - **AI Analysis line**: names everything that is on (`aiAnalysisSummary`): **AICore**, **AICore, Keyword model**, **Keyword model**, or **Disable**. The keyword model counts as on while its switch is on and a model is on the phone, also while tagging is paused ([Keyword model §2](keyword_model.md#on-the-phone)). The line is empty until this is known.
@@ -26,6 +26,14 @@
 - **Motion** and **Color**: radio rows (`SettingsRadioRow`) that apply at once and persist (`AppConfig.backgroundMotion`, `backgroundPalette`; stable codes, unknown codes fall back to None and Card colors). Sunset, Deep sea, Forest, and Polar lights show their three colors; Card colors and Random shift show none, because their colors change. Color rows are disabled while the motion is None.
 - **Paused note**: one line under the preview says when Battery Saver or removed animations hold the background still.
 - See [UI Design §7.2](ui_design.md#72-ambient-lighting-localambientlighting-ambientlightingeffect) for the background itself.
+
+### 1.2 Licenses (`LicensesScreen.kt`)
+
+- **Navigation**: `Settings -> About Tidilo -> Licenses` (route `settings_licenses`). The list looks like the changelog: connected rows with name and licence. Tidilo is first, then the keyword model, which is listed whether it is on the phone or not. The libraries follow under their own heading, by name.
+- **Entries**: `Licenses.kt` names every entry and its asset files. [Tech Stack §5](tech_stack.md#5-licences) says when to change it.
+- **Sheet** (`LicenseSheet`): a row opens the full-screen sheet of What's New ([changelog.md](changelog.md#5-in-the-app)) with the full text. Name, licence, and **Close** stay in place while the text scrolls; lower than 480dp, name and licence scroll too. The sheet always has its full height, and the card of a text is as high as the text. The licence row of the Keyword model screen (§3.1) opens the sheet of the model over that screen.
+- **Order in the sheet**: for the keyword model, one line that Tidilo's MIT licence does not cover it. For software under other terms, **Open terms** with the address of each, opened in the browser, then the heading **Included notices**. Then one card per file.
+- **Texts** stay in English in every app language, and work offline. Lines that were wrapped at a fixed width are joined (`licenseParagraphs`); the words never change. Each paragraph is its own lazy item and draws its part of the card, because some texts have several hundred KB.
 
 ---
 
@@ -72,7 +80,7 @@ Downloads, switches, updates, and deletes the [keyword model](keyword_model.md) 
 - **Undecided** stays until one of its buttons is tapped, also after leaving the screen or a new start of the app. **Use anyway** does not change the switch.
 - **Progress** is a `LinearWavyProgressIndicator`, indeterminate while checking. Sizes are decimal (`keywordModelSize`), so the model has 49 MB here, in Storage, and in its release.
 - **TalkBack**: the title of the card is the pane title of the content, so each change of the state is announced, also the end of a download. The progress is not.
-- **Licence**: the row opens nothing yet, because there is no Licenses page.
+- **Licence**: the row opens the licence and the notice of the model in a sheet over this screen (§1.2).
 
 ---
 

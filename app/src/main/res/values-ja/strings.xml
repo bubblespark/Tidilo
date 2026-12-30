@@ -1031,6 +1031,11 @@
     <string name="whats_new_version">バージョン %1$s</string>
     <string name="whats_new_history">過去の更新履歴を見る</string>
     <string name="changelog_title">更新履歴</string>
+    <string name="licenses_title">ライセンス</string>
+    <string name="licenses_libraries">ライブラリ</string>
+    <string name="licenses_open_terms">規約を開く</string>
+    <string name="licenses_included_notices">同梱されている通知</string>
+    <string name="licenses_model_note">TidiloのMITライセンスは、このモデルには適用されません。</string>
 
     <!-- How to use Tidilo -->
     <string name="how_to_title">使い方</string>

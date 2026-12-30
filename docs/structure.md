@@ -35,6 +35,7 @@ app/src/main/java/me/bubblespark/tidilo/
 │   ├── discover/                        # DiscoverCodes, DiscoverRepository, engine/ (DiscoverEngine, DiscoverInput, InterestScoring, ShelfRules)
 │   ├── engagement/                      # EngagementCodes
 │   ├── keywordmodel/                    # KeywordModelRuntime (whether this process can use ONNX Runtime, opening it), KeywordModel (the list of models), KeywordModelStore (models on the phone, their state, the switch), KeywordModelDownload (the download job), KeywordModelNotice (the notices of a new model and of a decision), KeywordTagger (runs the model), KeywordTaggingJob (tags waiting bookmarks in the background), KeywordTitle (title without the site's ending), KeywordTokenizer (text to pieces), KeywordMarks (output to marks), KeywordNames (marks to names)
+│   ├── licenses/                        # Licenses (the entries of the Licenses page, their texts in the assets)
 │   ├── maintenance/                     # RetentionPolicy, LibraryMaintenanceRepository, Scheduler, Worker
 │   ├── notifications/                   # NotificationCoordinator, NotificationErrorDetail, NotificationPermissionPolicy, RssNotificationRunPolicy
 │   └── rss/                             # RssRepository, RssIngestionStore, RssFeedFetcher, RssFetchWorker, RssHttpClient, RssPolicy, RssPreferences, RssScheduler, OpmlRepository, OpmlWriter
@@ -74,6 +75,7 @@ app/src/main/java/me/bubblespark/tidilo/
     │   ├── howto/                       # HowToScreen.kt (guide), HowToPage.kt and HowToPageScreen.kt (explanation pages), HowToScene.kt (scene host), SaveScene.kt, HowToScenes.kt, HowToPageScenes.kt
     │   ├── importscreen/                # ImportUrlDialog.kt, ImportViewModel.kt
     │   ├── library/                     # LibraryScreen, LibraryViewModel, SearchScreen, BookmarkDetailScreen, RelatedBookmarksSection, BookmarkAiReviewScreen, BookmarkCard, BookmarkItem, BookmarkTagEditDialog, EntityTagPickerBottomSheet, CollectionCard, CollectionEditorBottomSheet, CollectionMembershipBottomSheet, DomainCard, LibraryPlateCards, RssFeedCard, TagSelectionScreen, PagingFeedback
+    │   ├── licenses/                    # LicensesScreen.kt (list and sheet)
     │   ├── notifications/               # NotificationListItem.kt, NotificationScreen.kt
     │   ├── settings/                    # SettingsScreen, AiAnalysisScreen, KeywordModelScreen, KeywordModelViewModel, BackgroundSettingsScreen, PrivateSettingsScreen, RssSettingsScreen, RssOpmlCard, StorageScreen, BackupRestoreScreen, RestoreDialogs, KeywordsScreen, GenerateContentRequestScreen, SettingsDebugScreen, SettingsComponents, NotificationSettingsDialog, ThemeBlurSetting
     │   ├── share/                       # SavedCard.kt, ShareSaveViewModel.kt (window over the app a page is shared from)

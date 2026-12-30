@@ -89,6 +89,7 @@ fun SettingsScreen(
     onNavigateToKeywords: () -> Unit = {},
     onNavigateToBackground: () -> Unit = {},
     onNavigateToChangelog: () -> Unit = {},
+    onNavigateToLicenses: () -> Unit = {},
     onResetDiscoverHistory: (suspend () -> Unit)? = null
 ) {
     val currentTheme by AppConfig.currentTheme.collectAsStateWithLifecycle()
@@ -174,6 +175,9 @@ fun SettingsScreen(
                     SettingsNavigationRow(stringResource(R.string.changelog_title),
                         stringResource(R.string.whats_new_version, BuildConfig.VERSION_NAME), ImageVector.vectorResource(R.drawable.ic_release_alert),
                         onNavigateToChangelog)
+                    SettingsDivider()
+                    SettingsNavigationRow(stringResource(R.string.licenses_title), subtitle = null,
+                        ImageVector.vectorResource(R.drawable.ic_license), onNavigateToLicenses)
                 }
                 Spacer(Modifier.height(24.dp))
                 SettingsSectionTitle(stringResource(R.string.settings_section_debug))

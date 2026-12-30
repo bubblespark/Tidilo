@@ -46,7 +46,7 @@ A change to the model, the percentages, the rules for names, the words that are 
 Each model has its own GitHub release, tag `keyword-model-v<n>`, marked as a pre-release so that "Latest" and app updaters stay on the app. A published release is never changed or deleted. Its files, all starting with `tidilo-keyword-model-v<n>`:
 
 - `.onnx` and `-vocab.txt`: model and vocabulary, on the phone `model.onnx` and `vocab.txt`. **They belong together:** the model knows a piece of text by its line number, so one never changes without the other.
-- `-LICENSE.txt` and `-NOTICE.md`: CC BY-SA 4.0, base model, training sources, changes. The MIT licence of this repository does not cover the model.
+- `-LICENSE.txt` and `-NOTICE.md`: CC BY-SA 4.0, base model, training sources, changes. The MIT licence of this repository does not cover the model. The app has the same two files in its assets and [shows them](ui_settings.md#12-licenses-licensesscreenkt) without a download.
 
 ### The app names its model
 
@@ -258,5 +258,5 @@ The editor knows the keywords from when it opened, also after a rotation or an e
 
 1. Measure it on pages never used before, with the rules of the app version that will name it (§1). When the rules for names change as well, measure the previous model with them too, because phones keep using it until the user updates.
 2. Publish the release with the four files (§2). The text says that this is not the app and that Tidilo downloads it by itself, links to the latest app, and names purpose, languages, base model, INT8 format, licence, and the first app version that uses it.
-3. In the app, make the wanted entry the previous one and add the new one. Replace the accuracy here and the reference data. Check the raw score of 0.995 from which weak words are kept (§4): it was chosen for one model.
+3. In the app, make the wanted entry the previous one and add the new one. Replace `keyword-model-LICENSE.txt` and `keyword-model-NOTICE.md` in the assets in the same change; while the previous model can still be in use, the notice covers both. Replace the accuracy here and the reference data. Check the raw score of 0.995 from which weak words are kept (§4): it was chosen for one model.
 4. Check that "Latest" still shows the app, and that the notes of the next app release are compared with the previous app version, not with the tag of the model.

@@ -74,7 +74,7 @@ class DiscoverDaoTest {
         val db = memory()
         try {
             db.bookmarkDao().insertAll(listOf(bookmark("liked", isLiked = true), bookmark("collected"), bookmark("plain", listOf("Open AI", "Kotlin")),
-                bookmark("noted").copy(note = "Read later"), bookmark("blankNote").copy(note = " ")))
+                bookmark("noted").copy(note = "Read later"), bookmark("blankNote").copy(note = " \t\r\n\u3000")))
             db.collectionDao().insert(CollectionEntity("c", "C", "", "folder", null, 0, day, day))
             db.collectionDao().insertMembership(BookmarkCollectionCrossRef("collected", "c"))
             db.trashDao().insert(TrashedBookmarkEntity("trashed", "T", "https://fixture.invalid/t", "", createdAt = day,

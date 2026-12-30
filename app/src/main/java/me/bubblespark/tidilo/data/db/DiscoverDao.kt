@@ -14,10 +14,11 @@ import kotlinx.coroutines.flow.Flow
 interface DiscoverDao {
     // ---- Engine input ----
 
+    /** The characters are tab, line breaks, space, and the full-width space: a plain TRIM removes only spaces. */
     @Query("""SELECT b.id, b.createdAt, b.lastInteractedAt, b.isPrivate, b.ogImageUrl IS NOT NULL AS hasOgImage,
         b.domain, b.subcategory, b.rssFeedId,
         (b.isLiked OR EXISTS (SELECT 1 FROM bookmark_collection_cross_ref r WHERE r.bookmarkId = b.id)) AS isProtected,
-        TRIM(b.note) <> '' AS hasNote
+        TRIM(b.note, char(9, 10, 13, 32, 12288)) <> '' AS hasNote
         FROM bookmarks b""")
     suspend fun candidates(): List<DiscoverCandidateProjection>
 

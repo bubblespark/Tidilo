@@ -1,6 +1,6 @@
 # Data Models, State Flows, & Persistence Interfaces
 
-This document specifies Tidilo's core domain models, entity-tag normalization, import state machine, taxonomy, domain policies, reactive streams, and Room (`AppDatabase` v29) persistence contracts.
+This document specifies Tidilo's core domain models, entity-tag normalization, import state machine, taxonomy, domain policies, reactive streams, and Room (`AppDatabase` v32) persistence contracts.
 
 ## Related Specifications
 | Domain / Feature | Specification |
@@ -149,9 +149,9 @@ sequenceDiagram
 
 ---
 
-## 6. Persistence & Room Schema (`AppDatabase` v31)
+## 6. Persistence & Room Schema (`AppDatabase` v32)
 
-- **Room Tables (25 entities in `AppDatabase` v31)**:
+- **Room Tables (26 entities in `AppDatabase` v32)**:
   - Core & derived: `bookmarks`, `bookmark_entities` (`bookmarkId, position, value, searchValue, skeletonKey`), `entity_candidates` (`bookmarkId, source, position` key; `source` `PAGE` or `MODEL`, `value`, `skeletonKey`, `percentage` from 0 to 1 for `MODEL` only; foreign key to `bookmarks(id)` `ON DELETE CASCADE`, so Trash, purge, and RSS expiry remove candidates and restore does not recreate them), `trashed_bookmarks`, `domain_policies` (`domain, isPrivate, displayName`), `import_tasks` (including `pageTags`, default `[]`), `entity_aliases` (`fromKey` key; `fromValue`, `fromPrivateOnly`, `toKey` (indexed), `toValue`, `createdAt`; every row points at a final target), `entity_merge_dismissals` (`firstKey, secondKey` key, sorted so either direction is one pair; `reason` `USER`, or `AI` in rows from versions that dismissed on AI's answer, `createdAt`; skeleton keys only).
   - Keyword model: `keyword_tagging` (`bookmarkId` key; `state` `WAITING`, `LEFT_OVER`, or `CHECKED`, `inRun`, `attempts` (how often the model began to read it without a result), `emptyAtStart` (had no keyword when the run started); no row means no state), `keyword_run_additions` (`bookmarkId, skeletonKey` key; the keywords that the open [run over existing bookmarks](keyword_model.md#run-over-existing-bookmarks) added), and `keyword_run_result` (at most one row; `added`, `emptyBefore`, `emptyAfter` of the last finished run, until the user closes it). None has a foreign key, so Trash and every write that builds a bookmark row again keep the state; daily maintenance deletes the rows of bookmarks that are gone.
   - Page details queue: `bookmark_enrichment_queue` (`bookmarkId` key with a foreign key to `bookmarks(id)` `ON DELETE CASCADE`; `attempts`, `retryAt` (epoch ms, `0` = now), `state` `WAITING` or `FAILED`). Adding browser bookmarks writes one `WAITING` row per added bookmark in its transaction, so a kill loses nothing. A fill deletes the row; a transient failure keeps it `WAITING` with `attempts` and a later `retryAt`; the third transient or any permanent failure makes it `FAILED`; once none is `WAITING`, the `FAILED` rows are replaced by one Notification history row ([backup_restore.md](backup_restore.md) §9). Not `import_tasks`, whose rows are URLs that are not bookmarks yet and whose failures appear in Needs attention.

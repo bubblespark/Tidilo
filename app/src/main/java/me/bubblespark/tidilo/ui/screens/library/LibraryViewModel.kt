@@ -456,7 +456,7 @@ class LibraryViewModel internal constructor(
             store.observeTagCounts(selected, visible, kind)
         }.map { rows -> rows.associate { it.value to it.count } }
 
-    /** Page tag candidates of [bookmarkId]; a failed read offers none. */
+    /** Page tags and names of the keyword model offered for [bookmarkId]; a failed read offers none. */
     fun entityCandidates(bookmarkId: String): Flow<List<String>> =
         store.entityCandidates(bookmarkId).catch { emit(emptyList()) }
 

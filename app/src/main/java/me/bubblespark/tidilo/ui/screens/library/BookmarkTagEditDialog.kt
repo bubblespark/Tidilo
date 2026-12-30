@@ -52,7 +52,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
-import me.bubblespark.tidilo.data.entitySkeletonKey
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -88,15 +87,9 @@ fun BookmarkTagEditDialog(
     onDismiss: () -> Unit,
     saving: Boolean = false,
     saveFailed: Boolean = false,
-    pageTagCandidates: List<String> = emptyList(),
-    onPageTagClick: (String) -> Unit = {},
     aliasNote: Pair<String, String>? = null
 ) {
     val context = LocalContext.current
-    val remainingPageTags = remember(pageTagCandidates, selectedEntities) {
-        val selectedKeys = selectedEntities.mapTo(mutableSetOf(), ::entitySkeletonKey)
-        pageTagCandidates.filterNot { entitySkeletonKey(it) in selectedKeys }
-    }
     var isCategoryDropdownExpanded by remember { mutableStateOf(false) }
     var isSubcategoryDropdownExpanded by remember { mutableStateOf(false) }
     val categoryScrollState = rememberScrollState()
@@ -470,57 +463,6 @@ fun BookmarkTagEditDialog(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    }
-
-                    if (remainingPageTags.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = stringResource(R.string.detail_tag_page_tags_label),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                            itemVerticalAlignment = Alignment.CenterVertically
-                        ) {
-                            val chipShape = themeCorner(ThemeCorner.CHIP)
-                            val addIcon = ImageVector.vectorResource(R.drawable.ic_add)
-                            remainingPageTags.forEach { tag ->
-                                Surface(
-                                    shape = chipShape,
-                                    color = Color.Transparent,
-                                    contentColor = MaterialTheme.colorScheme.primary,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .clip(chipShape)
-                                        .clickable(enabled = !saving, role = Role.Button) {
-                                            showInlineLimitError = selectedEntities.size >= Tag.MAX_ENTITIES
-                                            onPageTagClick(tag)
-                                        }
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = addIcon,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = tag,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.Medium
-                                        )
-                                    }
-                                }
-                            }
-                        }
                     }
                 }
             }

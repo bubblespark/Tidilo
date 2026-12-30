@@ -17,11 +17,12 @@ class TagEditorTest : TagEditorTestBase() {
         press(R.string.detail_tag_select_entities, EDITOR)
         press("Library", PICKER)
         press(context.getString(R.string.detail_tag_remove_entity, "Removed"), PICKER)
+        press("FromPage", PICKER)
+        press("FromModel", PICKER)
         press(R.string.common_ok, PICKER)
-        press("FromPage", EDITOR)
         press(R.string.common_ok, EDITOR)
 
-        awaitStored(Tag("Tool", "Business", listOf("Kept", "Typed", "Library", "FromPage")), isPrivate = true)
+        awaitStored(Tag("Tool", "Business", listOf("Kept", "Typed", "Library", "FromPage", "FromModel")), isPrivate = true)
         awaitTop(null)
     }
 

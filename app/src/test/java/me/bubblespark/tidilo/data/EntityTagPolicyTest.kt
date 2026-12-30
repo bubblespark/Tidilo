@@ -14,15 +14,13 @@ class EntityTagPolicyTest {
     }
 
     @Test
-    fun displayEntityHelpersIgnoreEmptySkeletonRespectCapAndRemoveAllMatchingVariants() {
+    fun togglingIgnoresEmptySkeletonRespectsCapAndRemovesAllMatchingVariants() {
         val initial = listOf("Kotlin")
         for (empty in listOf("", "   ", "._-", "．＿－")) {
-            assertEquals(initial, EntityTagPolicy.addDisplayEntity(initial, empty))
             assertEquals(initial, EntityTagPolicy.toggleDisplayEntity(initial, empty))
         }
 
         val full = (1..EntityTagPolicy.MAX_ENTITIES).map { "Tag$it" }
-        assertEquals(full, EntityTagPolicy.addDisplayEntity(full, "Tag11"))
         assertEquals(full, EntityTagPolicy.toggleDisplayEntity(full, "Tag11"))
         assertEquals((1..9).map { "Tag$it" }, EntityTagPolicy.toggleDisplayEntity(full, "tag10"))
 

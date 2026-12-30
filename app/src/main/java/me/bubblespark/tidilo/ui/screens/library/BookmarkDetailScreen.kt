@@ -476,7 +476,7 @@ internal fun BookmarkDetailScreen(
     }
     // The commit runs on the shared ViewModel, so its saving state and result survive rotation.
     val tagSaves by viewModel.tagSaves.collectAsStateWithLifecycle()
-    val pageTagCandidates by remember(viewModel, bookmarkId) { viewModel.entityCandidates(bookmarkId) }
+    val entityCandidates by remember(viewModel, bookmarkId) { viewModel.entityCandidates(bookmarkId) }
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val tagSave = tagSaves[bookmark.id]
     // Saved still blocks the dialog until the effect below closes it, so no frame re-enables OK/Cancel.
@@ -807,8 +807,6 @@ internal fun BookmarkDetailScreen(
                     onDismiss = { cancelTagEditor() },
                     saving = isTagSaving,
                     saveFailed = edit.tagSaveFailed,
-                    pageTagCandidates = pageTagCandidates,
-                    onPageTagClick = edit::adoptPageTag,
                     aliasNote = edit.aliasNote
                 )
             }
@@ -843,7 +841,8 @@ internal fun BookmarkDetailScreen(
             if (edit.showEntityBottomSheet) {
                 EntityTagPickerBottomSheet(
                     selectedEntities = edit.draftEntities,
-                    allEntities = edit.pickerEntities(libraryState.spellings),
+                    allEntities = edit.pickerEntities(libraryState.spellings, entityCandidates),
+                    suggestions = entityCandidates,
                     onToggleEntity = edit::togglePickerEntity,
                     onRemoveEntity = edit::removePickerEntity,
                     onDismiss = edit::dismissEntityPicker

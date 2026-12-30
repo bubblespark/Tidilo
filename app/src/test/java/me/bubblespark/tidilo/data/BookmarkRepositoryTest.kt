@@ -17,6 +17,7 @@ import me.bubblespark.tidilo.data.db.TrashedBookmarkEntity
 import me.bubblespark.tidilo.data.engagement.EngagementSurface
 import me.bubblespark.tidilo.data.engagement.EngagementType
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
+import me.bubblespark.tidilo.data.db.CandidateSource
 import me.bubblespark.tidilo.data.db.EntityCandidateEntity
 import me.bubblespark.tidilo.data.db.KeywordTaggingEntity
 import me.bubblespark.tidilo.data.db.TaggingState
@@ -649,6 +650,29 @@ class BookmarkRepositoryTest {
             // An applied tag that adopts a candidate deletes it even when the page has no tags.
             repository.applyAiProposal("b1", category = "Tool", subcategory = "Tech", entities = listOf("Kotlin", "GO"))
             assertEquals(emptyList<String>(), repository.entityCandidates("b1").first())
+        } finally {
+            scope.coroutineContext[Job]?.cancelAndJoin()
+        }
+    }
+
+    @Test
+    fun candidatesOfBothSourcesAreOfferedOncePageTagsFirst() = runBlocking {
+        val bookmarkDao = InMemoryBookmarkDao()
+        val candidates = InMemoryEntityCandidateDao()
+        val scope = CoroutineScope(coroutineContext + SupervisorJob())
+        fun name(position: Int, value: String, percentage: Double) =
+            EntityCandidateEntity("b1", position, value, source = CandidateSource.MODEL, percentage = percentage)
+        try {
+            val repository = testRepository(bookmarkDao, InMemoryTrashDao(), scope, candidateDao = candidates)
+            bookmarkDao.insertAll(listOf(BookmarkEntity(id = "b1", title = "One", url = "https://example.com/1",
+                description = "", createdAt = 1L, updatedAt = 1L)))
+            candidates.insertAll(listOf(name(0, "Zig", 0.6), name(1, "rust", 0.9), name(2, "Deno", 0.8),
+                EntityCandidateEntity("b1", 0, "Rust"), EntityCandidateEntity("b1", 1, "Go")))
+            assertEquals(listOf("Rust", "Go", "Deno", "Zig"), repository.entityCandidates("b1").first())
+
+            repository.updateBookmarkTags("b1", Tag(null, null, listOf("Rust")), isPrivate = false)
+            assertEquals(listOf("Go", "Deno", "Zig"), repository.entityCandidates("b1").first())
+            assertEquals(setOf("Go", "Deno", "Zig"), candidates.forBookmark("b1").map { it.value }.toSet())
         } finally {
             scope.coroutineContext[Job]?.cancelAndJoin()
         }

@@ -171,7 +171,7 @@ percentage = 1 / (1 + exp(-(a + b * ln(s / (1 - s)))))
 | :--- | :--- |
 | 95% or more | Keyword at once, from the highest percentage down |
 | 70% to below 95% | **Candidate:** becomes a keyword with support |
-| 50% to below 70% | **Suggestion:** shown in the tag editor only, never promoted, never support |
+| 50% to below 70% | **Suggestion:** shown in the [keyword sheet of the tag editor](ui_bookmark_detail.md#4-tag-editor-dialog--entity-picker-bookmarktageditdialogkt-entitytagpickerbottomsheetkt) only, never promoted, never support |
 | Below 50% | Nothing |
 
 - **Support** is the rule for page tags ([Page tags and entity candidates](bookmark_classification.md#page-tags-and-entity-candidates)): the name is a candidate on two active bookmarks, or already a keyword of an active bookmark. It is counted by `entitySkeletonKey`, after aliases.
@@ -180,7 +180,7 @@ percentage = 1 / (1 + exp(-(a + b * ln(s / (1 - s)))))
 - **Private.** Private bookmarks are tagged too. A bookmark that is not Private counts only evidence that is not Private.
 - **At most 10 keywords** per bookmark (`EntityTagPolicy.MAX_ENTITIES`). What does not fit stays a candidate.
 - **Beside keywords that are there:** they stay. A shorter form is not added beside a longer one; a longer form is added beside a shorter one. With a bracket it is the other way round: "Acme 1（AB-1）" is not added beside "Acme 1", and "Acme 1" is added beside "Acme 1（AB-1）".
-- **Switch off:** names of the model are neither promoted nor counted as support. They stay visible in the tag editor. Page tags go on as before.
+- **Switch off:** names of the model are neither promoted nor counted as support. They stay visible in the keyword sheet. Page tags go on as before.
 
 ## 6. Stored State
 

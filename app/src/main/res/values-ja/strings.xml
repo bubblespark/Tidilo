@@ -329,7 +329,6 @@
     <string name="detail_tag_private_label">プライベート</string>
     <string name="detail_tag_private_hidden_warning">「ON」で保存すると、そのブックマークは非表示になります（設定の「プライベートコンテンツ」を参照）。</string>
     <string name="detail_tag_entity_label">固有タグ</string>
-    <string name="detail_tag_page_tags_label">このページのタグ</string>
     <string name="detail_tag_add_entity">タグを追加</string>
     <string name="detail_tag_select_entities">既存タグから選択</string>
     <string name="detail_add_entity_title">タグの追加</string>
@@ -338,6 +337,7 @@
     <string name="detail_entity_picker_title">固有タグの選択</string>
     <string name="detail_entity_picker_selected">選択中</string>
     <string name="detail_entity_picker_no_selection">タグが選択されていません</string>
+    <string name="detail_entity_picker_suggestions">このページの候補</string>
     <string name="detail_entity_picker_all">すべてのタグ</string>
     <string name="detail_entity_picker_empty">利用可能なタグがありません</string>
     <string name="detail_tag_remove_entity">%1$sを削除</string>

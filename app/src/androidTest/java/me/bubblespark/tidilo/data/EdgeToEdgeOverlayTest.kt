@@ -48,7 +48,7 @@ class EdgeToEdgeOverlayTest {
     @Test fun membershipAndPickerKeepNativeNavigationClearance() {
         var picker by mutableStateOf(false)
         mount {
-            if (picker) EntityTagPickerBottomSheet(emptyList(), (0..40).map { "Fixture $it" }, {}, {}, {})
+            if (picker) EntityTagPickerBottomSheet(emptyList(), (0..40).map { "Fixture $it" }, emptyList(), {}, {}, {})
             else CollectionMembershipContent(CollectionMembershipState(loading = false), {}, {}, {}, onNewCollection = {}, onClosed = {})
         }
         for (next in listOf(false, true)) {

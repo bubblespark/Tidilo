@@ -19,6 +19,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.keywordmodel.KeywordModelFailure
 import me.bubblespark.tidilo.data.keywordmodel.KeywordModelState
+import me.bubblespark.tidilo.data.keywordmodel.KeywordRunCard
 import me.bubblespark.tidilo.ui.theme.TidiloTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -32,6 +33,7 @@ class KeywordModelScreenTest {
     private val calls = mutableListOf<String>()
     private var metered = false
     private var switch by mutableStateOf(true)
+    private var runCard by mutableStateOf<KeywordRunCard?>(null)
     private var state by mutableStateOf(state(KeywordModelState.NOT_DOWNLOADED, KeywordModelCard.Offer))
 
     private fun state(model: KeywordModelState, card: KeywordModelCard?) = KeywordModelUiState(model, card,
@@ -64,10 +66,11 @@ class KeywordModelScreenTest {
 
     private fun setContent() = composeRule.setContent {
         TidiloTheme(blurEnabled = false, dynamicColor = false) {
-            KeywordModelContent(state, switch, { metered }, onNavigateBack = {}, onTaggingChange = { switch = it },
+            KeywordModelContent(state, switch, runCard, { metered }, onNavigateBack = {}, onTaggingChange = { switch = it },
                 onDownload = { calls += if (it) "download on any network" else "download on Wi-Fi" },
                 onStop = { calls += "stop" }, onDeletePartial = { calls += "delete partial" }, onDeleteModel = { calls += "delete" },
-                onUseAnyway = { calls += "use" })
+                onUseAnyway = { calls += "use" }, onStartRun = { calls += "start run" }, onStopRun = { calls += "stop run" },
+                onCloseRun = { calls += "close $it" })
         }
     }
 
@@ -131,5 +134,31 @@ class KeywordModelScreenTest {
         tapInDialog(text(R.string.common_cancel))
         tap(delete)
         tapInDialog(text(R.string.common_delete), "delete")
+    }
+
+    @Test fun existingBookmarksAreOfferedRunAndClosed() {
+        setContent()
+        val start = text(R.string.keyword_run_start)
+        val stop = text(R.string.keyword_model_stop)
+        val close = text(R.string.common_close)
+        fun showRun(card: KeywordRunCard?) {
+            runCard = card
+            show(KeywordModelState.UP_TO_DATE, null)
+        }
+
+        showRun(KeywordRunCard.Offer(1))
+        button(close).assertDoesNotExist()
+        tap(start, "start run")
+        showRun(KeywordRunCard.Running(0, 1))
+        tap(stop, "stop run")
+        showRun(KeywordRunCard.Waiting(72, 120, reload = false))
+        button(text(R.string.keyword_model_open)).assertDoesNotExist()
+        tap(stop, "stop run")
+        val finished = KeywordRunCard.Finished(190, 120, 35)
+        showRun(finished)
+        tap(close, "close $finished")
+        // As with the switch off.
+        showRun(null)
+        for (label in listOf(start, stop, close)) button(label).assertDoesNotExist()
     }
 }

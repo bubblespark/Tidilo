@@ -101,6 +101,35 @@
     <string name="keyword_model_notice">新しいモデルに更新できます。</string>
     <string name="keyword_model_decision_notice">モデルの確認が必要です。</string>
     <string name="keyword_model_open">キーワードモデルを開く</string>
+    <string name="keyword_run_offer_title">既存のブックマークにキーワードを付ける</string>
+    <plurals name="keyword_run_offer_text">
+        <item quantity="other">%1$d件のタイトルと説明文に出てくる製品名や会社名などを、キーワードとして付けます。同じ話題のブックマークを見つけやすくなります。</item>
+    </plurals>
+    <string name="keyword_run_start">開始</string>
+    <string name="keyword_run_running_title">キーワードを付けています</string>
+    <string name="keyword_run_running_text">%1$d / %2$d件・この画面を離れても続きます</string>
+    <string name="keyword_run_waiting_update_title">モデルの更新を待っています</string>
+    <plurals name="keyword_run_waiting_update_text">
+        <item quantity="other">%2$d件のうち%1$d件が残っています。更新すると、自動で続きから付けます。</item>
+    </plurals>
+    <string name="keyword_run_waiting_reload_title">モデルの再ダウンロードを待っています</string>
+    <plurals name="keyword_run_waiting_reload_text">
+        <item quantity="other">%2$d件のうち%1$d件が残っています。もう一度ダウンロードすると、自動で続きから付けます。</item>
+    </plurals>
+    <string name="keyword_run_finished_title">キーワードの追加が終わりました</string>
+    <plurals name="keyword_run_finished_added">
+        <item quantity="other">%1$d個のキーワードを付けました。</item>
+    </plurals>
+    <string name="keyword_run_finished_empty">キーワードのないブックマークは、%1$d件から%2$d件になりました。</string>
+    <string name="keyword_run_finished_both">%1$s%2$s</string>
+    <string name="keyword_run_finished_none">新しく付くキーワードはありませんでした。</string>
+    <plurals name="keyword_run_needed_update_text">
+        <item quantity="other">更新すると、%1$d件のブックマークにキーワードを付けられます。</item>
+    </plurals>
+    <plurals name="keyword_run_needed_reload_text">
+        <item quantity="other">もう一度ダウンロードすると、%1$d件のブックマークにキーワードを付けられます。</item>
+    </plurals>
+    <string name="keyword_run_no_model_text">製品名や会社名などを見つけて、新しいページと既存のブックマークに付けます。すべて端末内で動作します。モデルのダウンロードが必要です。</string>
     <string name="keyword_model_ready">キーワードモデルを使えます。</string>
     <string name="settings_ai_analysis_both">AICore、キーワードモデル</string>
     <string name="settings_ai_analysis_checking">AICoreの利用可否を確認中…</string>
@@ -781,11 +810,6 @@
     <string name="tagging_end_quota">端末内AIの使用上限に達しました。%1$s以降にもう一度始められます。</string>
     <string name="tagging_end_quota_tomorrow">端末内AIの使用上限に達しました。明日の%1$s以降にもう一度始められます。</string>
     <string name="tagging_end_unavailable">端末内AIを現在使用できません。</string>
-    <plurals name="discover_tagging_card_title">
-        <item quantity="other">キーワードのない%1$d件にタグを付ける</item>
-    </plurals>
-    <string name="discover_tagging_card_body">端末内AIが最大10件までキーワードを提案します。残すものはあなたが選びます。</string>
-    <string name="discover_tagging_card_action">始める</string>
     <string name="settings_tagging_title">タグ付けセッションを始める</string>
     <string name="settings_tagging_subtitle">キーワードのないブックマークにAIの提案を確認して付けます</string>
     <string name="settings_tagging_none">キーワードが必要なブックマークはありません</string>

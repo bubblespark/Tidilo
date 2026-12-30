@@ -34,7 +34,7 @@ app/src/main/java/me/bubblespark/tidilo/
 │   ├── debug/                           # CrashLogManager
 │   ├── discover/                        # DiscoverCodes, DiscoverRepository, engine/ (DiscoverEngine, DiscoverInput, InterestScoring, ShelfRules)
 │   ├── engagement/                      # EngagementCodes
-│   ├── keywordmodel/                    # KeywordModelRuntime (whether this process can use ONNX Runtime, opening it), KeywordModel (the list of models), KeywordModelStore (models on the phone, their state, the switch), KeywordModelDownload (the download job), KeywordModelNotice (the notices of a new model and of a decision), KeywordTagger (runs the model), KeywordTaggingJob (tags waiting bookmarks in the background), KeywordTitle (title without the site's ending), KeywordTokenizer (text to pieces), KeywordMarks (output to marks), KeywordNames (marks to names)
+│   ├── keywordmodel/                    # KeywordModelRuntime (whether this process can use ONNX Runtime, opening it), KeywordModel (the list of models), KeywordModelStore (models on the phone, their state, the switch), KeywordModelDownload (the download job), KeywordModelNotice (the notices of a new model and of a decision), KeywordTagger (runs the model), KeywordTaggingJob (tags waiting bookmarks in the background), KeywordRuns (the run over existing bookmarks and its card), KeywordTitle (title without the site's ending), KeywordTokenizer (text to pieces), KeywordMarks (output to marks), KeywordNames (marks to names)
 │   ├── licenses/                        # Licenses (the entries of the Licenses page, their texts in the assets)
 │   ├── maintenance/                     # RetentionPolicy, LibraryMaintenanceRepository, Scheduler, Worker
 │   ├── notifications/                   # NotificationCoordinator, NotificationErrorDetail, NotificationPermissionPolicy, RssNotificationRunPolicy
@@ -61,6 +61,7 @@ app/src/main/java/me/bubblespark/tidilo/
     │   ├── TidiloSurface.kt / TidiloBackground.kt / AnimatedBackground.kt / BackgroundShaders.kt / BackgroundMotionClock.kt / BackgroundPresence.kt / CenteredCardLight.kt / ScreenBackdrop.kt / AmbientLighting.kt
     │   ├── TidiloChip.kt / TidiloIconButton.kt / TidiloAlertDialog.kt / TidiloDropdownMenu.kt / TidiloModalBottomSheet.kt / ClosingSheetController.kt / SelectionPanel.kt
     │   ├── AiCoreStatusText.kt / TagProposal.kt  # AICore status text; keyword chips and classification rows of Tagging Sessions and Detail AI review
+    │   ├── KeywordRunCard.kt               # Card for existing bookmarks, on Discover and the Keyword model screen
     │   ├── ChromeBlurBackground.kt / OverlayBlurBackground.kt / OverlayBlurHost.kt / NativeOverlayModifier.kt / ScreenInsets.kt
     │   ├── PlateCarousel.kt                # Plate card row with width fit, end-edge depth, and page dots
     │   └── CacheVisualSource.kt / DomainWatermark.kt / DomainIconState.kt / FeedIconState.kt / OgImageState.kt

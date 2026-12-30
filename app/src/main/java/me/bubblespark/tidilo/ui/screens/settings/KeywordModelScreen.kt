@@ -52,8 +52,11 @@ import me.bubblespark.tidilo.data.keywordmodel.KeywordModelDownload
 import me.bubblespark.tidilo.data.keywordmodel.KeywordModelFailure
 import me.bubblespark.tidilo.data.keywordmodel.KeywordModelState
 import me.bubblespark.tidilo.data.keywordmodel.KeywordModelStore
+import me.bubblespark.tidilo.data.keywordmodel.KeywordRunCard
 import me.bubblespark.tidilo.data.keywordmodel.KeywordTaggingJob
+import me.bubblespark.tidilo.data.keywordmodel.StoredKeywordRuns
 import me.bubblespark.tidilo.data.licenses.KEYWORD_MODEL_LICENSE
+import me.bubblespark.tidilo.ui.components.KeywordRunCardContent
 import me.bubblespark.tidilo.ui.components.TidiloAlertDialog
 import me.bubblespark.tidilo.ui.components.TidiloPageHeader
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
@@ -74,10 +77,12 @@ internal fun KeywordModelScreen(onNavigateBack: () -> Unit) {
             dismiss = AppConfig::dismissKeywordModelFailure,
             enableTagging = { AppConfig.setKeywordTaggingSwitch(true) },
             stopTagging = { KeywordTaggingJob.stop(context) },
-            startTagging = { KeywordTaggingJob.startIfWaiting(context) }
+            startTagging = { KeywordTaggingJob.startIfWaiting(context) },
+            runs = StoredKeywordRuns.create(context)
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val runCard by viewModel.runCard.collectAsStateWithLifecycle()
     val taggingSwitch by AppConfig.keywordTaggingSwitch.collectAsStateWithLifecycle()
     LifecycleStartEffect(Unit) {
         KeywordModelDownload.isScreenOpen = true
@@ -86,6 +91,7 @@ internal fun KeywordModelScreen(onNavigateBack: () -> Unit) {
     KeywordModelContent(
         state = state,
         taggingSwitch = taggingSwitch,
+        runCard = runCard,
         isMetered = { KeywordModelDownload.connection(context) == KeywordModelConnection.METERED },
         onNavigateBack = onNavigateBack,
         onTaggingChange = AppConfig::setKeywordTaggingSwitch,
@@ -93,7 +99,10 @@ internal fun KeywordModelScreen(onNavigateBack: () -> Unit) {
         onStop = viewModel::stop,
         onDeletePartial = viewModel::deletePartial,
         onDeleteModel = viewModel::deleteModel,
-        onUseAnyway = viewModel::useUndecided
+        onUseAnyway = viewModel::useUndecided,
+        onStartRun = viewModel::startRun,
+        onStopRun = viewModel::stopRun,
+        onCloseRun = viewModel::closeRun
     )
 }
 
@@ -103,6 +112,7 @@ private enum class KeywordModelDialog { METERED, DELETE, LICENSE }
 internal fun KeywordModelContent(
     state: KeywordModelUiState?,
     taggingSwitch: Boolean,
+    runCard: KeywordRunCard?,
     isMetered: () -> Boolean,
     onNavigateBack: () -> Unit,
     onTaggingChange: (Boolean) -> Unit,
@@ -110,7 +120,10 @@ internal fun KeywordModelContent(
     onStop: () -> Unit,
     onDeletePartial: () -> Unit,
     onDeleteModel: () -> Unit,
-    onUseAnyway: () -> Unit
+    onUseAnyway: () -> Unit,
+    onStartRun: () -> Unit,
+    onStopRun: () -> Unit,
+    onCloseRun: (KeywordRunCard) -> Unit
 ) {
     var dialog by rememberSaveable { mutableStateOf<KeywordModelDialog?>(null) }
     TidiloScreenScaffold(contentWindowInsets = screenSystemInsets(), header = {
@@ -132,6 +145,9 @@ internal fun KeywordModelContent(
                         SettingsGroup {
                             SettingsSwitchRow(stringResource(R.string.keyword_model_intro_title),
                                 stringResource(R.string.keyword_model_switch_text), taggingSwitch, onTaggingChange)
+                        }
+                        if (runCard != null) SettingsGroup {
+                            KeywordRunCardContent(runCard, onStartRun, onStopRun, onCloseRun, onOpenModel = null)
                         }
                         Column {
                             SettingsSectionTitle(stringResource(R.string.keyword_model_on_device))

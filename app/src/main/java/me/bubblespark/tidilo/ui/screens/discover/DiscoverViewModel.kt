@@ -27,9 +27,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import me.bubblespark.tidilo.TidiloApplication
 import me.bubblespark.tidilo.config.AppConfig
-import me.bubblespark.tidilo.data.AiCoreStatusStore
 import me.bubblespark.tidilo.data.BookmarkRepository
-import me.bubblespark.tidilo.data.TaggingSessionRepository
 import me.bubblespark.tidilo.data.ImportRepository
 import me.bubblespark.tidilo.data.ImportTask
 import me.bubblespark.tidilo.data.TaskStatus
@@ -41,6 +39,10 @@ import me.bubblespark.tidilo.data.discover.MapBubble
 import me.bubblespark.tidilo.data.discover.RisingGroup
 import me.bubblespark.tidilo.data.discover.TopicAxis
 import me.bubblespark.tidilo.data.engagement.EngagementSurface
+import me.bubblespark.tidilo.data.keywordmodel.KeywordRunCard
+import me.bubblespark.tidilo.data.keywordmodel.KeywordRunPlace
+import me.bubblespark.tidilo.data.keywordmodel.KeywordRuns
+import me.bubblespark.tidilo.data.keywordmodel.StoredKeywordRuns
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
 
 /** Everything Discover reads and writes, behind one seam so the ViewModel is JVM-testable. */
@@ -75,8 +77,8 @@ internal interface DiscoverSource {
     /** The Discover day whose first-open entrance already played, or null. */
     fun entranceDay(): Long?
     fun saveEntranceDay(day: Long)
-    /** Bookmarks a Tagging Session could review while AI is ready, or null when it is not. */
-    fun taggingCount(): Flow<Int?> = flowOf(null)
+    /** The run over existing bookmarks, which the Keyword model screen shows too. */
+    val keywordRuns: KeywordRuns
 }
 
 /** Production [DiscoverSource] over [DiscoverRepository], [ImportRepository], and `tidilo_library_prefs`. */
@@ -85,6 +87,7 @@ internal class RepositoryDiscoverSource(
     private val imports: ImportRepository,
     private val bookmarks: BookmarkRepository,
     private val prefs: SharedPreferences,
+    override val keywordRuns: KeywordRuns,
     override val privateVisible: StateFlow<Boolean> = AppConfig.isPrivateContentVisible
 ) : DiscoverSource {
     override fun snapshot() = discover.observeSnapshot()
@@ -119,8 +122,6 @@ internal class RepositoryDiscoverSource(
     override fun saveEntranceDay(day: Long) {
         val _ = runCatching { prefs.edit { putLong(ENTRANCE_DAY_KEY, day) } }
     }
-    override fun taggingCount(): Flow<Int?> = TaggingSessionRepository.getInstance()
-        .observeEntryCount(AppConfig.aiAnalysisMode, AiCoreStatusStore.shared.status, privateVisible)
 
     companion object {
         private const val PREFS_NAME = "tidilo_library_prefs"
@@ -131,7 +132,8 @@ internal class RepositoryDiscoverSource(
             DiscoverRepository.getInstance(context),
             ImportRepository.getInstance(context),
             BookmarkRepository.getInstance(context),
-            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE),
+            StoredKeywordRuns.create(context)
         )
     }
 }
@@ -253,8 +255,8 @@ data class DiscoverUiState(
     val notice: DiscoverNotice? = null,
     /** First open of this Discover day: the shelves rise in once (§7.6). */
     val playEntrance: Boolean = false,
-    /** Bookmarks a Tagging Session could review; 0 while AI is not ready. */
-    val taggingCount: Int = 0
+    /** The card for existing bookmarks, or null. */
+    val keywordCard: KeywordRunCard? = null
 ) {
     /** Shelves with content, in display order (§4.2). */
     val presentShelves: List<DiscoverShelf>
@@ -285,10 +287,6 @@ data class DiscoverUiState(
 }
 
 internal const val HOW_TO_SAVE_MAX_LIBRARY = 49
-
-internal const val DISCOVER_CARD_MIN_ELIGIBLE = 5
-
-internal fun showTaggingCard(count: Int): Boolean = count >= DISCOVER_CARD_MIN_ELIGIBLE
 
 /** [DiscoverUiState.libraryCount] stops here: only the empty and small-library checks read it. */
 internal const val LIBRARY_COUNT_CAP = HOW_TO_SAVE_MAX_LIBRARY + 1
@@ -360,7 +358,7 @@ class DiscoverViewModel internal constructor(
     }.distinctUntilChanged()
 
     private data class Locals(
-        val deck: DeckState, val caption: DiscoverShelf?, val extras: Extras, val heldRss: HeldRow?, val taggingCount: Int
+        val deck: DeckState, val caption: DiscoverShelf?, val extras: Extras, val heldRss: HeldRow?, val keywordCard: KeywordRunCard?
     )
 
     private val tasks = combine(source.processingTasks(), source.errorTasks(), source.privateVisible) { running, failed, visible ->
@@ -375,8 +373,8 @@ class DiscoverViewModel internal constructor(
         source.justSaved(),
         source.freshRss(liveRefresh),
         tasks,
-        combine(syncedDeck, caption, extras, shownHeldRss, source.taggingCount().map { it ?: 0 }, ::Locals)
-    ) { snapshot, justSaved, freshRss, taskEntries, (deckState, captionShelf, extra, held, tagging) ->
+        combine(syncedDeck, caption, extras, shownHeldRss, source.keywordRuns.card(KeywordRunPlace.DISCOVER), ::Locals)
+    ) { snapshot, justSaved, freshRss, taskEntries, (deckState, captionShelf, extra, held, keywordCard) ->
         val count = snapshot.libraryCount
         if (count > 0) noteEntrance(snapshot.day)
         // Deal again when the first save fills an empty library or sync emptied every dealt card.
@@ -411,7 +409,7 @@ class DiscoverViewModel internal constructor(
         settleLikes(state)
         val latest = extras.value
         state.copy(newShelfCaption = caption.value ?: captionShelf, reDealing = extra.reDealing, notice = extra.notice,
-            playEntrance = latest.playEntrance, taggingCount = tagging)
+            playEntrance = latest.playEntrance, keywordCard = keywordCard)
     }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), DiscoverUiState())
 
     init {
@@ -506,6 +504,12 @@ class DiscoverViewModel internal constructor(
         deck.update { it.next() }
         launchLogged("record a deck flick") { source.recordDeckFlick(top.id, EngagementSurface.DISCOVER_DECK) }
     }
+
+    fun startKeywords() = launchLogged("start adding keywords") { source.keywordRuns.start() }
+
+    fun stopKeywords() = launchLogged("stop adding keywords") { source.keywordRuns.stop() }
+
+    fun closeKeywords(card: KeywordRunCard) = launchLogged("close the keyword card") { source.keywordRuns.close(card) }
 
     fun toggleDeckLike(item: BookmarkItem) = toggleLike(item, EngagementSurface.DISCOVER_DECK)
 

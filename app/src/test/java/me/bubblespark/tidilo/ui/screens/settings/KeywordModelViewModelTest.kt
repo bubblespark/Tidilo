@@ -24,6 +24,9 @@ import me.bubblespark.tidilo.data.keywordmodel.KeywordModelJob
 import me.bubblespark.tidilo.data.keywordmodel.KeywordModelState
 import me.bubblespark.tidilo.data.keywordmodel.KeywordModelStatus
 import me.bubblespark.tidilo.data.keywordmodel.KeywordModelStore
+import me.bubblespark.tidilo.data.keywordmodel.KeywordRunCard
+import me.bubblespark.tidilo.data.keywordmodel.KeywordRunPlace
+import me.bubblespark.tidilo.data.keywordmodel.FakeKeywordRuns
 import me.bubblespark.tidilo.data.keywordmodel.testKeywordModel
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -44,6 +47,7 @@ class KeywordModelViewModelTest {
     private val starts = mutableListOf<Boolean>()
     private var enabled = 0
     private val tagging = java.util.Collections.synchronizedList(mutableListOf<String>())
+    private val runs = FakeKeywordRuns()
     private val viewModels = mutableListOf<KeywordModelViewModel>()
 
     @Before fun setMain() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -64,7 +68,7 @@ class KeywordModelViewModelTest {
     /** A new one stands for a new start of the app: files, job, and stored values stay. */
     private fun viewModel(wanted: Int = 1, previous: Int? = null, store: KeywordModelStore = store(wanted, previous)): KeywordModelViewModel {
         runBlocking { store.cleanUp() }
-        return KeywordModelViewModel({ store }, job, { starts += it }, {}, dismissed, { dismissed.value = it }, { enabled++ }, { tagging += "stop" }, { tagging += "start" })
+        return KeywordModelViewModel({ store }, job, { starts += it }, {}, dismissed, { dismissed.value = it }, { enabled++ }, { tagging += "stop" }, { tagging += "start" }, runs)
             .also(viewModels::add)
     }
 
@@ -232,5 +236,19 @@ class KeywordModelViewModelTest {
 
         runBlocking { withTimeout(5_000) { while (folder.root.list().orEmpty().isNotEmpty()) delay(10) } }
         assertEquals("a running job would keep the model", listOf("stop"), tagging)
+    }
+
+    @Test fun theCardForExistingBookmarksReachesItsRun() {
+        val viewModel = viewModel()
+        assertNull(viewModel.runCard.value)
+        val finished = KeywordRunCard.Finished(190, 120, 35)
+        runs.cards.getValue(KeywordRunPlace.MODEL_SCREEN).value = finished
+        assertEquals(finished, runBlocking { withTimeout(5_000) { viewModel.runCard.filterNotNull().first() } })
+        viewModel.startRun()
+        viewModel.stopRun()
+        // Another card has taken its place meanwhile.
+        runs.cards.getValue(KeywordRunPlace.MODEL_SCREEN).value = KeywordRunCard.Offer(1)
+        viewModel.closeRun(finished)
+        assertEquals(listOf("start", "stop", "close $finished"), runs.calls)
     }
 }

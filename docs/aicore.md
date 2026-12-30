@@ -12,7 +12,7 @@ The review shares its prompt (§4) and response parsing (§7) with Tagging Sessi
 
 ### Tagging Session
 
-A Tagging Session (`ui/screens/tagging/`) reviews up to 10 bookmarks that have no entities, one bookmark at a time, in the foreground only. It is offered from Discover and from AI Analysis settings ([Discover](ui_discover.md), [Settings](ui_settings.md)) while AI is ready: the saved mode is `AICORE` and the status remembered by `AiCoreStatusStore` is `AVAILABLE`.
+A Tagging Session (`ui/screens/tagging/`) reviews up to 10 bookmarks that have no entities, one bookmark at a time, in the foreground only. It is offered from AI Analysis settings ([Settings](ui_settings.md)) while AI is ready: the saved mode is `AICORE` and the status remembered by `AiCoreStatusStore` is `AVAILABLE`.
 
 - **Eligibility** (`TaggingSessionDao`, `TaggingSessionRepository`): active bookmarks with no entities, excluding RSS articles, bookmarks hidden from Discover (Not now while it lasts, Don't show again), bookmarks skipped in a session within 30 days (`tidilo_tagging_session_prefs`, key `skips`; filtered in Kotlin, never bound as SQL variables), and Private bookmarks while Private content is hidden. Never-opened bookmarks (`lastInteractedAt IS NULL`) come first, then the oldest. The entry count re-reads the clock every minute while observed, so expired snoozes and skips count again.
 - **One client per session**: `openSessionModel` checks the mode and status, reads `getAvailableFeatures()` once (a failed lookup means neither feature), and closes the client on every path that does not return it. The session closes it when it ends or its ViewModel is cleared.

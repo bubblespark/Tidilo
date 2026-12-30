@@ -38,6 +38,7 @@ internal fun openMigratedDatabase(context: Context, name: String): AppDatabase =
             AppDatabase.MIGRATION_28_29,
             AppDatabase.MIGRATION_29_30,
             AppDatabase.MIGRATION_30_31,
+            AppDatabase.MIGRATION_31_32,
         )
         .addCallback(AppDatabase.DERIVED_DATA_CALLBACK)
         .build()
@@ -76,11 +77,21 @@ internal fun restoreLegacyAiSkippedColumns(execSql: (String) -> Unit) {
     execSql("ALTER TABLE trashed_bookmarks ADD COLUMN isAiSkipped INTEGER NOT NULL DEFAULT 0")
 }
 
-/** Undoes v31 on a current-schema database: removes the count of attempts. */
-internal fun undoVersion31(execSql: (String) -> Unit) = execSql("ALTER TABLE `keyword_tagging` DROP COLUMN `attempts`")
+/** Undoes v32 on a current-schema database: removes the numbers of a keyword run. */
+internal fun undoVersion32(execSql: (String) -> Unit) {
+    execSql("ALTER TABLE `keyword_tagging` DROP COLUMN `emptyAtStart`")
+    execSql("DROP TABLE `keyword_run_result`")
+}
 
-/** Undoes v31 and v30 on a current-schema database: removes the keyword model's tables and puts the page tag table of v29 back. */
+/** Undoes v32 and v31 on a current-schema database: also removes the count of attempts. */
+internal fun undoVersion31(execSql: (String) -> Unit) {
+    undoVersion32(execSql)
+    execSql("ALTER TABLE `keyword_tagging` DROP COLUMN `attempts`")
+}
+
+/** Undoes v31 and v30 on a current-schema database: also removes the keyword model's tables and puts the page tag table of v29 back. */
 internal fun undoVersion30(execSql: (String) -> Unit) {
+    undoVersion31(execSql)
     execSql("DROP TABLE `keyword_tagging`")
     execSql("DROP TABLE `keyword_run_additions`")
     execSql("CREATE TABLE `old_candidates` (`bookmarkId` TEXT NOT NULL, `position` INTEGER NOT NULL, `value` TEXT NOT NULL, `skeletonKey` TEXT NOT NULL, PRIMARY KEY(`bookmarkId`, `position`), FOREIGN KEY(`bookmarkId`) REFERENCES `bookmarks`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )")

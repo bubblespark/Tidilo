@@ -16,7 +16,8 @@ interface DiscoverDao {
 
     @Query("""SELECT b.id, b.createdAt, b.lastInteractedAt, b.isPrivate, b.ogImageUrl IS NOT NULL AS hasOgImage,
         b.domain, b.subcategory, b.rssFeedId,
-        (b.isLiked OR EXISTS (SELECT 1 FROM bookmark_collection_cross_ref r WHERE r.bookmarkId = b.id)) AS isProtected
+        (b.isLiked OR EXISTS (SELECT 1 FROM bookmark_collection_cross_ref r WHERE r.bookmarkId = b.id)) AS isProtected,
+        TRIM(b.note) <> '' AS hasNote
         FROM bookmarks b""")
     suspend fun candidates(): List<DiscoverCandidateProjection>
 

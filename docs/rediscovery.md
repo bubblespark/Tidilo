@@ -12,7 +12,7 @@ Code: `data/discover/` (`DiscoverCodes.kt`, `DiscoverRepository.kt`) and `data/d
 
 ## 2. Interest model
 
-Computed from `engagement_events` (see [data_models.md](data_models.md) §1.1) plus one implicit save event per bookmark at `createdAt`.
+Computed from `engagement_events` (see [data_models.md](data_models.md) §1.1) plus one implicit save event at `createdAt` for each bookmark whose save counts.
 
 | Signal | Weight |
 | :--- | :--- |
@@ -23,13 +23,14 @@ Computed from `engagement_events` (see [data_models.md](data_models.md) §1.1) p
 | Unlike | −4 |
 | Impression, deck flick, snooze, never again | 0 |
 
-- **Decay**: each weight is multiplied by `0.5^(ageDays / 30)`. Events older than 90 days carry no weight; the save always counts.
+- **Unread RSS articles**: the save of an RSS article counts only while one of these holds: `lastInteractedAt` is set (opened, peeked at, or liked), the article is liked or in a collection, or it has a note. An article that only arrived adds no weight on any axis. The rule reads the present state and not the events, which expire and stay behind after an undone Like. Every other save counts.
+- **Decay**: each weight is multiplied by `0.5^(ageDays / 30)`. Events older than 90 days carry no weight; a save that counts has no such limit.
 - **Topic affinity**: summed per topic on three axes (entity skeleton key, subcategory, domain), clamped at 0, and normalized so the top topic of each axis is 1.
 - **Item affinity**: `0.5 · max(entity) + 0.3 · subcategory + 0.2 · domain`. Muted topics contribute 0. An item whose every entity is muted is excluded from all shelves.
 - **Dormancy**: `clamp(ln(1 + daysSinceLastTouch) / ln(181), 0, 1)`, ×1.2 when never opened. Last touch is `lastInteractedAt`, falling back to `createdAt`.
 - **Never opened**: no `DETAIL` or `BROWSER_OPEN` event. Maintenance keeps each bookmark's latest open past 90 days, so this stays true over time.
 - **Fatigue**: `0.7^n`, where `n` counts impressions in the last 14 days after the latest open.
-- **Rediscovery score**: `affinity × dormancy × fatigue × jitter`, with a deterministic jitter in 0.85–1.15 per (seed, bookmark).
+- **Rediscovery score**: `affinity × dormancy × fatigue × jitter`, with a deterministic jitter in 0.85–1.15 per (seed, bookmark). Items with an affinity of 0 rank behind all others, among themselves by the other factors.
 
 ## 3. Shelves
 
@@ -50,7 +51,7 @@ Live and weekly shelves:
 | Just saved | Manual saves from the last 48 hours, newest first, ≤12 |
 | Unread from RSS | RSS articles with no recorded interest (`lastInteractedAt` is null), newest first, ≤10. Unprotected articles at or past the 10-day unread deadline are left out even before maintenance deletes them. `RSS_EXPIRING(days)` when ≤3 days remain under the 10-day unread rule and the article is not liked or collected. Members are selected at refresh points (collection start, each UI refresh signal, Private visibility change); later arrivals are held until the next one, while selected rows keep following the rule live. The UI holds a row opened into Detail until the return to Discover settles ([Discover UI §6](ui_discover.md#6-motion-and-reduced-motion)) |
 | Shuffle deck | Up to 30 cards per draw: 24 uniform random + 6 weighted by item affinity, excluding cards flicked in the last 7 days (falling back to all eligible cards when all have been flicked so `Deal another` draws whenever at least one eligible card exists; empty only when no eligible bookmark exists). A new draw on every call |
-| Your map | Library has ≥30 visible items. Top 20 unmuted entities by affinity, computed once per week |
+| Your map | Library has ≥30 visible items. Top 20 unmuted entities with an affinity above 0, computed once per week. Not shown without one, such as in a library of unread RSS articles only |
 
 ## 4. Private content
 

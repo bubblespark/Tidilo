@@ -2,6 +2,7 @@ package me.bubblespark.tidilo.data.discover.engine
 
 import java.time.Instant
 import java.time.LocalDate
+import kotlin.math.ln
 import kotlin.random.Random
 import me.bubblespark.tidilo.data.discover.OnThisDayPeriod
 import me.bubblespark.tidilo.data.discover.TopicAxis
@@ -154,12 +155,13 @@ internal fun pickConnection(ctx: ShelfContext): ConnectionPick? {
 
 internal data class MapEntry(val skeletonKey: String, val value: String, val weight: Double)
 
-/** Top 20 unmuted entities by affinity; display value is the most common spelling. */
+/** Top 20 unmuted entities with an affinity above 0; display value is the most common spelling. */
 internal fun pickMap(ctx: ShelfContext): List<MapEntry> {
     if (ctx.visible.size < MAP_MIN_LIBRARY) return emptyList()
     val spellings = HashMap<String, HashMap<String, Int>>()
     for (row in ctx.visible) for (entity in row.entities) spellings.getOrPut(entity.skeletonKey) { HashMap() }.merge(entity.value, 1, Int::plus)
     return ctx.scoring.entityAffinities().entries
+        .filter { it.value > 0.0 }
         .sortedWith(compareByDescending<Map.Entry<String, Double>> { it.value }.thenBy { it.key })
         .take(MAP_SIZE)
         .map { (key, weight) ->
@@ -176,9 +178,9 @@ internal fun drawDeckIds(ctx: ShelfContext, flicked: Set<String>): List<String> 
     if (pool.size <= DECK_SIZE) return pool.map { it.id }.shuffled(random)
     val uniform = pool.shuffled(random).take(DECK_SIZE - DECK_WEIGHTED)
     val taken = uniform.mapTo(HashSet()) { it.id }
-    // Weighted sampling without replacement (Efraimidis–Spirakis): key = u^(1/w).
+    // Weighted sampling without replacement (Efraimidis–Spirakis): key = u^(1/w), as a logarithm because it underflows for small w.
     val weighted = pool.filter { it.id !in taken }
-        .map { it to Math.pow(random.nextDouble(), 1.0 / maxOf(ctx.scoring.affinity(it.id), 1e-6)) }
+        .map { it to ln(random.nextDouble()) / maxOf(ctx.scoring.affinity(it.id), 1e-6) }
         .sortedByDescending { it.second }
         .take(DECK_WEIGHTED).map { it.first }
     return (uniform + weighted).map { it.id }.shuffled(random)

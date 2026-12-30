@@ -11,6 +11,10 @@ private const val HALF_LIFE_DAYS = 30.0
 private const val FATIGUE_WINDOW_MS = 14 * DAY_MS
 private const val FATIGUE_FACTOR = 0.7
 private const val NEVER_OPENED_BOOST = 1.2
+
+/** Far below any real affinity: items without one stay behind the others, but still differ in [InterestScoring.score]. */
+private const val MIN_AFFINITY = 1e-300
+
 private val DORMANCY_SCALE = ln(181.0)
 
 /** Interest weight of one event (§5.3). Negative signals and impressions do not move topics. */
@@ -24,6 +28,12 @@ internal fun eventWeight(type: EngagementType): Double = when (type) {
 }
 
 private const val SAVE_WEIGHT = 1.0
+
+/**
+ * False for an RSS article that arrived by itself and was never touched. Notes and collections are checked too,
+ * because they do not set `lastInteractedAt`.
+ */
+private fun CandidateRow.saveCounts() = rssFeedId == null || lastInteractedAt != null || isProtected || hasNote
 
 internal fun isOpen(type: EngagementType) = type == EngagementType.DETAIL || type == EngagementType.BROWSER_OPEN
 
@@ -54,7 +64,9 @@ internal class InterestScoring(private val input: DiscoverInput) {
 
     init {
         val interest = HashMap<String, Double>()
-        for (candidate in input.candidates) interest[candidate.id] = SAVE_WEIGHT * decay(candidate.createdAt)
+        for (candidate in input.candidates) {
+            interest[candidate.id] = if (candidate.saveCounts()) SAVE_WEIGHT * decay(candidate.createdAt) else 0.0
+        }
         val retentionCutoff = now - ENGAGEMENT_RETENTION_MS
         for (event in input.events) {
             if (event.bookmarkId !in byId) continue
@@ -128,5 +140,5 @@ internal class InterestScoring(private val input: DiscoverInput) {
         return FATIGUE_FACTOR.pow(count)
     }
 
-    fun score(id: String, seed: Long): Double = affinity(id) * dormancy(id) * fatigue(id) * jitter(seed, id)
+    fun score(id: String, seed: Long): Double = maxOf(affinity(id), MIN_AFFINITY) * dormancy(id) * fatigue(id) * jitter(seed, id)
 }

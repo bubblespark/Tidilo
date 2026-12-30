@@ -148,6 +148,26 @@ class DiscoverEngineTest {
         assertEquals(map.sortedByDescending { it.weight }, map)
     }
 
+    @Test fun mapSkipsTopicsWithoutWeight() {
+        val library = fillers(30) + candidate("liked", entities = listOf("Kept")) + candidate("unliked", entities = listOf("Dropped"))
+        val map = computeWeeklyMap(input(library, listOf(event("unliked", EngagementType.UNLIKE, NOW))), true)
+        assertEquals(listOf("kept"), map.map { it.skeletonKey })
+    }
+
+    @Test fun unreadArticlesAloneGiveNoMapButVariedPicks() {
+        val articles = (0 until 400).map {
+            candidate("rss$it", createdAt = NOW - 2 * DAY, rssFeedId = "feed", entities = listOf("Topic${it % 25}"))
+        }
+        assertTrue(computeWeeklyMap(input(articles), true).isEmpty())
+        val heroes = (1L..20L).map { compute(articles, seed = it).on(DiscoverShelf.HERO).single().bookmarkId }
+        assertTrue("$heroes", heroes.toSet().size > 10)
+        // 30 of 400 cards at random: one card is in about 1.5 of 20 draws.
+        val draws = (1L..20L).flatMap { drawDeck(input(articles), it, true, emptySet()) }
+        assertEquals(20 * 30, draws.size)
+        val mostDrawn = draws.groupingBy { it }.eachCount().values.max()
+        assertTrue("one card in $mostDrawn of 20 draws", mostDrawn < 10)
+    }
+
     @Test fun deckDrawsThirtyDistinctUnflickedCards() {
         val library = randomLibrary(300)
         val flicked = library.take(50).map { it.id }.toSet()

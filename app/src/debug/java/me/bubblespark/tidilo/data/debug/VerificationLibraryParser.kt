@@ -52,6 +52,7 @@ data class ParsedVerificationLibrary(
                 subcategory = bookmark.subcategory,
                 rssFeedId = bookmark.rssFeedId,
                 isProtected = bookmark.isLiked || bookmark.id in collectedIds,
+                hasNote = bookmark.note.isNotBlank(),
                 entities = bookmark.entities.map { EntityRef(entitySkeletonKey(it), it) }
             )
         }

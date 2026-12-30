@@ -27,8 +27,9 @@ internal fun candidate(
     subcategory: String? = null,
     rssFeedId: String? = null,
     isProtected: Boolean = false,
+    hasNote: Boolean = false,
     entities: List<String> = emptyList()
-) = CandidateRow(id, createdAt, lastInteractedAt, isPrivate, hasOgImage, domain, subcategory, rssFeedId, isProtected,
+) = CandidateRow(id, createdAt, lastInteractedAt, isPrivate, hasOgImage, domain, subcategory, rssFeedId, isProtected, hasNote,
     entities.map { EntityRef(it.lowercase(), it) })
 
 internal fun event(id: String, type: EngagementType, at: Long) = EventRow(id, type, at)

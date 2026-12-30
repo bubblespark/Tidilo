@@ -15,6 +15,7 @@ data class CandidateRow(
     val subcategory: String?,
     val rssFeedId: String?,
     val isProtected: Boolean,
+    val hasNote: Boolean,
     val entities: List<EntityRef>
 )
 

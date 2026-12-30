@@ -189,9 +189,10 @@ internal fun CollectionMembershipContent(
                 style = modernRaisedTextStyle(MaterialTheme.typography.titleLarge))
             val error = state.error
             val rowSpacing = 12.dp
+            val sidePadding = 24.dp
             val bottomPadding = 24.dp
             Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(scrollState)
-                .padding(horizontal = 24.dp).padding(bottom = if (error == null) 0.dp else bottomPadding),
+                .padding(horizontal = sidePadding).padding(bottom = if (error == null) rowSpacing else 0.dp),
                 verticalArrangement = Arrangement.spacedBy(rowSpacing)) {
                 if (state.loading) CircularProgressIndicator()
                 else if (state.rows.isEmpty() && state.error == null) {
@@ -250,8 +251,15 @@ internal fun CollectionMembershipContent(
                         }
                     }
                 }
+            }
+            // Below the list, not in it: a long list would keep the error out of sight and unannounced.
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = sidePadding)
+                    .padding(top = if (error == null) 0.dp else rowSpacing, bottom = if (error == null) 0.dp else bottomPadding),
+                verticalArrangement = Arrangement.spacedBy(rowSpacing)
+            ) {
                 Box(
-                    // The empty region and its preceding gap occupy the existing bottom padding.
+                    // The empty region and the gap below the last row make up the bottom padding.
                     Modifier.fillMaxWidth().heightIn(min = if (error == null) bottomPadding - rowSpacing else 0.dp)
                         .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
                 ) {

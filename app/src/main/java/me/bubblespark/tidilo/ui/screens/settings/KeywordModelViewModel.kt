@@ -98,7 +98,9 @@ internal class KeywordModelViewModel(
 
     /** Null until the store was read. */
     val state: StateFlow<KeywordModelUiState?> = flow {
-        emitAll(combine(store.status.filterNotNull(), job, dismissed, changes) { status, job, dismissed, _ ->
+        emitAll(combine(store.status.filterNotNull(), job, dismissed, changes) { _, job, dismissed, _ ->
+            // The present one: combine can deliver a dismissal before the status that was published ahead of it.
+            val status = checkNotNull(store.status.value)
             val files = store.files()
             KeywordModelUiState(status.model, keywordModelCard(status, job, store.wanted, dismissed, files.unfinishedBytes),
                 files.number, files.bytes, store.wanted.bytes, store.wanted.bytes - files.unfinishedBytes)

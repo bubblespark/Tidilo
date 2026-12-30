@@ -13,6 +13,7 @@ What changes for users in each version of Tidilo. Earlier versions are on the [R
 ### Bug fixes
 
 - **Editing tags**: A keyword that Tidilo adds by itself while you edit a bookmark's tags is no longer lost when you save.
+- **Error when saving tags**: When a bookmark's tags cannot be saved, the message now always appears above the buttons. Before, you could have to scroll to see it.
 
 ### Other changes
 

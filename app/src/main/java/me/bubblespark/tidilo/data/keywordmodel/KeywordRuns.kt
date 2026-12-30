@@ -10,7 +10,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.data.TransactionRunner
@@ -79,7 +82,7 @@ internal class StoredKeywordRuns(
     private val dao: KeywordTaggingDao,
     private val transactionRunner: TransactionRunner,
     private val tagging: KeywordTagging,
-    private val canRunModel: Boolean,
+    private val canRunModel: () -> Boolean,
     private val model: Flow<KeywordModelState?>,
     private val switch: Flow<Boolean>,
     private val privateVisible: StateFlow<Boolean>,
@@ -91,10 +94,12 @@ internal class StoredKeywordRuns(
     private val clock: () -> Long = System::currentTimeMillis
 ) : KeywordRuns {
     @OptIn(ExperimentalCoroutinesApi::class)
-    override fun card(place: KeywordRunPlace): Flow<KeywordRunCard?> =
-        combine(model, switch, privateVisible.flatMapLatest(dao::observeRun), offerClosedAt, introDismissed) { model, on, run, closedAt, dismissed ->
+    override fun card(place: KeywordRunPlace): Flow<KeywordRunCard?> = flow {
+        val canRunModel = canRunModel()
+        emitAll(combine(model, switch, privateVisible.flatMapLatest(dao::observeRun), offerClosedAt, introDismissed) { model, on, run, closedAt, dismissed ->
             keywordRunCard(place, canRunModel, model, on, run, isKeywordOfferHidden(closedAt, clock()), dismissed)
-        }.distinctUntilChanged()
+        })
+    }.distinctUntilChanged().flowOn(Dispatchers.IO)
 
     override suspend fun start() = change {
         tagging.prepare()
@@ -128,6 +133,7 @@ internal class StoredKeywordRuns(
     }
 
     companion object {
+        /** Looks for the runtime and opens the model store only when a card is collected, off the main thread. */
         fun create(context: Context): KeywordRuns {
             val database = AppDatabase.getInstance(context)
             return StoredKeywordRuns(
@@ -136,8 +142,8 @@ internal class StoredKeywordRuns(
                     override suspend fun <R> run(block: suspend () -> R): R = database.withTransaction(block)
                 },
                 tagging = keywordTagging(context),
-                canRunModel = isKeywordModelRuntimeAvailable(),
-                model = KeywordModelStore.getInstance(context).state,
+                canRunModel = { isKeywordModelRuntimeAvailable() },
+                model = flow { emitAll(KeywordModelStore.getInstance(context).state) },
                 switch = AppConfig.keywordTaggingSwitch,
                 privateVisible = AppConfig.isPrivateContentVisible,
                 offerClosedAt = AppConfig.keywordOfferClosedAt,

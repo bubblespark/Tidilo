@@ -168,7 +168,7 @@ class KeywordRunRoomTest {
         var now = System.currentTimeMillis()
         val transactions = object : TransactionRunner { override suspend fun <R> run(block: suspend () -> R): R = db.withTransaction(block) }
         // Each screen has its own.
-        fun screen(place: KeywordRunPlace) = place to StoredKeywordRuns(tagging, transactions, on, canRunModel = true,
+        fun screen(place: KeywordRunPlace) = place to StoredKeywordRuns(tagging, transactions, on, canRunModel = { true },
             MutableStateFlow(KeywordModelState.UP_TO_DATE), MutableStateFlow(true), privateVisible, closedAt, MutableStateFlow(false),
             closeOffer = { closedAt.value = it }, dismissIntro = {}, startJob = {}, clock = { now })
         val (discover, onDiscover) = screen(KeywordRunPlace.DISCOVER)

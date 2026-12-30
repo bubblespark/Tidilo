@@ -66,7 +66,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
@@ -568,30 +567,31 @@ private fun FieldsWithSaveError(failed: Boolean, fields: @Composable ColumnScope
                 if (scrollsWithFields) SaveError(message)
                 fields()
             }
-            // TalkBack announces the message only if this had a size before, and stops here only while it has a text.
+            if (failed && !scrollsWithFields) SaveError(message, Modifier.padding(top = 12.dp))
+            // Announces the message, which TalkBack does only for a node that had a size before. The empty child keeps
+            // TalkBack from also stopping here: Compose makes a node with a text a stop only without a child.
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 1.dp)
+                    .height(1.dp)
                     .semantics {
                         liveRegion = LiveRegionMode.Polite
                         if (failed) text = AnnotatedString(message)
                     }
             ) {
-                if (failed && !scrollsWithFields) SaveError(message, Modifier.padding(top = 12.dp))
+                Spacer(Modifier.semantics {})
             }
         }
     }
 }
 
-/** Hidden from TalkBack, which reads the live region of [FieldsWithSaveError] instead. */
 @Composable
 private fun SaveError(message: String, modifier: Modifier = Modifier) {
     Text(
         text = message,
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.error,
-        modifier = modifier.semantics { hideFromAccessibility() }
+        modifier = modifier
     )
 }
 

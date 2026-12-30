@@ -20,7 +20,7 @@ class JapaneseStringsTest {
             setOf(
                 "app_name", "settings_ai_analysis_aicore", "title_generate_content_request", "settings_generate_content_title",
                 "common_ok", "import_dialog_placeholder", "rss_title", "rss_feed_count", "rss_opml_title", "rss_opml_progress",
-                "search_match_url", "bookmark_remaining_entity_tags_compact", "tagging_progress", "keyword_model_progress",
+                "search_match_url", "bookmark_remaining_entity_tags_compact", "tagging_progress", "keyword_model_progress", "keyword_run_finished_both",
                 "debug_android_os", "debug_android_os_value", "debug_api_level"
             ),
             texts("values-ja").filter { (_, text) -> !japanese.containsMatchIn(text) }.map { it.first }.toSet()

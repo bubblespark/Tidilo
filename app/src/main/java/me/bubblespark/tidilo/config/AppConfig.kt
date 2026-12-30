@@ -22,6 +22,8 @@ object AppConfig {
     private const val KEY_OVERLAY_BLUR_ENABLED = "overlay_blur_enabled"
     private const val KEY_SHARE_ANIMATION_ENABLED = "share_animation_enabled"
     private const val KEY_KEYWORD_TAGGING_ENABLED = "keyword_tagging_enabled"
+    private const val KEY_KEYWORD_OFFER_CLOSED_AT = "keyword_offer_closed_at"
+    private const val KEY_KEYWORD_INTRO_DISMISSED = "keyword_intro_dismissed"
     private const val KEY_DISMISSED_KEYWORD_MODEL_FAILURE = "dismissed_keyword_model_failure"
     private const val KEY_ANNOUNCED_KEYWORD_MODEL = "announced_keyword_model"
     private const val KEY_PRIVATE_CONTENT_VISIBLE = "private_content_visible"
@@ -121,6 +123,28 @@ object AppConfig {
     fun setKeywordTaggingSwitch(on: Boolean) {
         _keywordTaggingSwitch.value = on
         val _ = runCatching { prefs.edit { putBoolean(KEY_KEYWORD_TAGGING_ENABLED, on) } }
+    }
+
+    // When the user closed the offer for existing bookmarks on Discover; 0 for never.
+    private val _keywordOfferClosedAt = MutableStateFlow(
+        runCatching { prefs.getLong(KEY_KEYWORD_OFFER_CLOSED_AT, 0) }.getOrDefault(0)
+    )
+    val keywordOfferClosedAt: StateFlow<Long> = _keywordOfferClosedAt.asStateFlow()
+
+    fun closeKeywordOffer(at: Long) {
+        _keywordOfferClosedAt.value = at
+        val _ = runCatching { prefs.edit { putLong(KEY_KEYWORD_OFFER_CLOSED_AT, at) } }
+    }
+
+    // "Don't show again" on the Discover card that offers the keyword model
+    private val _keywordIntroDismissed = MutableStateFlow(
+        runCatching { prefs.getBoolean(KEY_KEYWORD_INTRO_DISMISSED, false) }.getOrDefault(false)
+    )
+    val keywordIntroDismissed: StateFlow<Boolean> = _keywordIntroDismissed.asStateFlow()
+
+    fun dismissKeywordIntro() {
+        _keywordIntroDismissed.value = true
+        val _ = runCatching { prefs.edit { putBoolean(KEY_KEYWORD_INTRO_DISMISSED, true) } }
     }
 
     // The failed download that the user answered by deleting the files. WorkManager keeps reporting it for a day.

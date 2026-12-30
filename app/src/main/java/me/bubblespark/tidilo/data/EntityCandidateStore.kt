@@ -75,8 +75,8 @@ class EntityCandidateStore(
 
     /**
      * Stores what the keyword model found in [bookmarkId], sure names as keywords and the rest as candidates, promotes them,
-     * and marks the bookmark as checked. Replaces only the model's own candidates. Keywords that a bookmark of the
-     * Discover card's run brings are recorded for Undo. Returns every keyword added, also on other bookmarks; null, changing
+     * and marks the bookmark as checked. Replaces only the model's own candidates. Keywords that a bookmark of a
+     * run over existing bookmarks brings are recorded for its result. Returns every keyword added, also on other bookmarks; null, changing
      * nothing, when the bookmark is gone, in Trash, or no longer waiting.
      */
     suspend fun saveModelNames(bookmarkId: String, names: List<ModelName>): List<KeywordRunAddition>? {

@@ -204,9 +204,7 @@ fun TidiloNavGraph(
                         onSaveUrl = onOpenManualImport,
                         onRetryImport = importViewModel::retryError,
                         scrollToTopTrigger = discoverScrollToTopTrigger,
-                        onStartTagging = dropUnlessResumed {
-                            navController.navigate(Screen.TaggingSession.route) { launchSingleTop = true }
-                        },
+                        onOpenKeywordModel = { navController.navigateIfCurrent(backStackEntry, Screen.KeywordModel.route) },
                         onOpenHowTo = { navController.navigateIfCurrent(backStackEntry, Screen.HowTo.route) },
                         onMoveFromBrowser = { navController.navigateIfCurrent(backStackEntry, Screen.BackupRestore.route) }
                     )

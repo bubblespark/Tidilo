@@ -63,7 +63,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconToggleButton
@@ -111,6 +110,8 @@ import me.bubblespark.tidilo.data.discover.DiscoverReason
 import me.bubblespark.tidilo.data.discover.DiscoverShelf
 import me.bubblespark.tidilo.data.discover.MapBubble
 import me.bubblespark.tidilo.data.discover.RisingGroup
+import me.bubblespark.tidilo.data.keywordmodel.KeywordRunCard
+import me.bubblespark.tidilo.ui.components.KeywordRunCardContent
 import me.bubblespark.tidilo.ui.components.LocalCacheVisualSource
 import me.bubblespark.tidilo.ui.components.PlateCarousel
 import me.bubblespark.tidilo.ui.components.plateRowFit
@@ -1001,24 +1002,12 @@ internal fun HowToSaveCard(actions: DiscoverActions, modifier: Modifier = Modifi
     }
 }
 
-internal const val TAGGING_CARD_KEY = "discover_tagging_session"
-
-/** Offers a Tagging Session while AI is ready and enough bookmarks lack keywords (docs/ui_discover.md). */
+/** Offers keywords for existing bookmarks and shows the run (docs/keyword_model.md §6). */
 @Composable
-internal fun TaggingSessionCard(count: Int, actions: DiscoverActions, modifier: Modifier = Modifier) {
+internal fun KeywordCard(card: KeywordRunCard, actions: DiscoverActions, modifier: Modifier = Modifier) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.extraLarge,
         modifier = modifier.padding(horizontal = ShelfMargin).fillMaxWidth()) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(ImageVector.vectorResource(R.drawable.ic_auto_awesome), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text(pluralStringResource(R.plurals.discover_tagging_card_title, count, count),
-                    style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.semantics { heading() })
-            }
-            Text(stringResource(R.string.discover_tagging_card_body), style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FilledTonalButton(onClick = actions.onStartTagging) { Text(stringResource(R.string.discover_tagging_card_action)) }
-        }
+        KeywordRunCardContent(card, actions.onStartKeywords, actions.onStopKeywords, actions.onCloseKeywords, actions.onOpenKeywordModel)
     }
 }
 

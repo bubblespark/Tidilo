@@ -62,6 +62,7 @@ import me.bubblespark.tidilo.data.DomainIconManager
 import me.bubblespark.tidilo.data.ImportTask
 import me.bubblespark.tidilo.data.discover.DiscoverReason
 import me.bubblespark.tidilo.data.discover.DiscoverShelf
+import me.bubblespark.tidilo.data.keywordmodel.KeywordRunCard
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
 import me.bubblespark.tidilo.ui.screens.library.LocalDetailSeed
 import me.bubblespark.tidilo.ui.util.TimeFormatter
@@ -79,7 +80,10 @@ internal class DiscoverActions(
     val onDealAnother: () -> Unit,
     val onPeek: (item: BookmarkItem, reason: String?) -> Unit,
     val onMute: (bubble: MapBubble) -> Unit,
-    val onStartTagging: () -> Unit = {},
+    val onOpenKeywordModel: () -> Unit = {},
+    val onStartKeywords: () -> Unit = {},
+    val onStopKeywords: () -> Unit = {},
+    val onCloseKeywords: (KeywordRunCard) -> Unit = {},
     val onOpenHowTo: () -> Unit = {},
     val onMoveFromBrowser: () -> Unit = {},
     val plateTransition: PlateTransition? = null

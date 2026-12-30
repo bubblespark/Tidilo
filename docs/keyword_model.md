@@ -3,7 +3,7 @@
 An optional on-device model that finds names in a bookmark's title and description and suggests them as keywords, without AICore and in the background.
 
 > [!NOTE]
-> **Being built for v0.7.0.** The app can download, switch, update, and delete the model ([Settings](ui_settings.md#31-keyword-model-keywordmodelscreenkt)); new pages get their keywords in the background (§6). The card for the bookmarks from before is still missing. This document fixes what the parts of the feature agree on: the model's files, marks, percentages, names, tagging states, and candidates. Each part describes its own screens and classes in the document of its area when it lands.
+> **Being built for v0.7.0.** The app can download, switch, update, and delete the model ([Settings](ui_settings.md#31-keyword-model-keywordmodelscreenkt)); new pages get their keywords in the background, and a run adds them to existing bookmarks (§6). This document fixes what the parts of the feature agree on: the model's files, marks, percentages, names, tagging states, and candidates. Each part describes its own screens and classes in the document of its area when it lands.
 >
 > It describes the model that the app wants now. **A new model replaces the figures here; none is added beside them.** Values that belong to one model (checksums, percentage curve) stand only in the app's list (§2).
 
@@ -13,7 +13,7 @@ Title and description → marks (§3) → names with a percentage (§4) → keyw
 
 - **It marks, it does not write.** Every name stands in the title or the description. It reads nothing else: no page text, no page tags, no category.
 - **Opt-in.** The model is downloaded only after the user asks for it. Nothing about the user or the library is sent.
-- **Only adds.** It never changes or removes a keyword. The one exception is the user's own Undo on the Discover card.
+- **Only adds.** It never changes or removes a keyword.
 - **Saving does not wait for it.** A background job tags bookmarks a little later.
 - **64-bit ARM only.** Where the running process cannot use the runtime, the feature is not shown and no job starts. Debug builds also run on x86_64 emulators.
 - **The runtime sends nothing.** Its official build reports usage to Microsoft. The app opens it only through `openKeywordModelRuntime()`, which turns this off ([Tech stack §3](tech_stack.md#3-on-device-ai--web-scraping-libraries)).
@@ -190,21 +190,20 @@ percentage = 1 / (1 + exp(-(a + b * ln(s / (1 - s)))))
 | :--- | :--- |
 | None | Saved before the feature or while tagging was off |
 | Waiting | The job will read it |
-| Left over | Was waiting when tagging was switched off or stopped, or comes from a backup |
+| Left over | Was waiting when tagging was switched off or its run ended, or comes from a backup |
 | Checked | The model is done with it and **never reads it again** |
 
 | Event | From | To |
 | :--- | :--- | :--- |
 | Saved while tagging is on / off | - | Waiting / None |
-| Included in a run of the Discover card | None, Left over | Waiting |
+| Included in a run over existing bookmarks | None, Left over | Waiting |
 | Read by the model, or two attempts without a result | Waiting | Checked |
 | User removes a keyword or uses AI review (only adding keywords changes nothing) | Any | Checked |
-| Undo or Close on the card | Every bookmark of the card | Checked |
-| Tagging switched off (also for bookmarks in Trash), run of the card stopped (its bookmarks only), backup restored | Waiting | Left over |
+| Tagging switched off (also for bookmarks in Trash), run stopped or finished (its bookmarks only), backup restored | Waiting | Left over |
 | Moved to Trash and back, or the page saved again | Any | The same |
 
 - **Paused is not off.** While the model cannot be used (§2), bookmarks go on waiting.
-- **The card** counts active bookmarks that are Left over, and those with None that have no keyword. It replaces Tagging Sessions, which are removed in the same version; "AI review" here always means the one on Detail.
+- **Tagging Sessions** are replaced by the run over existing bookmarks and removed in the same version; "AI review" here always means the one on Detail.
 - **The job** reads bookmarks that are Waiting, outside Trash, and whose page details are not still on the way.
 
 ### The job
@@ -226,6 +225,31 @@ percentage = 1 / (1 + exp(-(a + b * ln(s / (1 - s)))))
 - **The job never ends as failed**, because that would fail the run behind it too. After a failed write the rest waits for the next start.
 - **Discover** is marked stale once at the end of a run, and only when a bookmark dated before the present Discover day got a keyword ([Discover](rediscovery.md)).
 - **Switching off** stops the job, and `followKeywordTagging` then turns Waiting into Left over. That also happens at the start of the app, in case it ended in between.
+
+### Run over existing bookmarks
+
+The user starts it on a card, on the Keyword model screen ([Settings](ui_settings.md#31-keyword-model-keywordmodelscreenkt)) or on Discover ([Discover](ui_discover.md#2-layout)). Both show and change the same run. `KeywordRuns` is the only place that decides what is shown (`keywordRunCard`) and that starts, stops, and closes.
+
+- **Offered** are active bookmarks, RSS articles included, that are Left over, and those with None that have no keyword. Not while their page details are on the way, and Private ones only while Private content is shown. A run covers exactly these. Hiding Private content later changes nothing about it.
+- **It is stored**, not kept by a screen or the job: `inRun` marks its bookmarks, and the row of `keyword_run_result` is a finished run. It goes on after a new start of the app, and when Android stopped the job.
+- **Trash:** bookmarks in Trash or deleted count neither for its state nor for its numbers, because the job does not read them.
+
+| State | When | Both places show | Actions |
+| :--- | :--- | :--- | :--- |
+| Offer | Something is offered: from 1 bookmark on the Keyword model screen, from 5 on Discover | The count | Start; on Discover also Close |
+| Running | A bookmark of the run is outside Trash | Done and all | Stop |
+| Waiting | The same, while the model cannot be used (§2) | What it waits for | Stop; on Discover also Open Keyword model |
+| Finished | The last run has a result and there is no new offer | What the run did | Close |
+
+- **Only on Discover:** without a model, a card introduces the feature, until **Don't show again**. While the model cannot be used, a card instead of the offer says what it needs. After a finished run, that one follows only when the result is closed.
+- **Close of the offer** hides it on Discover for 30 days, also the card that says what the model needs. The time is a setting of this device (`AppConfig.keywordOfferClosedAt`) and not in the library backup. Close of a result deletes it in both places and hides nothing.
+- **No card** with the switch off, and on a phone that cannot run the model.
+- **Start** does nothing while a run is open. A tap within half a second after another one is ignored, because Stop appears where Start was. It deletes the last result, so every run counts from zero.
+- **Stop** ends the run: keywords stay, and what was not read is Left over and offered again. It does nothing once everything was read, because the result is about to follow. Switching tagging off and deleting the model also stop a run. A finished one keeps its result.
+- **Finish:** the last waiting bookmark can also go to Trash, be deleted, or be edited, without the job. So the app watches for a run that is over (`finishRuns`) and finishes it, also at its next start.
+- **Numbers of a result** are fixed when the run finishes. Later changes in the library do not change them.
+  - **Added** are all keywords of the run (`keyword_run_additions`), also those promoted on other bookmarks and those the user removed during the run. Keywords of new pages that were read meanwhile do not count.
+  - **Without keywords** are the bookmarks of the run that had none at its start (`emptyAtStart`), and how many of these have none at its end.
 
 ### Keywords added while the tag editor is open
 

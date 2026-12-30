@@ -114,7 +114,7 @@ fun DiscoverScreen(
     onRetryImport: (taskId: String) -> Unit,
     modifier: Modifier = Modifier,
     scrollToTopTrigger: Int = 0,
-    onStartTagging: () -> Unit = {},
+    onOpenKeywordModel: () -> Unit = {},
     onOpenHowTo: () -> Unit = {},
     onMoveFromBrowser: () -> Unit = {},
     viewModel: DiscoverViewModel = viewModel(),
@@ -145,7 +145,7 @@ fun DiscoverScreen(
     var creatorFor by rememberSaveable { mutableStateOf<String?>(null) }
     // Resolved once here; cards read it from the actions instead of a CompositionLocal per item.
     val plateTransition = rememberPlateTransition()
-    val actions = remember(viewModel, onOpenBookmark, onOpenEntity, onSaveUrl, onRetryImport, onStartTagging, onOpenHowTo, onMoveFromBrowser,
+    val actions = remember(viewModel, onOpenBookmark, onOpenEntity, onSaveUrl, onRetryImport, onOpenKeywordModel, onOpenHowTo, onMoveFromBrowser,
         plateTransition) {
         DiscoverActions(
             onOpen = { id, shelf ->
@@ -166,7 +166,10 @@ fun DiscoverScreen(
                 viewModel.onPeek(item.id)
             },
             onMute = viewModel::muteTopic,
-            onStartTagging = onStartTagging,
+            onOpenKeywordModel = onOpenKeywordModel,
+            onStartKeywords = viewModel::startKeywords,
+            onStopKeywords = viewModel::stopKeywords,
+            onCloseKeywords = viewModel::closeKeywords,
             onOpenHowTo = onOpenHowTo,
             onMoveFromBrowser = onMoveFromBrowser,
             plateTransition = plateTransition
@@ -376,6 +379,7 @@ fun DiscoverScreen(
                         }
                     }
                 }
+                val keywordCard = state.keywordCard
                 for ((order, shelf) in state.presentShelves.withIndex()) {
                     if (shelf == DiscoverShelf.HERO) continue
                     val key = "discover_shelf_${shelf.name}"
@@ -399,9 +403,9 @@ fun DiscoverScreen(
                             HowToSaveCard(actions, Modifier.padding(start = startInset, end = endInset))
                         }
                     }
-                    if (shelf == DiscoverShelf.DECK && showTaggingCard(state.taggingCount)) {
-                        item(key = TAGGING_CARD_KEY, contentType = "tagging_session") {
-                            TaggingSessionCard(state.taggingCount, actions, Modifier.padding(start = startInset, end = endInset))
+                    if (shelf == DiscoverShelf.DECK && keywordCard != null) {
+                        item(key = "discover_keywords", contentType = "keywords") {
+                            KeywordCard(keywordCard, actions, Modifier.padding(start = startInset, end = endInset))
                         }
                     }
                 }
@@ -410,9 +414,9 @@ fun DiscoverScreen(
                             HowToSaveCard(actions, Modifier.padding(start = startInset, end = endInset))
                         }
                 }
-                if (showTaggingCard(state.taggingCount) && DiscoverShelf.DECK !in state.presentShelves) {
-                    item(key = TAGGING_CARD_KEY, contentType = "tagging_session") {
-                        TaggingSessionCard(state.taggingCount, actions, Modifier.padding(start = startInset, end = endInset))
+                if (keywordCard != null && DiscoverShelf.DECK !in state.presentShelves) {
+                    item(key = "discover_keywords", contentType = "keywords") {
+                        KeywordCard(keywordCard, actions, Modifier.padding(start = startInset, end = endInset))
                     }
                 }
             }

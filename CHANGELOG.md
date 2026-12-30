@@ -6,7 +6,7 @@ What changes for users in each version of Tidilo. Earlier versions are on the [R
 
 ### New features
 
-- **Keyword model**: An optional model finds names of products, companies and more in the title and description of a page, right on your device and without AICore. New pages get these names as keywords in the background, about a minute after you save them. Download it (49 MB) in Settings > AI Analysis > Manage model, where you can also turn it off, update it and delete it. Tidilo tests it on your device first, and lets you choose whether to use it if the result is low.
+- **Keyword model**: An optional model finds names of products, companies and more in the title and description of a page, right on your device and without AICore. New pages get these names as keywords in the background, about a minute after you save them. Bookmarks you already have get them when you tap Start on the new card on Discover or on the Keyword model screen. Download it (49 MB) in Settings > AI Analysis > Manage model, where you can also turn it off, update it and delete it. Tidilo tests it on your device first, and lets you choose whether to use it if the result is low.
 - **Confirmation after sharing**: When you share a page to Tidilo, an indicator shows while the page is being saved, then turns into a check mark. It also tells you when the page was already saved or could not be saved. You can turn this off in Settings > Notification.
 - **Licenses**: Settings > About Tidilo > Licenses shows the licenses of Tidilo, the keyword model and the libraries in the app. The full texts are part of the app, so you can read them offline.
 

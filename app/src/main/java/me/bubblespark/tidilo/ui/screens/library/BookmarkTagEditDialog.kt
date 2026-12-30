@@ -69,6 +69,8 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 
 @Composable
 fun BookmarkTagEditDialog(
@@ -550,7 +552,7 @@ fun BookmarkTagEditDialog(
 /** The message stays below the scrolling [fields]. In a window too low for both, it scrolls with them, first in view. */
 @Composable
 private fun FieldsWithSaveError(failed: Boolean, fields: @Composable ColumnScope.() -> Unit) {
-    val message = if (failed) stringResource(R.string.common_save_failed) else ""
+    val message = stringResource(R.string.common_save_failed)
     val scrollState = rememberScrollState()
     BoxWithConstraints {
         val scrollsWithFields = failed && maxHeight < 160.dp
@@ -563,27 +565,33 @@ private fun FieldsWithSaveError(failed: Boolean, fields: @Composable ColumnScope
                     .verticalScroll(scrollState),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                if (scrollsWithFields) SaveError(message, Modifier.semantics { hideFromAccessibility() })
+                if (scrollsWithFields) SaveError(message)
                 fields()
             }
-            // TalkBack announces a change of this text only if it had a size before, so it never leaves the dialog.
-            SaveError(
-                message = message,
-                modifier = (if (failed && !scrollsWithFields) Modifier.padding(top = 12.dp) else Modifier.height(1.dp))
+            // TalkBack announces the message only if this had a size before, and stops here only while it has a text.
+            Box(
+                modifier = Modifier
                     .fillMaxWidth()
-                    .semantics { liveRegion = LiveRegionMode.Polite }
-            )
+                    .heightIn(min = 1.dp)
+                    .semantics {
+                        liveRegion = LiveRegionMode.Polite
+                        if (failed) text = AnnotatedString(message)
+                    }
+            ) {
+                if (failed && !scrollsWithFields) SaveError(message, Modifier.padding(top = 12.dp))
+            }
         }
     }
 }
 
+/** Hidden from TalkBack, which reads the live region of [FieldsWithSaveError] instead. */
 @Composable
-private fun SaveError(message: String, modifier: Modifier) {
+private fun SaveError(message: String, modifier: Modifier = Modifier) {
     Text(
         text = message,
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.error,
-        modifier = modifier
+        modifier = modifier.semantics { hideFromAccessibility() }
     )
 }
 

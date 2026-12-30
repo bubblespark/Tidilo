@@ -24,7 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
@@ -196,13 +197,18 @@ internal fun CollectionMembershipContent(
             val sidePadding = 24.dp
             val bottomPadding = 24.dp
             var changedId by remember { mutableStateOf<String?>(null) }
-            var changedRowBottom by remember { mutableIntStateOf(0) }
+            // Kept for every row, since a write can fail before the row that was tapped is laid out again.
+            val rowCoordinates = remember { mutableMapOf<String, LayoutCoordinates>() }
             var listHeight by remember { mutableIntStateOf(0) }
             // The error takes its height from the list. Scrolling in the same layout pass keeps the changed row in sight
             // all the time. If it is hidden even for a moment, TalkBack moves its focus away and can leave out the error.
             val keepChangedRowInSight = Modifier.onSizeChanged { size ->
-                val hidden = changedRowBottom - (scrollState.value + size.height)
-                if (hidden > 0 && changedRowBottom <= scrollState.value + listHeight) scrollState.dispatchRawDelta(hidden.toFloat())
+                rowCoordinates[changedId]?.takeIf { it.isAttached }?.let { row ->
+                    val offset = scrollState.value
+                    val top = row.positionInParent().y.roundToInt()
+                    val hidden = minOf(top + row.size.height - (offset + size.height), top - offset)
+                    if (hidden > 0 && top < offset + listHeight) scrollState.dispatchRawDelta(hidden.toFloat())
+                }
                 listHeight = size.height
             }
             Column(Modifier.weight(1f, fill = false).fillMaxWidth().then(keepChangedRowInSight).verticalScroll(scrollState)
@@ -244,13 +250,7 @@ internal fun CollectionMembershipContent(
                                     Modifier
                                 }
                             )
-                            .then(
-                                if (row.collection.id == changedId) {
-                                    Modifier.onGloballyPositioned { changedRowBottom = it.positionInParent().y.roundToInt() + it.size.height }
-                                } else {
-                                    Modifier
-                                }
-                            )
+                            .onPlaced { rowCoordinates[row.collection.id] = it }
                         val membership = when (row.collection.id) {
                             in state.selectedIds -> ToggleableState.On
                             in state.partialIds -> ToggleableState.Indeterminate

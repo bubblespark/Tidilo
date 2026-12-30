@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -41,6 +42,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,6 +68,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 
 @Composable
 fun BookmarkTagEditDialog(
@@ -125,12 +129,7 @@ fun BookmarkTagEditDialog(
             )
         },
         text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
+            FieldsWithSaveError(failed = saveFailed && !saving) {
                 // 1. Category Dropdown
                 Column {
                     Text(
@@ -524,14 +523,6 @@ fun BookmarkTagEditDialog(
                         }
                     }
                 }
-                if (saveFailed && !saving) {
-                    Text(
-                        text = stringResource(R.string.common_save_failed),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                    )
-                }
             }
         },
         confirmButton = {
@@ -555,6 +546,53 @@ fun BookmarkTagEditDialog(
         shape = themeCorner(ThemeCorner.PROMINENT_CARD)
     )
 
+}
+
+/** The message stays below the scrolling [fields]. In a window too low for both, it scrolls with them, first in view. */
+@Composable
+private fun FieldsWithSaveError(failed: Boolean, fields: @Composable ColumnScope.() -> Unit) {
+    val message = stringResource(R.string.common_save_failed)
+    val scrollState = rememberScrollState()
+    BoxWithConstraints {
+        val scrollsWithFields = failed && maxHeight < 160.dp
+        if (scrollsWithFields) LaunchedEffect(Unit) { scrollState.scrollTo(0) }
+        Column {
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .fillMaxWidth()
+                    .verticalScroll(scrollState),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                if (scrollsWithFields) SaveError(message)
+                fields()
+            }
+            if (failed && !scrollsWithFields) SaveError(message, Modifier.padding(top = 12.dp))
+            // Announces the message, which TalkBack does only for a node that had a size before. The empty child keeps
+            // TalkBack from also stopping here: Compose makes a node with a text a stop only without a child.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .semantics {
+                        liveRegion = LiveRegionMode.Polite
+                        if (failed) text = AnnotatedString(message)
+                    }
+            ) {
+                Spacer(Modifier.semantics {})
+            }
+        }
+    }
+}
+
+@Composable
+private fun SaveError(message: String, modifier: Modifier = Modifier) {
+    Text(
+        text = message,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+        modifier = modifier
+    )
 }
 
 /**

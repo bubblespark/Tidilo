@@ -7,9 +7,7 @@ import me.bubblespark.tidilo.ui.theme.themeCorner
 import me.bubblespark.tidilo.ui.components.TidiloPageHeader
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
-
 import android.content.ClipData
-import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -82,13 +80,6 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import androidx.core.content.edit
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.semantics.Role
-import androidx.compose.material3.Switch
-import androidx.compose.foundation.layout.heightIn
-import me.bubblespark.tidilo.data.KEY_USE_PREFIX_CACHING
-import me.bubblespark.tidilo.data.TAGGING_PREFS_NAME
 
 @Composable
 internal fun SettingsDebugScreen(
@@ -430,10 +421,6 @@ internal fun SettingsDebugScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            TaggingPrefixCachingSwitch()
-
-            Spacer(modifier = Modifier.height(16.dp))
-
             // Crash Logs Section
             CrashLogsSection(
                 crashLogs = crashLogs,
@@ -765,25 +752,6 @@ object CrashLogUiFormatter {
             appendLine("Stack Trace:")
             append(entry.stackTrace)
         }
-    }
-}
-
-/** Measurement switch: a session started after a change reads it once, so latency can be compared with and without the prefix. */
-@Composable
-private fun TaggingPrefixCachingSwitch() {
-    val context = LocalContext.current
-    val prefs = remember(context) { context.applicationContext.getSharedPreferences(TAGGING_PREFS_NAME, Context.MODE_PRIVATE) }
-    var enabled by remember(prefs) { mutableStateOf(prefs.getBoolean(KEY_USE_PREFIX_CACHING, true)) }
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(enabled, role = Role.Switch, onValueChange = {
-            enabled = it
-            prefs.edit { putBoolean(KEY_USE_PREFIX_CACHING, it) }
-        }).padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(stringResource(R.string.settings_debug_tagging_prefix), style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.weight(1f))
-        Switch(checked = enabled, onCheckedChange = null)
     }
 }
 

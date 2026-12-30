@@ -21,15 +21,18 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.EntityTagPolicy
-import me.bubblespark.tidilo.data.isEmptyAxis
+import me.bubblespark.tidilo.ui.screens.library.Tag
 
-/** A keyword the user can take or leave in a Tagging Session or Detail AI review. */
+/** A keyword the user can take or leave in Detail AI review. */
 @Immutable
-data class TagChip(val value: String, val fromPage: Boolean, val selected: Boolean)
+data class TagChip(val value: String, val selected: Boolean)
 
 /** A proposed category or subcategory the user can take or leave. */
 @Immutable
 data class AxisChoice(val value: String, val selected: Boolean)
+
+/** A classification axis with no stored value. */
+private fun isEmptyAxis(value: String?): Boolean = value.isNullOrBlank() || value == Tag.DEFAULT_TAG
 
 /** Null when nothing is proposed or the proposal is the stored value; selected at first only when none is stored. */
 internal fun axisChoice(proposed: String?, stored: String?): AxisChoice? = when {
@@ -48,9 +51,7 @@ internal fun List<TagChip>.toggled(value: String): List<TagChip> {
 
 @Composable
 internal fun KeywordChips(chips: List<TagChip>, enabled: Boolean, onToggle: (String) -> Unit) {
-    val fromPage = stringResource(R.string.tagging_from_page)
     val checkIcon = ImageVector.vectorResource(R.drawable.ic_check)
-    val pageIcon = ImageVector.vectorResource(R.drawable.ic_public)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         chips.forEach { chip ->
             FilterChip(
@@ -58,12 +59,7 @@ internal fun KeywordChips(chips: List<TagChip>, enabled: Boolean, onToggle: (Str
                 onClick = { onToggle(chip.value) },
                 enabled = enabled,
                 label = { Text(chip.value) },
-                leadingIcon = when {
-                    chip.selected -> { { Icon(checkIcon, null, Modifier.size(FilterChipDefaults.IconSize)) } }
-                    chip.fromPage -> { { Icon(pageIcon, null, Modifier.size(FilterChipDefaults.IconSize)) } }
-                    else -> null
-                },
-                modifier = if (chip.fromPage) Modifier.semantics { contentDescription = "${chip.value}, $fromPage" } else Modifier
+                leadingIcon = if (chip.selected) { { Icon(checkIcon, null, Modifier.size(FilterChipDefaults.IconSize)) } } else null
             )
         }
     }

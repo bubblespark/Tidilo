@@ -67,6 +67,17 @@ class EntityMergeRoomTest {
         assertEquals(1, recomputes)
     }
 
+    @Test fun vocabularyRanksByFrequency() = runBlocking {
+        seed(row("a", "Kotlin", "Android"), row("b", "Kotlin", "Rust"), row("c", "Kotlin", "Android"))
+        assertEquals(listOf("Kotlin", "Android", "Rust"), db.entityMergeDao().entitiesByFrequency(showPrivate = false))
+    }
+
+    @Test fun vocabularyExcludesPrivateOnlyEntitiesWhenHidden() = runBlocking {
+        seed(row("public", "Shared"), row("p", "Secret", "Shared", isPrivate = true))
+        assertEquals(listOf("Shared"), db.entityMergeDao().entitiesByFrequency(showPrivate = false))
+        assertEquals(listOf("Shared", "Secret"), db.entityMergeDao().entitiesByFrequency(showPrivate = true))
+    }
+
     @Test fun mergeRecordsSourceSpellingAndPrivacy() = runBlocking {
         seed(row("a", "Google"), row("p", "Google LLC", isPrivate = true), row("q", "Container", isPrivate = true),
             row("r", "Container"), row("s", "Containers"))

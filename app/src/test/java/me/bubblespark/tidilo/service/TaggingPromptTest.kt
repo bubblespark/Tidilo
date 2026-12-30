@@ -10,57 +10,34 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class TaggingSessionPromptTest {
-    private fun article(url: String = "https://example.com/kotlin", title: String = "Kotlin Flow guide") = PreparedArticle(
-        url = url, title = title, siteName = "Example Site", description = "About flows",
+class TaggingPromptTest {
+    private val article = PreparedArticle(
+        url = "https://example.com/kotlin", title = "Kotlin Flow guide", siteName = "Example Site", description = "About flows",
         bodySnippet = "Flows are cold streams.", ogImageUrl = null, isPrivate = false
     )
 
-    @Test
-    fun prefixHoldsInstructionsOnly() {
-        val prompt = buildTaggingPrompt(listOf("Jetpack Compose", "Kotlin"), article(), structured = false)
-        (Category.entries.map { it.id } + Subcategory.entries.map { it.id }).forEach {
-            assertTrue(it, it in prompt.prefix)
-        }
-        assertFalse("Jetpack Compose" in prompt.prefix)
-        assertFalse("https://example.com/kotlin" in prompt.prefix)
-        assertFalse("Kotlin Flow guide" in prompt.prefix)
-        listOf("Jetpack Compose, Kotlin", "https://example.com/kotlin", "Example Site", "Kotlin Flow guide", "About flows", "Flows are cold streams.")
-            .forEach { assertTrue(it, it in prompt.suffix) }
-    }
+    private fun prompt(vocabulary: List<String> = emptyList(), structured: Boolean = false, language: AppLanguage = AppLanguage.ENGLISH) =
+        buildTaggingPrompt(vocabulary, article, structured, language)
 
     @Test
-    fun prefixIsIdenticalAcrossPages() {
-        listOf(true, false).forEach { structured ->
-            assertEquals(
-                buildTaggingPrompt(listOf("Android"), article(), structured).prefix,
-                buildTaggingPrompt(emptyList(), article("https://other.example/x", "Other"), structured).prefix
-            )
-            assertEquals(
-                buildTaggingPrompt(listOf("Android"), article(), structured, AppLanguage.JAPANESE).prefix,
-                buildTaggingPrompt(emptyList(), article("https://other.example/x", "Other"), structured, AppLanguage.JAPANESE).prefix
-            )
-        }
+    fun instructionsComeBeforeThePageAndItsSpellings() {
+        val (instructions, page) = prompt(listOf("Jetpack Compose", "Kotlin")).split("Preferred spellings: ")
+        (Category.entries.map { it.id } + Subcategory.entries.map { it.id }).forEach { assertTrue(it, it in instructions) }
+        listOf("Jetpack Compose, Kotlin", "https://example.com/kotlin", "Example Site", "Kotlin Flow guide", "About flows", "Flows are cold streams.")
+            .forEach {
+                assertTrue(it, it in page)
+                assertFalse(it, it in instructions)
+            }
     }
 
     @Test
     fun emptyVocabularyOmitsPreferredSpellingsLine() {
-        assertFalse("Preferred spellings" in buildTaggingPrompt(emptyList(), article(), structured = false).full)
-    }
-
-    @Test
-    fun detailAndSessionShareTheirRules() {
-        fun rules(structured: Boolean, language: AppLanguage?) =
-            buildTaggingPrompt(emptyList(), article(), structured, language).prefix
-                .substringAfter("[Category Guidelines]").substringBefore("[Output Format]")
-        listOf(true, false).forEach { structured ->
-            AppLanguage.entries.forEach { assertEquals(rules(structured, null), rules(structured, it)) }
-        }
+        assertFalse("Preferred spellings" in prompt())
     }
 
     @Test
     fun rulesKeepTheDetailedGuidance() {
-        val rules = buildTaggingPrompt(emptyList(), article(), structured = true).prefix
+        val rules = prompt(structured = true)
         listOf(
             "- Tech: Software, hardware, AI, programming, IT gadgets, engineering, internet infrastructure.",
             "- Education: Academic subjects, language learning, tutorials, study resources, qualifications, courses.",
@@ -70,19 +47,12 @@ class TaggingSessionPromptTest {
     }
 
     @Test
-    fun onlyDetailAsksForASummary() {
-        listOf(true, false).forEach { structured ->
-            val session = buildTaggingPrompt(listOf("Kotlin"), article(), structured).full
-            assertFalse("[Summary Rules]" in session)
-            assertFalse("\"summary\":" in session)
-            assertTrue(session.endsWith("Content: Flows are cold streams."))
-            mapOf(AppLanguage.JAPANESE to "Language: Japanese.", AppLanguage.ENGLISH to "Language: English.").forEach { (language, line) ->
-                val detail = buildTaggingPrompt(listOf("Kotlin"), article(), structured, language).full
-                listOf("[Summary Rules]", line, "NOT the dictionary definition of the subject").forEach { assertTrue(it, it in detail) }
-                assertEquals(!structured, "\"summary\":" in detail)
-                val reminder = "Write the summary in ${line.substringAfter(": ").removeSuffix(".")},"
-                assertTrue(reminder, reminder in detail.substringAfter("Content: Flows are cold streams."))
-            }
+    fun asksForASummaryInTheLanguageOfTheScreen() {
+        for (structured in listOf(true, false)) for ((language, name) in listOf(AppLanguage.JAPANESE to "Japanese", AppLanguage.ENGLISH to "English")) {
+            val prompt = prompt(listOf("Kotlin"), structured, language)
+            listOf("[Summary Rules]", "Language: $name.", "NOT the dictionary definition of the subject").forEach { assertTrue(it, it in prompt) }
+            assertEquals(!structured, "\"summary\":" in prompt)
+            assertTrue(name, "Write the summary in $name," in prompt.substringAfter("Content: Flows are cold streams."))
         }
     }
 
@@ -108,19 +78,18 @@ class TaggingSessionPromptTest {
         val joined = "Linux」「macOS」「FreeBSD」「OpenBSD」「NetBSD"
         val parts = listOf("Linux", "macOS", "FreeBSD", "OpenBSD", "NetBSD")
         assertEquals(listOf("PostgreSQL") + parts, parseTaggingJson("{\"entities\":[\"PostgreSQL\",\"$joined\"]}")!!.entities)
-        assertEquals(listOf("PostgreSQL") + parts, SessionTagging(listOf("PostgreSQL", joined)).toProposal().entities)
         assertEquals(listOf("PostgreSQL") + parts, DetailTagging(listOf("PostgreSQL", joined)).toProposal().entities)
 
         val nine = ('A'..'I').map(Char::toString)
-        assertEquals(nine + "Linux", SessionTagging(nine + joined).toProposal().entities)
-        assertEquals(listOf("Linux", "macOS"), SessionTagging(listOf("「Linux」「macOS」")).toProposal().entities)
-        assertEquals(listOf("「A", "B」"), SessionTagging(listOf("「A", "B」")).toProposal().entities)
+        assertEquals(nine + "Linux", DetailTagging(nine + joined).toProposal().entities)
+        assertEquals(listOf("Linux", "macOS"), DetailTagging(listOf("「Linux」「macOS」")).toProposal().entities)
+        assertEquals(listOf("「A", "B」"), DetailTagging(listOf("「A", "B」")).toProposal().entities)
     }
 
     @Test
     fun structuredPromptOmitsOutputFormat() {
-        assertFalse("[Output Format]" in buildTaggingPrompt(emptyList(), article(), structured = true).prefix)
-        assertTrue("[Output Format]" in buildTaggingPrompt(emptyList(), article(), structured = false).prefix)
+        assertFalse("[Output Format]" in prompt(structured = true))
+        assertTrue("[Output Format]" in prompt(structured = false))
     }
 
     @Test
@@ -143,10 +112,6 @@ class TaggingSessionPromptTest {
         )!!
         assertEquals(listOf("Kotlin", "CI/CD", "Design Patterns"), proposal.entities)
         assertEquals(
-            listOf("Kotlin", "TCP/IP", "Design Patterns"),
-            SessionTagging(listOf("Kotlin", "Development", "types", "webassembly/spec/issues/", "TCP/IP", "Design Patterns")).toProposal().entities
-        )
-        assertEquals(
             listOf("Kotlin", "CI/CD", "Software Engineering at Google"),
             DetailTagging(listOf("Kotlin", "user", "module", "https://example.com/a", "CI/CD", "Software Engineering at Google")).toProposal().entities
         )
@@ -155,14 +120,6 @@ class TaggingSessionPromptTest {
     @Test
     fun garbageReturnsNull() {
         assertNull(parseTaggingJson("I cannot help"))
-    }
-
-    @Test
-    fun typedOutputMapsLikeJson() {
-        assertEquals(
-            TaggingProposal(listOf("Kotlin"), "Reference", "Tech"),
-            SessionTagging(listOf("Kotlin"), "reference", "TECH").toProposal()
-        )
     }
 
     @Test
@@ -183,7 +140,7 @@ class TaggingSessionPromptTest {
 
     @Test
     fun everyCategoryGuidelineExampleNameIsDroppedWhenUngrounded() {
-        val guidelines = buildTaggingPrompt(emptyList(), article(), structured = true).prefix
+        val guidelines = prompt(structured = true)
             .substringAfter("[Category Guidelines]")
             .substringBefore("[Subcategory Rules]")
         val examples = Regex("""\(e\.g\., ([^)]+)\)""").findAll(guidelines)

@@ -43,7 +43,6 @@ import com.google.mlkit.genai.common.FeatureStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -54,8 +53,6 @@ import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.data.AiCoreAvailability
 import me.bubblespark.tidilo.data.AiCoreDownloadResult
 import me.bubblespark.tidilo.data.AiCoreReadiness
-import me.bubblespark.tidilo.data.AiCoreStatusStore
-import me.bubblespark.tidilo.data.TaggingSessionRepository
 import me.bubblespark.tidilo.data.downloadAiCoreModel
 import me.bubblespark.tidilo.ui.components.TidiloPageHeader
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
@@ -171,17 +168,9 @@ internal fun AiAnalysisScreen(
     modifier: Modifier = Modifier,
     checkAiCoreReadiness: suspend () -> AiCoreReadiness = { AiCoreAvailability.inspect() },
     requestDownload: suspend ((Float?) -> Unit) -> AiCoreDownloadResult = { downloadAiCoreModel(it) },
-    onStartTagging: () -> Unit = {},
-    taggingCountFlow: Flow<Int?>? = null,
     onNavigateToKeywordModel: (() -> Unit)? = null
 ) {
     val mode by AppConfig.aiAnalysisMode.collectAsStateWithLifecycle()
-    val countFlow = remember(taggingCountFlow) {
-        taggingCountFlow ?: TaggingSessionRepository.getInstance().observeEntryCount(
-            AppConfig.aiAnalysisMode, AiCoreStatusStore.shared.status, AppConfig.isPrivateContentVisible
-        )
-    }
-    val taggingCount by countFlow.collectAsStateWithLifecycle(initialValue = null)
     val setupModel = viewModel<AiModelSetupViewModel>()
     val modelState by setupModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(setupModel) { setupModel.initialize(mode, checkAiCoreReadiness) }
@@ -206,8 +195,6 @@ internal fun AiAnalysisScreen(
         downloadFailed = modelState.downloadFailed,
         onRefresh = { setupModel.refresh(checkAiCoreReadiness) },
         onDownload = { setupModel.download(checkAiCoreReadiness, requestDownload) },
-        taggingCount = taggingCount,
-        onStartTagging = onStartTagging,
         onNavigateToKeywordModel = onNavigateToKeywordModel
     )
 }
@@ -226,8 +213,6 @@ internal fun AiAnalysisContent(
     downloadFailed: Boolean = false,
     onRefresh: (() -> Unit)? = null,
     onDownload: (() -> Unit)? = null,
-    taggingCount: Int? = null,
-    onStartTagging: () -> Unit = {},
     /** Null on a phone that cannot run the keyword model. */
     onNavigateToKeywordModel: (() -> Unit)? = null
 ) {
@@ -241,20 +226,6 @@ internal fun AiAnalysisContent(
             AiModelChoices(mode, setupState, onModeChange)
             Spacer(Modifier.height(20.dp))
             AiModelSetup(mode, setupState, downloadProgress, onRefresh, onDownload)
-            // Shown only while AI is ready (mode AICORE and the remembered status AVAILABLE).
-            if (taggingCount != null) {
-                Spacer(Modifier.height(20.dp))
-                SettingsSectionTitle(stringResource(R.string.tagging_title))
-                SettingsGroup {
-                    SettingsNavigationRow(
-                        title = stringResource(R.string.settings_tagging_title),
-                        subtitle = stringResource(if (taggingCount > 0) R.string.settings_tagging_subtitle else R.string.settings_tagging_none),
-                        icon = ImageVector.vectorResource(R.drawable.ic_auto_awesome),
-                        onClick = onStartTagging,
-                        enabled = taggingCount > 0
-                    )
-                }
-            }
             val motion = MaterialTheme.motionScheme
             // The exit uses effects specs so a spatial spring cannot overshoot the collapse past zero height.
             AnimatedVisibility(visible = mode == AiAnalysisMode.AICORE,

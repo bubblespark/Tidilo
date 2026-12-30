@@ -1,5 +1,6 @@
 package me.bubblespark.tidilo.parser
 
+import me.bubblespark.tidilo.config.AppLanguage
 import me.bubblespark.tidilo.service.buildTaggingPrompt
 import org.junit.Assert.*
 import org.junit.Test
@@ -21,7 +22,7 @@ class WebPageAdFilteringTest {
                 assertTrue(requireNotNull(page.readabilityArticle).textContent.contains("battery life"))
                 assertFalse("Jsoup: $attribute=$marker", page.jsoupBodyText.contains("UnrelatedPromotion"))
                 assertFalse("Filtered body: $attribute=$marker", page.promptBodyText.contains("UnrelatedPromotion"))
-                assertFalse("Prompt: $attribute=$marker", buildTaggingPrompt(emptyList(), WebArticleExtractor.extractHtml(url, html).article, structured = false).full.contains("UnrelatedPromotion"))
+                assertFalse("Prompt: $attribute=$marker", buildTaggingPrompt(emptyList(), WebArticleExtractor.extractHtml(url, html).article, structured = false, AppLanguage.ENGLISH).contains("UnrelatedPromotion"))
             }
         }
     }
@@ -71,9 +72,9 @@ class WebPageAdFilteringTest {
         val page = prepare("A".repeat(799) + "\n" + "TruncatedTail")
         val expected = "A".repeat(799) + " "
         assertEquals(expected, page.bodySnippet)
-        assertTrue(buildTaggingPrompt(emptyList(), page, structured = false).full.endsWith("Content: $expected"))
-        assertFalse(buildTaggingPrompt(emptyList(), page, structured = false).full.contains("TruncatedTail"))
-        assertTrue(buildTaggingPrompt(emptyList(), prepare("Fallback\nbody"), structured = false).full.endsWith("Content: Fallback body"))
+        assertTrue(buildTaggingPrompt(emptyList(), page, structured = false, AppLanguage.ENGLISH).contains("Content: $expected\n\nWrite the summary"))
+        assertFalse(buildTaggingPrompt(emptyList(), page, structured = false, AppLanguage.ENGLISH).contains("TruncatedTail"))
+        assertTrue(buildTaggingPrompt(emptyList(), prepare("Fallback\nbody"), structured = false, AppLanguage.ENGLISH).contains("Content: Fallback body\n\nWrite the summary"))
     }
 
     @Test fun affiliateBoxesAreRemovedAcrossHostsBeforeSnippetTruncation() {
@@ -89,7 +90,7 @@ class WebPageAdFilteringTest {
             assertFalse(page.promptBodyText.contains("AffiliateWidget"))
             assertTrue(page.promptBodyText.startsWith("This device review"))
             assertEquals(page.promptBodyText.take(800).replace("\n", " "), article.bodySnippet)
-            assertFalse(buildTaggingPrompt(emptyList(), article, structured = false).full.contains("AffiliateWidget"))
+            assertFalse(buildTaggingPrompt(emptyList(), article, structured = false, AppLanguage.ENGLISH).contains("AffiliateWidget"))
         }
     }
 

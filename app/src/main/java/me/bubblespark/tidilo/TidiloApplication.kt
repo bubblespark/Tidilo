@@ -104,6 +104,8 @@ class TidiloApplication : Application() {
             catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
             catch (error: Exception) { android.util.Log.w("KeywordTagging", "Could not follow the run", error) }
         }
+        // Left by Tagging Sessions (v0.6.2 to v0.6.6). On every start, because an update can skip versions.
+        applicationScope.launch { val _ = deleteSharedPreferences("tidilo_tagging_session_prefs") }
         nameNotificationChannels()
         NotificationCoordinator.getInstance(this).start(applicationScope)
         registerLifecycleCallbacks()

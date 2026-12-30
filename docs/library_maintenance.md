@@ -23,7 +23,7 @@ Each run deletes `engagement_events` rows older than **90 days** (`ENGAGEMENT_RE
 
 ## Entity candidate promotion
 
-Right after RSS expiration, each run promotes [entity candidates](bookmark_classification.md#page-tags-and-entity-candidates) whose skeleton key has since become an entity on an active bookmark (manual tags, AI review, a Tagging Session, RSS categories). It applies the same Private evidence and 10-entity limit rules as promotion at write time, in one transaction, and deletes each promoted row. The bookmark's updated time stays. Names of the [keyword model](keyword_model.md) take part only while tagging is on.
+Right after RSS expiration, each run promotes [entity candidates](bookmark_classification.md#page-tags-and-entity-candidates) whose skeleton key has since become an entity on an active bookmark (manual tags, AI review, RSS categories). It applies the same Private evidence and 10-entity limit rules as promotion at write time, in one transaction, and deletes each promoted row. The bookmark's updated time stays. Names of the [keyword model](keyword_model.md) take part only while tagging is on.
 
 ## Discover history retention
 

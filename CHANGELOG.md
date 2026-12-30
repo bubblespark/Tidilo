@@ -22,6 +22,7 @@ What changes for users in each version of Tidilo. Earlier versions are on the [R
 - **Discover and RSS**: Your map and the order of picks in Discover now follow what you save and read. An RSS article counts once you open, peek at or like it, write a note, or add it to a collection. Your map changes within a week after the update.
 - **Updated date**: The "Updated" date on a bookmark's detail page no longer changes when Tidilo adds a keyword by itself.
 - **AI Analysis off by default**: New installations now start with AI Analysis off, and Tidilo does not start Google ML Kit on launch or on any screen until you choose AICore in Settings > AI Analysis. On phones without the AICore app, a saved AICore setting is turned off automatically.
+- **Tagging session removed**: The tagging session in Settings > AI Analysis is gone. The keyword model replaces it: it adds keywords to the bookmarks you already have, in the background and without AICore. Categories are now suggested only by "Summarize with AI" on a bookmark's detail page.
 
 ## [0.6.6] - 2026-12-27
 

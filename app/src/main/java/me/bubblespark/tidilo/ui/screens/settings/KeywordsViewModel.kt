@@ -24,7 +24,7 @@ import me.bubblespark.tidilo.data.db.AliasRow
 import me.bubblespark.tidilo.data.db.DismissalRow
 import me.bubblespark.tidilo.data.db.EntityMergeDismissalEntity
 import me.bubblespark.tidilo.data.db.KeywordRow
-import me.bubblespark.tidilo.data.isTaggingAiReady
+import me.bubblespark.tidilo.data.isAiReady
 import me.bubblespark.tidilo.service.MergeChoice
 import me.bubblespark.tidilo.service.MergeChoiceModel
 import me.bubblespark.tidilo.service.chooseInBothOrders
@@ -208,7 +208,7 @@ class KeywordsViewModel(
         // once available, AI stays offered for the life of this ViewModel.
         val rememberedStatus = aiStatus.runningReduce { kept, status -> if (kept == FeatureStatus.AVAILABLE) kept else status }
         viewModelScope.launch {
-            combine(aiMode, rememberedStatus, ::isTaggingAiReady).collect { ready -> _state.update { it.copy(aiReady = ready) } }
+            combine(aiMode, rememberedStatus, ::isAiReady).collect { ready -> _state.update { it.copy(aiReady = ready) } }
         }
     }
 

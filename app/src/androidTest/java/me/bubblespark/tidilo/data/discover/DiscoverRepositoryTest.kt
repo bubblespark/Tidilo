@@ -325,12 +325,13 @@ class DiscoverRepositoryTest {
         assertTrue(stale(SCOPE_WEEKLY_MAP, weekStartDay(today)))
     }
 
-    @Test fun markStaleAndRecomputeKeepsDealCountUpdatesMapAndRetriesAfterFailure() = runBlocking {
+    @Test fun aStaleSnapshotKeepsItsDealCountAndIsRetriedAfterAFailure() = runBlocking {
         repo.ensureToday()
         repo.reDeal()
         db.bookmarkDao().updateTagAndPrivate("b1", null, null, listOf("FreshTopic"), isPrivate = false, updatedAt = clock)
         clock += 60_000
-        repo.markStaleAndRecompute()
+        repo.markStale()
+        repo.ensureToday()
 
         val meta = db.discoverDao().meta(SCOPE_DAILY, today)!!
         assertEquals(1, meta.dealCount)
@@ -345,7 +346,8 @@ class DiscoverRepositoryTest {
                 return db.withTransaction { block() }
             }
         })
-        assertTrue(runCatching { failing.markStaleAndRecompute() }.isFailure)
+        failing.markStale()
+        assertTrue(runCatching { failing.ensureToday() }.isFailure)
         assertTrue(stale(SCOPE_DAILY, today))
         assertTrue(stale(SCOPE_WEEKLY_MAP, weekStartDay(today)))
 

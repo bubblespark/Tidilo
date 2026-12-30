@@ -2,29 +2,33 @@ package me.bubblespark.tidilo.service
 
 import com.google.mlkit.genai.common.GenAiException
 import com.google.mlkit.genai.common.GenAiException.ErrorCode
+import com.google.mlkit.genai.prompt.Feature
 import com.google.mlkit.genai.prompt.GenerateContentRequest
 import com.google.mlkit.genai.prompt.GenerateTypedContentRequest
+import com.google.mlkit.genai.prompt.GenerativeModel
 import com.google.mlkit.genai.prompt.TextPart
+import java.lang.reflect.Proxy
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
-import me.bubblespark.tidilo.data.SessionVocabulary
+import me.bubblespark.tidilo.data.LibraryVocabulary
 import me.bubblespark.tidilo.parser.WebArticleExtractor
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Detail AI review on the shared prompt and response path. */
+/** Requests and proposals of Detail AI review. */
 class DetailTaggingTest {
-    private val prompt = TaggingPrompt(prefix = "PREFIX ", suffix = "SUFFIX")
     private val proposal = TaggingProposal(listOf("Kotlin"), "Reference", "Tech", "S")
     private val textRequests = mutableListOf<GenerateContentRequest>()
     private val typedRequests = mutableListOf<GenerateTypedContentRequest<DetailTagging>>()
 
     private fun request(structured: Boolean, text: () -> String? = { null }, typed: () -> DetailTagging? = { null }) = runBlocking {
-        requestDetailTagging(prompt, structured, { textRequests += it; text() }, { typedRequests += it; typed() })
+        requestDetailTagging("PROMPT", structured, { textRequests += it; text() }, { typedRequests += it; typed() })
     }
 
-    private fun result(body: String, proposal: TaggingProposal, vocabulary: SessionVocabulary = SessionVocabulary(emptyList(), emptyMap()),
+    private fun result(body: String, proposal: TaggingProposal, vocabulary: LibraryVocabulary = LibraryVocabulary(emptyList(), emptyMap()),
         spellings: Map<String, String> = emptyMap()) =
         GeminiTaggingService.proposalResult(
             GeminiTaggingService.ProposalInput(
@@ -45,10 +49,24 @@ class DetailTaggingTest {
         val json = """{"summary":"S","category":"Reference","subcategory":"Tech","entities":["Kotlin"]}"""
         assertEquals(proposal, request(structured = false, text = { json }))
         val sent = textRequests.single()
-        assertNull(sent.promptPrefix)
-        assertEquals("PREFIX SUFFIX", (sent.contents.single().parts.single() as TextPart).textString)
+        assertEquals("PROMPT", (sent.contents.single().parts.single() as TextPart).textString)
         assertTrue(typedRequests.isEmpty())
     }
+
+    @Test
+    fun aFailedFeatureLookupMeansNoStructuredOutput() = runBlocking {
+        assertTrue(modelWithFeatures { listOf(Feature.STRUCTURED_OUTPUT) }.supportsStructuredOutput())
+        assertFalse(modelWithFeatures { emptyList() }.supportsStructuredOutput())
+        assertFalse(modelWithFeatures { throw IllegalStateException("old AICore") }.supportsStructuredOutput())
+        val cancelled = runCatching { modelWithFeatures { throw CancellationException("stop") }.supportsStructuredOutput() }
+        assertTrue(cancelled.exceptionOrNull() is CancellationException)
+    }
+
+    private fun modelWithFeatures(features: () -> List<Int>): GenerativeModel = Proxy.newProxyInstance(
+        GenerativeModel::class.java.classLoader, arrayOf(GenerativeModel::class.java)
+    ) { _, method, _ ->
+        if (method.name == "getAvailableFeatures") features() else throw AssertionError("Unexpected model call: ${method.name}")
+    } as GenerativeModel
 
     @Test
     fun unreadableResponseIsNull() {
@@ -79,7 +97,7 @@ class DetailTaggingTest {
             listOf(ProposedKeyword("React", inText = false), ProposedKeyword("Kotlin", inText = true)),
             result("Learn Kotlin", TaggingProposal(listOf("React", "Kotlin"), null, null)).keywords
         )
-        val aliased = SessionVocabulary(listOf("Kubernetes"), mapOf("k8s" to "kubernetes"))
+        val aliased = LibraryVocabulary(listOf("Kubernetes"), mapOf("k8s" to "kubernetes"))
         assertEquals(listOf(ProposedKeyword("Kubernetes", inText = true)),
             result("Running k8s", TaggingProposal(listOf("Kubernetes"), null, null), aliased).keywords)
     }
@@ -114,7 +132,7 @@ class DetailTaggingTest {
             listOf(ProposedKeyword("MDN", inText = true), ProposedKeyword("Wikipedia", inText = true)),
             result("About Wikipedia and MDN", TaggingProposal(listOf("MDN", "Android Docs", "Wikipedia"), null, null)).keywords
         )
-        val aliased = SessionVocabulary(listOf("Wikipedia"), mapOf("ウィキペディア" to "wikipedia"))
+        val aliased = LibraryVocabulary(listOf("Wikipedia"), mapOf("ウィキペディア" to "wikipedia"))
         assertEquals(
             listOf(ProposedKeyword("Wikipedia", inText = true)),
             result("ウィキペディアの記事", TaggingProposal(listOf("Wikipedia"), null, null), aliased).keywords

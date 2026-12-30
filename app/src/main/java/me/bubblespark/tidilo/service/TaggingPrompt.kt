@@ -10,28 +10,9 @@ import me.bubblespark.tidilo.data.entitySkeletonKey
 import me.bubblespark.tidilo.parser.PreparedArticle
 import org.json.JSONObject
 
-/** Structured Output result of one Tagging Session card. Kept by R8 (see proguard-rules.pro). */
-@Generable("Entity tags and classification of one web page")
-data class SessionTagging(
-    @Guide(description = "2 to 10 specific noun keywords from the page", maxItems = 10)
-    val entities: List<String> = emptyList(),
-    @Guide(
-        description = "The single most suitable category",
-        enumValues = ["Article", "Media", "Tool", "Commerce", "Community", "Official", "Reference"]
-    )
-    val category: String = "",
-    @Guide(
-        description = "The single most relevant subcategory",
-        enumValues = ["Tech", "Business", "Society", "Life", "Food", "Travel", "Game", "Entertainment",
-            "Hobby", "Adult", "Education"]
-    )
-    val subcategory: String = ""
-)
-
 /**
- * Structured Output result of one Detail AI review: [SessionTagging] plus a summary. The summary comes last, because
- * generating it first makes the model pad the entity list with words that are not on the page. Kept by R8 (see
- * proguard-rules.pro).
+ * Structured Output result of one Detail AI review. The summary comes last, because generating it first makes the model
+ * pad the entity list with words that are not on the page. Kept by R8 (see proguard-rules.pro).
  */
 @Generable("Summary, entity tags, and classification of one web page")
 data class DetailTagging(
@@ -52,22 +33,13 @@ data class DetailTagging(
     val summary: String = ""
 )
 
-/** [prefix] is identical for every page of one caller; [suffix] carries the page and its preferred spellings. */
-data class TaggingPrompt(val prefix: String, val suffix: String) {
-    val full: String get() = prefix + suffix
-}
-
 /** One parsed response; a null axis or summary means the model proposed nothing usable for it. */
 data class TaggingProposal(
     val entities: List<String>,
     val category: String?,
     val subcategory: String?,
     val summary: String? = null
-) {
-    companion object {
-        val EMPTY = TaggingProposal(emptyList(), null, null)
-    }
-}
+)
 
 private val CLASSIFICATION_AND_ENTITY_RULES = """
 [Category Guidelines]
@@ -129,58 +101,48 @@ private fun summaryRules(language: AppLanguage): String {
 }
 
 /**
- * The tagging prompt of Detail AI review and Tagging Sessions. [vocabulary] holds the library spellings this page
- * mentions; [structured] drops the JSON format block because the typed request adds the schema. Only Detail passes
- * [summaryLanguage], which adds the summary section.
+ * The prompt of Detail AI review, with the summary in [language]. [vocabulary] holds the library spellings this page
+ * mentions; [structured] drops the JSON format block because the typed request adds the schema.
  */
 fun buildTaggingPrompt(
     vocabulary: List<String>,
     article: PreparedArticle,
     structured: Boolean,
-    summaryLanguage: AppLanguage? = null
-): TaggingPrompt {
-    val prefix = buildString {
-        appendLine("You are a Web Content Tagging and Categorization Assistant.")
-        append("Analyze the provided web page information, ")
-        if (summaryLanguage != null) append("write a one- or two-sentence summary, ")
-        appendLine("accurately classify categories, and extract entity tags.")
+    language: AppLanguage
+): String = buildString {
+    appendLine("You are a Web Content Tagging and Categorization Assistant.")
+    append("Analyze the provided web page information, write a one- or two-sentence summary, ")
+    appendLine("accurately classify categories, and extract entity tags.")
+    appendLine()
+    appendLine(summaryRules(language))
+    appendLine()
+    appendLine(CLASSIFICATION_AND_ENTITY_RULES)
+    if (!structured) {
         appendLine()
-        if (summaryLanguage != null) {
-            appendLine(summaryRules(summaryLanguage))
-            appendLine()
-        }
-        appendLine(CLASSIFICATION_AND_ENTITY_RULES)
-        if (!structured) {
-            appendLine()
-            appendLine("[Output Format]")
-            appendLine("Respond with ONLY a valid JSON object. Do not include any explanations, markdown code blocks (such as ```json), or backticks.")
-            appendLine("{")
-            appendLine("  \"category\": \"One of the 7 Category keys\",")
-            appendLine("  \"subcategory\": \"One of the 11 Subcategory keys\",")
-            appendLine("  \"entities\": [\"entity1\", \"entity2\", \"entity3\"]" + if (summaryLanguage != null) "," else "")
-            if (summaryLanguage != null) appendLine("  \"summary\": \"one- or two-sentence summary\"")
-            appendLine("}")
-        }
+        appendLine("[Output Format]")
+        appendLine("Respond with ONLY a valid JSON object. Do not include any explanations, markdown code blocks (such as ```json), or backticks.")
+        appendLine("{")
+        appendLine("  \"category\": \"One of the 7 Category keys\",")
+        appendLine("  \"subcategory\": \"One of the 11 Subcategory keys\",")
+        appendLine("  \"entities\": [\"entity1\", \"entity2\", \"entity3\"],")
+        appendLine("  \"summary\": \"one- or two-sentence summary\"")
+        appendLine("}")
+    }
+    appendLine()
+    if (vocabulary.isNotEmpty()) {
+        appendLine("Preferred spellings: these keywords occur in the page. Put every one that is a subject of the page first, spelled exactly like this: ${vocabulary.joinToString(", ")}")
         appendLine()
     }
-    val suffix = buildString {
-        if (vocabulary.isNotEmpty()) {
-            appendLine("Preferred spellings: these keywords occur in the page. Put every one that is a subject of the page first, spelled exactly like this: ${vocabulary.joinToString(", ")}")
-            appendLine()
-        }
-        appendLine("[Web Page]")
-        appendLine("URL: ${article.url}")
-        appendLine("Site: ${article.siteName}")
-        appendLine("Title: ${article.title}")
-        appendLine("Description: ${article.description}")
-        append("Content: ${article.bodySnippet}")
-        // Repeated after the page: the summary is written last, and otherwise follows the page's language more often.
-        if (summaryLanguage != null) {
-            append("\n\nWrite the summary in ${summaryLanguage.promptName}, even if the page is in another language. ")
-            append("Keep the keywords as they are written in the page.")
-        }
-    }
-    return TaggingPrompt(prefix, suffix)
+    appendLine("[Web Page]")
+    appendLine("URL: ${article.url}")
+    appendLine("Site: ${article.siteName}")
+    appendLine("Title: ${article.title}")
+    appendLine("Description: ${article.description}")
+    appendLine("Content: ${article.bodySnippet}")
+    appendLine()
+    // Repeated after the page: the summary is written last, and otherwise follows the page's language more often.
+    append("Write the summary in ${language.promptName}, even if the page is in another language. ")
+    append("Keep the keywords as they are written in the page.")
 }
 
 /** Parses a text response; null when no JSON object can be read. */
@@ -192,11 +154,9 @@ fun parseTaggingJson(raw: String): TaggingProposal? {
         if (obj.isNull("summary")) "" else obj.optString("summary"))
 }
 
-fun SessionTagging.toProposal(): TaggingProposal = proposalOf(entities, category, subcategory)
-
 fun DetailTagging.toProposal(): TaggingProposal = proposalOf(entities, category, subcategory, summary)
 
-private fun proposalOf(entities: List<String>, category: String, subcategory: String, summary: String = "") = TaggingProposal(
+private fun proposalOf(entities: List<String>, category: String, subcategory: String, summary: String) = TaggingProposal(
     // The model sometimes returns a list as one keyword: `Linux」「macOS」「FreeBSD`.
     entities = EntityTagPolicy.filterAutomatic(entities.flatMap { it.removeSurrounding("「", "」").split("」「") }),
     category = Category.entries.firstOrNull { it.id.equals(category.trim(), ignoreCase = true) }?.id,

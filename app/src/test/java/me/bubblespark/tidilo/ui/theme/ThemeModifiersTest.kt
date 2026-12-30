@@ -14,8 +14,7 @@ class ThemeModifiersTest {
             val (unmatched, matched) = listOf(false, true).map { isMatched ->
                 surfaces.resolveBadge(chip.role, surfaces.tagChipColors(chip, isMatched), ThemeSurfaceState(selected = isMatched))
             }
-            // The last one is the plain chip, as at the end of a tagging session.
-            for (style in listOf(unmatched, matched, surfaces.resolve(chip.role))) {
+            for (style in listOf(unmatched, matched)) {
                 for (fill in listOfNotNull(style.gradient?.top, style.containerColor, style.gradient?.bottom)) {
                     val contrast = contrastRatio(style.contentColor, fill.compositeOver(card))
                     assertTrue("$theme $chip: $contrast", contrast >= 4.5f)

@@ -1,20 +1,40 @@
 package me.bubblespark.tidilo.data
 
+import kotlinx.coroutines.runBlocking
+import me.bubblespark.tidilo.data.db.EntityAliasEntity
+import me.bubblespark.tidilo.data.db.EntityMergeDao
 import me.bubblespark.tidilo.parser.PreparedArticle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class SessionVocabularyTest {
+class LibraryVocabularyTest {
     private val segmenter = StandardTextSegmenter()
     private val alias = mapOf("k8s" to "kubernetes")
 
     private fun vocabulary(vararg entities: String, aliases: Map<String, String> = emptyMap()) =
-        SessionVocabulary(entities.toList(), aliases, EntityCandidateExtractor(segmenter))
+        LibraryVocabulary(entities.toList(), aliases, EntityCandidateExtractor(segmenter))
 
     private fun article(
         body: String = "", title: String = "", site: String = "", description: String = "", url: String = "https://fixture.invalid/a"
     ) = PreparedArticle(url, title, site, description, body, null, false)
+
+    @Test
+    fun leavesOutPrivateOnlyEntitiesAndAliasesWhileHidden() = runBlocking {
+        val dao = object : EntityMergeDao by unusedDaoProxy() {
+            override suspend fun entitiesByFrequency(showPrivate: Boolean) = if (showPrivate) listOf("Kotlin", "Secret") else listOf("Kotlin")
+            override suspend fun allAliases() = listOf(
+                EntityAliasEntity("kt", "KT", fromPrivateOnly = false, "kotlin", "Kotlin", 1L),
+                EntityAliasEntity("hush", "Hush", fromPrivateOnly = true, "kotlin", "Kotlin", 1L),
+                EntityAliasEntity("sec", "Sec", fromPrivateOnly = false, "secret", "Secret", 1L)
+            )
+        }
+        suspend fun spellings(showPrivate: Boolean) = listOf("kt", "hush", "sec", "Secret").map {
+            dao.libraryVocabulary(showPrivate).spellingsIn(article(it)).singleOrNull()
+        }
+        assertEquals(listOf("Kotlin", null, null, null), spellings(showPrivate = false))
+        assertEquals(listOf("Kotlin", "Kotlin", "Secret", "Secret"), spellings(showPrivate = true))
+    }
 
     /** The vocabulary choice and the initial selection must agree on [expected] for [body]. */
     private fun assertMentions(body: String, library: List<String>, vararg expected: String) {

@@ -2,6 +2,7 @@ package me.bubblespark.tidilo.service
 
 import com.google.mlkit.genai.common.GenAiException
 import com.google.mlkit.genai.common.FeatureStatus
+import com.google.mlkit.genai.prompt.Feature
 import com.google.mlkit.genai.prompt.GenerateContentRequest
 import com.google.mlkit.genai.prompt.GenerateTypedContentRequest
 import com.google.mlkit.genai.prompt.GenerativeModel
@@ -20,9 +21,10 @@ import me.bubblespark.tidilo.data.openGenerativeModel
 import me.bubblespark.tidilo.data.BookmarkRepository
 import me.bubblespark.tidilo.data.DomainIconManager
 import me.bubblespark.tidilo.data.DomainPolicyManager
-import me.bubblespark.tidilo.data.SessionVocabulary
-import me.bubblespark.tidilo.data.TaggingSessionRepository
+import me.bubblespark.tidilo.data.LibraryVocabulary
+import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.entitySkeletonKey
+import me.bubblespark.tidilo.data.libraryVocabulary
 import me.bubblespark.tidilo.data.selectPageTags
 import me.bubblespark.tidilo.parser.ArticleHttpFailure
 import me.bubblespark.tidilo.parser.ArticleNetwork
@@ -140,28 +142,38 @@ internal const val DETAIL_MAX_OUTPUT_TOKENS = 256
 
 /**
  * One inference for Detail AI review, without retry; null when the response cannot be parsed. [generateText] and
- * [generateTyped] are the SDK calls, as in [GeminiSessionModel].
+ * [generateTyped] are the SDK calls; ML Kit response classes have no public constructors, so tests fake these instead
+ * of the model.
  */
 internal suspend fun requestDetailTagging(
-    prompt: TaggingPrompt,
+    prompt: String,
     structured: Boolean,
     generateText: suspend (GenerateContentRequest) -> String?,
     generateTyped: suspend (GenerateTypedContentRequest<DetailTagging>) -> DetailTagging?
 ): TaggingProposal? {
-    val request = generateContentRequest(TextPart(prompt.full)) { maxOutputTokens = DETAIL_MAX_OUTPUT_TOKENS }
+    val request = generateContentRequest(TextPart(prompt)) { maxOutputTokens = DETAIL_MAX_OUTPUT_TOKENS }
     return if (structured) generateTyped(generateTypedContentRequest(request, DetailTagging::class))?.toProposal()
     else generateText(request)?.let(::parseTaggingJson)
 }
 
+/** A failed lookup means no. */
+internal suspend fun GenerativeModel.supportsStructuredOutput(): Boolean = try {
+    Feature.STRUCTURED_OUTPUT in getAvailableFeatures()
+} catch (e: CancellationException) {
+    throw e
+} catch (_: Exception) {
+    false
+}
+
 object GeminiTaggingService {
 
-    internal data class ProposalInput(val page: WebArticle, val vocabulary: SessionVocabulary)
+    internal data class ProposalInput(val page: WebArticle, val vocabulary: LibraryVocabulary)
 
     /** Acquires the page the way Direct save does and maps every page failure to [AiProposalPageException]. */
     internal suspend fun prepareProposal(
         url: String,
         network: ArticleNetwork,
-        vocabulary: suspend () -> SessionVocabulary
+        vocabulary: suspend () -> LibraryVocabulary
     ): ProposalInput {
         val page = try {
             WebArticleExtractor.extract(url, network)
@@ -191,7 +203,8 @@ object GeminiTaggingService {
                 openModel = ::openGenerativeModel,
                 prepare = {
                     prepareProposal(url, DirectArticleNetwork.shared(TidiloApplication.instance)) {
-                        TaggingSessionRepository.getInstance().vocabulary(AppConfig.isPrivateContentVisible.value)
+                        AppDatabase.getInstance(TidiloApplication.instance).entityMergeDao()
+                            .libraryVocabulary(AppConfig.isPrivateContentVisible.value)
                     }
                 }
             ) { model, prepared ->
@@ -243,7 +256,7 @@ object GeminiTaggingService {
         readMode: () -> AiAnalysisMode
     ): TaggingProposal {
         val article = input.page.article
-        val structured = model.taggingFeatures().structuredOutput
+        val structured = model.supportsStructuredOutput()
         val prompt = buildTaggingPrompt(input.vocabulary.spellingsIn(article), article, structured, language)
         return AiCoreUsageRepository.getInstance(TidiloApplication.instance).track(
             AiUsageSource.NORMAL,

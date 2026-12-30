@@ -3,13 +3,19 @@ package me.bubblespark.tidilo.data
 import android.content.Context
 import androidx.annotation.VisibleForTesting
 import androidx.core.content.edit
+import com.google.mlkit.genai.common.FeatureStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import me.bubblespark.tidilo.TidiloApplication
+import me.bubblespark.tidilo.config.AiAnalysisMode
+
+/** AI Analysis is on and the last passive Prompt API check reported the model as available. */
+internal fun isAiReady(mode: AiAnalysisMode, status: Int?): Boolean =
+    mode == AiAnalysisMode.AICORE && status == FeatureStatus.AVAILABLE
 
 /**
- * Latest Prompt API [com.google.mlkit.genai.common.FeatureStatus] code from a passive check, or null
+ * Latest Prompt API [FeatureStatus] code from a passive check, or null
  * when none is stored or the last check failed. A null [persist] makes the store read-only.
  */
 internal class AiCoreStatusStore(initial: Int?, private val persist: ((Int?) -> Unit)?) {

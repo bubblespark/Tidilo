@@ -39,7 +39,6 @@ sealed class Screen(val route: String) {
         }
     }
 
-    data object TaggingSession : Screen("tagging_session")
     data object BookmarkAiReview : Screen("bookmark_ai_review/{bookmarkId}") {
         fun createRoute(bookmarkId: String): String = "bookmark_ai_review/$bookmarkId"
     }

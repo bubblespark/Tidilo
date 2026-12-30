@@ -4,11 +4,21 @@ import com.google.mlkit.genai.common.FeatureStatus
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
+import me.bubblespark.tidilo.config.AiAnalysisMode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AiCoreStatusStoreTest {
+    @Test fun readyOnlyForAicoreAndAvailable() {
+        assertTrue(isAiReady(AiAnalysisMode.AICORE, FeatureStatus.AVAILABLE))
+        assertFalse(isAiReady(AiAnalysisMode.DISABLE, FeatureStatus.AVAILABLE))
+        assertFalse(isAiReady(AiAnalysisMode.AICORE, FeatureStatus.DOWNLOADABLE))
+        assertFalse(isAiReady(AiAnalysisMode.AICORE, null))
+    }
+
     @Test fun recordsStatusesAndClearsOnFailure() {
         val saved = mutableListOf<Int?>()
         val store = AiCoreStatusStore(null) { saved.add(it) }

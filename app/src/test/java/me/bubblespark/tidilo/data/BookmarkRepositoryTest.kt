@@ -2,7 +2,9 @@ package me.bubblespark.tidilo.data
 
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
@@ -685,8 +687,7 @@ class BookmarkRepositoryTest {
             "removed" to (true to { edit("Kotlin") }),
             "swapped" to (true to { edit("Kotlin", "Rust") }),
             "last one removed" to (true to { edit() }),
-            "review, summary only" to (true to { applyAiProposal("b1", description = "New") }),
-            "tagging session" to (false to { acceptTaggingProposal("b1", listOf("Kotlin", "Android", "Rust"), null, null) })
+            "review, summary only" to (true to { applyAiProposal("b1", description = "New") })
         )
         for ((name, case) in edits) for (before in listOf(null, TaggingState.WAITING, TaggingState.LEFT_OVER, TaggingState.CHECKED)) {
             val (stops, edit) = case
@@ -816,117 +817,26 @@ class BookmarkRepositoryTest {
     }
 
     @Test
-    fun acceptResolvesUnselectedAxesInsideTheTransaction() = runBlocking {
-        val bookmarkDao = InMemoryBookmarkDao()
-        val scope = CoroutineScope(coroutineContext + SupervisorJob())
-        try {
-            val repository = testRepository(bookmarkDao, InMemoryTrashDao(), scope)
-            bookmarkDao.insertAll(listOf(BookmarkEntity(id = "b1", title = "One", url = "https://example.com/1",
-                description = "Keep", category = null, subcategory = null, createdAt = 1L, updatedAt = 1L)))
-            // Classified elsewhere after the session read the bookmark.
-            repository.updateBookmarkTags("b1", Tag("Tool", "Game", emptyList()), isPrivate = false, updatedAt = 2L)
-
-            assertEquals(listOf("Kotlin"), repository.acceptTaggingProposal("b1", listOf("Kotlin"), category = null, subcategory = "Tech"))
-
-            val row = bookmarkDao.rows.getValue("b1")
-            assertEquals("Tool", row.category)
-            assertEquals("Tech", row.subcategory)
-            assertEquals(listOf("Kotlin"), row.entities)
-            assertEquals("Keep", row.description)
-        } finally {
-            scope.coroutineContext[Job]?.cancelAndJoin()
-        }
-    }
-
-    @Test
-    fun acceptNeverStoresDeselectedPageTagsAndDeletesAdoptedCandidates() = runBlocking {
-        val bookmarkDao = InMemoryBookmarkDao()
-        val candidates = InMemoryEntityCandidateDao()
-        val scope = CoroutineScope(coroutineContext + SupervisorJob())
-        try {
-            val repository = testRepository(bookmarkDao, InMemoryTrashDao(), scope, candidateDao = candidates)
-            bookmarkDao.insertAll(listOf(BookmarkEntity(id = "b1", title = "One", url = "https://example.com/1",
-                description = "", createdAt = 1L, updatedAt = 1L)))
-            candidates.insertAll(listOf(EntityCandidateEntity("b1", 0, "Kotlin"), EntityCandidateEntity("b1", 1, "Go")))
-
-            assertEquals(listOf("kotlin"), repository.acceptTaggingProposal("b1", listOf("kotlin"), category = "Reference", subcategory = null))
-
-            assertEquals(listOf("kotlin"), bookmarkDao.rows.getValue("b1").entities)
-            assertEquals(listOf("Go"), candidates.forBookmark("b1").map { it.value })
-        } finally {
-            scope.coroutineContext[Job]?.cancelAndJoin()
-        }
-    }
-
-    @Test
-    fun entityLessAcceptRecordsTheSkipEvenWhenCancelled() = runBlocking {
-        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
-        val entered = kotlinx.coroutines.CompletableDeferred<Unit>()
+    fun aStartedReviewIsWrittenEvenWhenCancelled() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        val entered = CompletableDeferred<Unit>()
         val dao = InMemoryBookmarkDao()
-        dao.insertAll(listOf(me.bubblespark.tidilo.data.db.BookmarkEntity(id = "b1", title = "t", url = "https://e.invalid/1",
-            description = "", createdAt = 1L, updatedAt = 1L)))
+        dao.insertAll(listOf(BookmarkEntity(id = "b1", title = "t", url = "https://e.invalid/1", description = "", createdAt = 1L, updatedAt = 1L)))
         val gated = object : TransactionRunner {
             override suspend fun <R> run(block: suspend () -> R): R { entered.complete(Unit); gate.await(); return block() }
         }
         val bookmarks = BookmarkRepository(fakeAppDatabase(bookmarkDao = dao), transactionRunner = gated, autoInitialize = false)
-        val skips = TaggingSkipStore(emptyMap(), null)
-        val repo = TaggingSessionRepository(unusedDaoProxy(), skips, bookmarks, aliases = { emptyList() }, clock = { 5L }, clockTicks = kotlinx.coroutines.flow.flowOf(Unit))
-        val job = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch { repo.accept("b1", emptyList(), "Reference", null) }
+        val job = launch(Dispatchers.Default) { bookmarks.applyAiProposal("b1", category = "Reference") }
         entered.await()
         job.cancel()
         gate.complete(Unit)
         job.join()
-        assertTrue("b1" in skips.changes.value)
         assertEquals("Reference", dao.rows.getValue("b1").category)
     }
 
     @Test
-    fun acceptOnMissingBookmarkReturnsNull() = runBlocking {
-        val scope = CoroutineScope(coroutineContext + SupervisorJob())
-        try {
-            val repository = testRepository(InMemoryBookmarkDao(), InMemoryTrashDao(), scope)
-            assertNull(repository.acceptTaggingProposal("gone", listOf("Kotlin"), "Reference", "Tech"))
-        } finally {
-            scope.coroutineContext[Job]?.cancelAndJoin()
-        }
-    }
-
-    @Test
-    fun classificationOnlyAcceptReturnsEmptyEntitiesList() = runBlocking {
-        val bookmarkDao = InMemoryBookmarkDao()
-        val scope = CoroutineScope(coroutineContext + SupervisorJob())
-        try {
-            val repository = testRepository(bookmarkDao, InMemoryTrashDao(), scope)
-            bookmarkDao.insertAll(listOf(BookmarkEntity(id = "b1", title = "One", url = "https://example.com/1",
-                description = "", createdAt = 1L, updatedAt = 1L)))
-            assertEquals(emptyList<String>(), repository.acceptTaggingProposal("b1", emptyList(), category = "Reference", subcategory = null))
-            assertEquals("Reference", bookmarkDao.rows.getValue("b1").category)
-        } finally {
-            scope.coroutineContext[Job]?.cancelAndJoin()
-        }
-    }
-
-    @Test
-    fun taggingSessionAcceptMarksDiscoverStaleOnlyWhenStored() = runBlocking {
-        val dao = InMemoryBookmarkDao()
-        dao.insertAll(listOf(BookmarkEntity(id = "b1", title = "One", url = "https://example.com/1",
-            description = "", createdAt = 1L, updatedAt = 1L)))
-        val bookmarks = BookmarkRepository(
-            fakeAppDatabase(bookmarkDao = dao),
-            transactionRunner = object : TransactionRunner { override suspend fun <R> run(block: suspend () -> R): R = block() },
-            autoInitialize = false
-        )
-        var staleMarks = 0
-        val repo = TaggingSessionRepository(
-            unusedDaoProxy(), TaggingSkipStore(emptyMap(), null), bookmarks,
-            aliases = { emptyList() }, markDiscoverStale = { staleMarks++ }, clock = { 5L },
-            clockTicks = kotlinx.coroutines.flow.flowOf(Unit)
-        )
-        assertNull(repo.accept("gone", listOf("Kotlin"), null, null))
-        assertEquals(0, staleMarks)
-
-        assertEquals(listOf("Kotlin"), repo.accept("b1", listOf("Kotlin"), null, null))
-        assertEquals(1, staleMarks)
+    fun aReviewOfAMissingBookmarkIsNotWritten() = withStoredBookmark { repository, _ ->
+        assertFalse(repository.applyAiProposal("gone", category = "Reference", entities = listOf("Kotlin")))
     }
 
     @Test

@@ -157,7 +157,7 @@ class BookmarkAiReviewViewModelTest {
         // The service has already resolved `コトリン` to `Kotlin`; a spelling variant matches by key.
         for (proposed in listOf("Kotlin", "kotlin")) {
             val before = review(proposal(proposed to true), tag)
-            assertEquals(listOf(TagChip("Kotlin", fromPage = false, selected = true)), before.currentChips)
+            assertEquals(listOf(TagChip("Kotlin", selected = true)), before.currentChips)
             assertEquals(emptyList<TagChip>(), before.proposedChips)
 
             val after = review(proposal(proposed to true), tag) { toggleKeyword("Kotlin") }
@@ -227,5 +227,6 @@ class BookmarkAiReviewViewModelTest {
         assertEquals(AxisChoice("Game", selected = true), toggled.subcategory)
         assertEquals(AxisChoice("Game", selected = false), review(proposal, Tag("Tool", "None")) { toggleSubcategory() }.subcategory)
         assertNull(review(proposal(category = "Tool"), tag).category)
+        for (empty in listOf(null, " ")) assertEquals(AxisChoice("Game", selected = true), review(proposal, Tag("Tool", empty)).subcategory)
     }
 }

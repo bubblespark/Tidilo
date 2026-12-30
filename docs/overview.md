@@ -32,7 +32,7 @@ flowchart TD
     subgraph Service_Layer ["Domain / Processing Pipeline"]
         Scraper["WebArticleExtractor over ArticleNetwork (Jsoup + Readability4J)"]
         Classifier["StandardBookmarkClassifier (JSON-LD / Open Graph)"]
-        AICoreService["GeminiTaggingService / TaggingSessionModel / EntityMergeChoice (ML Kit GenAI Prompt SDK)"]
+        AICoreService["GeminiTaggingService / EntityMergeChoice (ML Kit GenAI Prompt SDK)"]
         TaxonomyEngine["Taxonomy Validation & Normalization"]
     end
 
@@ -73,7 +73,7 @@ flowchart TD
 - Optional: all other features work with AI Analysis disabled. A future cloud AI option, if added, must be opt-in with a user-provided API key.
 - Powered by `com.google.mlkit:genai-prompt:1.0.0-beta5`.
 - The analysis runs on the device through the Android OS AICore system service, without cloud round-trips. ML Kit itself reports technical data to Google; according to Google, this does not include the pages or the results ([Tech stack §3](tech_stack.md#3-on-device-ai--web-scraping-libraries)).
-- Strict token budgeting: tagging requests configure `maxOutputTokens = 256` (Detail review & Tagging Sessions) and `16` for merge closed-choice disambiguation (`EntityMergeChoice`).
+- Strict token budgeting: tagging requests configure `maxOutputTokens = 256` (Detail review) and `16` for merge closed-choice disambiguation (`EntityMergeChoice`).
 
 ---
 

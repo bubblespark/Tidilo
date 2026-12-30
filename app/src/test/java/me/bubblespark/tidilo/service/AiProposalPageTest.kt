@@ -2,7 +2,7 @@ package me.bubblespark.tidilo.service
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
-import me.bubblespark.tidilo.data.SessionVocabulary
+import me.bubblespark.tidilo.data.LibraryVocabulary
 import me.bubblespark.tidilo.parser.ArticleNetwork
 import me.bubblespark.tidilo.parser.ArticleResponse
 import me.bubblespark.tidilo.parser.WebArticleExtractor
@@ -31,7 +31,7 @@ class AiProposalPageTest {
     }
 
     private fun prepare(network: ArticleNetwork) =
-        runBlocking { GeminiTaggingService.prepareProposal(url, network) { SessionVocabulary(emptyList(), emptyMap()) } }
+        runBlocking { GeminiTaggingService.prepareProposal(url, network) { LibraryVocabulary(emptyList(), emptyMap()) } }
 
     private fun article(html: String) = WebArticleExtractor.extractHtml(url, html).article
 
@@ -68,6 +68,6 @@ class AiProposalPageTest {
     @Test fun proposalCarriesSelectedPageTagsIndependentOfTheModel() {
         val input = prepare(network("""<html><head><title>T</title>
             <meta name="keywords" content="Kotlin, News, Compose"></head><body><p>Body</p></body></html>"""))
-        assertEquals(listOf("Kotlin", "Compose"), GeminiTaggingService.proposalResult(input, TaggingProposal.EMPTY, emptyMap()).pageTags)
+        assertEquals(listOf("Kotlin", "Compose"), GeminiTaggingService.proposalResult(input, TaggingProposal(emptyList(), null, null), emptyMap()).pageTags)
     }
 }

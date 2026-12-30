@@ -37,6 +37,12 @@ interface EntityMergeDao {
     )
     suspend fun vocabulary(): List<VocabularyEntry>
 
+    /** The library's entity spellings, most frequent first; Private rows count only while Private content is shown. */
+    @Query("""SELECT MIN(e.value) FROM bookmark_entities e JOIN bookmarks b ON b.id = e.bookmarkId
+        WHERE (:showPrivate OR NOT b.isPrivate)
+        GROUP BY e.skeletonKey ORDER BY COUNT(*) DESC, MIN(e.value)""")
+    suspend fun entitiesByFrequency(showPrivate: Boolean): List<String>
+
     @Query("SELECT id, isPrivate, updatedAt, title, description, url FROM bookmarks")
     suspend fun evidenceTexts(): List<EvidenceText>
 

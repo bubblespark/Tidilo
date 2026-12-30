@@ -64,7 +64,7 @@ private const val RSS_EXPIRY_LABEL_DAYS = 3
 private const val CLOCK_TICK_MS = 60_000L
 
 /** Emits once on collection and then every minute, so time-based Discover reads stay current while observed. */
-internal fun minuteTicks(): Flow<Unit> = flow {
+private fun minuteTicks(): Flow<Unit> = flow {
     while (true) {
         emit(Unit)
         delay(CLOCK_TICK_MS)
@@ -103,15 +103,6 @@ class DiscoverRepository internal constructor(
 
     /** Marks today's snapshot and this week's map stale without recomputing yet, serialized under the snapshot mutex. */
     suspend fun markStale() = mutex.withLock { dao.markAllStale() }
-
-    /**
-     * Marks today's snapshot and this week's map stale, then recomputes them with the stored deal count.
-     * Serialized under the snapshot mutex; a failed recompute leaves the stale mark for the next refresh.
-     */
-    suspend fun markStaleAndRecompute() = mutex.withLock {
-        dao.markAllStale()
-        refresh(reDeal = false)
-    }
 
     /**
      * Runs [block] while no snapshot writer runs, so an entity merge that marks meta stale cannot land between a

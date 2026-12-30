@@ -1,6 +1,7 @@
 package me.bubblespark.tidilo.parser
 
 import kotlinx.coroutines.runBlocking
+import me.bubblespark.tidilo.config.AppLanguage
 import me.bubblespark.tidilo.data.Category
 import me.bubblespark.tidilo.data.DomainPolicyManager
 import me.bubblespark.tidilo.service.buildTaggingPrompt
@@ -195,7 +196,7 @@ class WebArticleExtractorTest {
         val en = WebArticleExtractor.extractHtml("https://en.wikipedia.org/wiki/Hexagonal_architecture_(software)", enHtml).article
         assertEquals("", en.description)
         assertTrue(en.bodySnippet.startsWith("The hexagonal architecture, or ports and adapters architecture"))
-        val enPrompt = buildTaggingPrompt(emptyList(), en, structured = false).full
+        val enPrompt = buildTaggingPrompt(emptyList(), en, structured = false, AppLanguage.ENGLISH)
         assertFalse(enPrompt.contains("From Wikipedia, the free encyclopedia"))
         assertFalse(enPrompt.contains("Software design pattern"))
         assertFalse(enPrompt.contains("For other uses"))
@@ -205,7 +206,7 @@ class WebArticleExtractorTest {
         val ja = WebArticleExtractor.extractHtml("https://ja.wikipedia.org/wiki/Kotlin", jaHtml).article
         assertEquals("", ja.description)
         assertTrue(ja.bodySnippet.startsWith("Kotlin（コトリン）は、ジェットブレインズが開発した"))
-        val jaPrompt = buildTaggingPrompt(emptyList(), ja, structured = false).full
+        val jaPrompt = buildTaggingPrompt(emptyList(), ja, structured = false, AppLanguage.ENGLISH)
         assertFalse(jaPrompt.contains("出典: フリー百科事典『ウィキペディア（Wikipedia）』"))
         assertFalse(jaPrompt.contains("コトリン島"))
         assertFalse(jaPrompt.contains("検証可能な参考文献"))
@@ -250,7 +251,7 @@ class WebArticleExtractorTest {
         assertTrue(shop.bodySnippet.contains("Handcrafted ceramics studio."))
         assertTrue(shop.bodySnippet.contains("Hand-thrown 350 ml stoneware mug"))
         assertTrue(shop.bodySnippet.contains("Dishwasher and microwave safe."))
-        val shopPrompt = buildTaggingPrompt(emptyList(), shop, structured = false).full
+        val shopPrompt = buildTaggingPrompt(emptyList(), shop, structured = false, AppLanguage.ENGLISH)
         assertTrue(shopPrompt.contains("Handcrafted ceramics studio."))
         assertTrue(shopPrompt.contains("Hand-thrown 350 ml stoneware mug"))
 

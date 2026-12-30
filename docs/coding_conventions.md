@@ -148,7 +148,7 @@ This document defines the strict engineering standards, naming conventions, Comp
 ## 5. Error Handling & Defensive Coding
 
 - **Defensive Parsing**: Wrap JSON, URI, and date parsing in `runCatching { ... }.getOrElse { ... }` or `getOrDefault(...)`; never allow malformed HTTP responses or corrupted cache files to crash the app.
-- **Strict HTTP Validation**: `DirectArticleNetwork` requires HTTP 200 for article fetches; non-200 responses (e.g., 404, 500) throw `ArticleHttpFailure` so imports route to `import_tasks` `ERROR` ("Needs attention") and Detail AI review / Tagging Sessions surface human-readable error states.
+- **Strict HTTP Validation**: `DirectArticleNetwork` requires HTTP 200 for article fetches; non-200 responses (e.g., 404, 500) throw `ArticleHttpFailure` so imports route to `import_tasks` `ERROR` ("Needs attention") and Detail AI review surfaces human-readable error states.
 - **AICore Failure Handling**: Catch specific exceptions (`RESOURCE_EXHAUSTED`, `UNAVAILABLE`) and map them cleanly to system busy states or fallback responses (see [AICore §8](aicore.md#8-error-handling--rate-limiting)).
 - **Preserving Code Integrity**: Retain unrelated comments, documentation, fallback mechanisms, and sample data repair routines.
 - **Non-Negative Hashing & Cache Path Sanitization**: Mask hash codes with `hashCode() and 0x7FFFFFFF` (or `mod(n)`) instead of `kotlin.math.abs(hashCode())` to avoid `Int.MIN_VALUE` overflow, and sanitize external path segments against a strict allowlist regex before building `File(cacheDir, name)` paths.

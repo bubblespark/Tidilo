@@ -13,7 +13,6 @@ import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
 import me.bubblespark.tidilo.ui.components.TidiloPageHeader
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.ensureActive
-
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
@@ -165,8 +164,8 @@ internal fun reviewOf(proposal: TaggingResult, current: Tag): AiReview {
     val taken = proposed.filter { it.inText }.take(free).toSet()
     return AiReview(
         proposal, current.entities,
-        initial = current.entities.map { TagChip(it, fromPage = false, selected = true) } +
-            proposed.map { TagChip(it.value, fromPage = false, selected = it in taken) },
+        initial = current.entities.map { TagChip(it, selected = true) } +
+            proposed.map { TagChip(it.value, selected = it in taken) },
         category = axisChoice(proposal.category, current.category),
         subcategory = axisChoice(proposal.subcategory, current.subcategory)
     )

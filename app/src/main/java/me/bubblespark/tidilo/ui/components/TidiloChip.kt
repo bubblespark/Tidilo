@@ -4,14 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import me.bubblespark.tidilo.ui.theme.*
 
-@Composable
-fun TidiloDisplayChip(
-    role: SurfaceRole,
-    modifier: Modifier = Modifier,
-    state: ThemeSurfaceState = ThemeSurfaceState(),
-    content: @Composable () -> Unit
-) = TidiloSurface(role, modifier, state = state, content = content)
-
 /** Category colors carry semantic hierarchy and search-match information, not theme switches. */
 @Composable
 fun TidiloBadgeSurface(

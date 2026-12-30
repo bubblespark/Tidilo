@@ -74,15 +74,11 @@ class EntityAliasRoomTest {
         assertEquals(listOf("Kotlin"), db.entities("t"))
     }
 
-    @Test fun aiApplyAndTaggingAcceptDeleteTargetCandidate() = withAlias(row("holder", "Kotlin"), row("ai"), row("session")) { db ->
-        db.entityCandidateDao().insertAll(listOf(EntityCandidateEntity("ai", 0, "kotlin"), EntityCandidateEntity("session", 0, "kotlin")))
-        val repository = BookmarkRepository(db, autoInitialize = false)
-        repository.applyAiProposal("ai", entities = listOf("コトリン"))
-        assertEquals(listOf("Kotlin"), repository.acceptTaggingProposal("session", listOf("コトリン"), null, null))
+    @Test fun aiApplyDeletesTargetCandidate() = withAlias(row("holder", "Kotlin"), row("ai")) { db ->
+        db.entityCandidateDao().insertAll(listOf(EntityCandidateEntity("ai", 0, "kotlin")))
+        BookmarkRepository(db, autoInitialize = false).applyAiProposal("ai", entities = listOf("コトリン"))
         assertEquals(listOf("Kotlin"), db.entities("ai"))
-        assertEquals(listOf("Kotlin"), db.entities("session"))
         assertEquals(emptyList<EntityCandidateEntity>(), db.entityCandidateDao().forBookmark("ai"))
-        assertEquals(emptyList<EntityCandidateEntity>(), db.entityCandidateDao().forBookmark("session"))
     }
 
     @Test fun tagEditAliasedSpellingDeletesTargetCandidate() = withAlias(row("holder", "Kotlin"), row("a")) { db ->

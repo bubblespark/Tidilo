@@ -48,7 +48,7 @@ Overlay backdrop blur uses `dev.chrisbanes.haze:haze-blur:2.3.0` with explicit s
 | Library | Exact Artifact Coordinates | Purpose & Justification |
 | :--- | :--- | :--- |
 | **Google ML Kit GenAI Prompt SDK** | `com.google.mlkit:genai-prompt:1.0.0-beta5` | Binds to the Android AICore system service to run **Gemini Nano** on the device, without an API key. Reports technical data to Google (see below). |
-| **ML Kit GenAI Schema Compiler** | `com.google.mlkit:genai-schema-compiler:1.0.0-alpha2` (KSP) | Generates the schemas for `@Generable` Structured Output classes used by Detail AI review, Tagging Sessions, and Merge closed choice. |
+| **ML Kit GenAI Schema Compiler** | `com.google.mlkit:genai-schema-compiler:1.0.0-alpha2` (KSP) | Generates the schemas for `@Generable` Structured Output classes used by Detail AI review and Merge closed choice. |
 | **Jsoup** | `org.jsoup:jsoup:1.24.1` | High-performance HTML parsing, DOM traversal, meta tag extraction, OGP detection, and HTML sanitization. |
 | **Readability4J** | `net.dankito.readability4j:readability4j:1.0.8` | Kotlin port of Mozilla Firefox's Readability algorithm. Strips navigation bars, footers, and ads to extract clean article text. |
 | **ONNX Runtime** | `com.microsoft.onnxruntime:onnxruntime-android:1.32.0` | Runs the [keyword model](keyword_model.md). MIT licence. Its native library is in release builds for arm64-v8a only, and in debug builds also for x86_64 emulators; `app/build.gradle.kts` leaves out the others. |

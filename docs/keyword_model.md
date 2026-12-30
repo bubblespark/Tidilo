@@ -203,7 +203,6 @@ percentage = 1 / (1 + exp(-(a + b * ln(s / (1 - s)))))
 | Moved to Trash and back, or the page saved again | Any | The same |
 
 - **Paused is not off.** While the model cannot be used (§2), bookmarks go on waiting.
-- **Tagging Sessions** are replaced by the run over existing bookmarks and removed in the same version; "AI review" here always means the one on Detail.
 - **The job** reads bookmarks that are Waiting, outside Trash, and whose page details are not still on the way.
 
 ### The job

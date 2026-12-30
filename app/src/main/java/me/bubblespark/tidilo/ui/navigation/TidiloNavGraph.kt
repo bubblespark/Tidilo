@@ -35,13 +35,11 @@ import me.bubblespark.tidilo.ui.screens.discover.rememberReducedMotion
 import me.bubblespark.tidilo.data.engagement.EngagementSurface
 import me.bubblespark.tidilo.ui.screens.library.LibraryScreen
 import me.bubblespark.tidilo.ui.screens.importscreen.ImportViewModel
-
 import androidx.lifecycle.viewmodel.compose.viewModel
 import me.bubblespark.tidilo.ui.screens.library.LibraryViewModel
 import me.bubblespark.tidilo.ui.screens.library.LocalDetailSeed
 import me.bubblespark.tidilo.ui.screens.library.SearchScreen
 import me.bubblespark.tidilo.ui.screens.library.TagSelectionScreen
-
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import me.bubblespark.tidilo.ui.screens.library.BookmarkAiReviewScreen
@@ -55,7 +53,6 @@ import me.bubblespark.tidilo.ui.screens.settings.BackupRestoreScreen
 import androidx.lifecycle.compose.dropUnlessResumed
 import me.bubblespark.tidilo.ui.screens.settings.SettingsDebugScreen
 import me.bubblespark.tidilo.ui.screens.settings.GenerateContentRequestScreen
-import me.bubblespark.tidilo.ui.screens.tagging.TaggingSessionScreen
 
 internal fun NavHostController.navigateTopLevel(destination: TopLevelDestination) =
     navigate(destination.route) {
@@ -323,9 +320,6 @@ fun TidiloNavGraph(
                     onNavigateToGenerateContentRequest = dropUnlessResumed {
                         navController.navigate(Screen.GenerateContentRequest.route) { launchSingleTop = true }
                     },
-                    onStartTagging = dropUnlessResumed {
-                        navController.navigate(Screen.TaggingSession.route) { launchSingleTop = true }
-                    },
                     onNavigateToKeywordModel = if (isKeywordModelRuntimeAvailable()) {
                         { navController.navigateIfCurrent(backStackEntry, Screen.KeywordModel.route) }
                     } else null
@@ -333,9 +327,6 @@ fun TidiloNavGraph(
             }
             composable(Screen.KeywordModel.route) { backStackEntry ->
                 KeywordModelScreen(onNavigateBack = { navController.popBackStackIfCurrent(backStackEntry) })
-            }
-            composable(Screen.TaggingSession.route) {
-                TaggingSessionScreen(onNavigateBack = dropUnlessResumed { navController.popBackStack() })
             }
             composable(Screen.RssSettings.route) { backStackEntry ->
                 me.bubblespark.tidilo.ui.screens.settings.RssSettingsScreen(

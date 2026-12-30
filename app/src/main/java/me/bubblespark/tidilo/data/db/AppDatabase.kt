@@ -59,7 +59,6 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun domainPolicyDao(): DomainPolicyDao
     abstract fun engagementDao(): EngagementDao
     abstract fun discoverDao(): DiscoverDao
-    abstract fun taggingSessionDao(): TaggingSessionDao
     abstract fun entityMergeDao(): EntityMergeDao
     abstract fun backupDao(): BackupDao
     abstract fun bookmarkEnrichmentDao(): BookmarkEnrichmentDao

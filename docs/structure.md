@@ -24,13 +24,13 @@ app/src/main/java/me/bubblespark/tidilo/
 │   ├── ImportOutcome.kt / ImportRepository.kt / ImportTask.kt / ImportNotificationMessages.kt / ImportTaskErrorMessages.kt
 │   ├── EntityCandidateExtractor.kt / EntityCandidateStore.kt / EntityMergeRepository.kt / EntityMergeSuggestions.kt / EntitySkeletonKey.kt / EntityTagPolicy.kt / PageTags.kt / VocabularyHealth.kt
 │   ├── RelatedScoring.kt                # Keyword weights and card selection for related bookmarks
-│   ├── TaggingSessionRepository.kt / SessionVocabulary.kt / TaggingSkipStore.kt  # Tagging Session eligibility, page-matched vocabulary, skips, and Accept
+│   ├── LibraryVocabulary.kt             # Library spellings matched against the page of an AI review
 │   ├── Taxonomy.kt / TextSegmenter.kt
 │   ├── backup/                          # BackupRepository (run states), BackupSnapshotWriter (file content), BackupFileReader (file checks), BackupRestorer (restore), AndroidBackupStorage, BrowserBookmarkTransfer
 │   ├── browserimport/                   # BrowserBookmarkParser (browser export files), BrowserBookmarkRules (collection names, dates), BrowserBookmarkAdder (adding to the library), BookmarkEnricher/Worker/Scheduler (filling in page details)
 │   ├── cache/                           # MediaCacheStore, OgImageStore, DomainIconStore, MediaColorPalette
 │   ├── changelog/                       # Changelog (bundled changelog parsing), WhatsNewNotice (whether an update still has to be shown)
-│   ├── db/                              # AppDatabase, DAOs (Backup/Bookmark/BookmarkSelection/Collection/Discover/DomainPolicy/Engagement/EntityCandidate/EntityMerge/Import*/KeywordTagging/RelatedBookmark/Rss*/TaggingSession/Trash), Entities, BookmarkQueries, Migrations
+│   ├── db/                              # AppDatabase, DAOs (Backup/Bookmark/BookmarkSelection/Collection/Discover/DomainPolicy/Engagement/EntityCandidate/EntityMerge/Import*/KeywordTagging/RelatedBookmark/Rss*/Trash), Entities, BookmarkQueries, Migrations
 │   ├── debug/                           # CrashLogManager
 │   ├── discover/                        # DiscoverCodes, DiscoverRepository, engine/ (DiscoverEngine, DiscoverInput, InterestScoring, ShelfRules)
 │   ├── engagement/                      # EngagementCodes
@@ -52,15 +52,14 @@ app/src/main/java/me/bubblespark/tidilo/
 ├── service/                             # Foundation model integration & AI pipelines
 │   ├── EntityMergeChoice.kt             # Closed-choice AI prompt for entity merge suggestions
 │   ├── GeminiTaggingService.kt          # Detail AI review: page, inference, proposal
-│   ├── TaggingSessionModel.kt           # Tagging Session client, retries, error outcomes
-│   └── TaggingSessionPrompt.kt          # Prompt and response parsing shared by both
+│   └── TaggingPrompt.kt                 # Prompt and response parsing of Detail AI review
 │
 └── ui/                                  # Presentation layer (100% Jetpack Compose)
     ├── components/                      # Shared scaffolds, surfaces, headers, chips, watermarks, blur & image state
     │   ├── TidiloScreenScaffold.kt / TidiloFrostedHeader.kt / FrostedHeaderContainer.kt / HeaderDefaults.kt / StatusBarScrim.kt
     │   ├── TidiloSurface.kt / TidiloBackground.kt / AnimatedBackground.kt / BackgroundShaders.kt / BackgroundMotionClock.kt / BackgroundPresence.kt / CenteredCardLight.kt / ScreenBackdrop.kt / AmbientLighting.kt
     │   ├── TidiloChip.kt / TidiloIconButton.kt / TidiloAlertDialog.kt / TidiloDropdownMenu.kt / TidiloModalBottomSheet.kt / ClosingSheetController.kt / SelectionPanel.kt
-    │   ├── AiCoreStatusText.kt / TagProposal.kt  # AICore status text; keyword chips and classification rows of Tagging Sessions and Detail AI review
+    │   ├── AiCoreStatusText.kt / TagProposal.kt  # AICore status text; keyword chips and classification rows of Detail AI review
     │   ├── KeywordRunCard.kt               # Card for existing bookmarks, on Discover and the Keyword model screen
     │   ├── ChromeBlurBackground.kt / OverlayBlurBackground.kt / OverlayBlurHost.kt / NativeOverlayModifier.kt / ScreenInsets.kt
     │   ├── PlateCarousel.kt                # Plate card row with width fit, end-edge depth, and page dots
@@ -80,7 +79,6 @@ app/src/main/java/me/bubblespark/tidilo/
     │   ├── notifications/               # NotificationListItem.kt, NotificationScreen.kt
     │   ├── settings/                    # SettingsScreen, AiAnalysisScreen, KeywordModelScreen, KeywordModelViewModel, BackgroundSettingsScreen, PrivateSettingsScreen, RssSettingsScreen, RssOpmlCard, StorageScreen, BackupRestoreScreen, RestoreDialogs, KeywordsScreen, GenerateContentRequestScreen, SettingsDebugScreen, SettingsComponents, NotificationSettingsDialog, ThemeBlurSetting
     │   ├── share/                       # SavedCard.kt, ShareSaveViewModel.kt (window over the app a page is shared from)
-    │   ├── tagging/                     # TaggingSessionScreen.kt, TaggingSessionViewModel.kt (foreground Tagging Session)
     │   └── trash/                       # TrashScreen.kt, TrashUiState.kt, TrashViewModel.kt
     │
     ├── theme/                           # M3 Expressive tokens, surface roles, shapes & blur policy
@@ -111,12 +109,12 @@ app/src/main/java/me/bubblespark/tidilo/
 - Pure I/O and text processing isolated from UI and AI inference: `WebArticleExtractor` (single-pass acquisition and extraction over `ArticleNetwork`), `StandardBookmarkClassifier` (Schema.org/OG classification), `WebPageParser` (shared HTML helpers), `WebPageInspector` (debug-only page inspection), and `RssFeedParser`.
 
 ### `me.bubblespark.tidilo.service`
-- Encapsulates ML Kit GenAI Prompt API / AICore calls in `GeminiTaggingService` (Detail AI review), `TaggingSessionModel` (Tagging Sessions), and `EntityMergeChoice` (closed-choice entity merge suggestions); Detail review and Tagging Sessions share the prompt and response parsing in `TaggingSessionPrompt.kt`.
+- Encapsulates ML Kit GenAI Prompt API / AICore calls in `GeminiTaggingService` (Detail AI review, with the prompt and response parsing in `TaggingPrompt.kt`) and `EntityMergeChoice` (closed-choice entity merge suggestions).
 
 ### `me.bubblespark.tidilo.ui`
 - Responsible for all user-facing UI and interaction:
   - `components/` & `navigation/`: Shared scaffolds (`TidiloScreenScaffold`), headers (`TidiloFrostedHeader`), surfaces (`TidiloSurface`, `TidiloChip`, `TidiloIconButton`), backdrop blur layers, feed/domain artwork observers (`FeedIconState`, `DomainIconState`), `TidiloNavGraph`, the floating toolbar (`TidiloFloatingNavigation`), the plate shared-element transition, and the modal navigation rail.
-  - `screens/`: Feature modules (`discover/` owns the Discover home shelves, deck, peek sheet, and ViewModel; `library/` owns bookmark/domain/collection/RSS views, selection, detail/AI review, and collection sheets; `tagging/` owns foreground Tagging Sessions; `changelog/` owns What's New & Changelog; `howto/` owns the illustrated guide; `trash/` owns the Trash list with no Trash Detail route; `importscreen/`, `notifications/`, `settings/`, `debug/`).
+  - `screens/`: Feature modules (`discover/` owns the Discover home shelves, deck, peek sheet, and ViewModel; `library/` owns bookmark/domain/collection/RSS views, selection, detail/AI review, and collection sheets; `changelog/` owns What's New & Changelog; `howto/` owns the illustrated guide; `trash/` owns the Trash list with no Trash Detail route; `importscreen/`, `notifications/`, `settings/`, `debug/`).
   - `theme/`: `ThemeSurfaces`, `ThemeShapeScale`, `AppThemeStyle`, and `Theme` coordinate Material and extended surface tokens (`BookmarkCardStyle.kt` holds only scoped accent input). Resolved theme values are checked in JVM tests, and rendering is checked by eye; see [UI design](ui_design.md#73-resolved-theme-and-shared-surface-contract) and [Developing app themes](theme_development.md).
 
 ## 3. Component Creation Rules

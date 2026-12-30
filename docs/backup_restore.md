@@ -61,7 +61,7 @@ One UTF-8 JSON object, uncompressed. The suggested name is `tidilo-backup-YYYYMM
 - `subscribed: false` marks an unsubscribed feed, written only because a saved bookmark still belongs to it. `enabled` is the fetch switch and is independent of it.
 - `rssFeedId` can name a feed that is not in `feeds`, because the feed was left out (§2).
 
-**Left out:** image and icon caches, Trash, search history, notifications, unfinished URL imports, AI usage statistics, tagging skips, keyword-tagging run records (`inRun` and run additions), Discover snapshots and map, RSS receipts, and all app settings.
+**Left out:** image and icon caches, Trash, search history, notifications, unfinished URL imports, AI usage statistics, keyword-tagging run records (`inRun` and run additions), Discover snapshots and map, RSS receipts, and all app settings.
 
 ---
 

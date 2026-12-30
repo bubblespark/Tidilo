@@ -1,17 +1,18 @@
 package me.bubblespark.tidilo.data
 
 import java.text.Normalizer
+import me.bubblespark.tidilo.data.db.EntityMergeDao
 import me.bubblespark.tidilo.data.db.bookmarkSearchKey
 import me.bubblespark.tidilo.parser.PreparedArticle
 
 internal const val VOCABULARY_SIZE = 30
 
 /**
- * The library entities and aliases of one Tagging Session, matched against the text the model reads (title, site,
- * description, body snippet, URL). [entities] are spellings, most frequent first; [aliases] map a source key to its
+ * The library entities and aliases, matched against the text the model reads (title, site, description, body snippet,
+ * URL). [entities] are spellings, most frequent first; [aliases] map a source key to its
  * target key and count only while the target is one of [entities].
  */
-internal class SessionVocabulary(
+internal class LibraryVocabulary(
     entities: List<String>,
     aliases: Map<String, String>,
     private val extractor: EntityCandidateExtractor = EntityCandidateExtractor.default()
@@ -44,6 +45,12 @@ internal class SessionVocabulary(
         return found + found.mapNotNull(aliases::get)
     }
 }
+
+/** Entities and aliases that exist only on Private bookmarks are left out while Private content is hidden. */
+internal suspend fun EntityMergeDao.libraryVocabulary(showPrivate: Boolean) = LibraryVocabulary(
+    entitiesByFrequency(showPrivate),
+    allAliases().filter { showPrivate || !it.fromPrivateOnly }.associate { it.fromKey to it.toKey }
+)
 
 /** Keys split by how they are matched: whole tokens, or a text search where word segmentation loses the symbols. */
 private class KeySet(keys: Set<String>) {

@@ -1,13 +1,17 @@
 package me.bubblespark.tidilo.data.keywordmodel
 
 import java.io.IOException
+import java.lang.reflect.Proxy
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import me.bubblespark.tidilo.data.TransactionRunner
 import me.bubblespark.tidilo.data.db.KeywordRunResult
 import me.bubblespark.tidilo.data.db.KeywordRunState
+import me.bubblespark.tidilo.data.db.KeywordTaggingDao
 import me.bubblespark.tidilo.data.keywordmodel.KeywordRunPlace.DISCOVER
 import me.bubblespark.tidilo.data.keywordmodel.KeywordRunPlace.MODEL_SCREEN
 import org.junit.Assert.assertEquals
@@ -113,5 +117,58 @@ class KeywordRunsTest {
             testScheduler.runCurrent()
         }
         assertEquals(3, finishes)
+    }
+
+    private val calls = mutableListOf<String>()
+    private var now = 0L
+
+    /** Records what each action does. The names of the queries stand for the database. */
+    private fun runs(tagging: KeywordTagging = FakeKeywordTagging()): KeywordRuns {
+        val dao = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(KeywordTaggingDao::class.java)) { _, method, _ ->
+            calls += method.name
+            Unit
+        } as KeywordTaggingDao
+        val transactions = object : TransactionRunner {
+            override suspend fun <R> run(block: suspend () -> R): R = block()
+        }
+        return StoredKeywordRuns(dao, transactions, tagging, { true }, emptyFlow(), emptyFlow(), MutableStateFlow(false), emptyFlow(), emptyFlow(),
+            closeOffer = { calls += "closeOffer $it" }, dismissIntro = { calls += "dismissIntro" }, startJob = { calls += "startJob" }, clock = { now })
+    }
+
+    private fun assertCalls(vararg expected: String) {
+        assertEquals(expected.toList(), calls)
+        calls.clear()
+    }
+
+    @Test fun startAlsoStartsTheJob() = runTest {
+        runs().start()
+        assertCalls("startRun", "startJob")
+        runs(FakeKeywordTagging(isOn = false)).start()
+        assertCalls("startJob") // It finds tagging off by itself.
+    }
+
+    @Test fun closeDoesWhatTheTappedCardSays() = runTest {
+        now = 7
+        runs().close(KeywordRunCard.Offer(5))
+        assertCalls("closeOffer 7")
+        runs().close(KeywordRunCard.ModelNeeded(5, reload = true))
+        assertCalls("closeOffer 7")
+        runs().close(finished)
+        assertCalls("deleteRunResult")
+        runs().close(KeywordRunCard.NoModel)
+        assertCalls("dismissIntro")
+        for (card in listOf(KeywordRunCard.Running(1, 2), KeywordRunCard.Waiting(1, 2, reload = false))) runs().close(card)
+        assertCalls()
+    }
+
+    @Test fun theSecondTapOfADoubleTapDoesNothing() = runTest {
+        val runs = runs()
+        runs.start()
+        now = 499
+        runs.stop()
+        assertCalls("startRun", "startJob")
+        now = 500
+        runs.stop()
+        assertCalls("stopRun")
     }
 }

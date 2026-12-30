@@ -119,7 +119,7 @@ internal class StoredKeywordRuns(
         }
     }
 
-    private var tappedAt = 0L
+    private var tappedAt = -DOUBLE_TAP_MILLIS
 
     /**
      * Goes on when the user leaves the screen right after the tap. A failed write leaves the card as it is. Ignores the

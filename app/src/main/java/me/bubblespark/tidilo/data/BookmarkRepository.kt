@@ -280,9 +280,7 @@ class BookmarkRepository internal constructor(
             val tag = if (category == null && subcategory == null && newEntities == null) null
             else Tag.fromDisplayValues(category ?: current.category, subcategory ?: current.subcategory, newEntities ?: current.entities)
             if (!bookmarkDao.updateDescriptionAndTag(id, description, tag, clock())) return@run false
-            // Stored entities are read back because aliases may have resolved a proposed spelling.
-            val storedEntities = bookmarkDao.getBookmarkById(id)?.entities ?: newEntities ?: current.entities
-            if (newEntities != null) entityCandidateDao.deleteKeys(id, storedEntities.map(::entitySkeletonKey))
+            if (newEntities != null) entityCandidateDao.deleteKeys(id, storedEntityKeys(id, newEntities))
             if (current.rssFeedId == null) {
                 EntityCandidateStore(entityCandidateDao, bookmarkDao, keywordTaggingDao, modelOn = keywordTagging.isOn).collect(id, pageTags, promoteSelf = false)
             }

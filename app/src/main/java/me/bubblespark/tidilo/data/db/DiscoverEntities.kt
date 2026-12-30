@@ -80,7 +80,8 @@ data class DiscoverCandidateProjection(
     val domain: String?,
     val subcategory: String?,
     val rssFeedId: String?,
-    val isProtected: Boolean
+    val isProtected: Boolean,
+    val hasNote: Boolean
 )
 
 data class DiscoverEntityProjection(val bookmarkId: String, val skeletonKey: String, val value: String)

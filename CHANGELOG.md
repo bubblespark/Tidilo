@@ -19,6 +19,7 @@ What changes for users in each version of Tidilo. Earlier versions are on the [R
 - **Fewer error notifications**: Sharing or adding a page that is already saved no longer sends an Import Errors notification while the result is shown on screen.
 - **Buttons on the detail page**: The Back and Close all details buttons over the image are lighter, so more of the image shows through.
 - **Automatic keywords**: Words that say little on their own, such as "Release", "Beta" or "Sale", are no longer added or suggested as keywords. When a page gives two forms of one name, such as "Nintendo Switch 2" and "Switch 2", only one is used. Keywords you already have, and those you type yourself, do not change.
+- **Discover and RSS**: Your map and the order of picks in Discover now follow what you save and read. An RSS article counts once you open, peek at or like it, write a note, or add it to a collection. Your map changes within a week after the update.
 - **Updated date**: The "Updated" date on a bookmark's detail page no longer changes when Tidilo adds a keyword by itself.
 - **AI Analysis off by default**: New installations now start with AI Analysis off, and Tidilo does not start Google ML Kit on launch or on any screen until you choose AICore in Settings > AI Analysis. On phones without the AICore app, a saved AICore setting is turned off automatically.
 

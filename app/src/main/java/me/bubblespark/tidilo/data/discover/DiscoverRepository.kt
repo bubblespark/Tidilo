@@ -163,7 +163,7 @@ class DiscoverRepository internal constructor(
         val entities = dao.entityRefs().groupBy({ it.bookmarkId }, { EntityRef(it.skeletonKey, it.value) })
         val candidates = dao.candidates().map {
             CandidateRow(it.id, it.createdAt, it.lastInteractedAt, it.isPrivate, it.hasOgImage, it.domain,
-                it.subcategory, it.rssFeedId, it.isProtected, entities[it.id].orEmpty())
+                it.subcategory, it.rssFeedId, it.isProtected, it.hasNote, entities[it.id].orEmpty())
         }
         val events = dao.events(engagementCutoff(now)).mapNotNull { row ->
             EngagementType.fromCode(row.type)?.let { EventRow(row.bookmarkId, it, row.at) }

@@ -70,19 +70,21 @@ class DiscoverDaoTest {
         } finally { db.close() }
     }
 
-    @Test fun candidatesReflectProtectionEntitiesAndTrash() = runBlocking {
+    @Test fun candidatesReflectProtectionNotesEntitiesAndTrash() = runBlocking {
         val db = memory()
         try {
-            db.bookmarkDao().insertAll(listOf(bookmark("liked", isLiked = true), bookmark("collected"), bookmark("plain", listOf("Open AI", "Kotlin"))))
+            db.bookmarkDao().insertAll(listOf(bookmark("liked", isLiked = true), bookmark("collected"), bookmark("plain", listOf("Open AI", "Kotlin")),
+                bookmark("noted").copy(note = "Read later"), bookmark("blankNote").copy(note = " \t\r\n\u3000")))
             db.collectionDao().insert(CollectionEntity("c", "C", "", "folder", null, 0, day, day))
             db.collectionDao().insertMembership(BookmarkCollectionCrossRef("collected", "c"))
             db.trashDao().insert(TrashedBookmarkEntity("trashed", "T", "https://fixture.invalid/t", "", createdAt = day,
                 updatedAt = day, note = "", isPrivate = false, trashedAt = day))
             val candidates = db.discoverDao().candidates().associateBy { it.id }
-            assertEquals(setOf("liked", "collected", "plain"), candidates.keys)
+            assertEquals(setOf("liked", "collected", "plain", "noted", "blankNote"), candidates.keys)
             assertTrue(candidates.getValue("liked").isProtected)
             assertTrue(candidates.getValue("collected").isProtected)
             assertFalse(candidates.getValue("plain").isProtected)
+            assertEquals(setOf("noted"), candidates.values.filter { it.hasNote }.map { it.id }.toSet())
             assertEquals(listOf("Open AI", "Kotlin"), db.discoverDao().entityRefs().filter { it.bookmarkId == "plain" }.map { it.value })
             assertTrue(db.discoverDao().entityRefs().all { it.skeletonKey.isNotEmpty() })
         } finally { db.close() }

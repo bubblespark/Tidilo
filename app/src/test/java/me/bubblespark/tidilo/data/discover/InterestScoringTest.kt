@@ -55,6 +55,33 @@ class InterestScoringTest {
         assertEquals(1.0, s.entityAffinities().getValue("y"), 0.0)
     }
 
+    @Test fun anUnreadArticleCountsOnlyOnceItHasInterest() {
+        val own = listOf(
+            candidate("own", createdAt = NOW, domain = "own.com", subcategory = "s1", entities = listOf("Shared", "Own")),
+            candidate("own2", createdAt = NOW, domain = "own.com", subcategory = "s1", entities = listOf("Own"))
+        )
+        val article = candidate("rss", createdAt = NOW, domain = "feed.com", subcategory = "s2", rssFeedId = "feed", entities = listOf("Shared", "Feed"))
+        fun topics(s: InterestScoring) = listOf(TopicAxis.ENTITY to "shared", TopicAxis.ENTITY to "own", TopicAxis.ENTITY to "feed",
+            TopicAxis.SUBCATEGORY to "s1", TopicAxis.SUBCATEGORY to "s2", TopicAxis.DOMAIN to "own.com", TopicAxis.DOMAIN to "feed.com")
+            .map { (axis, key) -> s.topicAffinity(axis, key) }
+        fun with(row: me.bubblespark.tidilo.data.discover.engine.CandidateRow, vararg types: EngagementType) =
+            topics(InterestScoring(input(own + row, types.map { event("rss", it, NOW) })))
+
+        val without = topics(InterestScoring(input(own)))
+        assertEquals(without, with(article))
+        assertEquals("shown only", without, with(article, EngagementType.IMPRESSION))
+        assertEquals("undone Like", without, with(article, EngagementType.LIKE, EngagementType.UNLIKE))
+
+        fun likeOwn(vararg types: EngagementType) = with(article.copy(rssFeedId = null), *types)
+        for (type in listOf(EngagementType.DETAIL, EngagementType.BROWSER_OPEN, EngagementType.PEEK, EngagementType.LIKE)) {
+            assertEquals(type.name, likeOwn(type), with(article.copy(lastInteractedAt = NOW), type))
+        }
+        assertEquals("collection", likeOwn(EngagementType.COLLECTION_ADD), with(article.copy(isProtected = true), EngagementType.COLLECTION_ADD))
+        assertEquals("note", likeOwn(EngagementType.NOTE_WRITTEN), with(article.copy(hasNote = true), EngagementType.NOTE_WRITTEN))
+        assertEquals("note without its event", likeOwn(), with(article.copy(hasNote = true)))
+        assertNotEquals(without, likeOwn())
+    }
+
     @Test fun itemAffinityBlendsAxesAndHonorsMutes() {
         val row = candidate("a", createdAt = NOW, domain = "d.com", subcategory = "sub", entities = listOf("x", "y"))
         assertEquals(1.0, scoring(row).affinity("a"), 1e-9)

@@ -46,6 +46,7 @@ class HowToPageScreenTest {
         Triple(HowToPage.HIDE, R.string.how_to_hide_open, HowToTarget.PRIVATE),
         Triple(HowToPage.BACKUP, R.string.backup_open_backup_restore, HowToTarget.BACKUP),
         Triple(HowToPage.BROWSER, R.string.backup_open_backup_restore, HowToTarget.BACKUP),
+        Triple(HowToPage.KEYWORDS, R.string.keyword_model_open, HowToTarget.KEYWORD_MODEL),
         Triple(HowToPage.AI, R.string.ai_analysis_open_settings, HowToTarget.AI)
     )
 

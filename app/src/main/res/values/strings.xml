@@ -51,7 +51,7 @@
     <string name="settings_ai_analysis_aicore">AICore</string>
     <string name="settings_ai_analysis_disable">Disable</string>
     <string name="keyword_model_title">Keyword model</string>
-    <string name="keyword_model_intro_title">Add keywords automatically</string>
+    <string name="keyword_model_intro_title">Add tags automatically</string>
     <string name="keyword_model_intro_text">Finds names of products, companies and more in the title and description of newly saved pages. Everything runs on this device, and no page is sent anywhere.</string>
     <string name="keyword_model_download">Download (%s)</string>
     <string name="keyword_model_downloading">Downloading</string>
@@ -76,17 +76,17 @@
     <string name="keyword_model_rejected_text">This device could not load the downloaded model.</string>
     <string name="keyword_model_try_again">Try again</string>
     <string name="keyword_model_undecided">The model did not pass its check</string>
-    <string name="keyword_model_undecided_text">Its confidence on a test text was %s%%, below Tidilo\'s limit of 90%%. Keywords may not be right on this device.</string>
+    <string name="keyword_model_undecided_text">Its confidence on a test text was %s%%, below Tidilo\'s limit of 90%%. Tags may not be right on this device.</string>
     <string name="keyword_model_use_anyway">Use anyway</string>
     <string name="keyword_model_delete_unused">Delete without using</string>
     <string name="keyword_model_update_offered">A new model is available</string>
     <string name="keyword_model_update_offered_text">Until you update, the current model stays in use.</string>
     <string name="keyword_model_update_needed">The model needs an update</string>
-    <string name="keyword_model_paused_update">No keywords are added automatically until you update.</string>
+    <string name="keyword_model_paused_update">No tags are added automatically until you update.</string>
     <string name="keyword_model_paused_update_later">Pages saved in the meantime get theirs after the update.</string>
     <string name="keyword_model_update">Update (%s)</string>
     <string name="keyword_model_not_loadable">The model cannot be loaded</string>
-    <string name="keyword_model_paused_reload">No keywords are added automatically until you download it again.</string>
+    <string name="keyword_model_paused_reload">No tags are added automatically until you download it again.</string>
     <string name="keyword_model_paused_reload_later">Pages saved in the meantime get theirs afterwards.</string>
     <string name="keyword_model_download_again">Download again (%s)</string>
     <string name="keyword_model_switch_text">For newly saved pages</string>
@@ -94,7 +94,7 @@
     <string name="keyword_model_number">Keyword model v%d</string>
     <string name="keyword_model_delete">Delete model</string>
     <string name="keyword_model_delete_title">Delete the model?</string>
-    <string name="keyword_model_delete_text">This frees %s and turns automatic keywords off. Keywords you already have stay.</string>
+    <string name="keyword_model_delete_text">This frees %s and turns automatic tags off. Tags you already have stay.</string>
     <string name="keyword_model_metered_title">Use mobile data?</string>
     <string name="keyword_model_metered_text">You are on a metered network. The download needs %s.</string>
     <string name="keyword_model_metered_wait">Wait for Wi-Fi</string>
@@ -106,13 +106,13 @@
     <string name="keyword_model_notice">You can update to a new model.</string>
     <string name="keyword_model_decision_notice">The model needs your decision.</string>
     <string name="keyword_model_open">Open Keyword model</string>
-    <string name="keyword_run_offer_title">Add keywords to existing bookmarks</string>
+    <string name="keyword_run_offer_title">Add tags to existing bookmarks</string>
     <plurals name="keyword_run_offer_text">
-        <item quantity="one">Adds names of products, companies, and more from the title and description of %1$d bookmark as keywords. This makes bookmarks on the same topic easier to find.</item>
-        <item quantity="other">Adds names of products, companies, and more from the titles and descriptions of %1$d bookmarks as keywords. This makes bookmarks on the same topic easier to find.</item>
+        <item quantity="one">Adds names of products, companies, and more from the title and description of %1$d bookmark as tags. This makes bookmarks on the same topic easier to find.</item>
+        <item quantity="other">Adds names of products, companies, and more from the titles and descriptions of %1$d bookmarks as tags. This makes bookmarks on the same topic easier to find.</item>
     </plurals>
     <string name="keyword_run_start">Start</string>
-    <string name="keyword_run_running_title">Adding keywords</string>
+    <string name="keyword_run_running_title">Adding tags</string>
     <string name="keyword_run_running_text">%1$d of %2$d. Continues when you leave this screen.</string>
     <string name="keyword_run_waiting_update_title">Waiting for the model update</string>
     <plurals name="keyword_run_waiting_update_text">
@@ -124,22 +124,22 @@
         <item quantity="one">%1$d of %2$d is left. Continues by itself after a new download.</item>
         <item quantity="other">%1$d of %2$d are left. Continues by itself after a new download.</item>
     </plurals>
-    <string name="keyword_run_finished_title">Finished adding keywords</string>
+    <string name="keyword_run_finished_title">Finished adding tags</string>
     <plurals name="keyword_run_finished_added">
-        <item quantity="one">Added %1$d keyword.</item>
-        <item quantity="other">Added %1$d keywords.</item>
+        <item quantity="one">Added %1$d tag.</item>
+        <item quantity="other">Added %1$d tags.</item>
     </plurals>
-    <string name="keyword_run_finished_empty">Bookmarks without keywords went from %1$d to %2$d.</string>
+    <string name="keyword_run_finished_empty">Bookmarks without tags went from %1$d to %2$d.</string>
     <!-- The two sentences above -->
     <string name="keyword_run_finished_both">%1$s %2$s</string>
-    <string name="keyword_run_finished_none">There were no new keywords to add.</string>
+    <string name="keyword_run_finished_none">There were no new tags to add.</string>
     <plurals name="keyword_run_needed_update_text">
-        <item quantity="one">After the update, you can add keywords to %1$d bookmark.</item>
-        <item quantity="other">After the update, you can add keywords to %1$d bookmarks.</item>
+        <item quantity="one">After the update, you can add tags to %1$d bookmark.</item>
+        <item quantity="other">After the update, you can add tags to %1$d bookmarks.</item>
     </plurals>
     <plurals name="keyword_run_needed_reload_text">
-        <item quantity="one">After a new download, you can add keywords to %1$d bookmark.</item>
-        <item quantity="other">After a new download, you can add keywords to %1$d bookmarks.</item>
+        <item quantity="one">After a new download, you can add tags to %1$d bookmark.</item>
+        <item quantity="other">After a new download, you can add tags to %1$d bookmarks.</item>
     </plurals>
     <string name="keyword_run_no_model_text">Finds names of products, companies and more for new pages and existing bookmarks. Everything runs on this device. Needs a model to be downloaded.</string>
     <string name="keyword_model_ready">The keyword model is ready.</string>
@@ -1101,6 +1101,7 @@
     <string name="how_to_backup_body">For your next phone</string>
     <string name="how_to_browser_title">Move from a browser</string>
     <string name="how_to_browser_body">Bring your bookmarks</string>
+    <string name="how_to_keywords_body">From keywords on the page</string>
     <string name="how_to_ai_title">Summarize with AI</string>
     <string name="how_to_ai_body">From a page’s details</string>
     <string name="how_to_library_browse">Browse</string>
@@ -1142,6 +1143,10 @@
     <string name="how_to_browser_step_choose">Choose that file in Tidilo</string>
     <string name="how_to_browser_step_add">Tap Add</string>
     <string name="how_to_browser_hint">If your phone’s browser can’t export, use a computer.</string>
+    <string name="how_to_keywords_step_download">Download the model in settings</string>
+    <string name="how_to_keywords_step_new">New pages get their tags</string>
+    <string name="how_to_keywords_step_start">For existing bookmarks, tap Start</string>
+    <string name="how_to_keywords_hint">Works without AICore. The analysis runs only on this device.</string>
     <string name="how_to_ai_step_choose">Choose AICore in settings</string>
     <string name="how_to_ai_step_run">Tap the AI button in a page’s details</string>
     <string name="how_to_ai_step_apply">Pick a summary and tags, then apply</string>

@@ -5,7 +5,7 @@ import androidx.annotation.StringRes
 import me.bubblespark.tidilo.R
 
 /** The screen the button of an explanation page opens. */
-enum class HowToTarget { DISCOVER, SEARCH, LIBRARY, RSS, PRIVATE, BACKUP, AI }
+enum class HowToTarget { DISCOVER, SEARCH, LIBRARY, RSS, PRIVATE, BACKUP, KEYWORD_MODEL, AI }
 
 /** A line under a picture. Without an [icon] it shows its number. */
 internal class HowToRow(@StringRes val text: Int, @DrawableRes val icon: Int? = null)
@@ -60,6 +60,10 @@ enum class HowToPage(
     BROWSER(
         R.string.how_to_browser_title, R.string.how_to_browser_hint, R.string.backup_open_backup_restore, HowToTarget.BACKUP,
         steps(BrowserPageScene, R.string.how_to_browser_step_export, R.string.how_to_browser_step_choose, R.string.how_to_browser_step_add)
+    ),
+    KEYWORDS(
+        R.string.keyword_model_intro_title, R.string.how_to_keywords_hint, R.string.keyword_model_open, HowToTarget.KEYWORD_MODEL,
+        steps(KeywordsPageScene, R.string.how_to_keywords_step_download, R.string.how_to_keywords_step_new, R.string.how_to_keywords_step_start)
     ),
     AI(
         R.string.how_to_ai_title, R.string.how_to_ai_hint, R.string.ai_analysis_open_settings, HowToTarget.AI,

@@ -2,7 +2,7 @@
 
 The guide shows what Tidilo does and how, mostly in moving pictures. It never opens by itself.
 
-Code: `ui/screens/howto/` — `HowToScreen.kt` (the cards and their layout), `HowToPage.kt` (what each explanation page holds), `HowToPageScreen.kt` (their layout), `HowToScene.kt` (scene host, timing helpers, colors, shared shapes), `SaveScene.kt` (the save scene and its steps), `HowToScenes.kt` (the other eight scenes of the cards), `HowToPageScenes.kt` (the nine scenes of the pages).
+Code: `ui/screens/howto/` — `HowToScreen.kt` (the cards and their layout), `HowToPage.kt` (what each explanation page holds), `HowToPageScreen.kt` (their layout), `HowToScene.kt` (scene host, timing helpers, colors, shared shapes), `SaveScene.kt` (the save scene and its steps), `HowToScenes.kt` (the other nine scenes of the cards), `HowToPageScenes.kt` (the ten scenes of the pages).
 
 ## 1. Entry points
 
@@ -13,9 +13,10 @@ Routes: `how_to`, and `how_to/{page}` for an [explanation page](#3-explanation-p
 
 ## 2. Cards
 
-In order: Save (with the three steps of sharing), Meet it again, Library, Find, Get new articles, Hide, Back up, Move from a browser, Summarize with AI.
+In order: Save (with the three steps of sharing), Meet it again, Library, Find, Get new articles, Hide, Back up, Move from a browser, Add tags automatically, Summarize with AI.
 
 - Save shows its steps itself and is not tappable. Every other card is one button and opens its explanation page.
+- Add tags automatically is the [keyword model](keyword_model.md). It is hidden where the running process cannot use the runtime.
 - Summarize with AI follows the AI action of Bookmark Detail: it is hidden once the device is known not to support Gemini Nano.
 
 ## 3. Explanation pages
@@ -31,6 +32,7 @@ In order: Save (with the three steps of sharing), Meet it again, Library, Find, 
 | Hide | check a site, turn off Show Private Content, gone; the hint tells how to make a single bookmark private | Private Content |
 | Back up | Back up, choose a place, Restore on the new phone | Backup & restore |
 | Move from a browser | export HTML, choose the file, Add | Backup & restore |
+| Add tags automatically | download the model, new pages get their tags, Start for existing bookmarks | Keyword model |
 | Summarize with AI | choose AICore, the AI button in details, apply | AI Analysis |
 
 - The rows describe real controls. When one of them is renamed or moved, update its row and picture too.
@@ -43,8 +45,8 @@ In order: Save (with the three steps of sharing), Meet it again, Library, Find, 
 
 The guide:
 
-- 16dp margins and gaps. Save, Meet it again, and Summarize with AI fill a phone's width; the others stand in two columns. Cards in a row share the height of the tallest.
-- Wide windows get three or four columns, up to 840dp. With four, the two main cards share the first row.
+- 16dp margins and gaps. Save, Meet it again, Add tags automatically, and Summarize with AI fill a phone's width; the others stand in two columns. Cards in a row share the height of the tallest.
+- Wide windows get three or four columns, up to 840dp. With four, the two main cards share the first row, and Summarize with AI stands alone in the last one.
 - One column below 308dp of content or from font scale 1.5, then at most 480dp wide.
 - The steps, and the buttons of the empty Discover, stand below each other when their text needs the room.
 
@@ -55,7 +57,7 @@ An explanation page:
 
 ## 5. Pictures
 
-- A `Scene` draws in its own units with Compose and gets the progress, 0..1, of its loop: 7 s for the two main scenes, 5.6 s for AI, 4.6 s for the small ones, 8 s for the explanation pages. There are no image, GIF, or video files.
+- A `Scene` draws in its own units with Compose and gets the progress, 0..1, of its loop: 7 s for the two main scenes, 5.6 s for tags and AI, 4.6 s for the small ones, 8 s for the explanation pages. There are no image, GIF, or video files.
 - The progress is read only while drawing, so a running scene recomposes nothing. The steps read it through `computedStateOf`. Paths and strokes are built once.
 - A scene runs while its picture is in sight, and a scene with steps or rows also while those are. Otherwise it stops, even when its list item is still partly on screen, and later goes on from the same moment.
 - With animations removed (`rememberReducedMotion`), each scene shows its poster: the one moment that explains it best.
@@ -64,4 +66,4 @@ An explanation page:
 
 ## 6. Verification
 
-`HowToSceneTimingTest` (JVM): steps, rows, and timing helpers. `HowToScreenTest`: the page of each card, save card, AI card, narrow window with large text. `HowToPageScreenTest`: the target of each button, the rows of Library, narrow window with large text, wide window, landscape phone. `HowToRouteTest`: an unknown page, a double tap on Open Search. `HowToNavigationTest`: rail, double taps, Back through feature, page, and guide, and leaving for Discover and Library.
+`HowToSceneTimingTest` (JVM): steps, rows, and timing helpers. `HowToScreenTest`: the page of each card, save card, the cards that depend on the device, narrow window with large text. `HowToPageScreenTest`: the target of each button, the rows of Library, narrow window with large text, wide window, landscape phone. `HowToRouteTest`: an unknown page, a double tap on Open Search. `HowToNavigationTest`: rail, double taps, Back through feature, page, and guide, and leaving for Discover and Library.

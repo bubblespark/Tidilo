@@ -91,7 +91,7 @@ cd Tidilo
 
 ## Core Principles
 
-1. **Local-first**: Bookmarks, tags and usage data are stored on the device. There is no account and no sync server, and Tidilo itself does not report how it is used. Network access is limited to fetching the pages and feeds the user adds, and to the technical data that ML Kit reports to Google ([Tech stack §3](tech_stack.md#3-on-device-ai--web-scraping-libraries)).
+1. **Local-first**: Bookmarks, tags and usage data are stored on the device. There is no account and no sync server, and Tidilo itself does not report how it is used. Network access is limited to fetching the pages and feeds the user adds, to the [keyword model](keyword_model.md) when the user downloads it, and to the technical data that ML Kit reports to Google ([Tech stack §3](tech_stack.md#3-on-device-ai--web-scraping-libraries)).
 2. **AI is optional**: Every feature must work with AI Analysis disabled. AI enriches a bookmark with a summary, tags and keywords but is never required to save, find or read one.
 3. **Opt-in external services**: Any future cloud AI must be off by default, use the user's own API key, and send data only after explicit consent.
 4. **Material 3 Expressive UI**: Expressive shapes, spring motion, tonal surfaces, dynamic color and full edge-to-edge layout.

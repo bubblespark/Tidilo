@@ -12,6 +12,8 @@ When AI Analysis is enabled on a supported device, users can optionally trigger 
 
 Applying a proposal updates the saved bookmark; dismissing review preserves the stored record.
 
+Apart from AICore, users can download the [keyword model](keyword_model.md). It finds names in the title and the description of a page and adds them as entity keywords in the background, to new pages and, on request, to existing bookmarks.
+
 ---
 
 ## 2. Core Architectural Patterns
@@ -34,6 +36,7 @@ flowchart TD
         Classifier["StandardBookmarkClassifier (JSON-LD / Open Graph)"]
         AICoreService["GeminiTaggingService / EntityMergeChoice (ML Kit GenAI Prompt SDK)"]
         TaxonomyEngine["Taxonomy Validation & Normalization"]
+        KeywordJob["KeywordTaggingJob (keyword model, ONNX Runtime)"]
     end
 
     subgraph Data_Layer ["Data & Persistence Layer"]
@@ -53,6 +56,8 @@ flowchart TD
     Screens <--> AICoreService
     AICoreService --> Scraper
     AICoreService --> TaxonomyEngine
+    IRepo --> KeywordJob
+    KeywordJob -->|through Room| BRepo
 ```
 
 ### 2.1 Unidirectional Data Flow (UDF)
@@ -60,7 +65,7 @@ flowchart TD
 - **Events flow up**: User interactions (taps, text input, chip selections) trigger ViewModel functions (`enqueueUrl`, `onSearchQueryChanged`, `updateBookmarkNote`), which delegate mutations to repositories or background services.
 
 ### 2.2 Local-First Storage (Room SQLite)
-- Saved data lives on the device and is readable without a connection. Network access is needed only to fetch pages, images, and feeds that the user adds.
+- Saved data lives on the device and is readable without a connection. Network access is needed only to fetch pages, images, and feeds that the user adds, and to download the keyword model when the user asks for it.
 - Bookmark and trash records are persisted in a robust local SQLite database via AndroidX Room (`AppDatabase`, `BookmarkEntity`, `TrashedBookmarkEntity`).
 - Indexed queries on URL, creation timestamp, category, subcategory, Private status, and domain support targeted reads; transactions preserve durable write integrity.
 - Direct imports stage standard category and subcategory classification from Schema.org JSON-LD and Open Graph metadata via [`StandardBookmarkClassifier`](bookmark_classification.md); detail-owned manual AI review remains optional.
@@ -74,6 +79,11 @@ flowchart TD
 - Powered by `com.google.mlkit:genai-prompt:1.0.0-beta5`.
 - The analysis runs on the device through the Android OS AICore system service, without cloud round-trips. ML Kit itself reports technical data to Google; according to Google, this does not include the pages or the results ([Tech stack §3](tech_stack.md#3-on-device-ai--web-scraping-libraries)).
 - Strict token budgeting: tagging requests configure `maxOutputTokens = 256` (Detail review) and `16` for merge closed-choice disambiguation (`EntityMergeChoice`).
+
+### 2.4 Optional Keyword Model
+- Independent of AICore: a model of 49 MB that the app runs itself with ONNX Runtime, on phones with a 64-bit ARM processor.
+- Off until the user downloads it. It only adds keywords, never a category or a summary, and nothing about the library leaves the device.
+- Files, limits, stored state, and the background job: [Keyword model](keyword_model.md).
 
 ---
 

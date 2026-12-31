@@ -75,7 +75,7 @@ Most bookmarks are saved once and never seen again. Tidilo opens on **Discover**
 ### Optional on-device AI
 On [supported devices](https://developers.google.com/ml-kit/genai#prompt-device), Tidilo can use **Gemini Nano** to summarize each page and add a category and keywords. The analysis runs on the phone. Everything else in Tidilo works without it.
 
-Keyword suggestions, a separate option, need a phone with a 64-bit ARM processor.
+The **Keyword model** is a separate option that works without Gemini Nano. It finds names of products, companies, and more in the title and description of a page and adds them as tags in the background, to new pages and, when you ask for it, to those you already have. Download it (49 MB) in Settings > AI Analysis > Manage model. It needs a phone with a 64-bit ARM processor.
 
 ---
 
@@ -84,9 +84,9 @@ Keyword suggestions, a separate option, need a phone with a 64-bit ARM processor
 - **Your library stays on your phone.** Bookmarks, tags, and reading history are stored locally. No account, no sync server.
 - **No ads, no tracking.** Tidilo itself does not report how you use it. Two libraries inside it can report technical data to their makers:
   - **Google ML Kit**, which connects to Gemini Nano, sends Google [diagnostic and usage data](https://developers.google.com/ml-kit/android-data-disclosure), such as the device model, app version, error codes, and identifiers. [According to Google](https://developers.google.com/ml-kit/terms), your pages and the AI results are not included. ML Kit has no documented setting to turn this off. New installations start with AI Analysis off, and Tidilo does not run ML Kit while AI Analysis is off; it starts only after you choose AICore in Settings > AI Analysis.
-  - **ONNX Runtime**, which runs keyword suggestions, can report usage to Microsoft. Tidilo keeps this turned off.
+  - **ONNX Runtime**, which runs the Keyword model, can report usage to Microsoft. Tidilo keeps this turned off.
 - **Discover is computed on the device.** Your reading history never leaves it.
-- **Network only for your content.** Apart from these reports, Tidilo fetches only the pages you save, their images and icons, and the feeds you follow. When a site has no usable icon, Tidilo asks Google's favicon service for one, which shares that site's domain with Google. If you turn on keyword suggestions, Tidilo downloads the model for them from this project's GitHub releases; nothing about you or your library is sent.
+- **Network only for your content.** Apart from these reports, Tidilo fetches only the pages you save, their images and icons, and the feeds you follow. When a site has no usable icon, Tidilo asks Google's favicon service for one, which shares that site's domain with Google. When you download the Keyword model, it comes from this project's GitHub releases; nothing about you or your library is sent.
 
 ---
 
@@ -101,6 +101,6 @@ Tidilo needs **Android 14 (API 34) or higher**.
 
 ## License
 
-MIT. See [LICENSE](LICENSE). It does not cover the model for keyword suggestions, which Tidilo downloads separately and which is under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+MIT. See [LICENSE](LICENSE). It does not cover the Keyword model, which Tidilo downloads separately and which is under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 <sub>Screenshots show public-domain NASA images saved from nasa.gov and Wikipedia. Architecture and specifications for contributors are in [docs/](docs/README.md).</sub>

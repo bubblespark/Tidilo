@@ -177,6 +177,27 @@ class CollectionMembershipFailureTest {
         assertEquals(listOf(0L to null, 500L to "save"), shown.messages)
     }
 
+    @Test fun aSlowChangeOfARowRetriedBeforeDoesNotHoldTheMessageBack() = membershipTest { store ->
+        val shown = failedModel(store, "a")
+        shown.model.retry()
+        settle()
+        store.failing = setOf("b", "c")
+        shown.model.retry()
+        shown.model.toggle("b")
+        settle()
+        shown.messages.clear()
+        val before = currentTime
+        store.delays["a"] = 5000
+        shown.model.toggle("a")
+        shown.model.toggle("c")
+        advanceTimeBy(501)
+        assertEquals("save", shown.model.state.value.run { error.takeUnless { messageHidden } })
+        assertEquals("The slow change still runs", setOf("a"), shown.model.state.value.pendingIds)
+        settle()
+        assertEquals(5000L, currentTime - before)
+        assertEquals("Shown once", 1, shown.messages.count { it.second == "save" })
+    }
+
     @Test fun aFailureOfAnotherCollectionShowsTheMessageAgain() = membershipTest { store ->
         val shown = failedModel(store, "a")
         shown.model.toggle("c")

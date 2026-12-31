@@ -59,7 +59,7 @@ class CollectionMembershipViewModel internal constructor(
     private val overrides = mutableMapOf<String, Boolean>()
     /** Unresolved failed changes per collection, kept until retried or superseded by a new toggle of that row. */
     private val failedChanges = linkedMapOf<String, Boolean>()
-    /** Changes of the last Retry; its message waits for all of them. */
+    /** Changes of the last Retry that still run; its message waits for all of them. */
     private var retriedIds: Set<String> = emptySet()
     /** Waits to show a repeated message. */
     private var repeatedMessage: Job? = null
@@ -162,6 +162,7 @@ class CollectionMembershipViewModel internal constructor(
                 if (store.setMembership(id, member)) null else "missing"
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { "save" }
+            retriedIds -= id
             if (error != null) {
                 overrides.remove(id)
                 if (error == "save") failedChanges[id] = member

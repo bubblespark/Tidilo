@@ -37,7 +37,7 @@ Model 1, measured on 2026-12-27 with the rules in this document, on 1,500 pages 
 
 Three rules for names were corrected after this measurement: when a number is taken off, 部門 at the end, and the full stop of ".NET". On its stored marks, this adds, drops, or rates no name from 50% on differently; one is spelled with its full stop. So the figures stand.
 
-The app's own code finds the same names on all of these pages, with the marks of all three devices. It adds two more Japanese keywords, because names beyond the tenth of a page count as support too. With them, at most 3.2% (Japanese) and 1.9% (English) are wrong.
+The app's own code finds the same names on all of these pages, with the marks of all three devices. It adds two more Japanese keywords, one of them counted as wrong, because names beyond the tenth of a page count as support too. With them, at most 3.2% (Japanese) and 1.9% (English) are wrong.
 
 A change to the model, the percentages, the rules for names, the words that are never a keyword, or the limits in §5 needs a new measurement on pages never used before. The app's own code has to give the same keywords as this measurement on the same pages.
 

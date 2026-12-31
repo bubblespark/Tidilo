@@ -59,7 +59,7 @@
 
 ### 3.1 Keyword Model (`KeywordModelScreen.kt`)
 
-Downloads, switches, updates, and deletes the [keyword model](keyword_model.md) (`Screen.KeywordModel`, route `settings_keyword_model`). Opened from AI Analysis, Storage, and the Notification history. One scrolling column, capped at `SettingsContentMaxWidth`, always in this order: card, switch, card for existing bookmarks, model on the phone, licence.
+Downloads, switches, updates, and deletes the [keyword model](keyword_model.md) (`Screen.KeywordModel`, route `settings_keyword_model`). Opened from AI Analysis, Storage, the Notification history, Discover, and How to use Tidilo. One scrolling column, capped at `SettingsContentMaxWidth`, always in this order: card, switch, card for existing bookmarks, model on the phone, licence.
 
 - **Card** (`KeywordModelCard`, decided by `keywordModelCard`), only when there is something to do:
 

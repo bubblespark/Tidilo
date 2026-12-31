@@ -69,7 +69,7 @@ internal interface LibraryStore {
         id: String, description: String?, category: String?, subcategory: String?, entities: List<String>?, pageTags: List<String>,
         added: List<String>, declined: List<String>
     ): Boolean
-    /** Page tag candidates of [id] that the tag editor offers for adoption. */
+    /** Page tags and names of the keyword model that the keyword sheet offers for [id]. */
     fun entityCandidates(id: String): Flow<List<String>> = flowOf(emptyList())
     /** Bookmarks related to [id], in display order. */
     fun observeRelated(id: String, showPrivate: Boolean): Flow<List<RelatedBookmark>> = flowOf(emptyList())

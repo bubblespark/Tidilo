@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.runBlocking
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.db.BookmarkEntity
+import me.bubblespark.tidilo.data.db.CandidateSource
 import me.bubblespark.tidilo.data.db.EntityCandidateEntity
 import me.bubblespark.tidilo.ui.components.LocalCacheVisualSource
 import me.bubblespark.tidilo.ui.screens.library.BookmarkDetailScreen
@@ -57,7 +58,8 @@ abstract class TagEditorTestBase {
                     entities = listOf("Kept", "Removed"), createdAt = 1, updatedAt = 1),
                 BookmarkEntity(OTHER, "Other", "https://other.invalid", "Summary", entities = listOf("Library"),
                     isPrivate = true, createdAt = 2, updatedAt = 2)))
-            library.db.entityCandidateDao().insertAll(listOf(EntityCandidateEntity(EDITED, 0, "FromPage")))
+            library.db.entityCandidateDao().insertAll(listOf(EntityCandidateEntity(EDITED, 0, "FromPage"),
+                EntityCandidateEntity(EDITED, 0, "FromModel", source = CandidateSource.MODEL, percentage = 0.6)))
         }
         show()
     }

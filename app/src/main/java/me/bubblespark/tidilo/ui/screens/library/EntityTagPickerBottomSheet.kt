@@ -6,7 +6,6 @@ import me.bubblespark.tidilo.ui.theme.ThemeCorner
 import me.bubblespark.tidilo.ui.theme.themeCorner
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -20,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -34,6 +34,7 @@ import me.bubblespark.tidilo.ui.theme.currentThemeSurfaces
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,16 +47,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import me.bubblespark.tidilo.R
+import me.bubblespark.tidilo.data.entitySkeletonKey
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EntityTagPickerBottomSheet(
     selectedEntities: List<String>,
     allEntities: List<String>,
+    suggestions: List<String>,
     onToggleEntity: (String) -> Unit,
     onRemoveEntity: (String) -> Unit,
     onDismiss: () -> Unit,
@@ -67,6 +71,12 @@ fun EntityTagPickerBottomSheet(
     var showLimitWarning by remember { mutableStateOf(false) }
     val sortedAllEntities = remember(allEntities) {
         allEntities.distinct().sortedWith { a, b -> compareEntityNames(a, b) }
+    }
+    val selectedKeys = remember(selectedEntities) { selectedEntities.mapTo(mutableSetOf(), ::entitySkeletonKey) }
+    val isAtMaxLimit = selectedEntities.size >= Tag.MAX_ENTITIES
+    val onToggle = { entity: String, isSelected: Boolean ->
+        showLimitWarning = !isSelected && isAtMaxLimit
+        if (!showLimitWarning) onToggleEntity(entity)
     }
 
     TidiloModalBottomSheet(
@@ -164,14 +174,27 @@ fun EntityTagPickerBottomSheet(
                 }
             }
 
-            if (showLimitWarning && selectedEntities.size >= Tag.MAX_ENTITIES) {
+            if (showLimitWarning && isAtMaxLimit) {
                 Spacer(modifier = Modifier.height(12.dp))
                 EntityLimitBanner()
             }
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // 2. All Entities Section (A-Z)
+            // 2. Suggestions: page tags and names of the keyword model
+            if (suggestions.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.detail_entity_picker_suggestions),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                EntityToggleChips(suggestions, tagIcon, selectedKeys, isAtMaxLimit, onToggle)
+                Spacer(modifier = Modifier.height(24.dp))
+            }
+
+            // 3. All Entities Section (A-Z)
             Text(
                 text = stringResource(R.string.detail_entity_picker_all),
                 style = MaterialTheme.typography.titleMedium,
@@ -195,32 +218,7 @@ fun EntityTagPickerBottomSheet(
                     )
                 }
             } else {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    sortedAllEntities.forEach { entity ->
-                        val isSelected = selectedEntities.any { it.equals(entity, ignoreCase = true) }
-                        AllEntityToggleChip(
-                            name = entity,
-                            tagIcon = tagIcon,
-                            isSelected = isSelected,
-                            isAtMaxLimit = selectedEntities.size >= Tag.MAX_ENTITIES,
-                            onToggle = {
-                                if (isSelected) {
-                                    showLimitWarning = false
-                                    onToggleEntity(entity)
-                                } else if (selectedEntities.size >= Tag.MAX_ENTITIES) {
-                                    showLimitWarning = true
-                                } else {
-                                    showLimitWarning = false
-                                    onToggleEntity(entity)
-                                }
-                            }
-                        )
-                    }
-                }
+                EntityToggleChips(sortedAllEntities, tagIcon, selectedKeys, isAtMaxLimit, onToggle)
             }
 
             Spacer(modifier = Modifier.height(32.dp))
@@ -279,15 +277,42 @@ private fun SelectedEntityChip(
     }
 }
 
-/**
- * Chip in the "All Entities" section: toggle button that highlights when ON, without delete button.
- */
+/** The chips of one section below "Selected". Those whose key is in [selectedKeys] are ON, whatever their spelling. */
 @Composable
-private fun AllEntityToggleChip(
+private fun EntityToggleChips(
+    entities: List<String>,
+    tagIcon: ImageVector,
+    selectedKeys: Set<String>,
+    isAtMaxLimit: Boolean,
+    onToggle: (entity: String, isSelected: Boolean) -> Unit
+) {
+    val keyed = remember(entities) { entities.map { it to entitySkeletonKey(it) } }
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        // Each chip already reserves 48dp in height; this only keeps names of two lines apart.
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        keyed.forEach { (entity, key) ->
+            val isSelected = key in selectedKeys
+            EntityToggleChip(
+                name = entity,
+                tagIcon = tagIcon,
+                isSelected = isSelected,
+                isAtMaxLimit = isAtMaxLimit,
+                onToggle = { onToggle(entity, isSelected) }
+            )
+        }
+    }
+}
+
+/** Highlights when ON, without a delete button. At the limit it stays tappable, so that a tap can show the limit banner. */
+@Composable
+private fun EntityToggleChip(
     name: String,
     tagIcon: ImageVector,
     isSelected: Boolean,
-    isAtMaxLimit: Boolean = false,
+    isAtMaxLimit: Boolean,
     onToggle: () -> Unit
 ) {
     val visual = currentThemeSurfaces().resolve(SurfaceRole.FILTER_CHIP, SurfaceVariant.COMPACT,
@@ -309,8 +334,9 @@ private fun AllEntityToggleChip(
         color = backgroundColor,
         border = BorderStroke(visual.borderWidth, visual.borderColor),
         modifier = Modifier
+            .minimumInteractiveComponentSize()
             .clip(visual.shape)
-            .clickable(onClick = onToggle)
+            .toggleable(value = isSelected, role = Role.Checkbox, onValueChange = { onToggle() })
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

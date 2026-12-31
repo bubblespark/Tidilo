@@ -288,15 +288,14 @@ internal class BookmarkDetailEditState(initialNote: String, noteEdited: Boolean 
         showEntityBottomSheet = false
     }
 
-    /** Returns picker entities overlaying [draftReplacements] onto [librarySpellings], deduplicated by skeleton key. */
-    fun pickerEntities(librarySpellings: Map<String, String>): List<String> {
+    /**
+     * Returns picker entities overlaying [draftReplacements] onto [librarySpellings], deduplicated by skeleton key.
+     * The draft adds none of the [suggestions], which have their own section, so turning one on leaves this list as it is.
+     */
+    fun pickerEntities(librarySpellings: Map<String, String>, suggestions: List<String>): List<String> {
+        val suggestedKeys = suggestions.mapTo(mutableSetOf(), ::entitySkeletonKey)
         val allLibraryEntities = librarySpellings.map { (key, value) -> draftReplacements[key] ?: value }
-        return (draftEntities + allLibraryEntities).distinctBy(::entitySkeletonKey)
-    }
-
-    /** Adds a page tag candidate to the draft; OK adopts it, Cancel discards it with the draft. */
-    fun adoptPageTag(tag: String) {
-        draftEntities = EntityTagPolicy.addDisplayEntity(draftEntities, tag)
+        return (draftEntities.filterNot { entitySkeletonKey(it) in suggestedKeys } + allLibraryEntities).distinctBy(::entitySkeletonKey)
     }
 
     fun togglePickerEntity(entity: String) {

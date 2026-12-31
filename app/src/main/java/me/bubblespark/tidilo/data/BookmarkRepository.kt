@@ -34,7 +34,7 @@ import me.bubblespark.tidilo.TidiloApplication
 import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.db.BookmarkDao
 import me.bubblespark.tidilo.data.db.BookmarkEntity
-import me.bubblespark.tidilo.data.db.CandidateSource
+import me.bubblespark.tidilo.data.db.EntityCandidateEntity
 import me.bubblespark.tidilo.data.db.LikeRow
 import me.bubblespark.tidilo.data.db.SelectedRow
 import me.bubblespark.tidilo.data.db.TrashedBookmarkEntity
@@ -295,10 +295,16 @@ class BookmarkRepository internal constructor(
     private suspend fun storedEntityKeys(id: String, fallback: List<String>): List<String> =
         (bookmarkDao.getBookmarkById(id)?.entities ?: fallback).map(::entitySkeletonKey)
 
-    /** Page tag candidates of one bookmark that have not become entities, in page order. */
+    /**
+     * Candidates of one bookmark that have not become entities, each name once: page tags in page order, then names of the
+     * keyword model from the highest percentage down. Sorted here, because SQL sorts the sources by their names and a merge
+     * can raise a percentage without moving its row.
+     */
     fun entityCandidates(bookmarkId: String): Flow<List<String>> =
         entityCandidateDao.observeForBookmark(bookmarkId).map { rows ->
-            rows.filter { it.source == CandidateSource.PAGE }.map { it.value }.filterNot(EntityTagPolicy::isAutomaticNoise)
+            rows.filterNot { EntityTagPolicy.isAutomaticNoise(it.value) }
+                .sortedWith(compareBy<EntityCandidateEntity> { it.source }.thenByDescending { it.percentage })
+                .distinctBy { it.skeletonKey }.map { it.value }
         }
 
     /**

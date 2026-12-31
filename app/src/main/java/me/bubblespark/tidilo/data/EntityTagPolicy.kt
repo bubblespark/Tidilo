@@ -74,13 +74,6 @@ object EntityTagPolicy {
     fun normalize(entity: String): String =
         clean(entity).orEmpty()
 
-    /** Adds a stored/display value if non-blank, not already present by skeleton identity, and below [MAX_ENTITIES], without reinterpreting a leading hash as raw input. */
-    fun addDisplayEntity(current: List<String>, entity: String): List<String> {
-        val key = entitySkeletonKey(entity)
-        if (key.isEmpty() || current.size >= MAX_ENTITIES || current.any { entitySkeletonKey(it) == key }) return current
-        return current + entity
-    }
-
     /** Toggles a stored/display value by key without reinterpreting a leading hash as raw input. */
     fun toggleDisplayEntity(current: List<String>, entity: String): List<String> {
         val key = entitySkeletonKey(entity)

@@ -87,23 +87,29 @@ class BookmarkDetailEditStateTest {
     }
 
     @Test
-    fun adoptPageTag_keepsTheStoredDisplayValueAndRespectsLimitAndDuplicates() {
+    fun suggestionsTurnOnAndOffWithoutMovingTheLibraryList() {
+        val library = mapOf("switch2" to "Switch 2", "kotlin" to "Kotlin")
+        val suggestions = listOf("Switch2", "Zig")
         val edit = BookmarkDetailEditState("")
-        edit.openTagEditor(Tag("Article", "Tech", listOf("kotlin")), isPrivate = false)
-        edit.adoptPageTag("#Kotlin")
-        edit.adoptPageTag("KOTLIN")
-        assertEquals(listOf("kotlin", "#Kotlin"), edit.draftEntities)
+        edit.openTagEditor(Tag("Article", "Tech", emptyList()), isPrivate = false)
+        assertEquals(listOf("Switch 2", "Kotlin"), edit.pickerEntities(library, suggestions))
 
-        edit.openTagEditor(Tag("Article", "Tech", List(Tag.MAX_ENTITIES) { "E$it" }), isPrivate = false)
-        edit.adoptPageTag("Rust")
-        assertEquals(Tag.MAX_ENTITIES, edit.draftEntities.size)
+        suggestions.forEach(edit::togglePickerEntity)
+        assertEquals(suggestions, edit.draftEntities)
+        assertEquals(listOf("Switch 2", "Kotlin"), edit.pickerEntities(library, suggestions))
+
+        edit.togglePickerEntity("Zig")
+        assertEquals(listOf("Switch2"), edit.draftEntities)
+
+        edit.submitEntityInput(library, "Typed")
+        assertEquals(listOf("Typed", "Switch 2", "Kotlin"), edit.pickerEntities(library, suggestions))
     }
 
     @Test
     fun theCommitCarriesTheKeywordsFromTheOpening() {
         val edit = BookmarkDetailEditState("")
         edit.openTagEditor(Tag("Article", "Tech", listOf("Kotlin")), isPrivate = false)
-        edit.adoptPageTag("Rust")
+        edit.togglePickerEntity("Rust")
         val commit = edit.beginTagCommit()
         assertEquals(listOf("Kotlin", "Rust"), commit.tag.entities)
         assertEquals(listOf("Kotlin"), commit.opened)
@@ -405,7 +411,7 @@ class BookmarkDetailEditStateTest {
         // Picker overlays staged replacement ("OPEN-AI") over library ("OpenAI") without duplicating keys
         assertEquals(
             listOf("OPEN-AI", "#C", "Kotlin"),
-            edit.pickerEntities(mapOf("openai" to "OpenAI", "kotlin" to "Kotlin", "#c" to "#C"))
+            edit.pickerEntities(mapOf("openai" to "OpenAI", "kotlin" to "Kotlin", "#c" to "#C"), suggestions = emptyList())
         )
 
         // Toggle preserves leading '#' on display entities

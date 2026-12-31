@@ -158,11 +158,9 @@ internal class KeywordTaggingRun(
     }
 
     private suspend fun tagUntilJobIsLost(tagger: KeywordTagger): Boolean {
-        var next = states.nextWaiting()
-        while (tagging.isOn && next != null) {
-            tag(next, tagger)
-            next = states.nextWaiting()
-            if (next != null && hasLostJob()) return true
+        while (tagging.isOn) {
+            tag(states.nextWaiting() ?: return false, tagger)
+            if (tagging.isOn && hasLostJob() && states.nextWaiting() != null) return true
         }
         return false
     }

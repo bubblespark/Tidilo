@@ -197,8 +197,15 @@ class KeywordTaggingJobTest {
         assertEquals(TaggingState.CHECKED, state("a"))
     }
 
-    private suspend fun runWithLostJob() =
-        KeywordTaggingRun(library.database, tagging, { staleMarks++ }, directTransactionRunner(), hasLostJob = { true }).tagWaiting { tagger(0.97) {} }
+    @Test fun aLostJobAsksForNothingOnceTaggingIsSwitchedOff() = runBlocking {
+        add("a", "Acme")
+        add("b", "Docker")
+        assertFalse(runWithLostJob(hasLostJob = { error("not asked") }) { tagging.isOn = false })
+        assertEquals(1, read.size)
+    }
+
+    private suspend fun runWithLostJob(hasLostJob: () -> Boolean = { true }, onRead: (String) -> Unit = {}) =
+        KeywordTaggingRun(library.database, tagging, { staleMarks++ }, directTransactionRunner(), hasLostJob = hasLostJob).tagWaiting { tagger(0.97, onRead) }
 
     @Test fun discoverIsMarkedOnceAndOnlyForBookmarksFromBeforeToday() = runBlocking {
         add("new", "Acme", createdAt = today)

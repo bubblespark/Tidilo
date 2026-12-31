@@ -127,7 +127,7 @@ internal fun BookmarkItemCard(
         onClick = { if (selection == null) onClick() else selection.toggle(bookmark.id) },
         role = SurfaceRole.BOOKMARK_CARD,
         accent = LocalCardAccentColor.current,
-        interactionSource = press.interaction,
+        press = press,
         modifier = modifier.fillMaxWidth()
             .pressLift(press)
             .selectionHighlight({ highlight.value }, MaterialTheme.colorScheme.primary,

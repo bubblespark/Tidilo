@@ -10,7 +10,6 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.bubblespark.tidilo.R
+import me.bubblespark.tidilo.ui.components.CardPress
 import me.bubblespark.tidilo.ui.components.rememberCardPress
 
 enum class CollectionPresetIcon(val id: String, @DrawableRes val icon: Int) {
@@ -176,7 +176,7 @@ private fun CollectionCardVisual(
                 .height(cardHeight)
                 .align(Alignment.BottomStart)
                 .deckSheet(0, press),
-            interaction = press.interaction
+            press = press
         ) {
             Box(
                 modifier = Modifier.fillMaxSize()
@@ -372,7 +372,7 @@ private fun CollectionLayer(
     modifier: Modifier,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
-    interaction: MutableInteractionSource? = null,
+    press: CardPress? = null,
     content: @Composable () -> Unit
 ) {
     val shape = MaterialTheme.shapes.largeIncreased
@@ -388,7 +388,8 @@ private fun CollectionLayer(
             .background(container)
             .border(1.dp, accent.copy(alpha = if (depth == 0) 0.5f else 0.32f), shape)
             .then(if (onClick != null) Modifier.combinedClickable(
-                interactionSource = interaction, indication = LocalIndication.current,
+                interactionSource = null,
+                indication = LocalIndication.current.let { press?.indication(it) ?: it },
                 role = Role.Button, onClick = onClick, onLongClick = onLongClick
             ) else Modifier)
     ) { content() }

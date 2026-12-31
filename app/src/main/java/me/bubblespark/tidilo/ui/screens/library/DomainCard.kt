@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -113,12 +114,14 @@ internal fun LibraryDeckCard(
         Brush.linearGradient(listOf(accent.copy(alpha = DECK_WASH_ALPHA), Color.Transparent), start = Offset.Zero, end = Offset(420f, 300f))
     }
     val press = rememberCardPress()
+    // Shared, because the whole deck takes the touch and only the front sheet shows it.
+    val touches = remember { MutableInteractionSource() }
     Box(
         modifier
             .fillMaxWidth()
             .height((166 + 100 * (fontScale - 1f)).dp)
             // Not clipped, so that the sheets can fan out; the front one shows the ripple.
-            .clickable(interactionSource = press.interaction, indication = null, role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = touches, indication = null, role = Role.Button, onClick = onClick)
     ) {
         Box(Modifier.fillMaxSize().padding(start = 14.dp, bottom = 28.dp).deckSheet(2, press).clip(shape)
             .background(colors.surfaceContainerLow).border(1.dp, accent.copy(alpha = 0.32f), shape))
@@ -129,7 +132,7 @@ internal fun LibraryDeckCard(
                 .background(colors.surfaceContainerHigh)
                 .background(wash)
                 .border(1.dp, accent.copy(alpha = 0.5f), shape)
-                .indication(press.interaction, LocalIndication.current)
+                .indication(touches, press.indication(LocalIndication.current))
         ) {
             // Low enough to clear the subtitle under a 2-line title: a white icon behind it would drop below 4.5:1.
             watermark(Modifier.align(Alignment.BottomEnd).offset(x = 16.dp, y = 26.dp))

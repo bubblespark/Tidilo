@@ -2,11 +2,12 @@ package me.bubblespark.tidilo.ui.screens.library
 
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import kotlin.math.PI
 import kotlin.math.asin
 import kotlin.math.min
 import me.bubblespark.tidilo.ui.components.CardPress
+import me.bubblespark.tidilo.ui.components.pressLayer
 
 private const val FRONT_LIFT = 1.036f
 private const val BACK_RIGHT_DP = 8f
@@ -32,16 +33,19 @@ internal fun deckSheetPose(depth: Int, sheet: Size, density: Float): SheetPose {
 }
 
 /** Fans out the sheets of a pressed deck; the front ([depth] 0) rises instead. Goes before the sheet's clip. */
-internal fun Modifier.deckSheet(depth: Int, press: CardPress): Modifier = graphicsLayer {
-    val pressed = press.progress.value
-    if (depth == 0) {
-        val scale = 1f + (FRONT_LIFT - 1f) * pressed
-        scaleX = scale
-        scaleY = scale
-    } else if (pressed != 0f) {
-        val pose = deckSheetPose(depth, size, density)
-        translationX = pose.x * pressed
-        translationY = pose.y * pressed
-        rotationZ = pose.degrees * pressed
+internal fun Modifier.deckSheet(depth: Int, press: CardPress): Modifier = pressLayer(press, SheetMoves[depth])
+
+private val SheetMoves = List<GraphicsLayerScope.(Float) -> Unit>(3) { depth ->
+    { pressed ->
+        if (depth == 0) {
+            val scale = 1f + (FRONT_LIFT - 1f) * pressed
+            scaleX = scale
+            scaleY = scale
+        } else {
+            val pose = deckSheetPose(depth, size, density)
+            translationX = pose.x * pressed
+            translationY = pose.y * pressed
+            rotationZ = pose.degrees * pressed
+        }
     }
 }

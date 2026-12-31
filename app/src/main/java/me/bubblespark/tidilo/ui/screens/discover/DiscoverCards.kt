@@ -60,7 +60,6 @@ import me.bubblespark.tidilo.data.discover.DiscoverReason
 import me.bubblespark.tidilo.data.discover.DiscoverShelf
 import me.bubblespark.tidilo.data.keywordmodel.KeywordRunCard
 import me.bubblespark.tidilo.ui.components.CardPress
-import me.bubblespark.tidilo.ui.components.LiftFromStart
 import me.bubblespark.tidilo.ui.components.pressLift
 import me.bubblespark.tidilo.ui.components.rememberCardPress
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
@@ -140,8 +139,8 @@ internal fun Modifier.discoverCard(
         // A screen reader picks one card by focus, so its action opens a cut-off card too. Outer semantics win.
         .semantics { onClick(openLabel) { open(); true } }
         .combinedClickable(
-            interactionSource = press.interaction,
-            indication = LocalIndication.current,
+            interactionSource = null,
+            indication = press.indication(LocalIndication.current),
             onLongClickLabel = stringResource(R.string.discover_peek),
             onLongClick = {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -268,7 +267,7 @@ internal fun PlateRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         DiscoverPlate(item, MaterialTheme.shapes.medium, Modifier.width(PlateSize.XS.width)
-            .pressLift(press, LiftFromStart).discoverPlate(item, shelf, actions, press), compact = true)
+            .pressLift(press, fromStart = true).discoverPlate(item, shelf, actions, press), compact = true)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(item.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)

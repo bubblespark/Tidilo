@@ -54,7 +54,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.engagement.EngagementSurface
 import me.bubblespark.tidilo.ui.components.CardPress
-import me.bubblespark.tidilo.ui.components.LiftFromStart
 import me.bubblespark.tidilo.ui.components.pressLift
 import me.bubblespark.tidilo.ui.components.rememberCardPress
 import me.bubblespark.tidilo.ui.navigation.PlateKey
@@ -140,8 +139,8 @@ private fun Modifier.libraryCard(
     return this
         .testTag(tag)
         .combinedClickable(
-            interactionSource = press.interaction,
-            indication = LocalIndication.current,
+            interactionSource = null,
+            indication = press.indication(LocalIndication.current),
             role = if (selection == null) Role.Button else Role.Checkbox,
             onClickLabel = if (selection == null) stringResource(R.string.discover_open) else null,
             onLongClickLabel = if (selection == null) stringResource(R.string.discover_peek) else null,
@@ -241,7 +240,7 @@ internal fun LibraryPlateRow(
     ) {
         DiscoverPlate(item, MaterialTheme.shapes.medium,
             // The rows are 4dp apart, so only the image lifts.
-            Modifier.width(PlateSize.XS.width).pressLift(press, LiftFromStart)
+            Modifier.width(PlateSize.XS.width).pressLift(press, fromStart = true)
                 .sharedPlate(plateTransition, libraryPlateKey(item), press), compact = true)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(item.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface,

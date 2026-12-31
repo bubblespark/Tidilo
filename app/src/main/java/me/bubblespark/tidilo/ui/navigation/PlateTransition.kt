@@ -22,10 +22,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.navigation.NavBackStackEntry
 import me.bubblespark.tidilo.ui.components.CardPress
-import me.bubblespark.tidilo.ui.components.liftScale
+import me.bubblespark.tidilo.ui.components.lift
+import me.bubblespark.tidilo.ui.components.pressLayer
 import me.bubblespark.tidilo.ui.screens.discover.rememberReducedMotion
 
 /** The `SharedTransitionLayout` around `NavHost`; null under reduced motion. */
@@ -59,13 +59,9 @@ internal class PlateTransition(
             enter = fadeIn(motion.defaultEffectsSpec()),
             exit = fadeOut(motion.defaultEffectsSpec()),
             boundsTransform = { _, _ -> motion.defaultSpatialSpec() }
-        ).then(if (press == null) Modifier else Modifier.graphicsLayer {
+        ).then(if (press == null) Modifier else Modifier.pressLayer(press) { progress ->
             // The overlay places the plate where the lifted card has it, but without the card's scale.
-            if (scope.isTransitionActive) {
-                scaleX = press.liftScale()
-                scaleY = press.liftScale()
-                transformOrigin = TransformOrigin(0f, 0f)
-            }
+            if (scope.isTransitionActive) lift(progress, TransformOrigin(0f, 0f))
         })
     }
 

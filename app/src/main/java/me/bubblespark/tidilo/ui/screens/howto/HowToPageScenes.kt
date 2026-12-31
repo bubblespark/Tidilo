@@ -521,6 +521,66 @@ internal val BrowserPageScene = Scene(PageScene, PAGE_SCENE_MS, 0.92f) { t, c ->
     }
 }
 
+private val taggedPhoto = Photo(-88f, -23f, 46f, 46f, 7f)
+
+/** A saved page as a row around 0, 0. Its tags appear with [first] and [second]. */
+private fun DrawScope.taggedPage(c: SceneColors, tint: Tint, first: Float = 0f, second: Float = 0f) {
+    box(c.bar, -95f, -30f, 190f, 60f, 11f)
+    taggedPhoto.draw(this, c, tint)
+    words(c.mute, -33f, -19f, 114f, 6f)
+    words(c.mute, -33f, -7f, 76f, 6f)
+    part(-6f, 14f, 0.62f * lerp(0.5f, 1f, first), first) { tag(88f, c, c.green) }
+    part(55f, 14f, 0.62f * lerp(0.5f, 1f, second), second) { tag(100f, c, c.violet) }
+}
+
+/** The model is downloaded, a new page gets its tags by itself, and after a tap on Start the saved ones get theirs. */
+internal val KeywordsPageScene = Scene(PageScene, PAGE_SCENE_MS, 0.93f) { t, c ->
+    val pages = ease(t, 0.31f, 0.36f)
+    val start = ease(t, 0.64f, 0.69f)
+    val stay = staying(t)
+    bigPhone(c) {
+        fading(1 - pages * stay) {
+            words(c.ink, 97f, 50f, 96f, 9f)
+            box(c.bar, 95f, 76f, 190f, 112f, 16f)
+            drawCircle(c.accent, 17f, Offset(124f, 106f))
+            part(124f, 106f, 1.25f) { drawPath(hash, c.onAccent, style = SceneShapes.line) }
+            words(c.ink, 152f, 97f, 92f, 8f)
+            words(c.mute, 152f, 112f, 116f, 6f)
+            val loading = chosen(t, 0.11f, 0.14f)
+            part(190f, 158f, 1 - 0.05f * bump(t, 0.08f, 0.12f), 1 - loading, reach = 90f) { pill(c, 162f) }
+            words(c.line, 109f, 144f, 162f, 9f, loading)
+            val loaded = 162 * chosen(t, 0.13f, 0.25f)
+            if (loaded > 0f) box(TidiloOrange, 109f, 144f, loaded, 9f, minOf(4.5f, loaded / 2))
+            words(c.mute, 109f, 166f, 70f, 7f, loading)
+            box(c.bar, 95f, 200f, 190f, 50f, 14f)
+            words(c.mute, 109f, 214f, 90f, 7f)
+            words(c.mute, 109f, 229f, 60f, 6f)
+        }
+        fading(pages * (1 - start)) {
+            words(c.ink, 97f, 50f, 84f, 9f)
+            val down = ease(t, 0.38f, 0.45f)
+            for (i in 0..2) part(190f, lerp(106f, 178f, down) + i * 66) { taggedPage(c, if (i == 1) c.violet else c.green) }
+            part(190f, lerp(70f, 106f, down), alpha = down, reach = 100f) { taggedPage(c, c.blue, ease(t, 0.51f, 0.55f), ease(t, 0.55f, 0.59f)) }
+            outline(TidiloOrange, 91.5f, 72.5f, 197f, 67f, 14f, ease(t, 0.45f, 0.49f))
+        }
+        fading(start * stay) {
+            box(c.panel, 95f, 44f, 190f, 70f, 16f)
+            words(c.ink, 109f, 58f, 120f, 8f)
+            words(c.mute, 109f, 73f, 84f, 6f)
+            part(239f, 94f, 0.85f * (1 - 0.08f * bump(t, 0.74f, 0.78f))) { pill(c, 80f) }
+            for (i in 0..2) {
+                val at = 0.79f + i * 0.045f
+                part(190f, 156f + i * 66) {
+                    taggedPage(c, if (i == 0) c.green else if (i == 1) c.violet else c.blue, ease(t, at, at + 0.03f), ease(t, at + 0.02f, at + 0.05f))
+                }
+            }
+        }
+    }
+    tap(t, 0.1f, 190f, 158f)
+    part(284f, 84f, lerp(0.5f, 1.2f, ease(t, 0.25f, 0.29f)), ease(t, 0.25f, 0.28f) * (1 - pages), reach = 16f) { badge(c, 12f) { check(OnTidiloOrange) } }
+    tap(t, 0.76f, 239f, 94f)
+}
+
 private val articlePhoto = Photo(95f, 44f, 190f, 82f, 12f)
 private val articleText = floatArrayOf(190f, 172f, 190f, 150f, 184f, 190f, 120f)
 

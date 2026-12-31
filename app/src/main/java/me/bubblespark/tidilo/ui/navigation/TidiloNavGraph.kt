@@ -393,6 +393,7 @@ fun TidiloNavGraph(
                             HowToTarget.RSS -> navController.navigateIfCurrent(backStackEntry, Screen.RssSettings.route)
                             HowToTarget.PRIVATE -> navController.navigateIfCurrent(backStackEntry, Screen.PrivateContent.route)
                             HowToTarget.BACKUP -> navController.navigateIfCurrent(backStackEntry, Screen.BackupRestore.route)
+                            HowToTarget.KEYWORD_MODEL -> navController.navigateIfCurrent(backStackEntry, Screen.KeywordModel.route)
                             HowToTarget.AI -> navController.navigateIfCurrent(backStackEntry, Screen.AiAnalysis.route)
                         }
                     }

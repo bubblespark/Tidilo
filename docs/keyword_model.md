@@ -3,7 +3,7 @@
 An optional on-device model that finds names in a bookmark's title and description and suggests them as keywords, without AICore and in the background.
 
 > [!NOTE]
-> **Being built for v0.7.0.** The app can download, switch, update, and delete the model ([Settings](ui_settings.md#31-keyword-model-keywordmodelscreenkt)); new pages get their keywords in the background, and a run adds them to existing bookmarks (§6). This document fixes what the parts of the feature agree on: the model's files, marks, percentages, names, tagging states, and candidates. Each part describes its own screens and classes in the document of its area when it lands.
+> This document fixes what the parts of the feature agree on: the model's files, marks, percentages, names, tagging states, and candidates. The screens are described in the documents of their areas, first of all [Settings](ui_settings.md#31-keyword-model-keywordmodelscreenkt).
 >
 > It describes the model that the app wants now. **A new model replaces the figures here; none is added beside them.** Values that belong to one model (checksums, percentage curve) stand only in the app's list (§2).
 
@@ -14,13 +14,16 @@ Title and description → marks (§3) → names with a percentage (§4) → keyw
 - **It marks, it does not write.** Every name stands in the title or the description. It reads nothing else: no page text, no page tags, no category.
 - **Opt-in.** The model is downloaded only after the user asks for it. Nothing about the user or the library is sent.
 - **Only adds.** It never changes or removes a keyword.
+- **Called a tag on screen.** What the model adds to a bookmark is a keyword in this document and in the code, and a tag in the texts of the app, as in the tag editor. The name of the model keeps the word keyword.
 - **Saving does not wait for it.** A background job tags bookmarks a little later.
 - **64-bit ARM only.** Where the running process cannot use the runtime, the feature is not shown and no job starts. Debug builds also run on x86_64 emulators.
 - **The runtime sends nothing.** Its official build reports usage to Microsoft. The app opens it only through `openKeywordModelRuntime()`, which turns this off ([Tech stack §3](tech_stack.md#3-on-device-ai--web-scraping-libraries)).
 
 ### Limits
 
-The feature ships only while all of these hold, on every phone it is measured on: at most **5% wrong keywords** among those added automatically, in Japanese and in English; 100 bookmarks within 60 s with the app closed; the model loaded within 3 s; at most 300 MB of extra memory.
+The feature ships only while all of these hold, on every phone it is measured on: at most **5% wrong keywords** among those added automatically, in Japanese and in English; 100 bookmarks within 60 s with the app closed while the phone stays awake; the model loaded within 3 s; at most 300 MB of extra memory.
+
+When the phone goes to sleep or Android stops the run, the time does not count. The rest keeps waiting and is tagged later, at the next opening of the app at the latest (§6).
 
 ### Accuracy
 
@@ -34,10 +37,25 @@ Model 1, measured on 2026-12-27 with the rules in this document, on 1,500 pages 
 
 Three rules for names were corrected after this measurement: when a number is taken off, 部門 at the end, and the full stop of ".NET". On its stored marks, this adds, drops, or rates no name from 50% on differently; one is spelled with its full stop. So the figures stand.
 
+The app's own code finds the same names on all of these pages, with the marks of all three devices. It adds two more Japanese keywords, one of them counted as wrong, because names beyond the tenth of a page count as support too. With them, at most 3.2% (Japanese) and 1.9% (English) are wrong.
+
 A change to the model, the percentages, the rules for names, the words that are never a keyword, or the limits in §5 needs a new measurement on pages never used before. The app's own code has to give the same keywords as this measurement on the same pages.
 
 - **Other languages** are not measured. The vocabulary has no Hangul, Cyrillic, Arabic, or Thai letters: names in these scripts are not found, names in Latin letters inside such texts often are. There is no language check.
 - **Known weak points:** two names joined into one, the end of a name (version, edition), everyday words in a headline without a description, spelling mistakes taken over from the page. The full stop of a sentence can stay on a name ("Windows 10.", also in `marks.json`), because names such as "Inc." and "U.S.A." need theirs. It can become the library's spelling when no bookmark has the name yet (§5).
+
+### Speed and memory
+
+Model 1, measured on 2026-12-31 with made-up pages of average length, in a release build with the app closed. Every run began in a new process. Highest values:
+
+| | Phone from 2017 | Current phone | Limit |
+| :--- | ---: | ---: | ---: |
+| 100 bookmarks, job lost at the start (§6) | 44 s | 21 s | 60 s |
+| One bookmark | 2.1 s | 1.6 s | - |
+| Loading | 1.4 s | 1.4 s | 3 s |
+| Extra memory, 100 bookmarks | 142 MB | 199 MB | 300 MB |
+
+The time counts from the start of the first run to the end of the last one. On the phone from 2017 the screen was off from about 5 s on; on the current phone it stayed on. In a run of 1,000 bookmarks on the current phone, the extra memory was 232 MB.
 
 ## 2. Model Files and Versions
 

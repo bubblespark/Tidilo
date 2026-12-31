@@ -47,16 +47,17 @@ class HowToScreenTest {
         R.string.how_to_hide_title to HowToPage.HIDE,
         R.string.how_to_backup_title to HowToPage.BACKUP,
         R.string.how_to_browser_title to HowToPage.BROWSER,
+        R.string.keyword_model_intro_title to HowToPage.KEYWORDS,
         R.string.how_to_ai_title to HowToPage.AI
     )
 
     private fun string(id: Int) = composeRule.activity.getString(id)
     private val list get() = composeRule.onNode(hasTestTag("how_to_list"))
 
-    private fun show(size: DpSize = DpSize(412.dp, 892.dp), fontScale: Float = 1f) = composeRule.setContent {
+    private fun show(size: DpSize = DpSize(412.dp, 892.dp), fontScale: Float = 1f, canRunModel: Boolean = true) = composeRule.setContent {
         CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
             TidiloTheme(blurEnabled = false, dynamicColor = false) {
-                Box(Modifier.requiredSize(size).testTag("host")) { HowToScreen({}, { opened += it }, aiStatus) }
+                Box(Modifier.requiredSize(size).testTag("host")) { HowToScreen({}, { opened += it }, aiStatus, canRunModel) }
             }
         }
     }
@@ -80,14 +81,16 @@ class HowToScreenTest {
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
     }
 
-    @Test fun aiCardFollowsDeviceSupport() {
-        show()
+    @Test fun optionalCardsFollowDeviceSupport() {
+        show(canRunModel = false)
         val card = hasText(string(R.string.how_to_ai_title)) and hasClickAction()
         list.performScrollToNode(card)
         aiStatus.value = FeatureStatus.UNAVAILABLE
         composeRule.waitForIdle()
         composeRule.onNode(card).assertDoesNotExist()
+        // The last card now, so a keyword card would be in sight.
         list.performScrollToNode(hasText(string(R.string.how_to_browser_title)))
+        composeRule.onNode(hasText(string(R.string.keyword_model_intro_title))).assertDoesNotExist()
     }
 
     @Test fun narrowScreenWithLargeTextKeepsEveryCardInside() {

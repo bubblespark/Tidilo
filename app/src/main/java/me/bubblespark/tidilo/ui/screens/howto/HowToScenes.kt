@@ -225,6 +225,39 @@ internal val BrowserScene = Scene(SmallScene, SMALL_SCENE_MS, 0.4f) { t, c ->
     done(164f, 36f, ease(t, 0.62f, 0.7f), ease(t, 0.62f, 0.67f) * (1 - ramp(t, 0.94f, 0.99f)), c)
 }
 
+private val keywordPhoto = Photo(76f, 26f, 78f, 62f, 8f)
+
+/** Words of a saved page light up, and each becomes a tag of it. */
+internal val KeywordsScene = Scene(Size(380f, 156f), 5600, 0.72f) { t, c ->
+    val shown = 1 - ramp(t, 0.94f, 0.99f)
+    box(c.screen, 66f, 16f, 248f, 82f, 12f)
+    keywordPhoto.draw(this, c, c.blue)
+    words(c.mute, 168f, 34f, 30f, 9f)
+    foundWord(206f, 34f, 60f, ease(t, 0.12f, 0.2f) * shown, c)
+    words(c.mute, 276f, 34f, 24f, 9f)
+    foundWord(168f, 58f, 46f, ease(t, 0.36f, 0.44f) * shown, c)
+    words(c.mute, 224f, 58f, 60f, 9f)
+    words(c.mute, 168f, 79f, 84f, 6f)
+    val first = ease(t, 0.2f, 0.36f)
+    val second = ease(t, 0.44f, 0.6f)
+    part(lerp(236f, 138f, first), lerp(38f, 126f, first), lerp(0.6f, 1f, first), ramp(t, 0.2f, 0.25f) * shown) { tag(84f, c, c.green) }
+    part(lerp(191f, 241f, second), lerp(62f, 126f, second), lerp(0.6f, 1f, second), ramp(t, 0.44f, 0.49f) * shown) { tag(98f, c, c.violet) }
+}
+
+/** A word in a line of text that is marked once it is [found]. */
+private fun DrawScope.foundWord(x: Float, y: Float, w: Float, found: Float, c: SceneColors) {
+    words(c.mute, x, y, w, 9f)
+    box(TidiloOrange, x - 5, y - 5, w + 10, 19f, 6f, alpha = 0.22f * found)
+    words(TidiloOrange, x, y, w, 9f, found)
+}
+
+/** A tag, [w] by 28 units around 0, 0. */
+internal fun DrawScope.tag(w: Float, c: SceneColors, tint: Tint) {
+    words(c.screen, -w / 2, -14f, w, 28f)
+    part(17 - w / 2, 0f, 1.15f) { drawPath(hash, TidiloOrange, style = SceneShapes.line) }
+    words(tint.deep, 32 - w / 2, -4f, w - 46, 8f)
+}
+
 internal val sparkles = svg("M0-15Q2.5-2.5 15 0Q2.5 2.5 0 15Q-2.5 2.5-15 0Q-2.5-2.5 0-15Z " +
     "M15-17Q16-12 21-11Q16-10 15-5Q14-10 9-11Q14-12 15-17Z")
 private val longText = floatArrayOf(68f, 60f, 68f, 52f, 68f, 64f, 40f)

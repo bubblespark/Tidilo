@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.StateFlow
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.AiCoreStatusStore
+import me.bubblespark.tidilo.data.keywordmodel.isKeywordModelRuntimeAvailable
 import me.bubblespark.tidilo.ui.components.HeaderDefaults
 import me.bubblespark.tidilo.ui.components.TidiloPageHeader
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
@@ -89,6 +90,7 @@ private val cards = listOf(
     HowToCard(R.string.how_to_hide_title, R.string.how_to_hide_body, HideScene, HowToPage.HIDE),
     HowToCard(R.string.how_to_backup_title, R.string.how_to_backup_body, BackupScene, HowToPage.BACKUP),
     HowToCard(R.string.how_to_browser_title, R.string.how_to_browser_body, BrowserScene, HowToPage.BROWSER),
+    HowToCard(R.string.keyword_model_intro_title, R.string.how_to_keywords_body, KeywordsScene, HowToPage.KEYWORDS, wide = true),
     HowToCard(R.string.how_to_ai_title, R.string.how_to_ai_body, AiScene, HowToPage.AI, wide = true)
 )
 
@@ -97,7 +99,8 @@ private val cards = listOf(
 fun HowToScreen(
     onNavigateBack: () -> Unit,
     onOpen: (HowToPage) -> Unit,
-    aiCoreStatus: StateFlow<Int?> = AiCoreStatusStore.shared.status
+    aiCoreStatus: StateFlow<Int?> = AiCoreStatusStore.shared.status,
+    canRunModel: Boolean = remember { isKeywordModelRuntimeAvailable() }
 ) {
     val aiStatus by aiCoreStatus.collectAsStateWithLifecycle()
     val showAi = isDetailAiActionVisible(aiStatus)
@@ -112,7 +115,9 @@ fun HowToScreen(
             val columns = if (largeText || width < 308.dp) 1
                 else ((width + Gap) / (150.dp + Gap)).toInt().coerceIn(2, MAX_COLUMNS)
             val cell = (width - Gap * (columns - 1)) / columns
-            val rows = remember(columns, showAi) { rows(cards.filter { showAi || it.page != HowToPage.AI }, columns) }
+            val rows = remember(columns, showAi, canRunModel) {
+                rows(cards.filter { (showAi || it.page != HowToPage.AI) && (canRunModel || it.page != HowToPage.KEYWORDS) }, columns)
+            }
             LazyColumn(
                 Modifier.fillMaxSize().testTag("how_to_list"),
                 contentPadding = margins,

@@ -6,13 +6,13 @@ What changes for users in each version of Tidilo. Earlier versions are on the [R
 
 ### New features
 
-- **Keyword model**: An optional model finds names of products, companies and more in the title and description of a page, right on your device and without AICore. New pages get these names as keywords in the background, about a minute after you save them. Bookmarks you already have get them when you tap Start on the new card on Discover or on the Keyword model screen. Names the model is less sure of wait under Suggestions from this page when you choose existing tags while editing a bookmark's tags, where a tap turns them on or off. Download it (49 MB) in Settings > AI Analysis > Manage model, where you can also turn it off, update it and delete it. Tidilo tests it on your device first, and lets you choose whether to use it if the result is low.
+- **Keyword model**: An optional model finds names of products, companies and more in the title and description of a page, right on your device and without AICore. New pages get these names as tags in the background, within a few minutes after you save them. Bookmarks you already have get them when you tap Start on the new card on Discover or on the Keyword model screen. Names the model is less sure of wait under Suggestions from this page when you choose existing tags while editing a bookmark's tags, where a tap turns them on or off. Download it (49 MB) in Settings > AI Analysis > Manage model, where you can also turn it off, update it and delete it. Tidilo tests it on your device first, and lets you choose whether to use it if the result is low. How to use Tidilo shows the steps.
 - **Confirmation after sharing**: When you share a page to Tidilo, an indicator shows while the page is being saved, then turns into a check mark. It also tells you when the page was already saved or could not be saved. You can turn this off in Settings > Notification.
 - **Licenses**: Settings > About Tidilo > Licenses shows the licenses of Tidilo, the keyword model and the libraries in the app. The full texts are part of the app, so you can read them offline.
 
 ### Bug fixes
 
-- **Editing tags**: A keyword that Tidilo adds by itself while you edit a bookmark's tags is no longer lost when you save.
+- **Editing tags**: A tag that Tidilo adds by itself while you edit a bookmark's tags is no longer lost when you save.
 - **Error when saving tags**: When a bookmark's tags cannot be saved, the message now always appears above the buttons. Before, you could have to scroll to see it.
 - **Error when choosing collections**: When a change in Choose collections cannot be saved, the message and Retry now always appear below the list. Before, with many collections, you had to scroll to the end to see them, and TalkBack did not read the message. When Retry fails, the message now disappears briefly and comes back, and TalkBack reads it again.
 - **Updates in the background**: Fixed a problem where automatic RSS updates, and fetching the descriptions and images of bookmarks added from a browser, could stop partway after Android started Tidilo in the background, and wait until you opened the app.
@@ -21,12 +21,12 @@ What changes for users in each version of Tidilo. Earlier versions are on the [R
 
 - **Fewer error notifications**: Sharing or adding a page that is already saved no longer sends an Import Errors notification while the result is shown on screen.
 - **Buttons on the detail page**: The Back and Close all details buttons over the image are lighter, so more of the image shows through.
-- **Automatic keywords**: Words that say little on their own, such as "Release", "Beta" or "Sale", are no longer added or suggested as keywords. When a page gives two forms of one name, such as "Nintendo Switch 2" and "Switch 2", only one is used. Keywords you already have, and those you type yourself, do not change.
+- **Automatic tags**: Words that say little on their own, such as "Release", "Beta" or "Sale", are no longer added or suggested as tags. When a page gives two forms of one name, such as "Nintendo Switch 2" and "Switch 2", only one is used. Tags you already have, and those you type yourself, do not change.
 - **Discover and RSS**: Your map and the order of picks in Discover now follow what you save and read. An RSS article counts once you open, peek at or like it, write a note, or add it to a collection. Your map changes within a week after the update.
 - **Tags from the page**: The tags a page brings along are no longer listed in the tag editor. They are now under Suggestions from this page in Select Entity Tags, which you open with the list button. There you can also turn one off again in the same place, and the tags are further apart, so they are easier to tap.
-- **Updated date**: The "Updated" date on a bookmark's detail page no longer changes when Tidilo adds a keyword by itself.
+- **Updated date**: The "Updated" date on a bookmark's detail page no longer changes when Tidilo adds a tag by itself.
 - **AI Analysis off by default**: New installations now start with AI Analysis off, and Tidilo does not start Google ML Kit on launch or on any screen until you choose AICore in Settings > AI Analysis. On phones without the AICore app, a saved AICore setting is turned off automatically.
-- **Tagging session removed**: The tagging session in Settings > AI Analysis is gone. The keyword model replaces it: it adds keywords to the bookmarks you already have, in the background and without AICore. Categories are now suggested only by "Summarize with AI" on a bookmark's detail page.
+- **Tagging session removed**: The tagging session in Settings > AI Analysis is gone. The keyword model replaces it: it adds tags to the bookmarks you already have, in the background and without AICore. Categories are now suggested only by "Summarize with AI" on a bookmark's detail page.
 
 ## [0.6.6] - 2026-12-27
 

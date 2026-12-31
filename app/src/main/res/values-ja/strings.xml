@@ -46,7 +46,7 @@
     <string name="settings_ai_analysis_aicore">AICore</string>
     <string name="settings_ai_analysis_disable">無効</string>
     <string name="keyword_model_title">キーワードモデル</string>
-    <string name="keyword_model_intro_title">キーワードを自動で付ける</string>
+    <string name="keyword_model_intro_title">タグを自動で付ける</string>
     <string name="keyword_model_intro_text">新しく保存したページのタイトルと説明文から、製品名や会社名などを見つけて付けます。すべて端末内で動作し、ページの内容は外部に送信されません。</string>
     <string name="keyword_model_download">ダウンロード（%s）</string>
     <string name="keyword_model_downloading">ダウンロード中</string>
@@ -71,17 +71,17 @@
     <string name="keyword_model_rejected_text">ダウンロードしたモデルを、この端末で読み込めませんでした。</string>
     <string name="keyword_model_try_again">もう一度試す</string>
     <string name="keyword_model_undecided">モデルの動作確認で、基準を下回りました</string>
-    <string name="keyword_model_undecided_text">確認用の文での確信度が%s%%で、Tidiloの基準の90%%を下回りました。この端末では、キーワードが正しく付かない可能性があります。</string>
+    <string name="keyword_model_undecided_text">確認用の文での確信度が%s%%で、Tidiloの基準の90%%を下回りました。この端末では、タグが正しく付かない可能性があります。</string>
     <string name="keyword_model_use_anyway">このまま使う</string>
     <string name="keyword_model_delete_unused">使わずに削除</string>
     <string name="keyword_model_update_offered">新しいモデルがあります</string>
     <string name="keyword_model_update_offered_text">更新するまでは、今のモデルを使い続けます。</string>
     <string name="keyword_model_update_needed">モデルの更新が必要です</string>
-    <string name="keyword_model_paused_update">更新するまで、キーワードは自動で付きません。</string>
+    <string name="keyword_model_paused_update">更新するまで、タグは自動で付きません。</string>
     <string name="keyword_model_paused_update_later">その間に保存したページには、更新後に付けます。</string>
     <string name="keyword_model_update">更新（%s）</string>
     <string name="keyword_model_not_loadable">モデルを読み込めません</string>
-    <string name="keyword_model_paused_reload">もう一度ダウンロードするまで、キーワードは自動で付きません。</string>
+    <string name="keyword_model_paused_reload">もう一度ダウンロードするまで、タグは自動で付きません。</string>
     <string name="keyword_model_paused_reload_later">その間に保存したページには、あとで付けます。</string>
     <string name="keyword_model_download_again">もう一度ダウンロード（%s）</string>
     <string name="keyword_model_switch_text">新しく保存したページが対象です</string>
@@ -89,7 +89,7 @@
     <string name="keyword_model_number">キーワードモデル v%d</string>
     <string name="keyword_model_delete">モデルを削除</string>
     <string name="keyword_model_delete_title">モデルを削除しますか？</string>
-    <string name="keyword_model_delete_text">%sが空き、キーワードの自動付けはオフになります。付いているキーワードはそのまま残ります。</string>
+    <string name="keyword_model_delete_text">%sが空き、タグの自動付けはオフになります。付いているタグはそのまま残ります。</string>
     <string name="keyword_model_metered_title">モバイルデータを使いますか？</string>
     <string name="keyword_model_metered_text">従量制のネットワークに接続しています。ダウンロードには%sの通信が必要です。</string>
     <string name="keyword_model_metered_wait">Wi-Fiを待つ</string>
@@ -101,12 +101,12 @@
     <string name="keyword_model_notice">新しいモデルに更新できます。</string>
     <string name="keyword_model_decision_notice">モデルの確認が必要です。</string>
     <string name="keyword_model_open">キーワードモデルを開く</string>
-    <string name="keyword_run_offer_title">既存のブックマークにキーワードを付ける</string>
+    <string name="keyword_run_offer_title">既存のブックマークにタグを付ける</string>
     <plurals name="keyword_run_offer_text">
-        <item quantity="other">%1$d件のタイトルと説明文に出てくる製品名や会社名などを、キーワードとして付けます。同じ話題のブックマークを見つけやすくなります。</item>
+        <item quantity="other">%1$d件のタイトルと説明文に出てくる製品名や会社名などを、タグとして付けます。同じ話題のブックマークを見つけやすくなります。</item>
     </plurals>
     <string name="keyword_run_start">開始</string>
-    <string name="keyword_run_running_title">キーワードを付けています</string>
+    <string name="keyword_run_running_title">タグを付けています</string>
     <string name="keyword_run_running_text">%1$d / %2$d件・この画面を離れても続きます</string>
     <string name="keyword_run_waiting_update_title">モデルの更新を待っています</string>
     <plurals name="keyword_run_waiting_update_text">
@@ -116,18 +116,18 @@
     <plurals name="keyword_run_waiting_reload_text">
         <item quantity="other">%2$d件のうち%1$d件が残っています。もう一度ダウンロードすると、自動で続きから付けます。</item>
     </plurals>
-    <string name="keyword_run_finished_title">キーワードの追加が終わりました</string>
+    <string name="keyword_run_finished_title">タグの追加が終わりました</string>
     <plurals name="keyword_run_finished_added">
-        <item quantity="other">%1$d個のキーワードを付けました。</item>
+        <item quantity="other">%1$d個のタグを付けました。</item>
     </plurals>
-    <string name="keyword_run_finished_empty">キーワードのないブックマークは、%1$d件から%2$d件になりました。</string>
+    <string name="keyword_run_finished_empty">タグのないブックマークは、%1$d件から%2$d件になりました。</string>
     <string name="keyword_run_finished_both">%1$s%2$s</string>
-    <string name="keyword_run_finished_none">新しく付くキーワードはありませんでした。</string>
+    <string name="keyword_run_finished_none">新しく付くタグはありませんでした。</string>
     <plurals name="keyword_run_needed_update_text">
-        <item quantity="other">更新すると、%1$d件のブックマークにキーワードを付けられます。</item>
+        <item quantity="other">更新すると、%1$d件のブックマークにタグを付けられます。</item>
     </plurals>
     <plurals name="keyword_run_needed_reload_text">
-        <item quantity="other">もう一度ダウンロードすると、%1$d件のブックマークにキーワードを付けられます。</item>
+        <item quantity="other">もう一度ダウンロードすると、%1$d件のブックマークにタグを付けられます。</item>
     </plurals>
     <string name="keyword_run_no_model_text">製品名や会社名などを見つけて、新しいページと既存のブックマークに付けます。すべて端末内で動作します。モデルのダウンロードが必要です。</string>
     <string name="keyword_model_ready">キーワードモデルを使えます。</string>
@@ -1036,6 +1036,7 @@
     <string name="how_to_backup_body">機種変更の前に</string>
     <string name="how_to_browser_title">ブラウザから移す</string>
     <string name="how_to_browser_body">ブックマークごと</string>
+    <string name="how_to_keywords_body">見つけたキーワードで</string>
     <string name="how_to_ai_title">AIで要約</string>
     <string name="how_to_ai_body">詳細画面から</string>
     <string name="how_to_library_browse">見わたす</string>
@@ -1077,6 +1078,10 @@
     <string name="how_to_browser_step_choose">Tidiloでそのファイルを選ぶ</string>
     <string name="how_to_browser_step_add">「追加」をタップ</string>
     <string name="how_to_browser_hint">スマホで書き出せないときは、パソコンで。</string>
+    <string name="how_to_keywords_step_download">設定でモデルをダウンロード</string>
+    <string name="how_to_keywords_step_new">新しいページに自動で付く</string>
+    <string name="how_to_keywords_step_start">既存のブックマークは「開始」をタップ</string>
+    <string name="how_to_keywords_hint">AICoreがなくても使えます。解析は端末の中だけで行います。</string>
     <string name="how_to_ai_step_choose">設定で「AICore」を選ぶ</string>
     <string name="how_to_ai_step_run">詳細画面でAIボタンをタップ</string>
     <string name="how_to_ai_step_apply">要約とタグを選んで適用</string>

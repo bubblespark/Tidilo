@@ -31,7 +31,8 @@ internal fun BookmarkLikeIndicator(liked: Boolean) {
 
 internal fun openBookmarkInBrowser(context: Context, url: String, onOpened: () -> Unit) {
     runCatching {
-        context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).apply {
+        // Saved URLs keep the case of their scheme, but Android finds no app for "HTTPS".
+        context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri().normalizeScheme()).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK
         })
     }.onSuccess { onOpened() }.onFailure {

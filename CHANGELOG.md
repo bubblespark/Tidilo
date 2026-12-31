@@ -4,6 +4,14 @@ What changes for users in each version of Tidilo. Earlier versions are on the [R
 
 ## [Unreleased]
 
+### New features
+
+- **Open failed pages in the browser**: Pages and RSS feeds listed under Needs attention in Notification now have an Open in browser button, so you can check the page yourself, for example when it was not found.
+
+### Bug fixes
+
+- **Open in browser**: The button on a bookmark's detail page now also works when the saved address starts with HTTPS in capital letters.
+
 ## [0.7.0] - 2027-01-01
 
 ### New features

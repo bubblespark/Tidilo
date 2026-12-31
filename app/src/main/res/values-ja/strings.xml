@@ -21,6 +21,7 @@
     <string name="notification_empty">通知はありません</string>
     <string name="notification_more_actions_item">%1$s のその他の操作</string>
     <string name="notification_retry_item">%1$s を再試行</string>
+    <string name="notification_open_in_browser_item">%1$s をブラウザで開く</string>
     <string name="notification_details_show_item">%1$s の詳細を表示</string>
     <string name="notification_details_hide_item">%1$s の詳細を閉じる</string>
     <string name="share_saved">Tidiloに保存しました</string>

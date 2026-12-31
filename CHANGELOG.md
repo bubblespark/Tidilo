@@ -4,6 +4,8 @@ What changes for users in each version of Tidilo. Earlier versions are on the [R
 
 ## [Unreleased]
 
+## [0.7.0] - 2027-01-01
+
 ### New features
 
 - **Keyword model**: An optional model finds names of products, companies and more in the title and description of a page, right on your device and without AICore. New pages get these names as tags in the background, within a few minutes after you save them. Bookmarks you already have get them when you tap Start on the new card on Discover or on the Keyword model screen. Names the model is less sure of wait under Suggestions from this page when you choose existing tags while editing a bookmark's tags, where a tap turns them on or off. Download it (49 MB) in Settings > AI Analysis > Manage model, where you can also turn it off, update it and delete it. Tidilo tests it on your device first, and lets you choose whether to use it if the result is low. How to use Tidilo shows the steps.

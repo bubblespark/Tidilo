@@ -23,6 +23,7 @@ app/src/main/java/me/bubblespark/tidilo/
 │   ├── DomainPolicyManager.kt / DomainPolicyStore.kt
 │   ├── ImportOutcome.kt / ImportRepository.kt / ImportTask.kt / ImportNotificationMessages.kt / ImportTaskErrorMessages.kt
 │   ├── EntityCandidateExtractor.kt / EntityCandidateStore.kt / EntityMergeRepository.kt / EntityMergeSuggestions.kt / EntitySkeletonKey.kt / EntityTagPolicy.kt / PageTags.kt / VocabularyHealth.kt
+│   ├── LostJob.kt                       # Tells background workers whether Android gave up their job
 │   ├── RelatedScoring.kt                # Keyword weights and card selection for related bookmarks
 │   ├── LibraryVocabulary.kt             # Library spellings matched against the page of an AI review
 │   ├── Taxonomy.kt / TextSegmenter.kt

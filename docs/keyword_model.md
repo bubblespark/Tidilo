@@ -247,6 +247,8 @@ What stays as it was:
 - When the app is removed from Recents while the job itself runs, the job stays with Android, which decides when to start it again. That took between 37 s and 4.5 minutes on a Pixel with Android 17, and more than 10 minutes on an idle emulator with Android 16. Opening the app starts it at once.
 - Daily maintenance and the download of the model do not ask.
 
+While the jobs cannot be read, none counts as lost. The new runs of the tagging and of the details have no upper bound, unlike the three retries of an RSS fetch. Each run of the tagging still tags at least one bookmark.
+
 ### Run over existing bookmarks
 
 The user starts it on a card, on the Keyword model screen ([Settings](ui_settings.md#31-keyword-model-keywordmodelscreenkt)) or on Discover ([Discover](ui_discover.md#2-layout)). Both show and change the same run. `KeywordRuns` is the only place that decides what is shown (`keywordRunCard`) and that starts, stops, and closes.

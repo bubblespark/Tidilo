@@ -34,6 +34,7 @@ import me.bubblespark.tidilo.ui.theme.currentThemeSurfaces
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -289,7 +290,8 @@ private fun EntityToggleChips(
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        // Each chip already reserves 48dp in height; this only keeps names of two lines apart.
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         keyed.forEach { (entity, key) ->
             val isSelected = key in selectedKeys
@@ -332,6 +334,7 @@ private fun EntityToggleChip(
         color = backgroundColor,
         border = BorderStroke(visual.borderWidth, visual.borderColor),
         modifier = Modifier
+            .minimumInteractiveComponentSize()
             .clip(visual.shape)
             .toggleable(value = isSelected, role = Role.Checkbox, onValueChange = { onToggle() })
     ) {

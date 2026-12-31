@@ -1,6 +1,7 @@
 package me.bubblespark.tidilo.ui.screens.discover
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +18,7 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,7 +33,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import me.bubblespark.tidilo.R
+import me.bubblespark.tidilo.ui.components.LikeBurstLayer
+import me.bubblespark.tidilo.ui.components.LocalLikeBurst
 import me.bubblespark.tidilo.ui.components.TidiloModalBottomSheet
+import me.bubblespark.tidilo.ui.components.iconPop
+import me.bubblespark.tidilo.ui.components.rememberIconPop
+import me.bubblespark.tidilo.ui.components.rememberLikeBurst
+import me.bubblespark.tidilo.ui.components.rememberLikeTouch
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
 
 /** The card a long-press opened, with its reason label as shown on the shelf. */
@@ -71,44 +79,56 @@ internal fun DiscoverPeekSheet(
         }
     }
     TidiloModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, modifier = Modifier.testTag("discover_peek_sheet")) {
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            DiscoverPlate(item, MaterialTheme.shapes.large, Modifier.fillMaxWidth())
-            target.reason?.let { ReasonOverline(it) }
-            Text(item.title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 3, overflow = TextOverflow.Ellipsis)
-            Byline(item)
-            if (item.description.isNotBlank()) {
-                Text(item.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 8, overflow = TextOverflow.Ellipsis)
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = onToggleLike, modifier = Modifier.testTag("discover_peek_like")) {
-                    Icon(ImageVector.vectorResource(if (liked) R.drawable.ic_favorite_filled else R.drawable.ic_favorite), contentDescription = null,
-                        modifier = Modifier.size(18.dp))
-                    Text(stringResource(if (liked) R.string.discover_deck_unlike else R.string.discover_deck_like),
-                        modifier = Modifier.padding(start = 8.dp))
-                }
-                onSnooze?.let { snooze ->
-                    OutlinedButton(onClick = { closeThen(snooze) }, modifier = Modifier.testTag("discover_peek_snooze")) {
-                        Text(stringResource(R.string.discover_peek_snooze))
+        // The sheet is a window of its own, so the screen's layer cannot draw above it.
+        val likeBurst = rememberLikeBurst()
+        CompositionLocalProvider(LocalLikeBurst provides likeBurst) {
+            val likePop = rememberIconPop(liked)
+            val likeTouch = rememberLikeTouch(likePop)
+            Box {
+                Column(
+                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    DiscoverPlate(item, MaterialTheme.shapes.large, Modifier.fillMaxWidth())
+                    target.reason?.let { ReasonOverline(it) }
+                    Text(item.title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Byline(item)
+                    if (item.description.isNotBlank()) {
+                        Text(item.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 8, overflow = TextOverflow.Ellipsis)
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton(onClick = {
+                            likeTouch.onTap(!liked)
+                            onToggleLike()
+                        }, modifier = Modifier.testTag("discover_peek_like")) {
+                            Icon(ImageVector.vectorResource(if (liked) R.drawable.ic_favorite_filled else R.drawable.ic_favorite), contentDescription = null,
+                                modifier = Modifier.size(18.dp).then(likeTouch.anchor).iconPop(likePop))
+                            Text(stringResource(if (liked) R.string.discover_deck_unlike else R.string.discover_deck_like),
+                                modifier = Modifier.padding(start = 8.dp))
+                        }
+                        onSnooze?.let { snooze ->
+                            OutlinedButton(onClick = { closeThen(snooze) }, modifier = Modifier.testTag("discover_peek_snooze")) {
+                                Text(stringResource(R.string.discover_peek_snooze))
+                            }
+                        }
+                        onNeverAgain?.let { never ->
+                            OutlinedButton(onClick = { closeThen(never) }, modifier = Modifier.testTag("discover_peek_never")) {
+                                Text(stringResource(R.string.discover_peek_never))
+                            }
+                        }
+                        OutlinedButton(onClick = { closeThen(onAddToCollection) }, modifier = Modifier.testTag("discover_peek_collection")) {
+                            Text(stringResource(R.string.discover_peek_add_to_collection))
+                        }
+                        onSelect?.let { select ->
+                            OutlinedButton(onClick = { closeThen(select) }, modifier = Modifier.testTag("discover_peek_select")) {
+                                Text(stringResource(R.string.selection_select))
+                            }
+                        }
                     }
                 }
-                onNeverAgain?.let { never ->
-                    OutlinedButton(onClick = { closeThen(never) }, modifier = Modifier.testTag("discover_peek_never")) {
-                        Text(stringResource(R.string.discover_peek_never))
-                    }
-                }
-                OutlinedButton(onClick = { closeThen(onAddToCollection) }, modifier = Modifier.testTag("discover_peek_collection")) {
-                    Text(stringResource(R.string.discover_peek_add_to_collection))
-                }
-                onSelect?.let { select ->
-                    OutlinedButton(onClick = { closeThen(select) }, modifier = Modifier.testTag("discover_peek_select")) {
-                        Text(stringResource(R.string.selection_select))
-                    }
-                }
+                LikeBurstLayer(likeBurst, Modifier.matchParentSize())
             }
         }
     }

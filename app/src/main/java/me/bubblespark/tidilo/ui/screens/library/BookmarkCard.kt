@@ -52,6 +52,11 @@ import me.bubblespark.tidilo.ui.components.TidiloSurface
 import me.bubblespark.tidilo.ui.theme.SurfaceRole
 import me.bubblespark.tidilo.ui.theme.currentThemeSurfaces
 import me.bubblespark.tidilo.ui.components.TidiloBadgeSurface
+import me.bubblespark.tidilo.ui.components.iconPop
+import me.bubblespark.tidilo.ui.components.pressLift
+import me.bubblespark.tidilo.ui.components.rememberCardPress
+import me.bubblespark.tidilo.ui.components.rememberIconPop
+import me.bubblespark.tidilo.ui.components.rememberLikeTouch
 import me.bubblespark.tidilo.ui.theme.ChipResolvedColors
 import me.bubblespark.tidilo.ui.theme.TagChip
 import me.bubblespark.tidilo.ui.theme.tagChipColors
@@ -117,11 +122,14 @@ internal fun BookmarkItemCard(
     val selected by rememberSelected(selection, bookmark.id)
     val highlight = animateFloatAsState(if (selected) 1f else 0f, highlightSpec, label = "selection_highlight")
     val selectedState = stringResource(if (selected) R.string.selection_selected else R.string.selection_not_selected)
+    val press = rememberCardPress()
     TidiloSurface(
         onClick = { if (selection == null) onClick() else selection.toggle(bookmark.id) },
         role = SurfaceRole.BOOKMARK_CARD,
         accent = LocalCardAccentColor.current,
+        interactionSource = press.interaction,
         modifier = modifier.fillMaxWidth()
+            .pressLift(press)
             .selectionHighlight({ highlight.value }, MaterialTheme.colorScheme.primary,
                 currentThemeSurfaces().resolve(SurfaceRole.BOOKMARK_CARD).shape, over = true)
             .then(if (selection == null) Modifier else Modifier.semantics {
@@ -190,11 +198,18 @@ internal fun BookmarkItemCard(
                 }
 
                 if (selection != null) Spacer(Modifier.size(48.dp))
-                else Box(modifier = Modifier.offset(x = 14.dp, y = (-12).dp).size(48.dp).clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null, role = Role.Button, onClick = onToggleLike
-                ), contentAlignment = Alignment.Center) {
-                    BookmarkLikeIndicator(bookmark.isLiked)
+                else {
+                    val likePop = rememberIconPop(bookmark.isLiked)
+                    val likeTouch = rememberLikeTouch(likePop)
+                    Box(modifier = Modifier.offset(x = 14.dp, y = (-12).dp).size(48.dp).then(likeTouch.anchor).clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null, role = Role.Button, onClick = {
+                            likeTouch.onTap(!bookmark.isLiked)
+                            onToggleLike()
+                        }
+                    ), contentAlignment = Alignment.Center) {
+                        BookmarkLikeIndicator(bookmark.isLiked, Modifier.iconPop(likePop))
+                    }
                 }
             }
 

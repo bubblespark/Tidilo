@@ -1,17 +1,13 @@
 package me.bubblespark.tidilo.ui.screens.discover
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -63,6 +59,10 @@ import me.bubblespark.tidilo.data.ImportTask
 import me.bubblespark.tidilo.data.discover.DiscoverReason
 import me.bubblespark.tidilo.data.discover.DiscoverShelf
 import me.bubblespark.tidilo.data.keywordmodel.KeywordRunCard
+import me.bubblespark.tidilo.ui.components.CardPress
+import me.bubblespark.tidilo.ui.components.LiftFromStart
+import me.bubblespark.tidilo.ui.components.pressLift
+import me.bubblespark.tidilo.ui.components.rememberCardPress
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
 import me.bubblespark.tidilo.ui.screens.library.LocalDetailSeed
 import me.bubblespark.tidilo.ui.util.TimeFormatter
@@ -91,8 +91,8 @@ internal class DiscoverActions(
 
 /** The plate's half of the card → Detail hero morph (§7.2), keyed by the surface Detail is opened with. */
 @Composable
-internal fun Modifier.discoverPlate(item: BookmarkItem, shelf: DiscoverShelf, actions: DiscoverActions): Modifier =
-    sharedPlate(actions.plateTransition, PlateKey(item.id, surfaceOf(shelf).code))
+internal fun Modifier.discoverPlate(item: BookmarkItem, shelf: DiscoverShelf, actions: DiscoverActions, press: CardPress? = null): Modifier =
+    sharedPlate(actions.plateTransition, PlateKey(item.id, surfaceOf(shelf).code), press)
 
 /** The card that opened the Peek sheet gets focus back when the sheet closes (§10). */
 internal class PeekFocus(val id: String, val requester: FocusRequester)
@@ -107,7 +107,8 @@ internal fun Modifier.discoverImpression(id: String, shelf: DiscoverShelf, actio
 
 /**
  * Tap target, long-press Peek (§6), impression tracking, and one merged announcement (title, reason,
- * domain) for a card. The card lifts (scale 1.03) while pressed. [openOrPage] comes from the card's row, if any.
+ * domain) for a card. The card lifts while pressed, unless its parent clips it ([lifts]). [openOrPage] comes from the
+ * card's row, if any.
  */
 @Composable
 internal fun Modifier.discoverCard(
@@ -116,14 +117,13 @@ internal fun Modifier.discoverCard(
     reason: String?,
     actions: DiscoverActions,
     onDoubleClick: (() -> Unit)? = null,
+    press: CardPress = rememberCardPress(),
+    lifts: Boolean = true,
     openOrPage: (open: () -> Unit) -> Unit = { it() }
 ): Modifier {
     val domain = rememberDomainLabel(item)
     val description = listOf(item.title, reason, domain).filterNot { it.isNullOrBlank() }.joinToString(", ")
     val haptic = LocalHapticFeedback.current
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val lift = animateFloatAsState(if (pressed) 1.03f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "cardLift")
     val peekFocus = LocalPeekFocus.current
     val detailSeed = LocalDetailSeed.current
     val openLabel = stringResource(R.string.discover_open)
@@ -136,15 +136,11 @@ internal fun Modifier.discoverCard(
         .then(if (peekFocus?.id == item.id) Modifier.focusRequester(peekFocus.requester) else Modifier)
         .discoverImpression(item.id, shelf, actions)
         .dealFlip()
-        .graphicsLayer {
-            // Read in the draw phase so a press does not recompose the card every frame.
-            scaleX = lift.value
-            scaleY = lift.value
-        }
+        .then(if (lifts) Modifier.pressLift(press) else Modifier)
         // A screen reader picks one card by focus, so its action opens a cut-off card too. Outer semantics win.
         .semantics { onClick(openLabel) { open(); true } }
         .combinedClickable(
-            interactionSource = interaction,
+            interactionSource = press.interaction,
             indication = LocalIndication.current,
             onLongClickLabel = stringResource(R.string.discover_peek),
             onLongClick = {
@@ -205,11 +201,12 @@ internal fun DiscoverPlateCard(
     overline: String? = null,
     openOrPage: (open: () -> Unit) -> Unit = { it() }
 ) {
+    val press = rememberCardPress()
     PlateCard(
         item = item,
         width = width,
-        modifier = modifier.discoverCard(item, shelf, reasonText(reason), actions, openOrPage = openOrPage),
-        plateModifier = Modifier.discoverPlate(item, shelf, actions),
+        modifier = modifier.discoverCard(item, shelf, reasonText(reason), actions, press = press, openOrPage = openOrPage),
+        plateModifier = Modifier.discoverPlate(item, shelf, actions, press),
         overline = overline
     )
 }
@@ -263,12 +260,15 @@ internal fun PlateRow(
     reasonAsChip: Boolean = false
 ) {
     val reasonLabel = reasonText(reason)
+    val press = rememberCardPress()
     Row(
-        modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).discoverCard(item, shelf, reasonLabel, actions).padding(vertical = 6.dp),
+        modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
+            .discoverCard(item, shelf, reasonLabel, actions, press = press, lifts = false).padding(vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        DiscoverPlate(item, MaterialTheme.shapes.medium, Modifier.width(PlateSize.XS.width).discoverPlate(item, shelf, actions), compact = true)
+        DiscoverPlate(item, MaterialTheme.shapes.medium, Modifier.width(PlateSize.XS.width)
+            .pressLift(press, LiftFromStart).discoverPlate(item, shelf, actions, press), compact = true)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(item.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)

@@ -1,12 +1,15 @@
 package me.bubblespark.tidilo.ui.navigation
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -14,7 +17,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,29 +35,34 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.ui.components.ChromeBlurBackground
 import me.bubblespark.tidilo.ui.components.HeaderDefaults
+import me.bubblespark.tidilo.ui.components.iconPop
 import me.bubblespark.tidilo.ui.components.rememberAppChromeBackdropInput
+import me.bubblespark.tidilo.ui.components.rememberIconPop
 import me.bubblespark.tidilo.ui.components.screenActionInsets
 
 private val FabSize = 56.dp
@@ -195,23 +202,23 @@ private fun FloatingNavigationItem(
         TopLevelDestination.LIBRARY -> "floating_nav_library"
         TopLevelDestination.SEARCH -> "floating_nav_search"
     }
-    val containerColor = if (selected) {
-        MaterialTheme.colorScheme.secondaryContainer
-    } else {
-        Color.Transparent
-    }
-    val contentColor = if (selected) {
-        MaterialTheme.colorScheme.onSecondaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    val colors = MaterialTheme.colorScheme
+    val motion = MaterialTheme.motionScheme
+    // Not Color.Transparent: it is black, so the pill would pass through gray.
+    val containerColor = animateColorAsState(
+        colors.secondaryContainer.copy(alpha = if (selected) 1f else 0f), motion.fastEffectsSpec(), label = "floating_nav_pill"
+    )
+    val contentColor = animateColorAsState(
+        if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant, motion.fastEffectsSpec(), label = "floating_nav_icon"
+    )
+    val iconPop = rememberIconPop(selected, armed = true, onFrom = 0.6f, offFrom = 1f)
 
     Row(
         modifier = Modifier
             .height(ItemSize)
             .widthIn(min = ItemSize)
             .clip(CircleShape)
-            .background(containerColor)
+            .drawBehind { drawRect(containerColor.value) }
             .selectable(
                 selected = selected,
                 role = Role.Tab,
@@ -223,24 +230,34 @@ private fun FloatingNavigationItem(
                 }
             }
             .testTag(tag)
-            .animateContentSize(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>())
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
-        Icon(
-            imageVector = ImageVector.vectorResource(if (selected) destination.selectedIcon else destination.unselectedIcon),
-            contentDescription = null,
-            tint = contentColor
-        )
-        if (showLabel) {
-            Spacer(modifier = Modifier.width(LabelGap))
+        // An Icon with an animated tint redraws a changed image only once the tint moves, which left the old one for two frames.
+        key(selected) {
+            Icon(
+                painter = rememberVectorPainter(
+                    ImageVector.vectorResource(if (selected) destination.selectedIcon else destination.unselectedIcon)
+                ),
+                tint = { contentColor.value },
+                contentDescription = null,
+                modifier = Modifier.iconPop(iconPop)
+            )
+        }
+        AnimatedVisibility(
+            visible = showLabel,
+            enter = expandHorizontally(motion.defaultSpatialSpec(), expandFrom = Alignment.Start) + fadeIn(motion.defaultEffectsSpec()),
+            exit = shrinkHorizontally(motion.defaultEffectsSpec(), shrinkTowards = Alignment.Start) + fadeOut(motion.fastEffectsSpec())
+        ) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
-                color = contentColor,
+                color = colors.onSecondaryContainer,
                 maxLines = 1,
-                softWrap = false
+                softWrap = false,
+                // While it leaves, the tab is already announced by its description.
+                modifier = Modifier.padding(start = LabelGap).then(if (showLabel) Modifier else Modifier.clearAndSetSemantics {})
             )
         }
     }

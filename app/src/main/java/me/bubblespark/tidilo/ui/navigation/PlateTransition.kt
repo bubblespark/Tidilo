@@ -21,7 +21,11 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.navigation.NavBackStackEntry
+import me.bubblespark.tidilo.ui.components.CardPress
+import me.bubblespark.tidilo.ui.components.liftScale
 import me.bubblespark.tidilo.ui.screens.discover.rememberReducedMotion
 
 /** The `SharedTransitionLayout` around `NavHost`; null under reduced motion. */
@@ -47,7 +51,7 @@ internal class PlateTransition(
     val isRunning: Boolean get() = scope.isTransitionActive || animatedScope.transition.isRunning
 
     @Composable
-    fun Modifier.sharedPlate(key: PlateKey): Modifier = with(scope) {
+    fun Modifier.sharedPlate(key: PlateKey, press: CardPress?): Modifier = with(scope) {
         val motion = MaterialTheme.motionScheme
         sharedBounds(
             sharedContentState = rememberSharedContentState(key),
@@ -55,7 +59,14 @@ internal class PlateTransition(
             enter = fadeIn(motion.defaultEffectsSpec()),
             exit = fadeOut(motion.defaultEffectsSpec()),
             boundsTransform = { _, _ -> motion.defaultSpatialSpec() }
-        )
+        ).then(if (press == null) Modifier else Modifier.graphicsLayer {
+            // The overlay places the plate where the lifted card has it, but without the card's scale.
+            if (scope.isTransitionActive) {
+                scaleX = press.liftScale()
+                scaleY = press.liftScale()
+                transformOrigin = TransformOrigin(0f, 0f)
+            }
+        })
     }
 
     /**
@@ -90,10 +101,10 @@ internal fun rememberPlateTransition(): PlateTransition? {
 internal fun Modifier.aboveSharedPlate(transition: PlateTransition?): Modifier =
     if (transition == null) this else with(transition) { this@aboveSharedPlate.aboveSharedPlate() }
 
-/** Applies [PlateTransition.sharedPlate] when [transition] exists. */
+/** Applies [PlateTransition.sharedPlate] when [transition] exists. [press] is that of the card that lifts the plate. */
 @Composable
-internal fun Modifier.sharedPlate(transition: PlateTransition?, key: PlateKey): Modifier =
-    if (transition == null) this else with(transition) { this@sharedPlate.sharedPlate(key) }
+internal fun Modifier.sharedPlate(transition: PlateTransition?, key: PlateKey, press: CardPress? = null): Modifier =
+    if (transition == null) this else with(transition) { this@sharedPlate.sharedPlate(key, press) }
 
 /**
  * [sharedPlate] for a plate that stays composed outside the viewport, unlike one in a lazy list: it is shared only

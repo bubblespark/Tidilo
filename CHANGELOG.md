@@ -7,6 +7,7 @@ What changes for users in each version of Tidilo. Earlier versions are on the [R
 ### New features
 
 - **Open failed pages in the browser**: Pages and RSS feeds listed under Needs attention in Notification now have an Open in browser button, so you can check the page yourself, for example when it was not found.
+- **Livelier touches**: Liking a bookmark scatters small hearts around your finger. Cards lift while you press them, the stacked cards of Domain, RSS and Collection fan out, and the bar at the bottom changes tabs more smoothly. When animations are turned off in Android, nothing moves.
 
 ### Bug fixes
 

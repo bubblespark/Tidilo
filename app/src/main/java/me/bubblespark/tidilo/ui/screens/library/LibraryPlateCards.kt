@@ -3,6 +3,7 @@ package me.bubblespark.tidilo.ui.screens.library
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -52,6 +53,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.engagement.EngagementSurface
+import me.bubblespark.tidilo.ui.components.CardPress
+import me.bubblespark.tidilo.ui.components.LiftFromStart
+import me.bubblespark.tidilo.ui.components.pressLift
+import me.bubblespark.tidilo.ui.components.rememberCardPress
 import me.bubblespark.tidilo.ui.navigation.PlateKey
 import me.bubblespark.tidilo.ui.navigation.PlateTransition
 import me.bubblespark.tidilo.ui.navigation.sharedPlate
@@ -123,7 +128,8 @@ private fun Modifier.libraryCard(
     onOpen: (String) -> Unit,
     onPeek: (BookmarkItem) -> Unit,
     selection: CardSelection?,
-    selected: Boolean
+    selected: Boolean,
+    press: CardPress
 ): Modifier {
     val haptic = LocalHapticFeedback.current
     val detailSeed = LocalDetailSeed.current
@@ -134,6 +140,8 @@ private fun Modifier.libraryCard(
     return this
         .testTag(tag)
         .combinedClickable(
+            interactionSource = press.interaction,
+            indication = LocalIndication.current,
             role = if (selection == null) Role.Button else Role.Checkbox,
             onClickLabel = if (selection == null) stringResource(R.string.discover_open) else null,
             onLongClickLabel = if (selection == null) stringResource(R.string.discover_peek) else null,
@@ -186,15 +194,17 @@ internal fun LibraryPlateCard(
     val time = rememberRelativeTime(item)
     val selected by rememberSelected(selection, item.id)
     val highlight = animateFloatAsState(if (selected) 1f else 0f, highlightSpec, label = "selection_highlight")
+    val press = rememberCardPress()
     Column(
         // No clip: a rounded clip would cut the caption's bottom-left glyph; the plate keeps its own shape.
         modifier.fillMaxWidth()
+            .pressLift(press)
             .selectionHighlight({ highlight.value }, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium, GridHighlightOutset)
-            .libraryCard(item, "library_card_${item.id}", showRssSource, domain, time, onOpen, onPeek, selection, selected),
+            .libraryCard(item, "library_card_${item.id}", showRssSource, domain, time, onOpen, onPeek, selection, selected, press),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         DiscoverPlate(item, MaterialTheme.shapes.medium,
-            Modifier.fillMaxWidth().padding(bottom = 6.dp).sharedPlate(plateTransition, libraryPlateKey(item)))
+            Modifier.fillMaxWidth().padding(bottom = 6.dp).sharedPlate(plateTransition, libraryPlateKey(item), press))
         Text(domain, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(item.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface,
@@ -219,17 +229,20 @@ internal fun LibraryPlateRow(
     val time = rememberRelativeTime(item)
     val selected by rememberSelected(selection, item.id)
     val highlight = animateFloatAsState(if (selected) 1f else 0f, highlightSpec, label = "selection_highlight")
+    val press = rememberCardPress()
     Row(
         modifier.fillMaxWidth()
             .selectionHighlight({ highlight.value }, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium, RowHighlightOutset)
             .clip(MaterialTheme.shapes.medium)
-            .libraryCard(item, "library_row_${item.id}", showRssSource, domain, time, onOpen, onPeek, selection, selected)
+            .libraryCard(item, "library_row_${item.id}", showRssSource, domain, time, onOpen, onPeek, selection, selected, press)
             .padding(vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         DiscoverPlate(item, MaterialTheme.shapes.medium,
-            Modifier.width(PlateSize.XS.width).sharedPlate(plateTransition, libraryPlateKey(item)), compact = true)
+            // The rows are 4dp apart, so only the image lifts.
+            Modifier.width(PlateSize.XS.width).pressLift(press, LiftFromStart)
+                .sharedPlate(plateTransition, libraryPlateKey(item), press), compact = true)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(item.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)

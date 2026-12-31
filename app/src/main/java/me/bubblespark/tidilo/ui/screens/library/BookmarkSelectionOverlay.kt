@@ -74,6 +74,8 @@ import me.bubblespark.tidilo.data.CollectionRepository
 import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.ui.components.SelectionPanel
 import me.bubblespark.tidilo.ui.components.TidiloAlertDialog
+import me.bubblespark.tidilo.ui.components.iconPop
+import me.bubblespark.tidilo.ui.components.rememberIconPop
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
 import me.bubblespark.tidilo.ui.theme.SurfaceRole
 import me.bubblespark.tidilo.ui.theme.ThemeCorner
@@ -232,7 +234,9 @@ private fun noticeText(notice: SelectionNotice): String = when (notice) {
 @Composable
 private fun counted(@PluralsRes id: Int, count: Int) = pluralStringResource(id, count, count)
 
-private class PanelAction(val label: String, val description: String, val icon: ImageVector, val tint: Color, val tag: String, val run: () -> Unit)
+/** [on] is the state that the icon shows, for an action that has one. */
+private class PanelAction(val label: String, val description: String, val icon: ImageVector, val tint: Color, val tag: String,
+    val on: Boolean = false, val run: () -> Unit)
 
 /** The count with Select all and Cancel, above one equal-width button per action. */
 @Composable
@@ -278,19 +282,19 @@ private fun panelActions(selection: BookmarkSelection, actions: SelectionActions
     val private = selection.allPrivate
     return listOfNotNull(
         PanelAction(stringResource(R.string.common_delete), counted(R.plurals.selection_delete_description, count),
-            ImageVector.vectorResource(R.drawable.ic_delete), colors.error, "selection_delete", actions.delete),
+            ImageVector.vectorResource(R.drawable.ic_delete), colors.error, "selection_delete", run = actions.delete),
         PanelAction(stringResource(R.string.selection_collection), counted(R.plurals.selection_collection_description, count),
-            ImageVector.vectorResource(R.drawable.ic_star), colors.onSurfaceVariant, "selection_collections", actions.collections),
+            ImageVector.vectorResource(R.drawable.ic_star), colors.onSurfaceVariant, "selection_collections", run = actions.collections),
         PanelAction(stringResource(if (liked) R.string.bookmark_unlike else R.string.bookmark_like),
             counted(if (liked) R.plurals.selection_unlike_description else R.plurals.selection_like_description, count),
             ImageVector.vectorResource(if (liked) R.drawable.ic_favorite_filled else R.drawable.ic_favorite),
-            if (liked) colors.error else colors.onSurfaceVariant, "selection_like") { actions.setLiked(!liked) },
+            if (liked) colors.error else colors.onSurfaceVariant, "selection_like", on = liked) { actions.setLiked(!liked) },
         PanelAction(stringResource(if (private) R.string.selection_not_private else R.string.selection_private),
             counted(if (private) R.plurals.selection_not_private_description else R.plurals.selection_private_description, count),
             ImageVector.vectorResource(if (private) R.drawable.ic_lock_open else R.drawable.ic_lock), colors.onSurfaceVariant, "selection_private") { actions.setPrivate(!private) },
         if (selection.filter.collectionId == null) null
         else PanelAction(stringResource(R.string.selection_remove), counted(R.plurals.selection_remove_description, count),
-            ImageVector.vectorResource(R.drawable.ic_do_not_disturb_on), colors.onSurfaceVariant, "selection_remove", actions.remove)
+            ImageVector.vectorResource(R.drawable.ic_do_not_disturb_on), colors.onSurfaceVariant, "selection_remove", run = actions.remove)
     )
 }
 
@@ -323,15 +327,19 @@ private fun ActionGrid(actions: List<PanelAction>, enabled: Boolean) {
 @Composable
 private fun ActionButton(action: PanelAction, enabled: Boolean, labelBaseline: Dp, modifier: Modifier) {
     val disabled = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+    val pop = rememberIconPop(action.on)
     Column(
         modifier.clip(MaterialTheme.shapes.medium)
-            .clickable(enabled = enabled, role = Role.Button, onClick = action.run)
+            .clickable(enabled = enabled, role = Role.Button, onClick = {
+                pop.arm()
+                action.run()
+            })
             .semantics(mergeDescendants = true) { contentDescription = action.description }
             .heightIn(min = 48.dp).padding(horizontal = ActionPadding, vertical = 6.dp).testTag(action.tag),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
     ) {
-        Icon(action.icon, contentDescription = null, tint = if (enabled) action.tint else disabled, modifier = Modifier.size(22.dp))
+        Icon(action.icon, contentDescription = null, tint = if (enabled) action.tint else disabled, modifier = Modifier.size(22.dp).iconPop(pop))
         // The description names the action and the count, so the label is not read again.
         Text(action.label, Modifier.paddingFromBaseline(top = labelBaseline).clearAndSetSemantics {}, style = MaterialTheme.typography.labelMedium,
             color = if (enabled) MaterialTheme.colorScheme.onSurface else disabled, maxLines = 1, overflow = TextOverflow.Ellipsis)

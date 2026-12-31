@@ -6,9 +6,11 @@ import me.bubblespark.tidilo.ui.theme.themeCorner
 import me.bubblespark.tidilo.ui.theme.CollectionColorPalette
 import me.bubblespark.tidilo.data.db.CollectionWithCount
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.bubblespark.tidilo.R
+import me.bubblespark.tidilo.ui.components.rememberCardPress
 
 enum class CollectionPresetIcon(val id: String, @DrawableRes val icon: Int) {
     FOLDER("folder", R.drawable.ic_folder),
@@ -115,6 +118,7 @@ private fun CollectionCardVisual(
         )
     }
     val symbol = item.customSymbol?.takeIf { it.isNotBlank() }
+    val press = rememberCardPress()
 
     Box(
         modifier = modifier
@@ -130,6 +134,7 @@ private fun CollectionCardVisual(
                 .padding(start = stackOffset * 2)
                 .height(cardHeight)
                 .align(Alignment.TopStart)
+                .deckSheet(2, press)
         ) {
             Box(
                 modifier = Modifier
@@ -148,6 +153,7 @@ private fun CollectionCardVisual(
                 .height(cardHeight)
                 .align(Alignment.TopStart)
                 .offset(y = stackOffset)
+                .deckSheet(1, press)
         ) {
             Box(
                 modifier = Modifier
@@ -169,6 +175,8 @@ private fun CollectionCardVisual(
                 .padding(end = stackOffset * 2)
                 .height(cardHeight)
                 .align(Alignment.BottomStart)
+                .deckSheet(0, press),
+            interaction = press.interaction
         ) {
             Box(
                 modifier = Modifier.fillMaxSize()
@@ -364,6 +372,7 @@ private fun CollectionLayer(
     modifier: Modifier,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
+    interaction: MutableInteractionSource? = null,
     content: @Composable () -> Unit
 ) {
     val shape = MaterialTheme.shapes.largeIncreased
@@ -378,6 +387,9 @@ private fun CollectionLayer(
             .clip(shape)
             .background(container)
             .border(1.dp, accent.copy(alpha = if (depth == 0) 0.5f else 0.32f), shape)
-            .then(if (onClick != null) Modifier.combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick) else Modifier)
+            .then(if (onClick != null) Modifier.combinedClickable(
+                interactionSource = interaction, indication = LocalIndication.current,
+                role = Role.Button, onClick = onClick, onLongClick = onLongClick
+            ) else Modifier)
     ) { content() }
 }

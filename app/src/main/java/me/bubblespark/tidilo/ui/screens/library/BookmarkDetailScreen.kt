@@ -86,6 +86,9 @@ import me.bubblespark.tidilo.ui.components.rememberDomainVisual
 import me.bubblespark.tidilo.ui.components.rememberOgImage
 import androidx.compose.ui.res.vectorResource
 import me.bubblespark.tidilo.ui.components.TidiloAlertDialog
+import me.bubblespark.tidilo.ui.components.iconPop
+import me.bubblespark.tidilo.ui.components.rememberIconPop
+import me.bubblespark.tidilo.ui.components.rememberLikeTouch
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.foundation.layout.PaddingValues
@@ -678,10 +681,15 @@ internal fun BookmarkDetailScreen(
                                     }
                                 )
                             }
+                            // The sheet covers the star while collections change, so it springs once the sheet has closed.
+                            val starPop = rememberIconPop(hasCollection, hold = collectionSheetState.phase != DetailCollectionSheetPhase.CLOSED)
                             TidiloIconButton(
                                 role = SurfaceRole.TOOLBAR_ACTION,
                                 onClick = {
-                                    if (detailAiModel.state.value == DetailAiState.Idle) collectionSheetState.openSelector()
+                                    if (detailAiModel.state.value == DetailAiState.Idle) {
+                                        starPop.arm()
+                                        collectionSheetState.openSelector()
+                                    }
                                 },
                                 modifier = Modifier.size(HeaderDefaults.DetailActionSize).semantics { selected = hasCollection }
                             ) {
@@ -689,17 +697,22 @@ internal fun BookmarkDetailScreen(
                                     contentDescription = stringResource(R.string.bookmark_collection_action),
                                     tint = if (hasCollection) collectionMembershipColor(MaterialTheme.colorScheme.surfaceContainerHighest)
                                         else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(22.dp))
+                                    modifier = Modifier.size(22.dp).iconPop(starPop))
                             }
+                            val likePop = rememberIconPop(bookmark.isLiked)
+                            val likeTouch = rememberLikeTouch(likePop)
                             TidiloIconToggleButton(role = SurfaceRole.LIKE_ACTION, checked = bookmark.isLiked, onCheckedChange = {
                                 // Like flips the stored flag; the seed's flag may be stale, so wait for Room's row.
-                                if (isStored) viewModel.toggleLike(bookmark.id, EngagementSurface.DETAIL)
+                                if (isStored) {
+                                    likeTouch.onTap(!bookmark.isLiked)
+                                    viewModel.toggleLike(bookmark.id, EngagementSurface.DETAIL)
+                                }
                             }, modifier = Modifier.size(HeaderDefaults.DetailActionSize)) {
                                 Icon(
                                     imageVector = ImageVector.vectorResource(if (bookmark.isLiked) R.drawable.ic_favorite_filled else R.drawable.ic_favorite),
                                     contentDescription = stringResource(if (bookmark.isLiked) R.string.bookmark_unlike else R.string.bookmark_like),
                                     tint = if (bookmark.isLiked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(22.dp)
+                                    modifier = Modifier.size(22.dp).then(likeTouch.anchor).iconPop(likePop)
                                 )
                             }
                         }

@@ -115,6 +115,7 @@ import me.bubblespark.tidilo.ui.components.KeywordRunCardContent
 import me.bubblespark.tidilo.ui.components.LocalCacheVisualSource
 import me.bubblespark.tidilo.ui.components.PlateCarousel
 import me.bubblespark.tidilo.ui.components.plateRowFit
+import me.bubblespark.tidilo.ui.components.rememberCardPress
 import me.bubblespark.tidilo.ui.screens.library.rememberDetailHeroPalette
 
 internal val ShelfMargin = 16.dp
@@ -161,15 +162,16 @@ internal fun HeroShelf(
     val topMat = palette.topEdgeColor.takeUnless { it == Color.Transparent } ?: fallback
     val bottomMat = palette.bottomEdgeColor.takeUnless { it == Color.Transparent } ?: fallback
     val reasonLabel = reasonText(pick.reason)
+    val press = rememberCardPress()
     Column(modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().background(topMat)) { masthead() }
-        Column(Modifier.fillMaxWidth().clip(HeroBottomShape).background(bottomMat).discoverCard(item, DiscoverShelf.HERO, reasonLabel, actions)) {
+        Column(Modifier.fillMaxWidth().clip(HeroBottomShape).background(bottomMat).discoverCard(item, DiscoverShelf.HERO, reasonLabel, actions, press = press)) {
             // Parallax (§7.4): the plate trails the scroll and slides under the caption mat below it.
             Box(Modifier.fillMaxWidth().graphicsLayer { translationY = parallax() }) {
                 // The feather is drawn inside the shared plate, so it stays on the plate while the plate
                 // morphs to and from Detail in the shared-transition overlay.
                 DiscoverPlateContent(item, ogState, visuals.domain, RectangleShape,
-                    Modifier.fillMaxWidth().discoverPlate(item, DiscoverShelf.HERO, actions).plateFeather(topMat, bottomMat))
+                    Modifier.fillMaxWidth().discoverPlate(item, DiscoverShelf.HERO, actions, press).plateFeather(topMat, bottomMat))
             }
             Column(Modifier.zIndex(1f).fillMaxWidth().background(bottomMat)
                 .padding(start = 20.dp + startInset, end = 20.dp + endInset, top = 16.dp, bottom = 16.dp),
@@ -801,13 +803,14 @@ private fun Postcard(
     val postmark = remember(item.createdAt) {
         Instant.ofEpochMilli(item.createdAt).atZone(ZoneId.systemDefault()).format(postmarkFormat)
     }
+    val press = rememberCardPress()
     val cardInteraction = if (isTop) {
-        Modifier.discoverCard(item, DiscoverShelf.DECK, null, actions, onDoubleClick)
+        Modifier.discoverCard(item, DiscoverShelf.DECK, null, actions, onDoubleClick, press)
     } else {
         Modifier.clearAndSetSemantics {}
     }
     val plateInteraction = if (isTop) {
-        Modifier.fillMaxWidth().discoverPlate(item, DiscoverShelf.DECK, actions)
+        Modifier.fillMaxWidth().discoverPlate(item, DiscoverShelf.DECK, actions, press)
     } else {
         Modifier.fillMaxWidth()
     }
@@ -856,10 +859,11 @@ internal fun SleepingGemsShelf(picks: List<DiscoverPick>, actions: DiscoverActio
     val feature = picks.firstOrNull() ?: return
     Column(Modifier.padding(horizontal = ShelfMargin), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val reason = reasonText(feature.reason)
-        Column(Modifier.fillMaxWidth().discoverCard(feature.item, DiscoverShelf.SLEEPING_GEMS, reason, actions),
+        val press = rememberCardPress()
+        Column(Modifier.fillMaxWidth().discoverCard(feature.item, DiscoverShelf.SLEEPING_GEMS, reason, actions, press = press),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             reason?.let { ReasonOverline(it) }
-            DiscoverPlate(feature.item, FeatureShape, Modifier.fillMaxWidth().discoverPlate(feature.item, DiscoverShelf.SLEEPING_GEMS, actions))
+            DiscoverPlate(feature.item, FeatureShape, Modifier.fillMaxWidth().discoverPlate(feature.item, DiscoverShelf.SLEEPING_GEMS, actions, press))
             Text(feature.item.title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (feature.item.description.isNotBlank()) {

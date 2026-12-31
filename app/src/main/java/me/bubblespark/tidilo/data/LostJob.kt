@@ -24,10 +24,14 @@ internal fun isJobLost(importance: Int, hasJob: () -> Boolean): Boolean =
         false
     }
 
-/** Whether a waiting or running job names [workId]. WorkManager puts the ID of the work into the extras of its job. */
+/**
+ * Whether a waiting or running job names [workId]. WorkManager puts the ID of the work into the extras of its job, among
+ * values of other types, for which `getString` would log a warning.
+ */
+@Suppress("DEPRECATION") // The typed calls need to know the type of the value.
 internal fun hasJob(context: Context, workId: UUID): Boolean =
     context.getSystemService(JobScheduler::class.java).pendingJobsInAllNamespaces.values.flatten()
-        .any { job -> job.extras.keySet().any { job.extras.getString(it) == workId.toString() } }
+        .any { job -> job.extras.keySet().any { job.extras.get(it) == workId.toString() } }
 
 /** For a worker that asks once, before it begins. Waits until a loss would show, but not while the app is on screen. */
 internal suspend fun losesJobAtStart(context: Context, workId: UUID): Boolean {

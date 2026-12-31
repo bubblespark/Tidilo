@@ -6,7 +6,7 @@ import me.bubblespark.tidilo.data.rss.LOCAL_NETWORK_PERMISSION_REQUIRED
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import java.time.ZoneId
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.ui.components.TidiloDropdownMenu
+import me.bubblespark.tidilo.ui.screens.library.openBookmarkInBrowser
 
 @Composable
 internal fun NotificationSectionHeader(title: String, topPadding: Dp, description: String? = null) {
@@ -90,8 +92,9 @@ internal fun NeedsAttentionRow(row: NotificationListItem.NeedsAttention, busy: B
             FailureDiagnostic(row.key, title, diagnostic)
         }
         NotificationMetadata(url, row.createdAt, zone)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             RetryButton(title, busy) { onRetry(row) }
+            OpenInBrowserButton(title, url)
             Box {
                 IconButton(onClick = { menuOpen = true }, enabled = !busy,
                     modifier = Modifier.testTag("notification_actions:${row.key}")) {
@@ -121,6 +124,16 @@ private fun RetryButton(itemTitle: String, busy: Boolean, onClick: () -> Unit) {
             Spacer(Modifier.width(8.dp))
         }
         Text(stringResource(R.string.common_retry), maxLines = 1)
+    }
+}
+
+@Composable
+private fun OpenInBrowserButton(itemTitle: String, url: String) {
+    val context = LocalContext.current
+    val label = stringResource(R.string.notification_open_in_browser_item, itemTitle)
+    TextButton(onClick = { openBookmarkInBrowser(context, url) {} },
+        modifier = Modifier.semantics { contentDescription = label }) {
+        Text(stringResource(R.string.bookmark_open_in_browser))
     }
 }
 

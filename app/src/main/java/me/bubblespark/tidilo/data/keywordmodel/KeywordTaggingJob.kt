@@ -29,6 +29,7 @@ import me.bubblespark.tidilo.data.db.KeywordTaggingEntity
 import me.bubblespark.tidilo.data.discover.DiscoverRepository
 import me.bubblespark.tidilo.data.discover.discoverDay
 import me.bubblespark.tidilo.data.discover.discoverDayStart
+import me.bubblespark.tidilo.data.hasLostJob
 
 /** Whether the keyword model tags new pages, for code that writes bookmarks. */
 internal interface KeywordTagging {
@@ -114,8 +115,9 @@ internal class KeywordTaggingWorker(context: Context, parameters: WorkerParamete
             val context = applicationContext
             val store = KeywordModelStore.getInstance(context)
             val run = KeywordTaggingRun(AppDatabase.getInstance(context), keywordTagging(context),
-                markDiscoverStale = { DiscoverRepository.getInstance(context).markStale() })
-            store.lock.withLock { run.tagWaiting(store::openTagger) }
+                markDiscoverStale = { DiscoverRepository.getInstance(context).markStale() }, hasLostJob = { hasLostJob(context, id) })
+            // Appended behind this run, so its job starts in a process that is no longer new and is not lost again.
+            if (store.lock.withLock { run.tagWaiting(store::openTagger) }) KeywordTaggingJob.startIfWaiting(context)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -134,23 +136,33 @@ internal class KeywordTaggingRun(
         override suspend fun <R> run(block: suspend () -> R): R = database.withTransaction(block)
     },
     private val clock: () -> Long = System::currentTimeMillis,
-    private val zone: () -> ZoneId = ZoneId::systemDefault
+    private val zone: () -> ZoneId = ZoneId::systemDefault,
+    private val hasLostJob: () -> Boolean = { false }
 ) {
     private val states = database.keywordTaggingDao()
     private val bookmarks = database.bookmarkDao()
     private var changedDiscover = false
 
-    /** Loads the model with [open] only when a bookmark is ready. [open] gives null while no model can be used. */
-    suspend fun tagWaiting(open: () -> KeywordTagger?) {
+    /**
+     * Loads the model with [open] only when a bookmark is ready. [open] gives null while no model can be used.
+     * Returns whether it left waiting bookmarks to another run because this one lost its job.
+     */
+    suspend fun tagWaiting(open: () -> KeywordTagger?): Boolean {
         tagging.prepare()
-        if (!tagging.isOn || states.nextWaiting() == null) return
+        if (!tagging.isOn || states.nextWaiting() == null) return false
         try {
-            open()?.use { tagger ->
-                while (tagging.isOn) tag(states.nextWaiting() ?: break, tagger)
-            }
+            return open()?.use { tagger -> tagUntilJobIsLost(tagger) } == true
         } finally {
             if (changedDiscover) withContext(NonCancellable) { markDiscoverStale() }
         }
+    }
+
+    private suspend fun tagUntilJobIsLost(tagger: KeywordTagger): Boolean {
+        while (tagging.isOn) {
+            tag(states.nextWaiting() ?: return false, tagger)
+            if (tagging.isOn && hasLostJob() && states.nextWaiting() != null) return true
+        }
+        return false
     }
 
     private suspend fun tag(waiting: KeywordTaggingEntity, tagger: KeywordTagger) {

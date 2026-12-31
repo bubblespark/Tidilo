@@ -218,12 +218,36 @@ percentage = 1 / (1 + exp(-(a + b * ln(s / (1 - s)))))
 | Tagging is switched on, or a model can be used again after a pause | At once |
 
 - Nothing starts while the model cannot be used. Except after a share or manual save, nothing starts while tagging is off or no bookmark is ready either. A start during a run adds one more run behind it, because the run may have passed its last look at the database.
+- **[A lost job](#a-lost-job)** is noticed after each bookmark. The run then asks for one more run behind it and ends.
 - **Order:** fewest attempts first, then the newest.
 - **Title:** `titleForKeywords` gets the display name of the domain as the site's name. When that is empty or only the host, it is the title of the feed. The other titles are the newest 50 of the same domain.
 - **Attempts** are counted before anything reads the page and taken back when Android stops the job. A bookmark with two is checked without keywords, so one page cannot end the app again and again.
 - **The job never ends as failed**, because that would fail the run behind it too. After a failed write the rest waits for the next start.
 - **Discover** is marked stale once at the end of a run, and only when a bookmark dated before the present Discover day got a keyword ([Discover](rediscovery.md)).
 - **Switching off** stops the job, and `followKeywordTagging` then turns Waiting into Left over. That also happens at the start of the app, in case it ended in between.
+
+### A lost job
+
+When Android starts the app's process for a job, WorkManager 2.12.0 can schedule all open work again at the same moment: after the user ended the app (removed from Recents), or when a finished one-time work, such as a tagging job, left a row in WorkManager's `SystemIdInfo`. Android then takes the job for finished within a second while its worker runs on. Without a job, Android freezes the process about 10 s later, and nothing goes on until the app is opened.
+
+`hasLostJob` (`data/LostJob.kt`) finds this: the process is cached, **and** JobScheduler lists no job that names the ID of the work. The first alone is not enough, because WorkManager begins a delayed work of a living process before its job. The new request gets a job in a process that is no longer new, so it is not lost again.
+
+| Work | Asks | When the job is lost |
+| :--- | :--- | :--- |
+| Keyword tagging | After each bookmark, while another waits | One more run behind this one |
+| [RSS fetch](rss.md) | Once, 1 s after its start and before the run is recorded | Retry after the usual backoff, at the first three attempts |
+| [Details of browser bookmarks](backup_restore.md#filling-in-page-details) | Once, 1 s after its start and before the first request | One more run behind this one |
+
+The two that ask at their start do not wait while the app is on screen. `LostJobTest` checks that the job of real work is found, because that depends on WorkManager.
+
+What stays as it was:
+
+- While the app is on screen or another work of it has a job, the process is not cached. A loss is then not seen at the start of an RSS fetch or of the details, and the work can still freeze later.
+- After a share or manual save, WorkManager can begin the tagging of a living process up to about 45 s before its job. Android can freeze a run longer than about 10 s in between; it goes on when the job arrives.
+- When the app is removed from Recents while the job itself runs, the job stays with Android, which decides when to start it again. That took between 37 s and 4.5 minutes on a Pixel with Android 17, and more than 10 minutes on an idle emulator with Android 16. Opening the app starts it at once.
+- Daily maintenance and the download of the model do not ask.
+
+While the jobs cannot be read, none counts as lost. The new runs of the tagging and of the details have no upper bound, unlike the three retries of an RSS fetch. Each run of the tagging still tags at least one bookmark.
 
 ### Run over existing bookmarks
 

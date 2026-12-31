@@ -189,7 +189,7 @@ fun EntityTagPickerBottomSheet(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                EntityToggleChips(suggestions, selectedKeys, isAtMaxLimit, onToggle)
+                EntityToggleChips(suggestions, tagIcon, selectedKeys, isAtMaxLimit, onToggle)
                 Spacer(modifier = Modifier.height(24.dp))
             }
 
@@ -217,7 +217,7 @@ fun EntityTagPickerBottomSheet(
                     )
                 }
             } else {
-                EntityToggleChips(sortedAllEntities, selectedKeys, isAtMaxLimit, onToggle)
+                EntityToggleChips(sortedAllEntities, tagIcon, selectedKeys, isAtMaxLimit, onToggle)
             }
 
             Spacer(modifier = Modifier.height(32.dp))
@@ -280,11 +280,11 @@ private fun SelectedEntityChip(
 @Composable
 private fun EntityToggleChips(
     entities: List<String>,
+    tagIcon: ImageVector,
     selectedKeys: Set<String>,
     isAtMaxLimit: Boolean,
     onToggle: (entity: String, isSelected: Boolean) -> Unit
 ) {
-    val tagIcon = ImageVector.vectorResource(R.drawable.ic_tag)
     val keyed = remember(entities) { entities.map { it to entitySkeletonKey(it) } }
     FlowRow(
         modifier = Modifier.fillMaxWidth(),

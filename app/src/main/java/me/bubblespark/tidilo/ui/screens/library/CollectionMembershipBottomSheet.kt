@@ -21,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -34,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.state.ToggleableState
@@ -290,12 +292,14 @@ internal fun CollectionMembershipContent(
                     if (error != null) {
                         Text(
                             stringResource(if (error == "load") R.string.collection_load_failed else R.string.collection_save_failed),
+                            // Keeps its height, so neither the list nor Retry moves.
+                            modifier = if (state.messageHidden) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier,
                             color = MaterialTheme.colorScheme.error
                         )
                     }
                 }
                 if (error != null) {
-                    TextButton(onClick = onRetry, enabled = state.pendingIds.isEmpty() && !closing) {
+                    TextButton(onClick = onRetry, enabled = state.pendingIds.isEmpty() && !state.messageHidden && !closing) {
                         Text(stringResource(R.string.common_retry))
                     }
                 }

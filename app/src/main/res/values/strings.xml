@@ -21,7 +21,7 @@
     <string name="notification_empty">No notifications</string>
     <string name="notification_more_actions_item">More actions for %1$s</string>
     <string name="notification_retry_item">Retry %1$s</string>
-    <string name="notification_open_in_browser_item">Open %1$s in browser</string>
+    <string name="notification_open_in_browser_item">Open in browser: %1$s</string>
     <string name="notification_details_show_item">Show details for %1$s</string>
     <string name="notification_details_hide_item">Hide details for %1$s</string>
     <string name="bookmark_like">Like</string>

@@ -14,7 +14,15 @@ import kotlinx.coroutines.delay
  * process before its job, and that job is still to come.
  */
 internal fun hasLostJob(context: Context, workId: UUID): Boolean =
-    importance() >= RunningAppProcessInfo.IMPORTANCE_CACHED && !hasJob(context, workId)
+    isJobLost(importance()) { hasJob(context, workId) }
+
+/** Not lost while the jobs cannot be read, which WorkManager also expects of some devices, so that the work goes on. */
+internal fun isJobLost(importance: Int, hasJob: () -> Boolean): Boolean =
+    importance >= RunningAppProcessInfo.IMPORTANCE_CACHED && try {
+        !hasJob()
+    } catch (_: Exception) {
+        false
+    }
 
 /** Whether a waiting or running job names [workId]. WorkManager puts the ID of the work into the extras of its job. */
 internal fun hasJob(context: Context, workId: UUID): Boolean =

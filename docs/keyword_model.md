@@ -14,7 +14,7 @@ Title and description → marks (§3) → names with a percentage (§4) → keyw
 - **It marks, it does not write.** Every name stands in the title or the description. It reads nothing else: no page text, no page tags, no category.
 - **Opt-in.** The model is downloaded only after the user asks for it. Nothing about the user or the library is sent.
 - **Only adds.** It never changes or removes a keyword.
-- **Called a tag on screen.** What this document and the code call a keyword of a bookmark is a tag in the texts of the app, as in the tag editor and in Search. "Keyword" stands there only in the name of the model and on the page for merging spellings (Settings > Keywords).
+- **Called a tag on screen.** What the model adds to a bookmark is a keyword in this document and in the code, and a tag in the texts of the app, as in the tag editor. The name of the model keeps the word keyword.
 - **Saving does not wait for it.** A background job tags bookmarks a little later.
 - **64-bit ARM only.** Where the running process cannot use the runtime, the feature is not shown and no job starts. Debug builds also run on x86_64 emulators.
 - **The runtime sends nothing.** Its official build reports usage to Microsoft. The app opens it only through `openKeywordModelRuntime()`, which turns this off ([Tech stack §3](tech_stack.md#3-on-device-ai--web-scraping-libraries)).
@@ -53,9 +53,9 @@ Model 1, measured on 2026-12-31 with made-up pages of average length, in a relea
 | 100 bookmarks, job lost at the start (§6) | 44 s | 21 s | 60 s |
 | One bookmark | 2.1 s | 1.6 s | - |
 | Loading | 1.4 s | 1.4 s | 3 s |
-| Extra memory | 146 MB | 204 MB | 300 MB |
+| Extra memory, 100 bookmarks | 142 MB | 199 MB | 300 MB |
 
-The time counts from the start of the first run to the end of the last one. On the phone from 2017 the screen was off from about 5 s on; on the current phone it stayed on.
+The time counts from the start of the first run to the end of the last one. On the phone from 2017 the screen was off from about 5 s on; on the current phone it stayed on. In a run of 1,000 bookmarks on the current phone, the extra memory was 232 MB.
 
 ## 2. Model Files and Versions
 

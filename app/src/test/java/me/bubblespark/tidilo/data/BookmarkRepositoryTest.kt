@@ -673,6 +673,10 @@ class BookmarkRepositoryTest {
             repository.updateBookmarkTags("b1", Tag(null, null, listOf("Rust")), isPrivate = false)
             assertEquals(listOf("Go", "Deno", "Zig"), repository.entityCandidates("b1").first())
             assertEquals(setOf("Go", "Deno", "Zig"), candidates.forBookmark("b1").map { it.value }.toSet())
+
+            // A page tag stored before the noise rules must not hide the same name from the model.
+            candidates.insertAll(listOf(EntityCandidateEntity("b1", 2, "acme:one"), name(3, "Acme:One", 0.7)))
+            assertEquals(listOf("Go", "Deno", "Acme:One", "Zig"), repository.entityCandidates("b1").first())
         } finally {
             scope.coroutineContext[Job]?.cancelAndJoin()
         }

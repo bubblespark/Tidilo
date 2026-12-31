@@ -302,8 +302,9 @@ class BookmarkRepository internal constructor(
      */
     fun entityCandidates(bookmarkId: String): Flow<List<String>> =
         entityCandidateDao.observeForBookmark(bookmarkId).map { rows ->
-            rows.sortedWith(compareBy<EntityCandidateEntity> { it.source }.thenByDescending { it.percentage })
-                .distinctBy { it.skeletonKey }.map { it.value }.filterNot(EntityTagPolicy::isAutomaticNoise)
+            rows.filterNot { EntityTagPolicy.isAutomaticNoise(it.value) }
+                .sortedWith(compareBy<EntityCandidateEntity> { it.source }.thenByDescending { it.percentage })
+                .distinctBy { it.skeletonKey }.map { it.value }
         }
 
     /**

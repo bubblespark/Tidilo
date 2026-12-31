@@ -72,10 +72,18 @@ Most bookmarks are saved once and never seen again. Tidilo opens on **Discover**
 - **Trash and undo.** Restore anything you delete by mistake.
 - **Private content.** Mark a bookmark or a whole site as Private, then hide it from Library, Search, and Discover with one switch.
 
-### Optional on-device AI
-On [supported devices](https://developers.google.com/ml-kit/genai#prompt-device), Tidilo can use **Gemini Nano** to summarize each page and add a category and keywords. The analysis runs on the phone. Everything else in Tidilo works without it.
+### Tag pages automatically
+The optional **Keyword model** finds names of products, companies, and more in the title and description of a page and adds them as tags. It runs entirely on your phone and does not need Gemini Nano.
 
-The **Keyword model** is a separate option that works without Gemini Nano. It finds names of products, companies, and more in the title and description of a page and adds them as tags in the background, to new pages and, when you ask for it, to those you already have. Download it (49 MB) in Settings > AI Analysis > Manage model. It needs a phone with a 64-bit ARM processor.
+- **New pages.** Pages you save and articles from your feeds get their tags in the background, usually within a few minutes.
+- **Existing bookmarks.** Tap Start on Discover or on the Keyword model screen to tag what you have already saved.
+- **Suggestions.** Names the model is less sure of are not added. They wait in the tag editor, where one tap adds them.
+- **Your choice.** Download the model (49 MB) in Settings > AI Analysis > Manage model, and turn it off or delete it whenever you like. Tags you already have stay.
+
+It is made for pages in English and Japanese and needs a phone with a 64-bit ARM processor.
+
+### Optional AI summaries
+On [supported devices](https://developers.google.com/ml-kit/genai#prompt-device), Tidilo can use **Gemini Nano** to summarize each page and add a category and keywords. The analysis runs on the phone. Everything else in Tidilo works without it.
 
 ---
 

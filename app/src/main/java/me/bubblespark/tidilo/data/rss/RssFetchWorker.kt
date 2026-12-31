@@ -11,6 +11,7 @@ import androidx.room.withTransaction
 import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.db.RssNotificationRunEntity
 import me.bubblespark.tidilo.data.keywordmodel.KeywordTaggingJob
+import me.bubblespark.tidilo.data.losesJobAtStart
 import me.bubblespark.tidilo.data.notifications.NotificationCoordinator
 import java.util.UUID
 import java.util.concurrent.TimeUnit
@@ -19,6 +20,8 @@ import me.bubblespark.tidilo.data.notifications.selectRssNotificationRun
 /** Scheduled work only acquires XML/metadata and writes local content or AI-ready tasks. */
 class RssFetchWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
+        // Before the run is recorded, so the retry is still the first start of one run.
+        if (runAttemptCount < MAX_LOST_JOB_RETRIES && losesJobAtStart(applicationContext, id)) return Result.retry()
         val db = AppDatabase.getInstance(applicationContext)
         val notifications = db.rssNotificationDao()
         val preferences = RssPreferences.getInstance(applicationContext)
@@ -51,6 +54,9 @@ class RssFetchWorker(context: Context, parameters: WorkerParameters) : Coroutine
         }
     }
 }
+
+/** A bound, should the check ever be wrong on a phone. */
+private const val MAX_LOST_JOB_RETRIES = 3
 
 /** Output key of a finished Fetch now request: articles it saved directly. */
 internal const val MANUAL_SAVED_COUNT = "savedCount"

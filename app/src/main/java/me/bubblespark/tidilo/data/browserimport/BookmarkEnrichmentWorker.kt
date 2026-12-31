@@ -9,6 +9,7 @@ import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.discover.DiscoverRepository
 import me.bubblespark.tidilo.data.keywordmodel.KeywordTaggingJob
 import me.bubblespark.tidilo.data.keywordmodel.keywordTagging
+import me.bubblespark.tidilo.data.losesJobAtStart
 import me.bubblespark.tidilo.data.rss.RssPreferences
 import me.bubblespark.tidilo.data.rss.isValidatedWifi
 import me.bubblespark.tidilo.data.rss.validatedNetworks
@@ -19,6 +20,11 @@ import me.bubblespark.tidilo.parser.WebArticleExtractor
 class BookmarkEnrichmentWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
         val context = applicationContext
+        // Before any request, because one that is cut off by a freeze would count as a failed attempt.
+        if (losesJobAtStart(context, id)) {
+            BookmarkEnrichmentScheduler.schedule(context, finishingWorkId = id)
+            return Result.success()
+        }
         val preferences = RssPreferences.getInstance(context).also { it.initialize() }
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
         // Own transports, apart from the shared one of manual saves and shares, so those never wait behind a fill.

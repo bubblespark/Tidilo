@@ -17,6 +17,7 @@ import me.bubblespark.tidilo.data.directTransactionRunner
 import me.bubblespark.tidilo.data.discover.discoverDay
 import me.bubblespark.tidilo.data.discover.discoverDayStart
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -180,6 +181,24 @@ class KeywordTaggingJobTest {
         KeywordTaggingRun(library.database, tagging, { staleMarks++ }, directTransactionRunner()).tagWaiting { null }
         assertEquals(listOf(TaggingState.WAITING, 0), listOf(state("a"), attempts("a")))
     }
+
+    @Test fun aLostJobEndsTheRunAfterThePageAndLeavesTheRest() = runBlocking {
+        listOf("a" to "Acme", "b" to "Docker", "c" to "Ubuntu").forEach { (id, title) -> add(id, title) }
+        assertTrue(runWithLostJob())
+        assertEquals(1, read.size)
+        val waiting = listOf("a", "b", "c").filter { state(it) == TaggingState.WAITING }
+        assertEquals("not tried, so none is given up later", listOf(0, 0), waiting.map(::attempts))
+        assertEquals(1, closes)
+    }
+
+    @Test fun aLostJobAfterTheLastPageLeavesNothingToHandOver() = runBlocking {
+        add("a", "Acme")
+        assertFalse(runWithLostJob())
+        assertEquals(TaggingState.CHECKED, state("a"))
+    }
+
+    private suspend fun runWithLostJob() =
+        KeywordTaggingRun(library.database, tagging, { staleMarks++ }, directTransactionRunner(), hasLostJob = { true }).tagWaiting { tagger(0.97) {} }
 
     @Test fun discoverIsMarkedOnceAndOnlyForBookmarksFromBeforeToday() = runBlocking {
         add("new", "Acme", createdAt = today)

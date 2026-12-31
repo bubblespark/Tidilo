@@ -244,7 +244,7 @@ What stays as it was:
 
 - While the app is on screen or another work of it has a job, the process is not cached. A loss is then not seen at the start of an RSS fetch or of the details, and the work can still freeze later.
 - After a share or manual save, WorkManager can begin the tagging of a living process up to about 45 s before its job. Android can freeze a run longer than about 10 s in between; it goes on when the job arrives.
-- A tagging job without a delay that is removed from Recents may wait until Android or the user starts the app again.
+- When the app is removed from Recents while the job itself runs, the job stays with Android, which decides when to start it again. That took between 37 s and 4.5 minutes on a Pixel with Android 17, and more than 10 minutes on an idle emulator with Android 16. Opening the app starts it at once.
 - Daily maintenance and the download of the model do not ask.
 
 ### Run over existing bookmarks

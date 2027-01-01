@@ -13,6 +13,7 @@ What changes for users in each version of Tidilo. Earlier versions are on the [R
 
 - **Open in browser**: The button on a bookmark's detail page now also works when the saved address starts with HTTPS in capital letters.
 - **Searching for tags of several words**: A tag such as "Android Studio" now stays one tag when you choose it under Tag Selection or tap it on Discover, and the results show every bookmark with that tag. It appears in the search field as #Android_Studio, and you can type it that way too. Spaces, "-", "_" and "." in tags no longer matter in a search, so #wi-fi and #WiFi find the same bookmarks.
+- **Work in the background**: Fixed a problem where the download of the keyword model and the daily cleanup of old RSS articles could stop partway after Android started Tidilo in the background, and wait until you opened the app.
 
 ## [0.7.0] - 2027-01-01
 

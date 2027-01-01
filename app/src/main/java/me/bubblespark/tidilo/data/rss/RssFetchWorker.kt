@@ -8,6 +8,7 @@ import androidx.work.Data
 import androidx.work.workDataOf
 import kotlinx.coroutines.CancellationException
 import androidx.room.withTransaction
+import me.bubblespark.tidilo.data.MAX_LOST_JOB_RETRIES
 import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.db.RssNotificationRunEntity
 import me.bubblespark.tidilo.data.keywordmodel.KeywordTaggingJob
@@ -54,9 +55,6 @@ class RssFetchWorker(context: Context, parameters: WorkerParameters) : Coroutine
         }
     }
 }
-
-/** A bound, should the check ever be wrong on a phone. */
-private const val MAX_LOST_JOB_RETRIES = 3
 
 /** Output key of a finished Fetch now request: articles it saved directly. */
 internal const val MANUAL_SAVED_COUNT = "savedCount"

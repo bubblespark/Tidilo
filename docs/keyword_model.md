@@ -112,6 +112,7 @@ One unique job, `KeywordModelDownload`, started only by the user.
 
 - **Resume.** An unfinished download is in `download-<n>` beside the models. It stays when the user stops the job, and the next one goes on where it ended. Every start of the app deletes those of any other number.
 - **Tried again by itself:** a lost connection, an unexpected answer of the server, an end of the job by Android. **Ends the job** until the user starts it again: too little space, a wrong checksum, a model that cannot be loaded. The output of the ended job names the failure and the number of the model. WorkManager keeps it for about a day, so the screen ignores a failure of another number, and one that the user answered by deleting the files.
+- **[A lost job](#a-lost-job)** is noticed before the first request. The run then ends as succeeded, with one more run behind it under the same condition for the network. `observe()` skips the one that succeeded, so the screen shows no failed attempt. Stopping the job also ends the run behind it.
 - **`observe()`** tells what the job does in the terms of the user. A queued job is waiting only when the present connection does not meet its condition. Otherwise it is between two attempts, or about to start.
 - **Metered networks** only after the user's yes. It belongs to the one job, also when an app update in the middle changes the wanted model. Without it the job waits for an unmetered network, and a connection stays on the network it was opened on.
 - **The request** names Tidilo as its sender and nothing else. Android's own value would name the model of the phone.
@@ -255,17 +256,18 @@ When Android starts the app's process for a job, WorkManager 2.12.0 can schedule
 | Keyword tagging | After each bookmark, while another waits | One more run behind this one |
 | [RSS fetch](rss.md) | Once, 1 s after its start and before the run is recorded | Retry after the usual backoff, at the first three attempts |
 | [Details of browser bookmarks](backup_restore.md#filling-in-page-details) | Once, 1 s after its start and before the first request | One more run behind this one |
+| [Download of the model](#download) | Once, 1 s after its start and before the first request | One more run behind this one |
+| [Daily maintenance](library_maintenance.md) | Once, 1 s after its start and before the first step | Retry after the usual backoff, at the first three attempts |
 
-The two that ask at their start do not wait while the app is on screen. `LostJobTest` checks that the job of real work is found, because that depends on WorkManager.
+Those that ask at their start do not wait while the app is on screen. `LostJobTest` checks that the job of real work is found, because that depends on WorkManager.
 
 What stays as it was:
 
-- While the app is on screen or another work of it has a job, the process is not cached. A loss is then not seen at the start of an RSS fetch or of the details, and the work can still freeze later.
+- While the app is on screen or another work of it has a job, the process is not cached. A loss is then not seen by the works that ask once at their start, and they can still freeze later.
 - After a share or manual save, WorkManager can begin the tagging of a living process up to about 45 s before its job. Android can freeze a run longer than about 10 s in between; it goes on when the job arrives.
 - When the app is removed from Recents while the job itself runs, the job stays with Android, which decides when to start it again. That took between 37 s and 4.5 minutes on a Pixel with Android 17, and more than 10 minutes on an idle emulator with Android 16. Opening the app starts it at once.
-- Daily maintenance and the download of the model do not ask.
 
-While the jobs cannot be read, none counts as lost. The new runs of the tagging and of the details have no upper bound, unlike the three retries of an RSS fetch. Each run of the tagging still tags at least one bookmark.
+While the jobs cannot be read, none counts as lost. The new runs of the tagging, of the details, and of the download have no upper bound, unlike the three retries of an RSS fetch and of the maintenance. Each run of the tagging still tags at least one bookmark.
 
 ### Run over existing bookmarks
 

@@ -40,6 +40,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import me.bubblespark.tidilo.data.db.AppDatabase
+import me.bubblespark.tidilo.data.losesJobAtStart
 
 /** Why a download ended for good. The user has to start it again. */
 internal enum class KeywordModelFailure { NO_SPACE, BROKEN_FILE, NOT_LOADABLE }
@@ -60,7 +61,11 @@ internal sealed interface KeywordModelJob {
     data class Failed(val reason: KeywordModelFailure, val number: Int, val id: String) : KeywordModelJob
 }
 
-internal fun keywordModelJob(info: WorkInfo?, connection: KeywordModelConnection): KeywordModelJob = when (info?.state) {
+/** After a hand over, [infos] also holds the run that lost its job, as succeeded and in no certain order. */
+internal fun keywordModelJob(infos: List<WorkInfo>, connection: KeywordModelConnection): KeywordModelJob =
+    keywordModelJob(infos.firstOrNull { it.state != WorkInfo.State.SUCCEEDED }, connection)
+
+private fun keywordModelJob(info: WorkInfo?, connection: KeywordModelConnection): KeywordModelJob = when (info?.state) {
     null, WorkInfo.State.SUCCEEDED, WorkInfo.State.CANCELLED -> KeywordModelJob.None
     WorkInfo.State.RUNNING -> KeywordModelJob.Running(info.progress.getLong(KeywordModelDownload.BYTES, 0))
     // Also the moment after the start, the pause between two attempts, and a job that Android stopped for a while.
@@ -105,6 +110,11 @@ internal object KeywordModelDownload {
         val _ = WorkManager.getInstance(context).enqueueUniqueWork(NAME, ExistingWorkPolicy.REPLACE, request(allowMetered))
     }
 
+    /** For a run that lost its job. Appended behind it, so that [stop] also ends this request, whenever it comes. */
+    suspend fun handOver(context: Context, allowMetered: Boolean) = withContext(Dispatchers.IO) {
+        val _ = WorkManager.getInstance(context).enqueueUniqueWork(NAME, ExistingWorkPolicy.APPEND, request(allowMetered)).result.get()
+    }
+
     /** Keeps what is already on the phone for the next [start]. */
     fun stop(context: Context) {
         val _ = WorkManager.getInstance(context).cancelUniqueWork(NAME)
@@ -112,7 +122,7 @@ internal object KeywordModelDownload {
 
     fun observe(context: Context): Flow<KeywordModelJob> = combine(
         WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(NAME), connections(context)
-    ) { infos, connection -> keywordModelJob(infos.firstOrNull(), connection) }.distinctUntilChanged()
+    ) { infos, connection -> keywordModelJob(infos, connection) }.distinctUntilChanged()
 
     fun connection(context: Context): KeywordModelConnection =
         context.getSystemService(ConnectivityManager::class.java).run { connection(getNetworkCapabilities(activeNetwork)) }
@@ -150,6 +160,11 @@ internal class KeywordModelDownloadWorker @JvmOverloads constructor(
 ) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result = oneAtATime.withLock {
         val allowMetered = inputData.getBoolean(KeywordModelDownload.ALLOW_METERED, false)
+        // Not a retry, which the screen would show as a failed attempt.
+        if (losesJobAtStart(applicationContext, id)) {
+            KeywordModelDownload.handOver(applicationContext, allowMetered)
+            return@withLock Result.success()
+        }
         try {
             val store = withContext(Dispatchers.IO) { store() }
             val failure = downloadKeywordModel(store, releases, { connect(it, allowMetered) }) {

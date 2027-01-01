@@ -33,6 +33,9 @@ internal fun hasJob(context: Context, workId: UUID): Boolean =
     context.getSystemService(JobScheduler::class.java).pendingJobsInAllNamespaces.values.flatten()
         .any { job -> job.extras.keySet().any { job.extras.get(it) == workId.toString() } }
 
+/** For a worker that retries after a lost job. A bound, should the check ever be wrong on a phone. */
+internal const val MAX_LOST_JOB_RETRIES = 3
+
 /** For a worker that asks once, before it begins. Waits until a loss would show, but not while the app is on screen. */
 internal suspend fun losesJobAtStart(context: Context, workId: UUID): Boolean {
     if (importance() <= RunningAppProcessInfo.IMPORTANCE_VISIBLE) return false

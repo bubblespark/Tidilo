@@ -292,7 +292,7 @@ class KeywordModelDownloadTest {
             fun check(expected: KeywordModelJob, attempts: Int, stopReason: Int) = assertEquals(
                 "$allowMetered $connection $attempts $stopReason",
                 if (met) expected else KeywordModelJob.Waiting(unmetered = !allowMetered),
-                keywordModelJob(info(WorkInfo.State.ENQUEUED, allowMetered, attempts, stopReason), connection))
+                keywordModelJob(listOf(info(WorkInfo.State.ENQUEUED, allowMetered, attempts, stopReason)), connection))
             check(busy, attempts = 0, WorkInfo.STOP_REASON_NOT_STOPPED)
             check(KeywordModelJob.Retrying, attempts = 1, WorkInfo.STOP_REASON_NOT_STOPPED)
             check(busy, attempts = 1, WorkInfo.STOP_REASON_TIMEOUT)
@@ -301,7 +301,7 @@ class KeywordModelDownloadTest {
     }
 
     @Test fun aRunningOrFinishedJobTellsItsResult() {
-        fun job(info: WorkInfo?) = keywordModelJob(info, KeywordModelConnection.NONE)
+        fun job(info: WorkInfo?) = keywordModelJob(listOfNotNull(info), KeywordModelConnection.NONE)
         fun failed(vararg output: Pair<String, Any?>) = job(info(WorkInfo.State.FAILED, output = workDataOf(*output)))
 
         assertEquals(KeywordModelJob.None, job(null))
@@ -314,6 +314,18 @@ class KeywordModelDownloadTest {
         assertEquals(KeywordModelJob.Failed(KeywordModelFailure.BROKEN_FILE, 2, UUID(0, 1).toString()),
             failed(KeywordModelDownload.FAILURE to "SOMETHING_NEW", KeywordModelDownload.NUMBER to 2))
         assertEquals(KeywordModelJob.None, failed(KeywordModelDownload.FAILURE to KeywordModelFailure.NO_SPACE.name))
+    }
+
+    @Test fun aHandedOverDownloadTellsWhatTheNewRunDoes() {
+        val lost = info(WorkInfo.State.SUCCEEDED)
+        for ((next, expected) in listOf(
+            info(WorkInfo.State.ENQUEUED) to KeywordModelJob.Running(0),
+            info(WorkInfo.State.RUNNING, progress = workDataOf(KeywordModelDownload.BYTES to 7L)) to KeywordModelJob.Running(7),
+            info(WorkInfo.State.FAILED, output = workDataOf(KeywordModelDownload.FAILURE to KeywordModelFailure.NO_SPACE.name,
+                KeywordModelDownload.NUMBER to 2)) to KeywordModelJob.Failed(KeywordModelFailure.NO_SPACE, 2, UUID(0, 1).toString()),
+            info(WorkInfo.State.SUCCEEDED) to KeywordModelJob.None
+        )) for (infos in listOf(listOf(lost, next), listOf(next, lost)))
+            assertEquals(expected, keywordModelJob(infos, KeywordModelConnection.UNMETERED))
     }
 
     @Test fun clearingTheCacheKeepsTheModelAndAnUnfinishedDownload() = runBlocking {

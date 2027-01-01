@@ -7,13 +7,18 @@ import androidx.work.CoroutineWorker
 import androidx.work.ListenableWorker
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.CancellationException
+import me.bubblespark.tidilo.data.MAX_LOST_JOB_RETRIES
+import me.bubblespark.tidilo.data.losesJobAtStart
 
 /** WorkManager persists this name and constructs it through its public constructor. */
 @Keep
 class LibraryMaintenanceWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
-    override suspend fun doWork(): Result = runLibraryMaintenanceAttempt(
-        clean = { LibraryMaintenanceRepository(applicationContext).run() },
-        realign = { LibraryMaintenanceScheduler.reschedule(applicationContext, finishingWorkId = id) })
+    override suspend fun doWork(): Result {
+        if (runAttemptCount < MAX_LOST_JOB_RETRIES && losesJobAtStart(applicationContext, id)) return Result.retry()
+        return runLibraryMaintenanceAttempt(
+            clean = { LibraryMaintenanceRepository(applicationContext).run() },
+            realign = { LibraryMaintenanceScheduler.reschedule(applicationContext, finishingWorkId = id) })
+    }
 }
 
 internal suspend fun runLibraryMaintenanceAttempt(clean: suspend () -> Unit,

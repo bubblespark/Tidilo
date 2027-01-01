@@ -1,6 +1,5 @@
 package me.bubblespark.tidilo.ui.screens.library
 
-import android.animation.ValueAnimator
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
@@ -73,7 +72,7 @@ internal fun AutosaveStatusLine(
 ) {
     // True in the first frame already, or "Saving" would leave to nothing before "Saved" comes.
     var savedVisible by remember(status) { mutableStateOf(status == AutosaveStatus.Saved) }
-    LaunchedEffect(status) {
+    if (status == AutosaveStatus.Saved) LaunchedEffect(Unit) {
         delay(SAVED_VISIBLE_MILLIS)
         savedVisible = false
     }
@@ -107,7 +106,7 @@ internal fun AutosaveStatusLine(
             label = "autosave_status"
         ) { shown ->
             if (shown != null) {
-                StatusRow(shown, onRetry,
+                StatusRow(shown, onRetry, plays = !reducedMotion,
                     if (transition.targetState == EnterExitState.PostExit) Modifier.clearAndSetSemantics {} else Modifier)
             }
         }
@@ -115,7 +114,7 @@ internal fun AutosaveStatusLine(
 }
 
 @Composable
-private fun StatusRow(shown: ShownStatus, onRetry: () -> Unit, modifier: Modifier) {
+private fun StatusRow(shown: ShownStatus, onRetry: () -> Unit, plays: Boolean, modifier: Modifier) {
     val isError = shown.status == AutosaveStatus.Failed || shown.status == AutosaveStatus.Invalid
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         // The error color is too faint for small text on Detail, so an icon carries it.
@@ -123,7 +122,7 @@ private fun StatusRow(shown: ShownStatus, onRetry: () -> Unit, modifier: Modifie
             Icon(ImageVector.vectorResource(R.drawable.ic_error), contentDescription = null,
                 tint = MaterialTheme.colorScheme.error, modifier = Modifier.padding(end = 4.dp).size(16.dp))
         }
-        if (shown.status == AutosaveStatus.Saved) SavedCheck(Modifier.padding(end = 4.dp))
+        if (shown.status == AutosaveStatus.Saved) SavedCheck(plays, Modifier.padding(end = 4.dp))
         // Weighted without filling, so wrapped text at large font scales never pushes Retry off-screen.
         Text(
             text = shown.text,
@@ -142,13 +141,12 @@ private fun StatusRow(shown: ShownStatus, onRetry: () -> Unit, modifier: Modifie
 
 /** A filled check as high as the line, which springs in while its mark is drawn. */
 @Composable
-private fun SavedCheck(modifier: Modifier = Modifier) {
-    val plays = remember { ValueAnimator.areAnimatorsEnabled() }
+private fun SavedCheck(plays: Boolean, modifier: Modifier = Modifier) {
     val size = remember { Animatable(if (plays) 0.28f else 1f) }
     val mark = remember { Animatable(if (plays) 0f else 1f) }
     val spring = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     val draw = MaterialTheme.motionScheme.slowEffectsSpec<Float>()
-    LaunchedEffect(Unit) {
+    if (plays) LaunchedEffect(Unit) {
         launch { size.animateTo(1f, spring) }
         mark.animateTo(1f, draw)
     }
@@ -166,7 +164,7 @@ private fun SavedCheck(modifier: Modifier = Modifier) {
         onDrawBehind {
             scale(size.value) {
                 drawCircle(circle)
-                drawn.reset()
+                drawn.rewind()
                 measure.getSegment(0f, measure.length * mark.value, drawn)
                 drawPath(drawn, check, style = stroke)
             }

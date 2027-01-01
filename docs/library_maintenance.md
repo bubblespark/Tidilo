@@ -50,7 +50,7 @@ RSS expiration runs in bounded transactions of at most 100 rows. Cache scanning 
 
 Cancellation propagates. File removal failures remain recoverable through the durable outbox or a later age scan, and the worker retries without postponing its pending daily boundary. Attempts are idempotent; a retry is not a second scheduled daily cycle. Cleanup itself does not make network requests.
 
-A run whose [job was lost](keyword_model.md#a-lost-job) at the start of the process ends before its first step and retries after WorkManager's backoff of 30 seconds, at its first three attempts. Android would otherwise freeze it after about 10 seconds. A run that deletes 2,500 of 5,000 RSS articles with their images took 4 to 6 seconds on an emulator and 15 seconds on an LG V30. On the emulator, one that deletes 7,000 of 14,000 froze.
+A run whose [job was lost](keyword_model.md#a-lost-job) at the start of the process ends before its first step and retries after WorkManager's default backoff, at its first three attempts: after 30, 60, and 120 seconds. Android would otherwise freeze it after about 10 seconds. A run that deletes 2,500 of 5,000 RSS articles with their images took 4 to 6 seconds on an emulator and 15 seconds on an LG V30. On the emulator, one that deletes 7,000 of 14,000 froze.
 
 ## Implementation and verification
 

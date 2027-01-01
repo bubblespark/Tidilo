@@ -29,9 +29,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.plus
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -41,6 +44,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LoadingIndicatorDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -76,6 +80,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.bubblespark.tidilo.R
@@ -285,11 +290,12 @@ fun SearchScreen(
     }
     val loadingResults = isBookmarkLoading(filteredBookmarks.loadState.refresh, filteredBookmarks.itemCount, isQueryChanging)
     val centerFeedback = initializationFailure != null || loadingResults || filteredBookmarks.loadState.refresh is LoadState.Error
-    val loadingFade = rememberLoadingFade(loadingResults && initializationFailure == null)
+    val showingHistory = searchQuery.isBlank()
+    val loadingFade = rememberLoadingFade(loadingResults && initializationFailure == null && !showingHistory)
     val feedback: (@Composable () -> Unit)? = when {
         initializationFailure != null -> ({ PagingFeedback(LoadState.Error(requireNotNull(initializationFailure)), viewModel::retryInitialization) })
         // Keeps the place; the indicator is drawn over the list, where it can fade out.
-        loadingResults -> ({ })
+        loadingResults -> ({ Spacer(Modifier.size(LoadingIndicatorDefaults.ContainerHeight)) })
         filteredBookmarks.loadState.refresh is LoadState.Error -> ({ PagingFeedback(filteredBookmarks.loadState.refresh, filteredBookmarks::retry) })
         filteredBookmarks.itemCount == 0 -> ({ EmptySearchResult(query = searchQuery) })
         else -> null
@@ -375,7 +381,6 @@ fun SearchScreen(
         }
     ) { contentPadding ->
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val showingHistory = searchQuery.isBlank()
             val itemSpacing = if (showingHistory) 4.dp else 16.dp
             // Only for the history: the results change with each letter.
             val historyMotion = rememberItemMotion()
@@ -538,8 +543,14 @@ fun SearchScreen(
                 }
             }
             if (loadingFade.showsLoading && !showingHistory) {
+                // Scrolls with the list: on a low screen, such as a landscape phone with the keyboard, its place starts below the edge.
+                val inputSpace = searchInputHeight + itemSpacing
                 SearchResultFeedback(maxHeight, contentPadding,
-                    loadingFade.loadingLayer.padding(contentPadding).padding(top = searchInputHeight + itemSpacing),
+                    Modifier.offset {
+                        val item = if (feedbackState.firstVisibleItemIndex == 0) 0 else inputSpace.roundToPx()
+                        IntOffset(0, -item - feedbackState.firstVisibleItemScrollOffset)
+                    }.wrapContentHeight(Alignment.Top, unbounded = true)
+                        .padding(contentPadding + PaddingValues(top = inputSpace)).then(loadingFade.loadingLayer),
                     searchInputHeight, itemSpacing) { LoadingIndicator() }
             }
             boundaryFeedback(filteredBookmarks.loadState.prepend, filteredBookmarks.loadState.append)?.let { state ->

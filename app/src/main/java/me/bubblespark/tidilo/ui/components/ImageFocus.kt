@@ -63,16 +63,16 @@ internal class ImageFocus(zooms: Boolean) {
 /**
  * Plays the arrival of what has just replaced the empty [frame], or returns null to show it at once: when it was on
  * time, without system animations, while a plate morphs to or from Detail, and while the cards of Discover flip.
- * Call it where the image enters the composition.
+ * Call it where the image enters the composition, with a [frame] of its own for every bookmark.
  */
 @Composable
 internal fun rememberImageFocus(frame: EmptyFrame, zooms: Boolean): ImageFocus? {
     // Almost every image of a scrolling list is on time, so nothing else is looked up for those.
-    val late = remember { frame.takeLate() }
+    val late = remember(frame) { frame.takeLate() }
     if (!late) return null
     val morph = LocalSharedTransitionScope.current
     val flip = LocalDealFlip.current?.state
-    val focus = remember {
+    val focus = remember(frame) {
         val calm = Snapshot.withoutReadObservation {
             morph?.isTransitionActive != true && (flip == null || !flip.reDealing && !flip.justDealt())
         }

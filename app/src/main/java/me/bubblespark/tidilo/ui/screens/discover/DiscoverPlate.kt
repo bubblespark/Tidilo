@@ -105,7 +105,7 @@ internal fun DiscoverPlateContent(
 ) {
     val placeholder = MaterialTheme.colorScheme.surfaceContainerHigh
     val bitmap = ogState.bitmap
-    val emptyFrame = remember { EmptyFrame() }
+    val emptyFrame = remember(item.id) { EmptyFrame() }
     ReportAmbientColor(item.id, domainVisual.accentColor)
     Box(
         modifier = modifier

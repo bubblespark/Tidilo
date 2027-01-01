@@ -18,8 +18,8 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun BookmarkLikeIndicator(liked: Boolean) {
-    TidiloSurface(role = SurfaceRole.LIKE_ACTION) {
+internal fun BookmarkLikeIndicator(liked: Boolean, modifier: Modifier = Modifier) {
+    TidiloSurface(role = SurfaceRole.LIKE_ACTION, modifier = modifier) {
     Icon(
         imageVector = ImageVector.vectorResource(if (liked) R.drawable.ic_favorite_filled else R.drawable.ic_favorite),
         contentDescription = stringResource(if (liked) R.string.bookmark_liked else R.string.bookmark_not_liked),

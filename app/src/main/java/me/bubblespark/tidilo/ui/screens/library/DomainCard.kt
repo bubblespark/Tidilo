@@ -2,12 +2,15 @@ package me.bubblespark.tidilo.ui.screens.library
 
 import android.content.Context
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,13 +38,16 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.ui.components.IconWatermark
+import me.bubblespark.tidilo.ui.components.rememberCardPress
 import me.bubblespark.tidilo.ui.components.rememberDomainVisual
 
 data class DomainGroupItem(
@@ -109,22 +115,33 @@ internal fun LibraryDeckCard(
     val wash = remember(accent) {
         Brush.linearGradient(listOf(accent.copy(alpha = DECK_WASH_ALPHA), Color.Transparent), start = Offset.Zero, end = Offset(420f, 300f))
     }
+    val press = rememberCardPress()
+    // Shared, because the whole deck takes the touch and only the front sheet shows it.
+    val touches = remember { MutableInteractionSource() }
     Box(
         modifier
             .fillMaxWidth()
             .height((166 + 100 * (fontScale - 1f)).dp)
-            .clip(shape)
-            .clickable(role = Role.Button, onClick = onClick)
+            // Not clipped, so that the sheets can fan out; the front one shows the ripple.
+            .clickable(interactionSource = touches, indication = null, role = Role.Button, onClick = onClick)
     ) {
-        Box(Modifier.fillMaxSize().padding(start = 14.dp, bottom = 28.dp).clip(shape)
+        Box(Modifier.fillMaxSize().padding(start = 14.dp, bottom = 28.dp).deckSheet(2, press).clip(shape)
             .background(colors.surfaceContainerLow).border(1.dp, accent.copy(alpha = 0.32f), shape))
-        Box(Modifier.fillMaxSize().padding(start = 7.dp, end = 7.dp, top = 7.dp, bottom = 21.dp).clip(shape)
+        Box(Modifier.fillMaxSize().padding(start = 7.dp, end = 7.dp, top = 7.dp, bottom = 21.dp).deckSheet(1, press).clip(shape)
             .background(colors.surfaceContainer).border(1.dp, accent.copy(alpha = 0.32f), shape))
         Box(
-            Modifier.fillMaxSize().padding(end = 14.dp, top = 14.dp).clip(shape)
+            Modifier.fillMaxSize().padding(end = 14.dp, top = 14.dp).deckSheet(0, press).clip(shape)
                 .background(colors.surfaceContainerHigh)
                 .background(wash)
                 .border(1.dp, accent.copy(alpha = 0.5f), shape)
+                // As large as the deck, which measures the touch, so that the ripple starts under the finger.
+                .layout { measurable, sheet ->
+                    val inset = 14.dp.roundToPx()
+                    val deck = measurable.measure(Constraints.fixed(sheet.maxWidth + inset, sheet.maxHeight + inset))
+                    layout(sheet.maxWidth, sheet.maxHeight) { deck.placeRelative(0, -inset) }
+                }
+                .indication(touches, press.indication(LocalIndication.current))
+                .padding(end = 14.dp, top = 14.dp)
         ) {
             // Low enough to clear the subtitle under a 2-line title: a white icon behind it would drop below 4.5:1.
             watermark(Modifier.align(Alignment.BottomEnd).offset(x = 16.dp, y = 26.dp))

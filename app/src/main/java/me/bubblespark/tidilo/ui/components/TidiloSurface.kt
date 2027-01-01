@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Surface
 import androidx.compose.material3.ripple
@@ -39,14 +38,14 @@ fun TidiloSurface(
 }
 
 @Composable
-fun TidiloSurface(
+internal fun TidiloSurface(
     onClick: () -> Unit,
     role: SurfaceRole,
     modifier: Modifier = Modifier,
     variant: SurfaceVariant = SurfaceVariant.STANDARD,
     state: ThemeSurfaceState = ThemeSurfaceState(),
     accent: Color = Color.Unspecified,
-    interactionSource: MutableInteractionSource? = null,
+    press: CardPress? = null,
     onLongClick: (() -> Unit)? = null,
     blurBackground: Boolean = false,
     onLongClickLabel: String? = null,
@@ -54,13 +53,13 @@ fun TidiloSurface(
 ) {
     val style = currentThemeSurfaces().resolve(role, variant, state, accent)
     val frosted = blurBackground && rememberScreenBackdropInput() != null
-    if (onLongClick != null) {
+    if (onLongClick != null || press != null) {
         Surface(
             modifier = modifier.decoration(style).shadow(style.materialElevation(), style.shape, clip = false)
                 .clip(style.shape).combinedClickable(
                 enabled = state.enabled, role = Role.Button, onClick = onClick, onLongClick = onLongClick,
                 onLongClickLabel = onLongClickLabel,
-                interactionSource = interactionSource, indication = ripple()),
+                interactionSource = null, indication = press?.indication(ripple()) ?: ripple()),
             shape = style.shape, color = if (frosted) Color.Transparent else style.materialColor(), contentColor = style.contentColor,
             shadowElevation = 0.dp, tonalElevation = if (frosted) 0.dp else style.tonalElevation,
             border = style.materialBorder()
@@ -73,7 +72,7 @@ fun TidiloSurface(
         enabled = state.enabled,
         shape = style.shape, color = if (frosted) Color.Transparent else style.materialColor(), contentColor = style.contentColor,
         shadowElevation = style.materialElevation(), tonalElevation = if (frosted) 0.dp else style.tonalElevation,
-        border = style.materialBorder(), interactionSource = interactionSource
+        border = style.materialBorder()
     ) { SurfaceContent(style, frosted, content) }
 }
 

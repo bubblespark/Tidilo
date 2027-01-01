@@ -55,9 +55,12 @@ import me.bubblespark.tidilo.ui.components.BackgroundMotionClock
 import me.bubblespark.tidilo.ui.components.BackgroundMotionEffect
 import me.bubblespark.tidilo.ui.components.BackgroundPlace
 import me.bubblespark.tidilo.ui.components.BackgroundPresence
+import me.bubblespark.tidilo.ui.components.LikeBurstLayer
 import me.bubblespark.tidilo.ui.components.LocalAmbientLighting
 import me.bubblespark.tidilo.ui.components.LocalBackgroundPresence
+import me.bubblespark.tidilo.ui.components.LocalLikeBurst
 import me.bubblespark.tidilo.ui.components.TidiloBackground
+import me.bubblespark.tidilo.ui.components.rememberLikeBurst
 import me.bubblespark.tidilo.ui.components.rememberPowerSaveMode
 import me.bubblespark.tidilo.ui.components.wakesBackground
 import me.bubblespark.tidilo.ui.navigation.Screen
@@ -356,9 +359,12 @@ fun TidiloApp(
         )
     }
 
+    val likeBurst = rememberLikeBurst()
+
     CompositionLocalProvider(
         LocalAmbientLighting provides ambientLightingState,
-        LocalBackgroundPresence provides backgroundPresence
+        LocalBackgroundPresence provides backgroundPresence,
+        LocalLikeBurst provides likeBurst
     ) {
         Scaffold(
             modifier = modifier.fillMaxSize(),
@@ -430,6 +436,7 @@ fun TidiloApp(
                         onHowTo = { openDestination(Screen.HowTo.route) })
                 }
 
+                LikeBurstLayer(likeBurst, Modifier.matchParentSize())
             }
         }
 

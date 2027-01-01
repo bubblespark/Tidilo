@@ -1,0 +1,94 @@
+# Released versions of the app link to this file name and fill in the ids app_version, android_version, and device.
+name: Bug report
+description: Tell us about something that does not work or looks wrong
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for your report.
+
+        **Everything you send here is public, and anyone can read it.** Before you send it, remove private links and personal data such as names and email addresses from your text and your screenshots.
+
+  - type: textarea
+    id: what_happened
+    attributes:
+      label: What happened?
+      placeholder: "Example: When I open a collection, the bookmarks I added are not shown."
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to get there
+      description: Please also say whether it happens every time or only sometimes. If you do not know the steps, write "unknown".
+      placeholder: |
+        1. Open Collection in Library
+        2. Tap a collection
+        3. Nothing is shown (every time)
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+      placeholder: "Example: The bookmarks I added are shown in the list."
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where did it happen? (optional)
+      description: Choose the closest one.
+      options:
+        - Discover
+        - Library or collections
+        - Search
+        - Detail page of a bookmark
+        - Saving or sharing a page
+        - RSS
+        - AI Analysis or keywords
+        - Notifications
+        - Backup & restore, or moving from a browser
+        - Settings or something else
+
+  - type: input
+    id: app_version
+    attributes:
+      label: Tidilo version
+      description: This field and the two below are filled in when you come from the app. To look it up yourself, see the Changelog row in Settings.
+      placeholder: "Example: 0.7.0"
+    validations:
+      required: true
+
+  - type: input
+    id: android_version
+    attributes:
+      label: Android version
+      placeholder: "Example: 17"
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: Device model
+      placeholder: "Example: Google Pixel 10"
+    validations:
+      required: true
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots (optional)
+      description: You can add images to this field. Check that they show nothing you want to keep private, such as titles or addresses of bookmarks.
+
+  - type: textarea
+    id: crash_log
+    attributes:
+      label: Crash log (optional)
+      description: If the app closed by itself, open Settings > Debug, tap an entry under Crash Logs, tap Copy Log, and paste it here. It can contain web addresses and other details, so check the text after you paste it.
+      render: text

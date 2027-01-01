@@ -1,0 +1,34 @@
+# Released versions of the app link to this file name.
+name: Feature request
+description: Suggest a new feature or an improvement
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for your idea.
+
+        **Everything you send here is public, and anyone can read it.** Before you send it, remove private links and personal data such as names and email addresses from your text and your images.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is difficult or missing?
+      description: Please also say when you run into it.
+      placeholder: "Example: Pages I save to read later get lost among my other bookmarks."
+    validations:
+      required: true
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to have?
+      placeholder: "Example: A list of only the bookmarks I have not opened yet."
+    validations:
+      required: true
+
+  - type: textarea
+    id: details
+    attributes:
+      label: More details (optional)
+      description: Add anything that helps, such as what you do today or images.

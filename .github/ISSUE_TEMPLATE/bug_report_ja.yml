@@ -1,0 +1,94 @@
+# Released versions of the app link to this file name and fill in the ids app_version, android_version, and device.
+name: 不具合の報告（日本語）
+description: うまく動かないことや、表示がおかしいことを知らせる
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ご報告ありがとうございます。
+
+        **この内容は公開され、誰でも読めます。** 他の人に見せたくないリンクや、名前、メールアドレスなどの個人情報は、文章からもスクリーンショットからも消してから送ってください。
+
+  - type: textarea
+    id: what_happened
+    attributes:
+      label: 何が起きましたか
+      placeholder: 例：コレクションを開くと、追加したはずのブックマークが表示されません。
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 起きるまでの手順
+      description: いつも起きるのか、ときどき起きるのかも書いてください。わからないときは「不明」で構いません。
+      placeholder: |
+        1. 「ライブラリ」で「コレクション」を開く
+        2. コレクションを1つタップする
+        3. 何も表示されない（毎回起きる）
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 本来どうなるはずでしたか
+      placeholder: 例：追加したブックマークが一覧に表示される。
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: 起きた場所（任意）
+      description: 近いものを選んでください。
+      options:
+        - 発見
+        - ライブラリ・コレクション
+        - 検索
+        - ブックマークの詳細画面
+        - ページの保存・共有
+        - RSS
+        - AI解析・キーワード
+        - 通知
+        - バックアップと復元・ブラウザからの移行
+        - 設定・その他
+
+  - type: input
+    id: app_version
+    attributes:
+      label: Tidiloのバージョン
+      description: アプリから開いた場合は、ここから下の3つが自動で入ります。自分で調べるときは「設定」の「更新履歴」の行にあります。
+      placeholder: 例：0.7.0
+    validations:
+      required: true
+
+  - type: input
+    id: android_version
+    attributes:
+      label: Androidのバージョン
+      placeholder: 例：17
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: 機種名
+      placeholder: 例：Google Pixel 10
+    validations:
+      required: true
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: スクリーンショット（任意）
+      description: この欄に画像を追加できます。ブックマークのタイトルやURLなど、見せたくないものが写っていないか確認してください。
+
+  - type: textarea
+    id: crash_log
+    attributes:
+      label: クラッシュログ（任意）
+      description: アプリが突然終了した場合は、「設定」→「デバッグ」の「クラッシュログ」で記録をタップし、「ログをコピー」を押して、ここに貼り付けてください。URLなどが含まれることがあるので、貼り付けたあとに中身を確認してください。
+      render: text

@@ -141,12 +141,11 @@ private data class PressLayerElement(val press: CardPress, val transform: Graphi
 
 private class PressLayerNode(var press: CardPress, var transform: GraphicsLayerScope.(Float) -> Unit) :
     Modifier.Node(), LayoutModifierNode {
-    private val layer: GraphicsLayerScope.() -> Unit = { transform(press.progress) }
-
     override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
         val content = measurable.measure(constraints)
         return layout(content.width, content.height) {
-            if (press.moving) content.placeWithLayer(0, 0, layerBlock = layer) else content.place(0, 0)
+            // A new block each time: the layer would keep the old transform for one it already has.
+            if (press.moving) content.placeWithLayer(0, 0) { transform(press.progress) } else content.place(0, 0)
         }
     }
 }

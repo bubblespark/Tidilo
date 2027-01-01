@@ -22,6 +22,7 @@ import kotlinx.coroutines.withTimeout
 import me.bubblespark.tidilo.data.Category
 import me.bubblespark.tidilo.data.EntityTagPolicy
 import me.bubblespark.tidilo.data.Subcategory
+import me.bubblespark.tidilo.data.entitySkeletonKey
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
 import me.bubblespark.tidilo.ui.screens.library.Tag
 import org.junit.Assert.assertEquals
@@ -96,6 +97,32 @@ class BookmarkSearchAndPagingRoomTest {
             assertEquals(emptyList<String>(), results(db, "#グーグル", showPrivate = false).map { it.id })
             assertEquals(listOf("kotlin"), db.bookmarkDao().aliasTargetsMatching("コトリ", showPrivate = false))
             assertEquals(emptyList<String>(), db.bookmarkDao().aliasTargetsMatching("グーグル", showPrivate = false))
+        } finally { db.close() }
+    }
+
+    @Test
+    fun hashTermsAndSelectedTagsCompareEntitiesByKey() = runBlocking {
+        val db = inMemoryDatabase()
+        try {
+            fun row(id: String, vararg entities: String, title: String = id) =
+                BookmarkEntity(id, title, "https://example.test/$id", "", entities = entities.toList(), createdAt = 1, updatedAt = 1)
+            val dao = db.bookmarkDao()
+            dao.insertAll(listOf(
+                row("ide", "Android Studio", "Android"), row("os", "Android", title = "A studio visit"),
+                row("pi", "Raspberry\u00A0Pi\u00A05"), row("net", "Wi-Fi", "C++"), row("lang", "C#", ".NET")
+            ))
+            val expected = mapOf(
+                "#Android_Studio" to setOf("ide"), "#Android Studio" to setOf("os"), "#android" to setOf("ide", "os"),
+                "#Raspberry_Pi_5" to setOf("pi"), "#wi-fi" to setOf("net"), "#WiFi" to setOf("net"), "#wi_fi" to setOf("net"),
+                "#C++" to setOf("net"), "#C#" to setOf("lang"), "#.NET" to setOf("lang"), "#-" to emptySet()
+            )
+            for ((query, ids) in expected) {
+                assertEquals(query, ids, results(db, query).map { it.id }.toSet())
+                assertEquals(query, ids.size, dao.observeCount(BookmarkQueries.count(query, true)).first())
+            }
+            // Tag Selection passes the tag as written in the query; only the whole key counts as selected.
+            assertEquals(mapOf("Android Studio" to 1, "Android" to 1),
+                dao.tagCounts(BookmarkQueries.tags(setOf("Android_Studio"), true, TagKind.ENTITY)).first().associate { it.value to it.count })
         } finally { db.close() }
     }
 
@@ -346,7 +373,7 @@ class BookmarkSearchAndPagingRoomTest {
 
                         // Entity category (specific keyword list)
                         val entityMatch = item.tag.entities.any { entity ->
-                            entity.contains(tagQuery, ignoreCase = true)
+                            entitySkeletonKey(entity).contains(entitySkeletonKey(tagQuery))
                         }
 
                         catMatch || subMatch || entityMatch

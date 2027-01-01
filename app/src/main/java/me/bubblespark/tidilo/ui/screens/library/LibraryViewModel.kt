@@ -565,7 +565,7 @@ class LibraryViewModel internal constructor(
     }
 
     /**
-     * Extracts only #-prefixed tags from the current search query.
+     * Extracts only #-prefixed tags from the current search query, as written there. Compare entities by `entitySkeletonKey`.
      */
     fun getSelectedTagsFromCurrentQuery(): Set<String> {
         val current = _searchQuery.value
@@ -577,9 +577,12 @@ class LibraryViewModel internal constructor(
             .toSet()
     }
 
+    /** Writes a tag as one query token: the query splits at spaces, and the skeleton key ignores `_`. */
+    private fun tagToken(tag: String): String = "#" + tag.map { if (it.isWhitespace()) '_' else it }.joinToString("")
+
     /** Replaces the query with one entity tag (`#entity`), as Discover's entity taps open Search. */
     fun searchEntity(entity: String) {
-        val query = "#$entity"
+        val query = tagToken(entity)
         _searchQuery.value = query
         addSearchHistory(query)
     }
@@ -592,7 +595,7 @@ class LibraryViewModel internal constructor(
             .replace("　", " ")
             .split(" ")
             .filter { it.isNotBlank() && !it.startsWith("#") }
-        val tagStrings = selectedTags.map { "#$it" }
+        val tagStrings = selectedTags.map(::tagToken)
         val newQuery = (words + tagStrings).joinToString(" ")
         _searchQuery.value = newQuery
         if (newQuery.isNotBlank()) {

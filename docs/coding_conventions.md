@@ -108,7 +108,7 @@ This document defines the strict engineering standards, naming conventions, Comp
   - When `BookmarkEntity` persists pre-calculated columns (`domain`, `ogImageKey`), always pass them directly into `BookmarkItem` during `toBookmarkItem()`.
   - Never define expensive URL normalization or SHA-256 hashing inside a custom `get()` property on a UI data class or recompute them inside composable item cards.
 - **Bilingual Substring Search (`instr`) vs. Default FTS**:
-  - Retain SQLite `instr()` over normalized comparison columns (`searchTitle`, `searchDescription`, `searchUrl`, `searchValue`) for bilingual (Japanese/English) and arbitrary URL substring queries. Do not replace with default `@Fts4`/`FTS5` whitespace tokenizers (`simple`/`unicode61`) or trigram tokenizers without fallback, as they break unsegmented Japanese words and 1–2 character queries.
+  - Retain SQLite `instr()` over normalized comparison columns (`searchTitle`, `searchDescription`, `searchUrl`, and `skeletonKey` of entity tags) for bilingual (Japanese/English) and arbitrary URL substring queries. Do not replace with default `@Fts4`/`FTS5` whitespace tokenizers (`simple`/`unicode61`) or trigram tokenizers without fallback, as they break unsegmented Japanese words and 1–2 character queries.
 - **Room Schema Upgrades & Cross-Test Migration Synchronization**: Follow [Testing Conventions §3](testing_conventions.md#3-room--persistence-testing) whenever incrementing `AppDatabase` version or adding/modifying a `Migration`.
 
 ### 3.5 Lifecycle Re-Entry & Symmetric Producer Testing

@@ -74,9 +74,10 @@ import androidx.compose.ui.unit.dp
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.Category
 import me.bubblespark.tidilo.data.Subcategory
+import me.bubblespark.tidilo.data.entitySkeletonKey
 
 /**
- * Bookmark item card (supports keyword highlighting and tag icon matching).
+ * Bookmark item card (supports keyword highlighting and tag icon matching). [tagKeywords] are skeleton keys.
  *
  * A non-null [onLongClick] adds a Peek long-press with haptic feedback, matching Library cards. With a [selection], tap
  * and long-press toggle instead, and the heart leaves its space empty so the title does not rewrap.
@@ -391,12 +392,15 @@ fun BookmarkEntityChipsFlow(
     val surfaces = currentThemeSurfaces()
     val entityColors = surfaces.tagChipColors(TagChip.ENTITY, matched = false)
     val matchedEntityColors = surfaces.tagChipColors(TagChip.ENTITY, matched = true)
+    val matchedEntities = remember(entities, tagKeywords) {
+        if (tagKeywords.isEmpty()) emptyList() else entities.filter { entitySkeletonKey(it) in tagKeywords }
+    }
 
     val chips: @Composable () -> Unit = {
         val tagIcon = ImageVector.vectorResource(R.drawable.ic_tag)
         entities.forEach { entity ->
             val cleanEntity = entity.removePrefix("#")
-            val isEntityMatched = if (tagKeywords.isEmpty()) false else tagKeywords.any { it.equals(cleanEntity, ignoreCase = true) }
+            val isEntityMatched = entity in matchedEntities
             CompactTagBadge(
                 icon = tagIcon,
                 text = cleanEntity,

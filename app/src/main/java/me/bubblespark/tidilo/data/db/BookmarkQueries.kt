@@ -92,8 +92,9 @@ internal object BookmarkQueries {
             args.add(collectionId)
         }
         for (tag in selected) {
-            clauses.add("(b.searchCategory=? OR b.searchSubcategory=? OR EXISTS (SELECT 1 FROM bookmark_entities t WHERE t.bookmarkId=b.id AND t.searchValue=?))")
-            repeat(3) { args.add(bookmarkSearchKey(tag)) }
+            clauses.add("(b.searchCategory=? OR b.searchSubcategory=? OR EXISTS (SELECT 1 FROM bookmark_entities t WHERE t.bookmarkId=b.id AND t.skeletonKey=?))")
+            repeat(2) { args.add(bookmarkSearchKey(tag)) }
+            args.add(entitySkeletonKey(tag))
         }
         for (term in query.terms) {
             if (!term.isTag) {
@@ -101,14 +102,15 @@ internal object BookmarkQueries {
                 repeat(3) { args.add(term.key) }
                 continue
             }
-            val alternatives = mutableListOf("instr(b.searchCategory,?)>0", "instr(b.searchSubcategory,?)>0",
-                "EXISTS (SELECT 1 FROM bookmark_entities t WHERE t.bookmarkId=b.id AND instr(t.searchValue,?)>0)")
-            repeat(3) { args.add(term.key) }
-            if (term.aliasKey != null) {
+            val alternatives = mutableListOf("instr(b.searchCategory,?)>0", "instr(b.searchSubcategory,?)>0")
+            repeat(2) { args.add(term.key) }
+            if (term.skeletonKey != null) {
+                alternatives.add("EXISTS (SELECT 1 FROM bookmark_entities t WHERE t.bookmarkId=b.id AND instr(t.skeletonKey,?)>0)")
+                args.add(term.skeletonKey)
                 // An aliased spelling reaches its target; a Private-only source stays hidden with Private content.
                 val privacy = if (showPrivate) "" else " AND a.fromPrivateOnly=0"
                 alternatives.add("EXISTS (SELECT 1 FROM bookmark_entities t JOIN entity_aliases a ON a.toKey=t.skeletonKey WHERE t.bookmarkId=b.id AND instr(a.fromKey,?)>0$privacy)")
-                args.add(term.aliasKey)
+                args.add(term.skeletonKey)
             }
             for (key in term.categoryAliases) {
                 alternatives.add("b.searchCategory=?")
@@ -131,19 +133,19 @@ internal data class BookmarkSearchTerm(
     val isTag: Boolean = false,
     val categoryAliases: Set<String> = emptySet(),
     val subcategoryAliases: Set<String> = emptySet(),
-    /** `entitySkeletonKey` of a `#` term, matched by substring against alias sources. */
-    val aliasKey: String? = null
+    /** `entitySkeletonKey` of a `#` term, matched by substring against entities and alias sources. Null when empty, which `instr` would find everywhere. */
+    val skeletonKey: String? = null
 )
 
 internal class BookmarkSearchTerms private constructor(val terms: List<BookmarkSearchTerm>) {
     /** Alias sources that `#` terms match by substring, resolved once per query. */
-    val aliasKeys: List<String> get() = terms.mapNotNull { it.aliasKey }.distinct()
+    val aliasKeys: List<String> get() = terms.mapNotNull { it.skeletonKey }.distinct()
 
     /** [aliasTargets] are the target keys of the aliases whose source a `#` term matched. */
     fun matchingFields(bookmark: BookmarkEntity, aliasTargets: Set<String> = emptySet()): Set<BookmarkMatchField> {
         if (terms.isEmpty()) return emptySet()
-        val entityKeys = if (terms.any { it.isTag }) bookmark.entities.map(::bookmarkSearchKey) else emptyList()
-        val aliased = aliasTargets.isNotEmpty() && bookmark.entities.any { entitySkeletonKey(it) in aliasTargets }
+        val entityKeys = if (terms.any { it.isTag }) bookmark.entities.map(::entitySkeletonKey) else emptyList()
+        val aliased = aliasTargets.isNotEmpty() && entityKeys.any { it in aliasTargets }
         return buildSet {
             for (term in terms) {
                 if (term.isTag) {
@@ -154,7 +156,7 @@ internal class BookmarkSearchTerms private constructor(val terms: List<BookmarkS
                     ) {
                         add(BookmarkMatchField.CLASSIFICATION)
                     }
-                    if (entityKeys.any { it.contains(term.key) }) add(BookmarkMatchField.ENTITY_TAGS)
+                    if (term.skeletonKey != null && entityKeys.any { it.contains(term.skeletonKey) }) add(BookmarkMatchField.ENTITY_TAGS)
                     if (aliased) add(BookmarkMatchField.ALIAS)
                 } else {
                     if (bookmark.searchTitle.contains(term.key)) add(BookmarkMatchField.TITLE)

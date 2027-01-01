@@ -41,6 +41,7 @@ private const val PRESS_LIFT = 1.054f
 internal class CardPress(private val spec: FiniteAnimationSpec<Float>) {
     private val held = mutableSetOf<PressInteraction.Press>()
     private var animation: Animatable<Float, AnimationVector1D>? = null
+    private var turns = 0
 
     /** From a press until the card has settled back. */
     var moving by mutableStateOf(false)
@@ -67,9 +68,11 @@ internal class CardPress(private val spec: FiniteAnimationSpec<Float>) {
         if (!pressed && !moving) return
         val animation = animation ?: Animatable(0f).also { animation = it }
         moving = true
+        val turn = ++turns
         scope.launch {
             animation.animateTo(if (pressed) 1f else 0f, spec)
-            if (!pressed) moving = false
+            // A new press can come between the last frame and this line.
+            if (!pressed && turn == turns) moving = false
         }
     }
 

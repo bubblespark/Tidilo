@@ -38,10 +38,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.ui.components.IconWatermark
@@ -132,7 +134,14 @@ internal fun LibraryDeckCard(
                 .background(colors.surfaceContainerHigh)
                 .background(wash)
                 .border(1.dp, accent.copy(alpha = 0.5f), shape)
+                // As large as the deck, which measures the touch, so that the ripple starts under the finger.
+                .layout { measurable, sheet ->
+                    val inset = 14.dp.roundToPx()
+                    val deck = measurable.measure(Constraints.fixed(sheet.maxWidth + inset, sheet.maxHeight + inset))
+                    layout(sheet.maxWidth, sheet.maxHeight) { deck.placeRelative(0, -inset) }
+                }
                 .indication(touches, press.indication(LocalIndication.current))
+                .padding(end = 14.dp, top = 14.dp)
         ) {
             // Low enough to clear the subtitle under a 2-line title: a white icon behind it would drop below 4.5:1.
             watermark(Modifier.align(Alignment.BottomEnd).offset(x = 16.dp, y = 26.dp))

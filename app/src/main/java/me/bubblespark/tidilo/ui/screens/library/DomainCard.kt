@@ -44,6 +44,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.ui.components.IconWatermark
@@ -93,6 +94,17 @@ fun DomainCard(
     }
 }
 
+/** Grows with the font: 166dp fits 1x; each extra 1x of font scale needs ~100dp for title, subtitle, and pill. */
+@Composable
+internal fun libraryDeckHeight(): Dp = (166 + 100 * (LocalDensity.current.fontScale.coerceAtLeast(1f) - 1f)).dp
+
+/** The place of a sheet in a Domain or RSS deck; [depth] 0 is the front. */
+internal fun Modifier.librarySheet(depth: Int): Modifier = fillMaxSize().then(when (depth) {
+    2 -> Modifier.padding(start = 14.dp, bottom = 28.dp)
+    1 -> Modifier.padding(start = 7.dp, end = 7.dp, top = 7.dp, bottom = 21.dp)
+    else -> Modifier.padding(end = 14.dp, top = 14.dp)
+})
+
 /**
  * Library-layer deck (§9) of the Domain and RSS overviews: three tonal layers (`surfaceContainerLow` →
  * `surfaceContainerHigh`) with an accent hairline, an accent wash on the front card, `largeIncreased` corners,
@@ -110,8 +122,6 @@ internal fun LibraryDeckCard(
     val shape = MaterialTheme.shapes.largeIncreased
     val colors = MaterialTheme.colorScheme
     val count = pluralStringResource(R.plurals.domain_card_item_count, item.count, item.count)
-    // Grow with the font: 166dp fits 1x; each extra 1x of font scale needs ~100dp for title, subtitle, and pill.
-    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     val wash = remember(accent) {
         Brush.linearGradient(listOf(accent.copy(alpha = DECK_WASH_ALPHA), Color.Transparent), start = Offset.Zero, end = Offset(420f, 300f))
     }
@@ -121,16 +131,16 @@ internal fun LibraryDeckCard(
     Box(
         modifier
             .fillMaxWidth()
-            .height((166 + 100 * (fontScale - 1f)).dp)
+            .height(libraryDeckHeight())
             // Not clipped, so that the sheets can fan out; the front one shows the ripple.
             .clickable(interactionSource = touches, indication = null, role = Role.Button, onClick = onClick)
     ) {
-        Box(Modifier.fillMaxSize().padding(start = 14.dp, bottom = 28.dp).deckSheet(2, press).clip(shape)
+        Box(Modifier.librarySheet(2).deckSheet(2, press).clip(shape)
             .background(colors.surfaceContainerLow).border(1.dp, accent.copy(alpha = 0.32f), shape))
-        Box(Modifier.fillMaxSize().padding(start = 7.dp, end = 7.dp, top = 7.dp, bottom = 21.dp).deckSheet(1, press).clip(shape)
+        Box(Modifier.librarySheet(1).deckSheet(1, press).clip(shape)
             .background(colors.surfaceContainer).border(1.dp, accent.copy(alpha = 0.32f), shape))
         Box(
-            Modifier.fillMaxSize().padding(end = 14.dp, top = 14.dp).deckSheet(0, press).clip(shape)
+            Modifier.librarySheet(0).deckSheet(0, press).clip(shape)
                 .background(colors.surfaceContainerHigh)
                 .background(wash)
                 .border(1.dp, accent.copy(alpha = 0.5f), shape)

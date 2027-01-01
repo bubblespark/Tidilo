@@ -39,6 +39,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -86,6 +88,7 @@ import me.bubblespark.tidilo.ui.components.domainAccent
 import me.bubblespark.tidilo.ui.components.isKnownEmpty
 import me.bubblespark.tidilo.ui.components.itemMotion
 import me.bubblespark.tidilo.ui.components.rememberItemMotion
+import me.bubblespark.tidilo.ui.components.rememberLoadingFade
 import me.bubblespark.tidilo.ui.components.HeaderDefaults
 import me.bubblespark.tidilo.ui.components.TidiloHeaderRow
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
@@ -102,6 +105,7 @@ private const val ResultKeyPrefix = "bookmark:"
  * - Shared header with scrolling body search input & TagSelection shortcut
  * - Returns to Library through the shared Back action; retained focus events reveal the body input
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SearchScreen(
     viewModel: LibraryViewModel,
@@ -281,9 +285,11 @@ fun SearchScreen(
     }
     val loadingResults = isBookmarkLoading(filteredBookmarks.loadState.refresh, filteredBookmarks.itemCount, isQueryChanging)
     val centerFeedback = initializationFailure != null || loadingResults || filteredBookmarks.loadState.refresh is LoadState.Error
+    val loadingFade = rememberLoadingFade(loadingResults && initializationFailure == null)
     val feedback: (@Composable () -> Unit)? = when {
         initializationFailure != null -> ({ PagingFeedback(LoadState.Error(requireNotNull(initializationFailure)), viewModel::retryInitialization) })
-        loadingResults -> ({ androidx.compose.material3.CircularProgressIndicator() })
+        // Keeps the place; the indicator is drawn over the list, where it can fade out.
+        loadingResults -> ({ })
         filteredBookmarks.loadState.refresh is LoadState.Error -> ({ PagingFeedback(filteredBookmarks.loadState.refresh, filteredBookmarks::retry) })
         filteredBookmarks.itemCount == 0 -> ({ EmptySearchResult(query = searchQuery) })
         else -> null
@@ -490,9 +496,9 @@ fun SearchScreen(
                 } else if (feedback != null) {
                     item(key = "search_feedback", contentType = "search_feedback") {
                         if (centerFeedback) {
-                            SearchResultFeedback(maxHeight, contentPadding, searchInputHeight = searchInputHeight, itemSpacing = itemSpacing) { feedback() }
+                            SearchResultFeedback(maxHeight, contentPadding, loadingFade.contentLayer, searchInputHeight, itemSpacing) { feedback() }
                         } else {
-                            feedback()
+                            Box(loadingFade.contentLayer) { feedback() }
                         }
                     }
                 } else {
@@ -502,7 +508,7 @@ fun SearchScreen(
                     ) { index ->
                         val result = filteredBookmarks[index] ?: return@items
                         val item = result.bookmark
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(loadingFade.contentLayer, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             SearchMatchCaption(result.matchedFields, matchFieldNames, matchFieldSeparator)
                             BookmarkItemCard(
                                 bookmark = item,
@@ -530,6 +536,11 @@ fun SearchScreen(
                         }
                     }
                 }
+            }
+            if (loadingFade.showsLoading && !showingHistory) {
+                SearchResultFeedback(maxHeight, contentPadding,
+                    loadingFade.loadingLayer.padding(contentPadding).padding(top = searchInputHeight + itemSpacing),
+                    searchInputHeight, itemSpacing) { LoadingIndicator() }
             }
             boundaryFeedback(filteredBookmarks.loadState.prepend, filteredBookmarks.loadState.append)?.let { state ->
                 PagingFeedback(state, filteredBookmarks::retry,

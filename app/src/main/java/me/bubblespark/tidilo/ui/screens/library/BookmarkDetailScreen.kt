@@ -14,7 +14,9 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
+import me.bubblespark.tidilo.ui.components.PageLoading
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
+import me.bubblespark.tidilo.ui.components.rememberLoadingFade
 import kotlinx.coroutines.ensureActive
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
@@ -103,7 +105,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
@@ -129,6 +130,7 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.withResumed
 import androidx.lifecycle.viewmodel.compose.viewModel as composeViewModel
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -428,16 +430,20 @@ internal fun BookmarkDetailScreen(
             viewModel.recordDetailView(bookmarkId, openSurface)
         }
     }
+    val loadingFade = rememberLoadingFade(bookmark == null && detailState.loading)
+    // Movable, so that the indicator goes on from the same picture when the page below it changes.
+    val pageLoading = remember { movableContentOf<Modifier> { PageLoading(it) } }
     if (bookmark == null || detailState.error != null) {
         TidiloScreenScaffold(contentWindowInsets = screenSystemInsets(),
             modifier = modifier,
             header = {
                 DetailFloatingHeaderOverlay(onBackClick = onNavigateBack, onCloseAllClick = closeAll)
-            }
+            },
+            overlay = { if (loadingFade.showsLoading) pageLoading(loadingFade.loadingLayer) }
         ) { padding ->
-            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize().padding(padding).then(loadingFade.contentLayer), contentAlignment = Alignment.Center) {
                 when {
-                    detailState.loading -> androidx.compose.material3.CircularProgressIndicator()
+                    detailState.loading -> Unit
                     detailState.error != null -> PagingFeedback(
                         androidx.paging.LoadState.Error(requireNotNull(detailState.error)), { detailRetry++ }
                     )
@@ -631,7 +637,7 @@ internal fun BookmarkDetailScreen(
         modifier = modifier,
         avoidIme = true,
         bottomContentPadding = if (isImeVisible) 0.dp else HeaderDefaults.DetailActionClearance,
-        bodyModifier = Modifier.detailAmbientLight(
+        bodyModifier = loadingFade.contentLayer.detailAmbientLight(
             color = detailAccent,
             dark = darkLighting,
             scrollYProvider = { scrollState.value },
@@ -653,11 +659,12 @@ internal fun BookmarkDetailScreen(
             )
         },
         overlay = {
+            if (loadingFade.showsLoading) pageLoading(loadingFade.loadingLayer)
             val motion = MaterialTheme.motionScheme
             AnimatedVisibility(
                 visible = !isImeVisible,
                 // The related row sits right above the toolbar, so its plate would morph over it.
-                modifier = Modifier.align(Alignment.BottomCenter).aboveSharedPlate(plateTransition),
+                modifier = Modifier.align(Alignment.BottomCenter).aboveSharedPlate(plateTransition).then(loadingFade.contentLayer),
                 enter = slideInVertically(motion.defaultSpatialSpec()) { it },
                 exit = slideOutVertically(motion.defaultEffectsSpec()) { it }
             ) {

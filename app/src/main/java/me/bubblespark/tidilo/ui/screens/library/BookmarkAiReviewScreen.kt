@@ -9,7 +9,9 @@ import me.bubblespark.tidilo.ui.components.TidiloFrostedHeader
 import me.bubblespark.tidilo.ui.components.HeaderDefaults
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
 import me.bubblespark.tidilo.ui.components.screenActionInsets
+import me.bubblespark.tidilo.ui.components.PageLoading
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
+import me.bubblespark.tidilo.ui.components.rememberLoadingFade
 import me.bubblespark.tidilo.ui.components.TidiloPageHeader
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.ensureActive
@@ -21,6 +23,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.minus
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,7 +40,8 @@ import me.bubblespark.tidilo.ui.components.TidiloAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
@@ -225,6 +230,100 @@ internal class BookmarkAiReviewViewModel(private val savedState: SavedStateHandl
         _state.update { if (it is AiReviewUiState.Success) AiReviewUiState.Success(transform(it.review)) else it }
 }
 
+/** The body without a proposal: generating it, or why there is none and what to do. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun AiReviewStatus(
+    state: AiReviewUiState,
+    contentPadding: PaddingValues,
+    onRetry: () -> Unit,
+    onNavigateBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val loading = state == AiReviewUiState.Loading
+    val restored = state == AiReviewUiState.RestoredAttempt
+    val blocked = state is AiReviewUiState.Unavailable
+    val message = when (state) {
+        AiReviewUiState.Loading -> stringResource(R.string.ai_review_loading_subtitle)
+        AiReviewUiState.RestoredAttempt -> stringResource(R.string.ai_review_restored_message)
+        is AiReviewUiState.Error -> stringResource(state.message)
+        is AiReviewUiState.Unavailable -> stringResource(
+            state.readiness?.let(::aiCoreStatusText) ?: R.string.ai_review_disabled_message
+        )
+        is AiReviewUiState.Success -> return
+    }
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(contentPadding).padding(vertical = 24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            if (loading) {
+                LoadingIndicator()
+            } else if (!restored) {
+                val (image, tag) = if (blocked) ImageVector.vectorResource(R.drawable.ic_info) to AI_REVIEW_STATUS_INFO_TAG
+                else ImageVector.vectorResource(R.drawable.ic_error) to AI_REVIEW_STATUS_ERROR_TAG
+                Icon(
+                    imageVector = image,
+                    contentDescription = null,
+                    tint = if (blocked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(48.dp).testTag(tag)
+                )
+            }
+            Spacer(modifier = Modifier.height(20.dp))
+            Text(
+                text = stringResource(
+                    when {
+                        loading -> R.string.ai_review_loading_title
+                        restored -> R.string.ai_review_restored_title
+                        blocked -> R.string.ai_review_unavailable_title
+                        else -> R.string.ai_review_error_title
+                    }
+                ),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (state is AiReviewUiState.Error) MaterialTheme.colorScheme.error
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+            )
+            if (!loading) {
+                if (blocked || restored) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(R.string.detail_ai_manual_fallback),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Spacer(modifier = Modifier.height(24.dp))
+                Button(
+                    onClick = if (blocked) onNavigateBack else onRetry,
+                    shape = themeCorner(ThemeCorner.FIELD)
+                ) {
+                    val label = if (blocked) R.string.ai_review_back_to_detail else R.string.common_retry
+                    Text(stringResource(label), style = modernRaisedTextStyle(LocalTextStyle.current))
+                }
+                if (restored) {
+                    TextButton(onClick = onNavigateBack) {
+                        Text(stringResource(R.string.ai_review_back_to_detail))
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun BookmarkAiReviewScreen(
     bookmarkId: String,
@@ -249,7 +348,7 @@ fun BookmarkAiReviewScreen(
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 when {
-                    detailState.loading -> androidx.compose.material3.CircularProgressIndicator()
+                    detailState.loading -> PageLoading()
                     detailState.error != null -> PagingFeedback(
                         androidx.paging.LoadState.Error(requireNotNull(detailState.error)), { detailRetry++ }
                     )
@@ -274,6 +373,7 @@ fun BookmarkAiReviewScreen(
         reviewModel.generate(bookmark.tag) { generateProposal(bookmark.url, currentLanguage) }
     }
 
+    val fade = rememberLoadingFade(uiState == AiReviewUiState.Loading)
     TidiloScreenScaffold(contentWindowInsets = screenSystemInsets(), 
         modifier = modifier,
         bottomContentPadding = if (uiState is AiReviewUiState.Success) HeaderDefaults.AiReviewActionClearance else 0.dp,
@@ -316,7 +416,7 @@ fun BookmarkAiReviewScreen(
             if (uiState is AiReviewUiState.Success) {
                 val review = (uiState as AiReviewUiState.Success).review
                 Box(
-                    modifier = Modifier
+                    modifier = fade.contentLayer
                         .fillMaxSize()
                         .screenActionInsets()
                         .padding(bottom = 16.dp, end = 16.dp),
@@ -379,103 +479,27 @@ fun BookmarkAiReviewScreen(
         }
     ) { contentPadding ->
         // Body according to state
+        val onRetry = {
+            reviewModel.generate(bookmark.tag, retry = true) { generateProposal(bookmark.url, currentLanguage) }
+        }
+        if (fade.showsLoading) {
+            // The padding of the loading state, so that it does not move when the result brings its button.
+            val padding = if (uiState is AiReviewUiState.Success) contentPadding - PaddingValues(bottom = HeaderDefaults.AiReviewActionClearance)
+            else contentPadding
+            AiReviewStatus(AiReviewUiState.Loading, padding, onRetry, onNavigateBack, fade.loadingLayer)
+        }
         when (val state = uiState) {
-            AiReviewUiState.Loading, AiReviewUiState.RestoredAttempt,
-            is AiReviewUiState.Error, is AiReviewUiState.Unavailable -> {
-                val loading = state == AiReviewUiState.Loading
-                val restored = state == AiReviewUiState.RestoredAttempt
-                val blocked = state is AiReviewUiState.Unavailable
-                val message = when (state) {
-                    AiReviewUiState.Loading -> stringResource(R.string.ai_review_loading_subtitle)
-                    AiReviewUiState.RestoredAttempt -> stringResource(R.string.ai_review_restored_message)
-                    is AiReviewUiState.Error -> stringResource(state.message)
-                    is AiReviewUiState.Unavailable -> stringResource(
-                        state.readiness?.let(::aiCoreStatusText) ?: R.string.ai_review_disabled_message
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(contentPadding).padding(vertical = 24.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        if (loading) {
-                            CircularProgressIndicator(modifier = Modifier.size(48.dp), strokeWidth = 4.dp)
-                        } else if (!restored) {
-                            val (image, tag) = if (blocked) ImageVector.vectorResource(R.drawable.ic_info) to AI_REVIEW_STATUS_INFO_TAG
-                            else ImageVector.vectorResource(R.drawable.ic_error) to AI_REVIEW_STATUS_ERROR_TAG
-                            Icon(
-                                imageVector = image,
-                                contentDescription = null,
-                                tint = if (blocked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(48.dp).testTag(tag)
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(20.dp))
-                        Text(
-                            text = stringResource(
-                                when {
-                                    loading -> R.string.ai_review_loading_title
-                                    restored -> R.string.ai_review_restored_title
-                                    blocked -> R.string.ai_review_unavailable_title
-                                    else -> R.string.ai_review_error_title
-                                }
-                            ),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = message,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (state is AiReviewUiState.Error) MaterialTheme.colorScheme.error
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                        )
-                        if (!loading) {
-                            if (blocked || restored) {
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = stringResource(R.string.detail_ai_manual_fallback),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(24.dp))
-                            Button(
-                                onClick = {
-                                    if (blocked) onNavigateBack()
-                                    else reviewModel.generate(bookmark.tag, retry = true) {
-                                        generateProposal(bookmark.url, currentLanguage)
-                                    }
-                                },
-                                shape = themeCorner(ThemeCorner.FIELD)
-                            ) {
-                                val label = if (blocked) R.string.ai_review_back_to_detail else R.string.common_retry
-                                Text(stringResource(label), style = modernRaisedTextStyle(LocalTextStyle.current))
-                            }
-                            if (restored) {
-                                TextButton(onClick = onNavigateBack) {
-                                    Text(stringResource(R.string.ai_review_back_to_detail))
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            AiReviewUiState.Loading -> Unit
+
+            AiReviewUiState.RestoredAttempt, is AiReviewUiState.Error, is AiReviewUiState.Unavailable ->
+                AiReviewStatus(state, contentPadding, onRetry, onNavigateBack, fade.contentLayer)
 
             is AiReviewUiState.Success -> {
                 val review = state.review
                 val scrollState = rememberScrollState()
 
                 Column(
-                    modifier = Modifier
+                    modifier = fade.contentLayer
                         .fillMaxSize()
                         .verticalScroll(scrollState)
                         .padding(contentPadding)

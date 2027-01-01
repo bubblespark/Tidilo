@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -39,7 +38,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalContentColor
 import me.bubblespark.tidilo.ui.theme.ThemeSurfaceState
 import me.bubblespark.tidilo.ui.theme.SurfaceTone
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -513,73 +511,6 @@ fun rememberHighlightedText(
                 }
             }
         }
-    }
-}
-
-/**
- * Lightweight skeleton placeholder displayed during initial loading.
- */
-@Composable
-fun SkeletonBookmarkList(
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        repeat(3) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = themeCorner(ThemeCorner.PROMINENT_CARD),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-                )
-            ) {
-                Column(modifier = Modifier.padding(20.dp)) {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth(0.7f)
-                            .height(18.dp),
-                        shape = themeCorner(ThemeCorner.SMALL),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.12f)
-                    ) {}
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth(0.9f)
-                            .height(14.dp),
-                        shape = themeCorner(ThemeCorner.LINE),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.08f)
-                    ) {}
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth(0.5f)
-                            .height(14.dp),
-                        shape = themeCorner(ThemeCorner.LINE),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.08f)
-                    ) {}
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Surface(
-                            modifier = Modifier
-                                .width(70.dp)
-                                .height(26.dp),
-                            shape = themeCorner(ThemeCorner.CONTROL),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f)
-                        ) {}
-                        Surface(
-                            modifier = Modifier
-                                .width(90.dp)
-                                .height(26.dp),
-                            shape = themeCorner(ThemeCorner.CONTROL),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f)
-                        ) {}
-                    }
-                }
-            }
-        }
-        Spacer(modifier = Modifier.height(140.dp))
     }
 }
 

@@ -4,6 +4,8 @@ import me.bubblespark.tidilo.ui.components.TidiloModalBottomSheet
 
 import me.bubblespark.tidilo.ui.components.TidiloAlertDialog
 import me.bubblespark.tidilo.ui.components.rememberClosingSheetController
+import me.bubblespark.tidilo.ui.components.rememberLoadingFade
+import me.bubblespark.tidilo.ui.components.PageLoading
 
 import me.bubblespark.tidilo.ui.theme.SurfaceRole
 import me.bubblespark.tidilo.ui.theme.SurfaceVariant
@@ -192,133 +194,137 @@ internal fun CollectionEditorContent(
                 enabled = draft.title.isNotBlank() && canEdit, onSave = onSave,
                 colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = MaterialTheme.colorScheme.scrim))
             val fieldSpacing = 16.dp
-            Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(fieldSpacing)) {
-                if (state.loading) CircularProgressIndicator()
-                if (state.missing) Text(stringResource(R.string.collection_missing))
-                val titleError = if (editing && autosaveStatus == AutosaveStatus.Invalid) {
-                    stringResource(R.string.collection_title_required)
-                } else null
-                Column {
-                    OutlinedTextField(
-                        draft.title, { onEdit(draft.copy(title = it)) },
-                        label = { Text(stringResource(R.string.collection_name_label)) },
-                        singleLine = true,
-                        isError = titleError != null,
-                        supportingText = titleError?.let { message ->
-                            { Text(message, Modifier.semantics { hideFromAccessibility() }) }
-                        },
-                        enabled = canEdit,
-                        modifier = Modifier.fillMaxWidth().semantics {
-                            if (titleError != null) error(titleError)
-                        }
-                    )
-                    // Use the existing field gap because Material reserves height for an empty supporting slot.
-                    val gap = Modifier.fillMaxWidth().height(fieldSpacing)
-                    Spacer(if (editing) gap.semantics {
-                        liveRegion = LiveRegionMode.Polite
-                        if (titleError != null) text = AnnotatedString(titleError)
-                    } else gap)
-                    OutlinedTextField(draft.description, { onEdit(draft.copy(description = it)) },
-                        label = { Text(stringResource(R.string.collection_desc_label)) }, minLines = 2, maxLines = 2,
-                        enabled = canEdit, modifier = Modifier.fillMaxWidth())
-                }
-                if (editing && !state.missing) {
-                    // The blank-title error is shown on the title field itself.
-                    AutosaveStatusLine(
-                        status = if (autosaveStatus == AutosaveStatus.Invalid) AutosaveStatus.Idle else autosaveStatus,
-                        onRetry = onRetrySave,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-                state.error?.let { error ->
-                    val messageRes = when (error) {
-                        "load" -> R.string.collection_load_failed
-                        "missing_bookmark" -> R.string.collection_target_bookmark_missing
-                        else -> R.string.collection_save_failed
-                    }
-                    Column(
-                        modifier = Modifier.fillMaxWidth().bringIntoViewRequester(errorBringIntoViewRequester),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            stringResource(messageRes),
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                            color = MaterialTheme.colorScheme.error
+            val fade = rememberLoadingFade(state.loading)
+            // The fields keep their place while they load, so the sheet does not change its height.
+            Box(Modifier.weight(1f, fill = false)) {
+                Column(fade.contentLayer.fillMaxWidth().verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(fieldSpacing)) {
+                    if (state.missing) Text(stringResource(R.string.collection_missing))
+                    val titleError = if (editing && autosaveStatus == AutosaveStatus.Invalid) {
+                        stringResource(R.string.collection_title_required)
+                    } else null
+                    Column {
+                        OutlinedTextField(
+                            draft.title, { onEdit(draft.copy(title = it)) },
+                            label = { Text(stringResource(R.string.collection_name_label)) },
+                            singleLine = true,
+                            isError = titleError != null,
+                            supportingText = titleError?.let { message ->
+                                { Text(message, Modifier.semantics { hideFromAccessibility() }) }
+                            },
+                            enabled = canEdit,
+                            modifier = Modifier.fillMaxWidth().semantics {
+                                if (titleError != null) error(titleError)
+                            }
                         )
-                        if (error == "load" || (!editing && error == "save")) {
-                            TextButton(
-                                onClick = if (error == "load") onRetry else onSave,
-                                enabled = !state.loading && !state.pending && !closing
-                            ) {
-                                Text(stringResource(R.string.common_retry))
-                            }
-                        }
+                        // Use the existing field gap because Material reserves height for an empty supporting slot.
+                        val gap = Modifier.fillMaxWidth().height(fieldSpacing)
+                        Spacer(if (editing) gap.semantics {
+                            liveRegion = LiveRegionMode.Polite
+                            if (titleError != null) text = AnnotatedString(titleError)
+                        } else gap)
+                        OutlinedTextField(draft.description, { onEdit(draft.copy(description = it)) },
+                            label = { Text(stringResource(R.string.collection_desc_label)) }, minLines = 2, maxLines = 2,
+                            enabled = canEdit, modifier = Modifier.fillMaxWidth())
                     }
-                }
-                if (editing && !state.missing) {
-                    val limited = state.pinLimitReached && !state.pinned
-                    val pinEnabled = canEdit && !limited
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .toggleable(state.pinned, enabled = pinEnabled, role = Role.Switch, onValueChange = onPin)
-                            .heightIn(min = 48.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.collection_pin_title), style = MaterialTheme.typography.bodyLarge)
+                    if (editing && !state.missing) {
+                        // The blank-title error is shown on the title field itself.
+                        AutosaveStatusLine(
+                            status = if (autosaveStatus == AutosaveStatus.Invalid) AutosaveStatus.Idle else autosaveStatus,
+                            onRetry = onRetrySave,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    state.error?.let { error ->
+                        val messageRes = when (error) {
+                            "load" -> R.string.collection_load_failed
+                            "missing_bookmark" -> R.string.collection_target_bookmark_missing
+                            else -> R.string.collection_save_failed
+                        }
+                        Column(
+                            modifier = Modifier.fillMaxWidth().bringIntoViewRequester(errorBringIntoViewRequester),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
                             Text(
-                                stringResource(if (limited) R.string.collection_pin_limit else R.string.collection_pin_summary, CollectionPolicy.MAX_PINNED),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                stringResource(messageRes),
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                color = MaterialTheme.colorScheme.error
                             )
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Switch(checked = state.pinned, onCheckedChange = null, enabled = pinEnabled)
-                    }
-                }
-                Text(stringResource(R.string.collection_icon_label), style = MaterialTheme.typography.labelLarge)
-                FlowRow(modifier = Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CollectionPresetIcon.entries.forEach { preset ->
-                        val chosen = draft.customSymbol.isNullOrBlank() && preset.id == draft.presetIconId
-                        val label = stringResource(when (preset) {
-                            CollectionPresetIcon.FOLDER -> R.string.collection_icon_folder
-                            CollectionPresetIcon.SCHEDULE -> R.string.collection_icon_schedule
-                            CollectionPresetIcon.STAR -> R.string.collection_icon_star
-                            CollectionPresetIcon.WORK -> R.string.collection_icon_work
-                            CollectionPresetIcon.CODE -> R.string.collection_icon_code
-                            CollectionPresetIcon.LIGHTBULB -> R.string.collection_icon_lightbulb
-                            CollectionPresetIcon.PALETTE -> R.string.collection_icon_palette
-                            CollectionPresetIcon.FAVORITE -> R.string.collection_icon_favorite
-                        })
-                        Surface(selected = chosen, onClick = { onEdit(draft.copy(presetIconId = preset.id, customSymbol = null)) },
-                            enabled = canEdit, modifier = Modifier.size(48.dp).semantics { role = Role.RadioButton },
-                            shape = MaterialTheme.shapes.medium,
-                            color = if (chosen) accent.copy(alpha = 0.24f) else MaterialTheme.colorScheme.surfaceContainerHighest,
-                            border = BorderStroke(if (chosen) 2.dp else 1.dp, if (chosen) accent else MaterialTheme.colorScheme.outlineVariant)) {
-                            Box(contentAlignment = Alignment.Center) { Icon(ImageVector.vectorResource(preset.icon), label, Modifier.size(22.dp)) }
-                        }
-                    }
-                }
-                OutlinedTextField(draft.customSymbol.orEmpty(), { onEdit(draft.copy(customSymbol = it)) },
-                    label = { Text(stringResource(R.string.collection_custom_char_placeholder)) }, singleLine = true,
-                    enabled = canEdit, modifier = Modifier.fillMaxWidth())
-                Text(stringResource(R.string.collection_color_label), style = MaterialTheme.typography.labelLarge)
-                FlowRow(modifier = Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CollectionColorPalette.forEachIndexed { index, color ->
-                        val label = stringResource(R.string.collection_color_option, index + 1)
-                        Surface(selected = draft.colorIndex == index, onClick = { onEdit(draft.copy(colorIndex = index)) }, enabled = canEdit,
-                            modifier = Modifier.size(48.dp).semantics { contentDescription = label; role = Role.RadioButton },
-                            shape = CircleShape, color = color) {
-                            Box(contentAlignment = Alignment.Center) {
-                                if (draft.colorIndex == index) Icon(ImageVector.vectorResource(R.drawable.ic_check), null, tint = MaterialTheme.colorScheme.scrim)
+                            if (error == "load" || (!editing && error == "save")) {
+                                TextButton(
+                                    onClick = if (error == "load") onRetry else onSave,
+                                    enabled = !state.loading && !state.pending && !closing
+                                ) {
+                                    Text(stringResource(R.string.common_retry))
+                                }
                             }
                         }
                     }
+                    if (editing && !state.missing) {
+                        val limited = state.pinLimitReached && !state.pinned
+                        val pinEnabled = canEdit && !limited
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .toggleable(state.pinned, enabled = pinEnabled, role = Role.Switch, onValueChange = onPin)
+                                .heightIn(min = 48.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(stringResource(R.string.collection_pin_title), style = MaterialTheme.typography.bodyLarge)
+                                Text(
+                                    stringResource(if (limited) R.string.collection_pin_limit else R.string.collection_pin_summary, CollectionPolicy.MAX_PINNED),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Switch(checked = state.pinned, onCheckedChange = null, enabled = pinEnabled)
+                        }
+                    }
+                    Text(stringResource(R.string.collection_icon_label), style = MaterialTheme.typography.labelLarge)
+                    FlowRow(modifier = Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CollectionPresetIcon.entries.forEach { preset ->
+                            val chosen = draft.customSymbol.isNullOrBlank() && preset.id == draft.presetIconId
+                            val label = stringResource(when (preset) {
+                                CollectionPresetIcon.FOLDER -> R.string.collection_icon_folder
+                                CollectionPresetIcon.SCHEDULE -> R.string.collection_icon_schedule
+                                CollectionPresetIcon.STAR -> R.string.collection_icon_star
+                                CollectionPresetIcon.WORK -> R.string.collection_icon_work
+                                CollectionPresetIcon.CODE -> R.string.collection_icon_code
+                                CollectionPresetIcon.LIGHTBULB -> R.string.collection_icon_lightbulb
+                                CollectionPresetIcon.PALETTE -> R.string.collection_icon_palette
+                                CollectionPresetIcon.FAVORITE -> R.string.collection_icon_favorite
+                            })
+                            Surface(selected = chosen, onClick = { onEdit(draft.copy(presetIconId = preset.id, customSymbol = null)) },
+                                enabled = canEdit, modifier = Modifier.size(48.dp).semantics { role = Role.RadioButton },
+                                shape = MaterialTheme.shapes.medium,
+                                color = if (chosen) accent.copy(alpha = 0.24f) else MaterialTheme.colorScheme.surfaceContainerHighest,
+                                border = BorderStroke(if (chosen) 2.dp else 1.dp, if (chosen) accent else MaterialTheme.colorScheme.outlineVariant)) {
+                                Box(contentAlignment = Alignment.Center) { Icon(ImageVector.vectorResource(preset.icon), label, Modifier.size(22.dp)) }
+                            }
+                        }
+                    }
+                    OutlinedTextField(draft.customSymbol.orEmpty(), { onEdit(draft.copy(customSymbol = it)) },
+                        label = { Text(stringResource(R.string.collection_custom_char_placeholder)) }, singleLine = true,
+                        enabled = canEdit, modifier = Modifier.fillMaxWidth())
+                    Text(stringResource(R.string.collection_color_label), style = MaterialTheme.typography.labelLarge)
+                    FlowRow(modifier = Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CollectionColorPalette.forEachIndexed { index, color ->
+                            val label = stringResource(R.string.collection_color_option, index + 1)
+                            Surface(selected = draft.colorIndex == index, onClick = { onEdit(draft.copy(colorIndex = index)) }, enabled = canEdit,
+                                modifier = Modifier.size(48.dp).semantics { contentDescription = label; role = Role.RadioButton },
+                                shape = CircleShape, color = color) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    if (draft.colorIndex == index) Icon(ImageVector.vectorResource(R.drawable.ic_check), null, tint = MaterialTheme.colorScheme.scrim)
+                                }
+                            }
+                        }
+                    }
+                    if (editing && !state.missing) TextButton(onClick = { onConfirmDelete(true) }, enabled = canEdit, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.common_delete), color = MaterialTheme.colorScheme.error)
+                    }
                 }
-                if (editing && !state.missing) TextButton(onClick = { onConfirmDelete(true) }, enabled = canEdit, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.common_delete), color = MaterialTheme.colorScheme.error)
-                }
+                if (fade.showsLoading) PageLoading(Modifier.matchParentSize().then(fade.loadingLayer))
             }
         }
     }

@@ -37,7 +37,7 @@ internal const val NewestFirstScopeKey = "newest_first_scope"
 private val NewestFirstScopeMinTouchTarget = 48.dp
 
 /**
- * Padding for the non-lazy Newest first states (initial loading, refresh error) so the scope row
+ * Padding for the non-lazy Newest first state (refresh error) so the scope row
  * keeps the scaffold's header clearance and horizontal safe insets, matching the list, grid, and empty states.
  */
 internal fun newestFirstStatePadding(contentPadding: PaddingValues, layoutDirection: LayoutDirection): PaddingValues =

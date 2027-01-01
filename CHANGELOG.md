@@ -10,6 +10,7 @@ What changes for users in each version of Tidilo. Earlier versions are on the [R
 - **Livelier touches**: Liking a bookmark scatters small hearts around your finger. Cards lift while you press them, the stacked cards of Domain, RSS and Collection fan out, and the bar at the bottom changes tabs more smoothly. When animations are turned off in Android, nothing moves.
 - **Livelier lists**: When a bookmark, collection, notification or recent search leaves a list, it fades out and the rest closes up. Tags spring in when you add them to a bookmark, and a check mark shows when your note is saved. When animations are turned off in Android, nothing moves.
 - **Calmer images**: When an image is still loading, the detail page of a bookmark now keeps a place for it, so the text no longer moves while you read. On Discover, Library and the detail page, an image that arrives late comes into focus instead of popping in. When animations are turned off in Android, it is shown at once.
+- **Smoother loading**: While a tab of Library loads, it already shows the shape of its cards, and the cards then fade in at the same place. Other pages show one common loading indicator, which fades into the content. When animations are turned off in Android, the content is shown at once.
 
 ### Bug fixes
 

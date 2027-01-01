@@ -12,7 +12,7 @@ class NewestFirstStatePaddingTest {
     // Landscape with a side cutout: the scaffold adds the inset to the 20dp screen padding.
     private val contentPadding = PaddingValues(start = 68.dp, top = 120.dp, end = 20.dp, bottom = 130.dp)
 
-    @Test fun loadingAndErrorRowsFollowScaffoldInsets() {
+    @Test fun errorRowFollowsScaffoldInsets() {
         val padding = newestFirstStatePadding(contentPadding, LayoutDirection.Ltr)
         assertEquals(68.dp, padding.calculateStartPadding(LayoutDirection.Ltr))
         assertEquals(20.dp, padding.calculateEndPadding(LayoutDirection.Ltr))

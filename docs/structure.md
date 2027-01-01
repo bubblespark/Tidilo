@@ -78,7 +78,7 @@ app/src/main/java/me/bubblespark/tidilo/
     │   ├── library/                     # LibraryScreen, LibraryViewModel, SearchScreen, BookmarkDetailScreen, RelatedBookmarksSection, BookmarkAiReviewScreen, BookmarkCard, BookmarkItem, BookmarkTagEditDialog, EntityTagPickerBottomSheet, CollectionCard, CollectionEditorBottomSheet, CollectionMembershipBottomSheet, DomainCard, LibraryPlateCards, RssFeedCard, TagSelectionScreen, PagingFeedback
     │   ├── licenses/                    # LicensesScreen.kt (list and sheet)
     │   ├── notifications/               # NotificationListItem.kt, NotificationScreen.kt
-    │   ├── settings/                    # SettingsScreen, AiAnalysisScreen, KeywordModelScreen, KeywordModelViewModel, BackgroundSettingsScreen, PrivateSettingsScreen, RssSettingsScreen, RssOpmlCard, StorageScreen, BackupRestoreScreen, RestoreDialogs, KeywordsScreen, GenerateContentRequestScreen, SettingsDebugScreen, SettingsComponents, NotificationSettingsDialog, ThemeBlurSetting
+    │   ├── settings/                    # SettingsScreen, AiAnalysisScreen, KeywordModelScreen, KeywordModelViewModel, BackgroundSettingsScreen, FeedbackScreen, FeedbackLink, PrivateSettingsScreen, RssSettingsScreen, RssOpmlCard, StorageScreen, BackupRestoreScreen, RestoreDialogs, KeywordsScreen, GenerateContentRequestScreen, SettingsDebugScreen, SettingsComponents, NotificationSettingsDialog, ThemeBlurSetting
     │   ├── share/                       # SavedCard.kt, ShareSaveViewModel.kt (window over the app a page is shared from)
     │   └── trash/                       # TrashScreen.kt, TrashUiState.kt, TrashViewModel.kt
     │

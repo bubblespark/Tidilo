@@ -1016,6 +1016,20 @@
     <string name="licenses_included_notices">同梱されている通知</string>
     <string name="licenses_model_note">TidiloのMITライセンスは、このモデルには適用されません。</string>
 
+    <!-- Feedback -->
+    <string name="feedback_title">フィードバック</string>
+    <string name="feedback_subtitle">不具合の報告と機能の提案</string>
+    <string name="feedback_intro_title">GitHubで受け付けています</string>
+    <string name="feedback_intro_text">ブラウザでフォームが開きます。GitHubのアカウントが必要で、送った内容は公開されます。</string>
+    <string name="feedback_bug_title">不具合を報告</string>
+    <string name="feedback_bug_subtitle">下の3つが自動で入ります</string>
+    <string name="feedback_feature_title">機能を提案</string>
+    <string name="feedback_feature_subtitle">自動で入る内容はありません</string>
+    <string name="feedback_values_title">不具合の報告に入る内容</string>
+    <string name="feedback_app_version">アプリのバージョン</string>
+    <string name="feedback_android_version">Androidのバージョン</string>
+    <string name="feedback_device">機種名</string>
+
     <!-- How to use Tidilo -->
     <string name="how_to_title">使い方</string>
     <string name="how_to_open">使い方を見る</string>

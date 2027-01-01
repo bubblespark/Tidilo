@@ -48,6 +48,7 @@ import me.bubblespark.tidilo.ui.screens.settings.SettingsScreen
 import me.bubblespark.tidilo.data.backup.BackupRepository
 import me.bubblespark.tidilo.data.keywordmodel.isKeywordModelRuntimeAvailable
 import me.bubblespark.tidilo.ui.screens.settings.AiAnalysisScreen
+import me.bubblespark.tidilo.ui.screens.settings.FeedbackScreen
 import me.bubblespark.tidilo.ui.screens.settings.KeywordModelScreen
 import me.bubblespark.tidilo.ui.screens.settings.BackupRestoreScreen
 import androidx.lifecycle.compose.dropUnlessResumed
@@ -310,6 +311,7 @@ fun TidiloNavGraph(
                     onNavigateToStorage = { navController.navigateIfCurrent(backStackEntry, Screen.Storage.route) },
                     onNavigateToBackup = { navController.navigateIfCurrent(backStackEntry, Screen.BackupRestore.route) },
                     onNavigateToChangelog = { navController.navigateIfCurrent(backStackEntry, Screen.Changelog.route) },
+                    onNavigateToFeedback = { navController.navigateIfCurrent(backStackEntry, Screen.Feedback.route) },
                     onNavigateToLicenses = { navController.navigateIfCurrent(backStackEntry, Screen.Licenses.route) },
                     onNavigateToDebug = { navController.navigateIfCurrent(backStackEntry, Screen.SettingsDebug.route) }
                 )
@@ -360,6 +362,9 @@ fun TidiloNavGraph(
             }
             composable(Screen.Changelog.route) { backStackEntry ->
                 ChangelogScreen(onNavigateBack = { navController.popBackStackIfCurrent(backStackEntry) })
+            }
+            composable(Screen.Feedback.route) { backStackEntry ->
+                FeedbackScreen(onNavigateBack = { navController.popBackStackIfCurrent(backStackEntry) })
             }
             composable(Screen.Licenses.route) { backStackEntry ->
                 LicensesScreen(onNavigateBack = { navController.popBackStackIfCurrent(backStackEntry) })

@@ -1081,6 +1081,20 @@
     <string name="licenses_included_notices">Included notices</string>
     <string name="licenses_model_note">The MIT license of Tidilo does not cover this model.</string>
 
+    <!-- Feedback -->
+    <string name="feedback_title">Feedback</string>
+    <string name="feedback_subtitle">Report a bug or suggest a feature</string>
+    <string name="feedback_intro_title">We use GitHub for feedback</string>
+    <string name="feedback_intro_text">A form opens in your browser. You need a GitHub account, and what you send is public.</string>
+    <string name="feedback_bug_title">Report a bug</string>
+    <string name="feedback_bug_subtitle">The three values below are filled in</string>
+    <string name="feedback_feature_title">Suggest a feature</string>
+    <string name="feedback_feature_subtitle">Nothing is filled in</string>
+    <string name="feedback_values_title">Filled in when you report a bug</string>
+    <string name="feedback_app_version">App version</string>
+    <string name="feedback_android_version">Android version</string>
+    <string name="feedback_device">Device model</string>
+
     <!-- How to use Tidilo -->
     <string name="how_to_title">How to use Tidilo</string>
     <string name="how_to_open">See how to use Tidilo</string>

@@ -136,6 +136,7 @@ class SettingsNavigationGuardTest {
             R.string.summary_title to Screen.Storage.route,
             R.string.backup_title to Screen.BackupRestore.route,
             R.string.changelog_title to Screen.Changelog.route,
+            R.string.feedback_title to Screen.Feedback.route,
             R.string.licenses_title to Screen.Licenses.route,
             R.string.settings_debug_title to Screen.SettingsDebug.route
         )
@@ -180,6 +181,7 @@ class SettingsNavigationGuardTest {
             R.string.settings_private_title to Screen.PrivateContent.route,
             R.string.background_title to Screen.BackgroundSettings.route,
             R.string.changelog_title to Screen.Changelog.route,
+            R.string.feedback_title to Screen.Feedback.route,
             R.string.licenses_title to Screen.Licenses.route,
             R.string.settings_debug_title to Screen.SettingsDebug.route
         )

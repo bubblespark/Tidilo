@@ -9,7 +9,7 @@
 - **Groups**:
   - **General**: Language, Theme, **Background** (§1.1), Notification (opens a dialog), AI Analysis, Private Content.
   - **Data Management**: Storage, **Backup & restore** ([backup_restore.md](backup_restore.md)), RSS, **Keywords** (§6), and **Reset rediscovery history**. Reset asks for confirmation (Cancel / Reset in the error color), then clears engagement events, hidden cards, muted topics, and Discover snapshots (`DiscoverRepository.resetHistory`) and recomputes today's shelves. Bookmarks, notes, and collections are unchanged. A toast confirms success. The clears run in one transaction, so a failure there leaves the history unchanged; if recomputing today's shelves fails after the clears committed, the history stays cleared and Discover recomputes on its next open. Either failure shows no toast.
-  - **About Tidilo**: **Changelog**, with the installed version as its subtitle. Opens the list of past versions ([changelog.md](changelog.md#5-in-the-app)). **Licenses** (§1.2), without a subtitle.
+  - **About Tidilo**: **Changelog**, with the installed version as its subtitle. Opens the list of past versions ([changelog.md](changelog.md#5-in-the-app)). **Feedback** (§1.3). **Licenses** (§1.2), without a subtitle.
   - **Debug**: Web Parser, Prompt Test, etc.
 - **Layout**: The scrolling list stays full window inside the scaffold's system/cutout padding; its groups are capped at `840.dp` and centered on wider windows, keeping compact margins unchanged. Foldable hinge avoidance is not applied yet.
 - **AI Analysis line**: names everything that is on (`aiAnalysisSummary`): **AICore**, **AICore, Keyword model**, **Keyword model**, or **Disable**. The keyword model counts as on while its switch is on and a model is on the phone, also while tagging is paused ([Keyword model §2](keyword_model.md#on-the-phone)). The line is empty until this is known.
@@ -34,6 +34,14 @@
 - **Sheet** (`LicenseSheet`): a row opens the full-screen sheet of What's New ([changelog.md](changelog.md#5-in-the-app)) with the full text. Name, licence, and **Close** stay in place while the text scrolls; lower than 480dp, name and licence scroll too. The sheet always has its full height, and the card of a text is as high as the text. The licence row of the Keyword model screen (§3.1) opens the sheet of the model over that screen.
 - **Order in the sheet**: for the keyword model, one line that Tidilo's MIT licence does not cover it. For software under other terms, **Open terms** with the address of each, opened in the browser, then the heading **Included notices**. Then one card per file.
 - **Texts** stay in English in every app language, and work offline. Lines that were wrapped at a fixed width are joined (`licenseParagraphs`); the words never change. Each paragraph is its own lazy item and draws its part of the card, because some texts have several hundred KB.
+
+### 1.3 Feedback (`FeedbackScreen.kt`)
+
+- **Navigation**: `Settings -> About Tidilo -> Feedback` (route `settings_feedback`).
+- **Order**: a card says that a form opens in the browser, that a GitHub account is needed, and that what is sent is public. Then the rows **Report a bug** and **Suggest a feature**, then the values that are filled in for a bug report: app version, Android version, and device model.
+- **Links** (`FeedbackLink.kt`): each row opens its issue form of the repository, in Japanese when the app is shown in Japanese and in English otherwise. A bug report holds the three values in its link, a feature request holds none. Bookmarks, tags, settings, and crash logs are never added. The app itself sends nothing.
+- **Contract with the forms**: released versions depend on the file names in `.github/ISSUE_TEMPLATE/` and on the field ids `app_version`, `android_version`, and `device`. Labels are set by the forms, because a label in a link needs permission.
+- **Browser**: the link always opens in a browser, never in the GitHub app, which can lose the values. Without a browser, a toast says that it could not be opened.
 
 ---
 

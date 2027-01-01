@@ -27,6 +27,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -44,9 +45,13 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import me.bubblespark.tidilo.data.DomainPolicyManager
 import me.bubblespark.tidilo.ui.components.DomainIconVisual
+import me.bubblespark.tidilo.ui.components.EmptyFrame
 import me.bubblespark.tidilo.ui.components.LocalCacheVisualSource
 import me.bubblespark.tidilo.ui.components.OgImageState
+import me.bubblespark.tidilo.ui.components.focusFade
+import me.bubblespark.tidilo.ui.components.focusZoom
 import me.bubblespark.tidilo.ui.components.rememberDomainVisual
+import me.bubblespark.tidilo.ui.components.rememberImageFocus
 import me.bubblespark.tidilo.ui.components.rememberOgImage
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
 
@@ -100,18 +105,28 @@ internal fun DiscoverPlateContent(
 ) {
     val placeholder = MaterialTheme.colorScheme.surfaceContainerHigh
     val bitmap = ogState.bitmap
+    val emptyFrame = remember(item.id) { EmptyFrame() }
     ReportAmbientColor(item.id, domainVisual.accentColor)
     Box(
         modifier = modifier
             .aspectRatio(PLATE_RATIO)
             .clip(shape)
-            .background(placeholder)
+            .drawBehind {
+                drawRect(placeholder)
+                if (!ogState.resolved) emptyFrame.onDrawn()
+            }
             .clearAndSetSemantics {}
     ) {
         when {
-            bitmap != null ->
-                Image(bitmap, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            ogState.shouldShowFallback -> DiscoverPoster(item, domainVisual.accentColor, domainVisual.bitmap, compact, Modifier.fillMaxSize())
+            bitmap != null -> {
+                val focus = rememberImageFocus(emptyFrame, zooms = true)
+                Image(bitmap, contentDescription = null, contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().focusFade(focus).focusZoom(focus))
+            }
+            ogState.shouldShowFallback -> {
+                val focus = rememberImageFocus(emptyFrame, zooms = false)
+                DiscoverPoster(item, domainVisual.accentColor, domainVisual.bitmap, compact, Modifier.fillMaxSize().focusFade(focus))
+            }
         }
     }
 }

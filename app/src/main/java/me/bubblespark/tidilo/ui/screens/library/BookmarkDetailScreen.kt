@@ -78,13 +78,17 @@ import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import me.bubblespark.tidilo.ui.components.DomainWatermark
+import me.bubblespark.tidilo.ui.components.EmptyFrame
 import me.bubblespark.tidilo.ui.components.LocalCacheVisualSource
-import me.bubblespark.tidilo.ui.components.calculateOgAspectRatio
+import me.bubblespark.tidilo.ui.components.focusFade
+import me.bubblespark.tidilo.ui.components.focusZoom
 import me.bubblespark.tidilo.ui.components.rememberDomainVisual
+import me.bubblespark.tidilo.ui.components.rememberImageFocus
 import me.bubblespark.tidilo.ui.components.rememberOgImage
 import androidx.compose.ui.res.vectorResource
 import me.bubblespark.tidilo.ui.components.TidiloAlertDialog
@@ -581,10 +585,18 @@ internal fun BookmarkDetailScreen(
     val ogFilename = bookmark.ogImageFilename
     val plateTransition = rememberPlateTransition()
     val ogState by rememberOgImage(bookmark.url, domain, bookmark.ogImageUrl, ogFilename, context = context, source = visualSource)
-    val ogBitmap = ogState.bitmap
+    val bannerPlace = rememberSaveable(bookmark.id, saver = DetailBannerPlace.Saver) { DetailBannerPlace() }
+    val bannerRatio = remember(bannerPlace, ogState) { bannerPlace.ratioFor(ogState) }
+    // An image that gets its address while the page is open has no place until the next opening.
+    val ogBitmap = ogState.bitmap.takeIf { bannerRatio != null }
+    val emptyFrame = remember(bookmark.id) { EmptyFrame() }
+    val imageFocus = if (ogBitmap != null) rememberImageFocus(emptyFrame, zooms = true) else null
+    // The domain icon holds the place of the image and fades out as a late one comes into focus.
+    val showsDomainIcon = ogBitmap == null || imageFocus != null
     val fallbackDomainVisual by rememberDomainVisual(
-        domain = if (ogState.shouldShowFallback) domain else null,
-        allowNetwork = true,
+        domain = if (showsDomainIcon) domain else null,
+        // An image that is still loading may make the icon unnecessary, so until then only a cached one is used.
+        allowNetwork = ogState.shouldShowFallback || bannerRatio == null,
         context = context,
         source = visualSource
     )
@@ -593,7 +605,7 @@ internal fun BookmarkDetailScreen(
         domain = domain,
         imageKey = ogFilename,
         bitmap = ogBitmap,
-        showFallback = ogState.shouldShowFallback,
+        showFallback = showsDomainIcon,
         fallbackVisual = fallbackDomainVisual
     )
     // Each gradient follows only its own color, so another color's animation does not rebuild its brush.
@@ -622,9 +634,8 @@ internal fun BookmarkDetailScreen(
         bodyModifier = Modifier.detailAmbientLight(
             color = detailAccent,
             dark = darkLighting,
-            showFallback = ogState.shouldShowFallback,
             scrollYProvider = { scrollState.value },
-            bannerAspectRatio = ogBitmap?.let { calculateOgAspectRatio(it.width, it.height) },
+            bannerAspectRatio = bannerRatio,
             statusBarTopPadding = statusBarTopPadding
         ),
         header = {
@@ -887,19 +898,22 @@ internal fun BookmarkDetailScreen(
         ) {
             // Hero + Above-Title Metadata Container (full-bleed og:image or DomainWatermark fallback)
             Box(
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().drawBehind {
+                    bannerPlace.onDrawn()
+                    if (!ogState.resolved) emptyFrame.onDrawn()
+                }
             ) {
-                // Upper right domain watermark (rendered only when og:image is unavailable and resolution completed)
-                if (ogState.shouldShowFallback) {
+                // Upper right domain watermark, while there is no og:image or a late one is fading in
+                if (showsDomainIcon) {
                     DomainWatermark(
                         visual = fallbackDomainVisual,
-                        modifier = Modifier.align(Alignment.TopEnd)
+                        modifier = Modifier.align(Alignment.TopEnd).graphicsLayer { alpha = 1f - (imageFocus?.alpha ?: 0f) }
                     )
                 }
 
                 Column(modifier = Modifier.fillMaxWidth()) {
                     val canvasColor = surfaces.canvasColor
-                    if (ogBitmap != null) {
+                    if (bannerRatio != null) {
                         // Upward gradient extension above the image (status bar band, mirroring downward extension)
                         if (statusBarTopPadding > 0.dp) {
                             Box(
@@ -924,20 +938,22 @@ internal fun BookmarkDetailScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 // Receives the plate that opened Detail (§7.2); the status-bar band stays outside.
-                                .sharedPlate(plateTransition, PlateKey(bookmark.id, openSurface.code, openedFrom))
+                                // A failed image has a poster on its card, which must not grow out of the empty place.
+                                .then(
+                                    if (ogState.shouldShowFallback) Modifier
+                                    else Modifier.sharedPlate(plateTransition, PlateKey(bookmark.id, openSurface.code, openedFrom))
+                                )
                                 .testTag("detail_hero")
                         ) {
-                            val bannerHeight = minOf(
-                                maxWidth / calculateOgAspectRatio(ogBitmap.width, ogBitmap.height),
-                                DETAIL_HERO_MAX_BANNER_HEIGHT
-                            )
-                            Image(
+                            val bannerSize = Modifier
+                                .fillMaxWidth()
+                                .height(minOf(maxWidth / bannerRatio, DETAIL_HERO_MAX_BANNER_HEIGHT))
+                            if (ogBitmap == null) Spacer(bannerSize) else Image(
                                 bitmap = ogBitmap,
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(bannerHeight)
+                                modifier = bannerSize
+                                    .focusFade(imageFocus)
                                     .drawWithCache {
                                         // Minimal edge feathering: just enough to soften the 1px seam without covering the artwork
                                         val topFeatherPx = minOf(12.dp.toPx(), size.height * 0.08f)
@@ -980,6 +996,8 @@ internal fun BookmarkDetailScreen(
                                             }
                                         }
                                     }
+                                    // Inside the feather, which stays on the edges of the frame.
+                                    .focusZoom(imageFocus)
                             )
                         }
                     } else {
@@ -1007,7 +1025,7 @@ internal fun BookmarkDetailScreen(
                             .padding(
                                 start = HeaderDefaults.HorizontalPadding,
                                 end = HeaderDefaults.HorizontalPadding,
-                                top = if (ogBitmap != null) 12.dp else 0.dp,
+                                top = if (bannerRatio != null) 12.dp else 0.dp,
                                 bottom = 14.dp
                             )
                     ) {

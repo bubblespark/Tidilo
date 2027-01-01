@@ -89,6 +89,7 @@ fun SettingsScreen(
     onNavigateToKeywords: () -> Unit = {},
     onNavigateToBackground: () -> Unit = {},
     onNavigateToChangelog: () -> Unit = {},
+    onNavigateToFeedback: () -> Unit = {},
     onNavigateToLicenses: () -> Unit = {},
     onResetDiscoverHistory: (suspend () -> Unit)? = null
 ) {
@@ -175,6 +176,9 @@ fun SettingsScreen(
                     SettingsNavigationRow(stringResource(R.string.changelog_title),
                         stringResource(R.string.whats_new_version, BuildConfig.VERSION_NAME), ImageVector.vectorResource(R.drawable.ic_release_alert),
                         onNavigateToChangelog)
+                    SettingsDivider()
+                    SettingsNavigationRow(stringResource(R.string.feedback_title), stringResource(R.string.feedback_subtitle),
+                        ImageVector.vectorResource(R.drawable.ic_feedback), onNavigateToFeedback)
                     SettingsDivider()
                     SettingsNavigationRow(stringResource(R.string.licenses_title), subtitle = null,
                         ImageVector.vectorResource(R.drawable.ic_license), onNavigateToLicenses)

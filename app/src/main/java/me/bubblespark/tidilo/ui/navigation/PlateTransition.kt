@@ -53,15 +53,17 @@ internal class PlateTransition(
     @Composable
     fun Modifier.sharedPlate(key: PlateKey, press: CardPress?): Modifier = with(scope) {
         val motion = MaterialTheme.motionScheme
+        val content = rememberSharedContentState(key)
         sharedBounds(
-            sharedContentState = rememberSharedContentState(key),
+            sharedContentState = content,
             animatedVisibilityScope = animatedScope,
             enter = fadeIn(motion.defaultEffectsSpec()),
             exit = fadeOut(motion.defaultEffectsSpec()),
             boundsTransform = { _, _ -> motion.defaultSpatialSpec() }
         ).then(if (press == null) Modifier else Modifier.pressLayer(press) { progress ->
             // The overlay places the plate where the lifted card has it, but without the card's scale.
-            if (scope.isTransitionActive) lift(progress, TransformOrigin(0f, 0f))
+            // Other plates stay in their cards during the transition.
+            if (scope.isTransitionActive && content.isMatchFound) lift(progress, TransformOrigin(0f, 0f))
         })
     }
 

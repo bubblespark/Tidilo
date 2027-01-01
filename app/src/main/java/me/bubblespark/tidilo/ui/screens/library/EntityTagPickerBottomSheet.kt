@@ -140,38 +140,35 @@ fun EntityTagPickerBottomSheet(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            if (selectedEntities.isEmpty()) {
-                Surface(
-                    shape = themeCorner(ThemeCorner.FIELD),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = stringResource(R.string.detail_entity_picker_no_selection),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(12.dp)
-                    )
-                }
-            } else {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    val closeIcon = ImageVector.vectorResource(R.drawable.ic_close)
-                    selectedEntities.forEach { entity ->
-                        SelectedEntityChip(
-                            name = entity,
-                            tagIcon = tagIcon,
-                            closeIcon = closeIcon,
-                            onDelete = {
-                                showLimitWarning = false
-                                onRemoveEntity(entity)
-                            }
+            val closeIcon = ImageVector.vectorResource(R.drawable.ic_close)
+            AnimatedChipGroup(
+                names = selectedEntities,
+                horizontalGap = 8.dp,
+                verticalGap = 8.dp,
+                empty = {
+                    Surface(
+                        shape = themeCorner(ThemeCorner.FIELD),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = stringResource(R.string.detail_entity_picker_no_selection),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(12.dp)
                         )
                     }
                 }
+            ) { entity ->
+                SelectedEntityChip(
+                    name = entity,
+                    tagIcon = tagIcon,
+                    closeIcon = closeIcon,
+                    onDelete = {
+                        showLimitWarning = false
+                        onRemoveEntity(entity)
+                    }
+                )
             }
 
             if (showLimitWarning && isAtMaxLimit) {

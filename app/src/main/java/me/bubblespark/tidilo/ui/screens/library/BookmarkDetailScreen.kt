@@ -9,6 +9,9 @@ import me.bubblespark.tidilo.ui.theme.themeCorner
 import me.bubblespark.tidilo.ui.components.HeaderDefaults
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
 import me.bubblespark.tidilo.ui.components.screenActionInsets
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
@@ -43,7 +46,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -640,12 +642,16 @@ internal fun BookmarkDetailScreen(
             )
         },
         overlay = {
-            if (!isImeVisible) {
+            val motion = MaterialTheme.motionScheme
+            AnimatedVisibility(
+                visible = !isImeVisible,
+                // The related row sits right above the toolbar, so its plate would morph over it.
+                modifier = Modifier.align(Alignment.BottomCenter).aboveSharedPlate(plateTransition),
+                enter = slideInVertically(motion.defaultSpatialSpec()) { it },
+                exit = slideOutVertically(motion.defaultEffectsSpec()) { it }
+            ) {
                 Row(
                     modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        // The related row sits right above the toolbar, so its plate would morph over it.
-                        .aboveSharedPlate(plateTransition)
                         .screenActionInsets()
                         .padding(horizontal = 12.dp)
                         .padding(bottom = HeaderDefaults.FloatingNavigationPillOffset)
@@ -1059,44 +1065,7 @@ internal fun BookmarkDetailScreen(
                             .weight(1f)
                             .padding(end = 12.dp)
                     ) {
-                        if (storedTag.entities.isNotEmpty()) {
-                            TidiloClassificationContent(
-                                decorated = {
-                                    BookmarkEntityChipsFlow(entities = storedTag.entities)
-                                },
-                                material = {
-                                    CompositionLocalProvider(
-                                        LocalMinimumInteractiveComponentSize provides Dp.Unspecified
-                                    ) {
-                                        FlowRow(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            val tagIcon = ImageVector.vectorResource(R.drawable.ic_tag)
-                                            storedTag.entities.forEach { entity ->
-                                                AssistChip(
-                                                    onClick = {},
-                                                    label = { Text(entity) },
-                                                    leadingIcon = {
-                                                        Icon(
-                                                            imageVector = tagIcon,
-                                                            contentDescription = null,
-                                                            modifier = Modifier.size(14.dp)
-                                                        )
-                                                    },
-                                                    colors = AssistChipDefaults.assistChipColors(
-                                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.8f),
-                                                        labelColor = MaterialTheme.colorScheme.onSurface
-                                                    ),
-                                                    shape = themeCorner(ThemeCorner.CONTROL)
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            )
-                        } else {
+                        val addTags: @Composable () -> Unit = {
                             Surface(
                                 onClick = { openTagEditorDialog() },
                                 shape = themeCorner(ThemeCorner.CONTROL),
@@ -1109,6 +1078,39 @@ internal fun BookmarkDetailScreen(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                 )
                             }
+                        }
+                        // Starts again with Room's data, so correcting a seed plays nothing.
+                        key(isStored) {
+                            TidiloClassificationContent(
+                                decorated = {
+                                    BookmarkEntityChipsFlow(entities = storedTag.entities, whenEmpty = addTags)
+                                },
+                                material = {
+                                    val tagIcon = ImageVector.vectorResource(R.drawable.ic_tag)
+                                    AnimatedChipGroup(storedTag.entities, horizontalGap = 6.dp, verticalGap = 8.dp, empty = addTags) { entity ->
+                                        CompositionLocalProvider(
+                                            LocalMinimumInteractiveComponentSize provides Dp.Unspecified
+                                        ) {
+                                            AssistChip(
+                                                onClick = {},
+                                                label = { Text(entity) },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        imageVector = tagIcon,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(14.dp)
+                                                    )
+                                                },
+                                                colors = AssistChipDefaults.assistChipColors(
+                                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.8f),
+                                                    labelColor = MaterialTheme.colorScheme.onSurface
+                                                ),
+                                                shape = themeCorner(ThemeCorner.CONTROL)
+                                            )
+                                        }
+                                    }
+                                }
+                            )
                         }
                     }
 

@@ -51,8 +51,8 @@ import me.bubblespark.tidilo.ui.components.TidiloDropdownMenu
 import me.bubblespark.tidilo.ui.screens.library.openBookmarkInBrowser
 
 @Composable
-internal fun NotificationSectionHeader(title: String, topPadding: Dp, description: String? = null) {
-    Column(Modifier.fillMaxWidth().padding(top = topPadding, bottom = 4.dp)) {
+internal fun NotificationSectionHeader(title: String, topPadding: Dp, modifier: Modifier = Modifier, description: String? = null) {
+    Column(modifier.fillMaxWidth().padding(top = topPadding, bottom = 4.dp)) {
         Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
         if (description != null) {

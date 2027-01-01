@@ -86,6 +86,8 @@ import me.bubblespark.tidilo.ui.components.CenteredCardLight
 import me.bubblespark.tidilo.ui.components.centerCardKey
 import me.bubblespark.tidilo.ui.components.domainAccent
 import me.bubblespark.tidilo.ui.components.isKnownEmpty
+import me.bubblespark.tidilo.ui.components.itemMotion
+import me.bubblespark.tidilo.ui.components.rememberItemMotion
 import me.bubblespark.tidilo.ui.components.AmbientLightingEffect
 import me.bubblespark.tidilo.ui.components.TidiloHeaderRow
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
@@ -567,6 +569,7 @@ fun LibraryScreen(
                                 isScrolling = { leaving || collectionListState.isScrollInProgress },
                                 centerKey = { collectionListState.centerCardKey { it != AddCollectionKey } }
                             ) { center -> collectionGroups.firstOrNull { it.id == center }?.accentColor }
+                            val itemMotion = rememberItemMotion()
                             LazyColumn(
                                 state = collectionListState,
                                 modifier = Modifier.fillMaxSize(),
@@ -581,6 +584,7 @@ fun LibraryScreen(
                                     CollectionCard(
                                         item = row,
                                         onClick = { viewModel.selectCollectionFilter(row.collection.id) },
+                                        modifier = itemMotion(itemMotion),
                                         onLongClick = {
                                             editingCollectionId = row.collection.id
                                             showCollectionEditorSheet = true
@@ -592,7 +596,8 @@ fun LibraryScreen(
                                         onClick = {
                                             editingCollectionId = null
                                             showCollectionEditorSheet = true
-                                        }
+                                        },
+                                        modifier = itemMotion(itemMotion)
                                     )
                                 }
                             }
@@ -769,6 +774,7 @@ private fun LibraryPlates(
     // Resolved once above the lazy layouts, not per item.
     val plateTransition = rememberPlateTransition()
     val highlightSpec = rememberHighlightSpec()
+    val itemMotion = rememberItemMotion(fadesIn = false)
     // A window resize (rotation) changes the column count; the restored pixel offset would skip the leading row.
     val window = LocalWindowInfo.current.containerSize.let { "${it.width}x${it.height}" }
     var lastWindow by rememberSaveable { mutableStateOf(window) }
@@ -808,7 +814,7 @@ private fun LibraryPlates(
                 }
                 items(count = bookmarks.itemCount, key = bookmarks.itemKey { it.id }, contentType = bookmarks.itemContentType { "library_plate_card" }) { index ->
                     val item = bookmarks[index] ?: return@items LibraryPlatePlaceholder(grid = true)
-                    LibraryPlateCard(item, includeRss && item.rssFeedId != null, onOpen, onPeek, originFocus(item.id), branchTransition,
+                    LibraryPlateCard(item, includeRss && item.rssFeedId != null, onOpen, onPeek, itemMotion(itemMotion).then(originFocus(item.id)), branchTransition,
                         branchSelection, highlightSpec)
                 }
             }
@@ -824,7 +830,7 @@ private fun LibraryPlates(
                 }
                 items(count = bookmarks.itemCount, key = bookmarks.itemKey { it.id }, contentType = bookmarks.itemContentType { "library_plate_row" }) { index ->
                     val item = bookmarks[index] ?: return@items LibraryPlatePlaceholder(grid = false)
-                    LibraryPlateRow(item, includeRss && item.rssFeedId != null, onOpen, onPeek, originFocus(item.id), branchTransition,
+                    LibraryPlateRow(item, includeRss && item.rssFeedId != null, onOpen, onPeek, itemMotion(itemMotion).then(originFocus(item.id)), branchTransition,
                         branchSelection, highlightSpec)
                 }
             }

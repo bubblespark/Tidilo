@@ -379,37 +379,40 @@ fun BookmarkTagSection(
 
 /**
  * Shared entity chips FlowRow used by both [BookmarkTagSection] and [BookmarkDetailScreen].
+ * With [whenEmpty], which takes the place of no chips, they come and go visibly ([AnimatedChipGroup]).
  */
 @Composable
 fun BookmarkEntityChipsFlow(
     entities: List<String>,
     modifier: Modifier = Modifier,
     tagKeywords: List<String> = emptyList(),
-    boundedPreview: Boolean = false
+    boundedPreview: Boolean = false,
+    whenEmpty: (@Composable () -> Unit)? = null
 ) {
-    if (entities.isEmpty()) return
+    if (entities.isEmpty() && whenEmpty == null) return
     val surfaces = currentThemeSurfaces()
     val entityColors = surfaces.tagChipColors(TagChip.ENTITY, matched = false)
     val matchedEntityColors = surfaces.tagChipColors(TagChip.ENTITY, matched = true)
 
-    val chips: @Composable () -> Unit = {
-        val tagIcon = ImageVector.vectorResource(R.drawable.ic_tag)
-        entities.forEach { entity ->
-            val cleanEntity = entity.removePrefix("#")
-            val isEntityMatched = if (tagKeywords.isEmpty()) false else tagKeywords.any { it.equals(cleanEntity, ignoreCase = true) }
-            CompactTagBadge(
-                icon = tagIcon,
-                text = cleanEntity,
-                role = SurfaceRole.ENTITY_CHIP,
-                iconTint = surfaces.entityChipIconTint,
-                isMatched = isEntityMatched,
-                colors = if (isEntityMatched) matchedEntityColors else entityColors,
-                preview = boundedPreview
-            )
-        }
+    val tagIcon = ImageVector.vectorResource(R.drawable.ic_tag)
+    val chip: @Composable (String) -> Unit = { entity ->
+        val cleanEntity = entity.removePrefix("#")
+        val isEntityMatched = if (tagKeywords.isEmpty()) false else tagKeywords.any { it.equals(cleanEntity, ignoreCase = true) }
+        CompactTagBadge(
+            icon = tagIcon,
+            text = cleanEntity,
+            role = SurfaceRole.ENTITY_CHIP,
+            iconTint = surfaces.entityChipIconTint,
+            isMatched = isEntityMatched,
+            colors = if (isEntityMatched) matchedEntityColors else entityColors,
+            preview = boundedPreview
+        )
     }
+    val chips: @Composable () -> Unit = { entities.forEach { chip(it) } }
 
-    if (boundedPreview && entities.size > MAX_ENTITY_PREVIEW_ROWS) {
+    if (whenEmpty != null) {
+        AnimatedChipGroup(entities, ENTITY_TAG_HORIZONTAL_GAP, ENTITY_TAG_VERTICAL_GAP, modifier, whenEmpty, chip)
+    } else if (boundedPreview && entities.size > MAX_ENTITY_PREVIEW_ROWS) {
         EntityTagPreview(modifier.fillMaxWidth(), chips)
     } else {
         FlowRow(

@@ -84,6 +84,8 @@ import me.bubblespark.tidilo.ui.components.CenteredCardLight
 import me.bubblespark.tidilo.ui.components.centerCardKey
 import me.bubblespark.tidilo.ui.components.domainAccent
 import me.bubblespark.tidilo.ui.components.isKnownEmpty
+import me.bubblespark.tidilo.ui.components.itemMotion
+import me.bubblespark.tidilo.ui.components.rememberItemMotion
 import me.bubblespark.tidilo.ui.components.HeaderDefaults
 import me.bubblespark.tidilo.ui.components.TidiloHeaderRow
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
@@ -369,6 +371,8 @@ fun SearchScreen(
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val showingHistory = searchQuery.isBlank()
             val itemSpacing = if (showingHistory) 4.dp else 16.dp
+            // Only for the history: the results change with each letter.
+            val historyMotion = rememberItemMotion()
             // One lazy parent keeps the input node focused across blank/nonblank queries.
             // Separate states retain history, feedback, and result scroll windows independently.
             // Results always use list cards, whatever the Library view mode, so match captions stay visible.
@@ -418,7 +422,7 @@ fun SearchScreen(
                     if (searchHistory.isEmpty()) {
                         item(key = "search_history_empty", contentType = "history_empty") {
                             Box(
-                                modifier = Modifier
+                                modifier = itemMotion(historyMotion)
                                     .fillMaxWidth()
                                     .padding(top = 40.dp),
                                 contentAlignment = Alignment.Center
@@ -437,7 +441,7 @@ fun SearchScreen(
                             contentType = { "history_item" }
                         ) { historyItem ->
                             Row(
-                                modifier = Modifier
+                                modifier = itemMotion(historyMotion)
                                     .fillMaxWidth()
                                     .clip(themeCorner(ThemeCorner.FIELD))
                                     .clickable {

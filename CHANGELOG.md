@@ -8,6 +8,7 @@ What changes for users in each version of Tidilo. Earlier versions are on the [R
 
 - **Open failed pages in the browser**: Pages and RSS feeds listed under Needs attention in Notification now have an Open in browser button, so you can check the page yourself, for example when it was not found.
 - **Livelier touches**: Liking a bookmark scatters small hearts around your finger. Cards lift while you press them, the stacked cards of Domain, RSS and Collection fan out, and the bar at the bottom changes tabs more smoothly. When animations are turned off in Android, nothing moves.
+- **Livelier lists**: When a bookmark, collection, notification or recent search leaves a list, it fades out and the rest closes up. Tags spring in when you add them to a bookmark, and a check mark shows when your note is saved. When animations are turned off in Android, nothing moves.
 
 ### Bug fixes
 

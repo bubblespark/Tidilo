@@ -35,7 +35,10 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import me.bubblespark.tidilo.ui.components.ItemMotion
 import me.bubblespark.tidilo.ui.components.SelectionPanel
+import me.bubblespark.tidilo.ui.components.itemMotion
+import me.bubblespark.tidilo.ui.components.rememberItemMotion
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.defaultMinSize
@@ -305,8 +308,10 @@ internal fun KeywordsContent(state: KeywordsUiState, onNavigateBack: () -> Unit,
                 screenSystemInsets().union(WindowInsets.ime).only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
             ), horizontalAlignment = Alignment.CenterHorizontally) {
                 SnackbarHost(snackbar)
-                AnimatedVisibility(selectedRows.isNotEmpty(), enter = slideInVertically { it } + fadeIn(),
-                    exit = slideOutVertically { it } + fadeOut()) {
+                val motion = MaterialTheme.motionScheme
+                AnimatedVisibility(selectedRows.isNotEmpty(),
+                    enter = slideInVertically(motion.defaultSpatialSpec()) { it } + fadeIn(motion.defaultEffectsSpec()),
+                    exit = slideOutVertically(motion.defaultEffectsSpec()) { it } + fadeOut(motion.defaultEffectsSpec())) {
                     SelectionBar(lastSelection.rows, lastSelection.partners,
                         canMerge = selectedRows.size == MAX_MANUAL_SELECTION && !state.busy, actions,
                         Modifier.onSizeChanged { barHeight = with(density) { it.height.toDp() } })
@@ -323,6 +328,8 @@ internal fun KeywordsContent(state: KeywordsUiState, onNavigateBack: () -> Unit,
             if (isLoading) {
                 KeywordsLoadingBody(contentPadding)
             } else {
+                // Typing in the filter changes the list with each letter, so nothing moves while it has focus.
+                val itemMotion = rememberItemMotion(enabled = !filterFocused)
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                     LazyColumn(
                         Modifier.widthIn(max = SettingsContentMaxWidth).fillMaxSize().testTag("keywords_list"),
@@ -330,10 +337,10 @@ internal fun KeywordsContent(state: KeywordsUiState, onNavigateBack: () -> Unit,
                         contentPadding = contentPadding,
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        suggestionsSection(state, collapsed, suggestionsExpanded, onToggleSuggestions, actions)
-                        aliasesSection(state.aliases, aliasesExpanded, { aliasesExpanded = !aliasesExpanded }, actions)
-                        dismissedSection(state.dismissals, dismissedExpanded, { dismissedExpanded = !dismissedExpanded }, actions)
-                        keywordsSection(state, partnersByKey, filter, { filter = it }, shownKeywords, { filterFocused = it }, actions)
+                        suggestionsSection(state, collapsed, suggestionsExpanded, onToggleSuggestions, actions, itemMotion)
+                        aliasesSection(state.aliases, aliasesExpanded, { aliasesExpanded = !aliasesExpanded }, actions, itemMotion)
+                        dismissedSection(state.dismissals, dismissedExpanded, { dismissedExpanded = !dismissedExpanded }, actions, itemMotion)
+                        keywordsSection(state, partnersByKey, filter, { filter = it }, shownKeywords, { filterFocused = it }, actions, itemMotion)
                     }
                 }
             }
@@ -381,8 +388,8 @@ private fun KeywordsLoadingBody(contentPadding: PaddingValues) {
     }
 }
 
-private fun LazyListScope.emptyRow(key: String, text: Int) = item(key = key, contentType = "empty") {
-    Text(stringResource(text), Modifier.padding(start = 4.dp), style = MaterialTheme.typography.bodyMedium,
+private fun LazyListScope.emptyRow(key: String, text: Int, motion: ItemMotion) = item(key = key, contentType = "empty") {
+    Text(stringResource(text), itemMotion(motion).padding(start = 4.dp), style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
@@ -391,17 +398,18 @@ private fun LazyListScope.suggestionsSection(
     collapsed: List<SuggestionUi>,
     expanded: Boolean,
     onToggleExpanded: () -> Unit,
-    actions: KeywordsActions
+    actions: KeywordsActions,
+    motion: ItemMotion
 ) {
     item(key = "suggestions_title", contentType = "title") {
         val title = if (state.suggestions.isEmpty()) stringResource(R.string.keywords_suggestions)
         else stringResource(R.string.keywords_suggestions_count, state.suggestions.size)
-        SettingsSectionTitle(title, Modifier.padding(top = 16.dp))
+        SettingsSectionTitle(title, itemMotion(motion).padding(top = 16.dp))
     }
-    if (state.suggestions.isEmpty()) emptyRow("suggestions_empty", R.string.keywords_no_suggestions)
+    if (state.suggestions.isEmpty()) emptyRow("suggestions_empty", R.string.keywords_no_suggestions, motion)
     val visible = if (expanded) state.suggestions else collapsed
     items(visible, key = { "s:${it.suggestion.source.key}:${it.suggestion.target.key}" }, contentType = { "suggestion" }) { row ->
-        SuggestionCard(row, state, actions)
+        SuggestionCard(row, state, actions, itemMotion(motion))
     }
     val hiddenCount = state.suggestions.size - collapsed.size
     if (hiddenCount > 0) {
@@ -409,7 +417,7 @@ private fun LazyListScope.suggestionsSection(
             val stateLabel = stringResource(if (expanded) R.string.common_expanded else R.string.common_collapsed)
             TextButton(
                 onClick = onToggleExpanded,
-                modifier = Modifier
+                modifier = itemMotion(motion)
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 48.dp)
                     .semantics { stateDescription = stateLabel }
@@ -430,8 +438,8 @@ private fun LazyListScope.suggestionsSection(
 }
 
 @Composable
-private fun SuggestionCard(row: SuggestionUi, state: KeywordsUiState, actions: KeywordsActions) {
-    SettingsGroup {
+private fun SuggestionCard(row: SuggestionUi, state: KeywordsUiState, actions: KeywordsActions, modifier: Modifier) {
+    SettingsGroup(modifier) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("${row.from.value} → ${row.to.value}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
@@ -531,31 +539,32 @@ private fun LazyListScope.keywordsSection(
     onFilter: (String) -> Unit,
     shown: List<KeywordRow>,
     onFilterFocusChange: (Boolean) -> Unit,
-    actions: KeywordsActions
+    actions: KeywordsActions,
+    motion: ItemMotion
 ) {
     item(key = "keywords_title", contentType = "title") {
-        SettingsSectionTitle(stringResource(R.string.keywords_list), Modifier.padding(top = 16.dp),
+        SettingsSectionTitle(stringResource(R.string.keywords_list), itemMotion(motion).padding(top = 16.dp),
             description = stringResource(R.string.keywords_list_hint))
     }
     item(key = FILTER_ITEM_KEY, contentType = "filter") {
         OutlinedTextField(
             value = filter,
             onValueChange = onFilter,
-            modifier = Modifier.fillMaxWidth().onFocusChanged { onFilterFocusChange(it.hasFocus) }.testTag(FILTER_ITEM_KEY),
+            modifier = itemMotion(motion).fillMaxWidth().onFocusChanged { onFilterFocusChange(it.hasFocus) }.testTag(FILTER_ITEM_KEY),
             singleLine = true,
             label = { Text(stringResource(R.string.keywords_filter)) }
         )
     }
-    if (shown.isEmpty()) emptyRow("keywords_empty", R.string.keywords_no_keywords)
+    if (shown.isEmpty()) emptyRow("keywords_empty", R.string.keywords_no_keywords, motion)
     items(shown, key = { "k:${it.key}" }, contentType = { "keyword" }) { row ->
-        KeywordItem(row, partnersByKey[row.key].orEmpty(), state, actions)
+        KeywordItem(row, partnersByKey[row.key].orEmpty(), state, actions, itemMotion(motion))
     }
 }
 
 @Composable
-private fun KeywordItem(row: KeywordRow, partners: List<MergeSide>, state: KeywordsUiState, actions: KeywordsActions) {
+private fun KeywordItem(row: KeywordRow, partners: List<MergeSide>, state: KeywordsUiState, actions: KeywordsActions, modifier: Modifier) {
     val checked = row.key in state.selected
-    SettingsGroup {
+    SettingsGroup(modifier) {
         // One checkbox node for the whole row (spelling, suggestion mark, and count included), toggled by a tap anywhere on it.
         Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
             .toggleable(value = checked, enabled = checked || state.selected.size < MAX_MANUAL_SELECTION, role = Role.Checkbox,
@@ -584,10 +593,11 @@ private fun LazyListScope.collapsibleSectionHeader(
     count: Int,
     expanded: Boolean,
     onToggle: () -> Unit,
+    motion: ItemMotion,
     topPadding: Dp = 0.dp
 ) = item(key = toggleKey, contentType = "collapsible_header") {
     val stateLabel = stringResource(if (expanded) R.string.common_expanded else R.string.common_collapsed)
-    SettingsGroup(Modifier.padding(top = topPadding)) {
+    SettingsGroup(itemMotion(motion).padding(top = topPadding)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -613,12 +623,13 @@ private fun LazyListScope.collapsibleSectionHeader(
     }
 }
 
-private fun LazyListScope.aliasesSection(aliases: List<AliasRow>, expanded: Boolean, onToggle: () -> Unit, actions: KeywordsActions) {
-    collapsibleSectionHeader("keywords_aliases_toggle", R.string.keywords_aliases, aliases.size, expanded, onToggle, topPadding = 8.dp)
+private fun LazyListScope.aliasesSection(aliases: List<AliasRow>, expanded: Boolean, onToggle: () -> Unit, actions: KeywordsActions,
+    motion: ItemMotion) {
+    collapsibleSectionHeader("keywords_aliases_toggle", R.string.keywords_aliases, aliases.size, expanded, onToggle, motion, topPadding = 8.dp)
     if (!expanded) return
-    if (aliases.isEmpty()) emptyRow("aliases_empty", R.string.keywords_no_aliases)
+    if (aliases.isEmpty()) emptyRow("aliases_empty", R.string.keywords_no_aliases, motion)
     items(aliases, key = { "a:${it.fromKey}" }, contentType = { "alias" }) { row ->
-        SettingsGroup {
+        SettingsGroup(itemMotion(motion)) {
             Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("${row.fromValue} → ${row.toValue}", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 IconButton(onClick = { actions.deleteAlias(row.fromKey) }) {
@@ -629,12 +640,13 @@ private fun LazyListScope.aliasesSection(aliases: List<AliasRow>, expanded: Bool
     }
 }
 
-private fun LazyListScope.dismissedSection(rows: List<DismissalRow>, expanded: Boolean, onToggle: () -> Unit, actions: KeywordsActions) {
-    collapsibleSectionHeader("keywords_dismissed_toggle", R.string.keywords_dismissed, rows.size, expanded, onToggle)
+private fun LazyListScope.dismissedSection(rows: List<DismissalRow>, expanded: Boolean, onToggle: () -> Unit, actions: KeywordsActions,
+    motion: ItemMotion) {
+    collapsibleSectionHeader("keywords_dismissed_toggle", R.string.keywords_dismissed, rows.size, expanded, onToggle, motion)
     if (!expanded) return
-    if (rows.isEmpty()) emptyRow("dismissed_empty", R.string.keywords_no_dismissed)
+    if (rows.isEmpty()) emptyRow("dismissed_empty", R.string.keywords_no_dismissed, motion)
     items(rows, key = { "d:${it.firstKey}:${it.secondKey}" }, contentType = { "dismissed" }) { row ->
-        SettingsGroup {
+        SettingsGroup(itemMotion(motion)) {
             Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("${row.firstValue} / ${row.secondValue}", style = MaterialTheme.typography.bodyLarge)

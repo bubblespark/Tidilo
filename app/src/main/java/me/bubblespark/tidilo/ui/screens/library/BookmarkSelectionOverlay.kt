@@ -176,9 +176,12 @@ internal fun BoxScope.BookmarkSelectionOverlay(
     ) {
         SelectionSnackbar(model)
         Box(Modifier.heightIn(min = restingClearance), contentAlignment = Alignment.BottomCenter) {
+            val motion = MaterialTheme.motionScheme
             // Qualified, because the name alone finds the ColumnScope variant of the outer Column.
             androidx.compose.animation.AnimatedVisibility(
-                selection != null, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()
+                selection != null,
+                enter = slideInVertically(motion.defaultSpatialSpec()) { it } + fadeIn(motion.defaultEffectsSpec()),
+                exit = slideOutVertically(motion.defaultEffectsSpec()) { it } + fadeOut(motion.defaultEffectsSpec())
             ) {
                 last.value?.let { shown ->
                     BookmarkSelectionPanel(shown, busy, listCount, actions,

@@ -17,8 +17,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 
 /** Springs an icon to its size when its state changes, but only once armed by a touch. */
 @Stable
-internal class IconPop(on: Boolean, private var armed: Boolean, private val onFrom: Float, private val offFrom: Float) {
+internal class IconPop(on: Boolean, private val always: Boolean, private val onFrom: Float, private val offFrom: Float) {
     private val animated = Animatable(1f)
+    private var armed = always
     private var settled by mutableStateOf(on)
     internal var on by mutableStateOf(on)
     internal var hold by mutableStateOf(false)
@@ -37,6 +38,8 @@ internal class IconPop(on: Boolean, private var armed: Boolean, private val onFr
     internal suspend fun settle(spec: FiniteAnimationSpec<Float>) {
         if (!hold) {
             if (plays()) animated.snapTo(from())
+            // One touch, one spring: a later change may come from elsewhere.
+            if (on != settled) armed = always
             settled = on
         }
         if (animated.value != 1f) animated.animateTo(1f, spec)
@@ -44,8 +47,8 @@ internal class IconPop(on: Boolean, private var armed: Boolean, private val onFr
 }
 
 /**
- * The spring for an icon that shows [on]. A change plays only after [IconPop.arm], or always when [armed]. While [hold]
- * is true, as under a sheet, the change waits until the icon can be seen.
+ * The spring for an icon that shows [on]. Only the first change after [IconPop.arm] plays, or every one when [armed].
+ * While [hold] is true, as under a sheet, the change waits until the icon can be seen.
  */
 @Composable
 internal fun rememberIconPop(

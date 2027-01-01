@@ -192,7 +192,7 @@ fun TagSelectionScreen(
     // Apply selected tags to search bar and navigate back
     val applyAndNavigateBack = {
         // Writing the query moves words before tags, so an unchanged selection leaves it alone.
-        if (selectedTags != initialSelectedTags) {
+        if (selectedTags.map(::entitySkeletonKey).toSet() != initialSelectedTags.map(::entitySkeletonKey).toSet()) {
             val tagsToApply = selectedTags.map { id ->
                 Category.fromId(id)?.getLabel(context)
                     ?: Subcategory.fromId(id)?.getLabel(context)

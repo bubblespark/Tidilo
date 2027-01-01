@@ -26,9 +26,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import me.bubblespark.tidilo.ui.screens.discover.rememberReducedMotion
+
+private val ShadowRoom = 8.dp
 
 private class Started { var value = false }
 
@@ -68,7 +71,16 @@ internal fun AnimatedChipGroup(
     val exit = if (reducedMotion) ExitTransition.None
         else fadeOut(motion.defaultEffectsSpec()) + shrinkHorizontally(motion.defaultEffectsSpec(), shrinkTowards = Alignment.Start)
     // Fast, because what is below moves too, possibly under a finger.
-    Box(modifier.fillMaxWidth().then(if (reducedMotion) Modifier else Modifier.animateContentSize(motion.fastEffectsSpec()))) {
+    val height = if (reducedMotion) Modifier else Modifier
+        // animateContentSize always clips, which would cut the shadows of the chips.
+        .layout { measurable, constraints ->
+            val room = ShadowRoom.roundToPx()
+            val placeable = measurable.measure(constraints.offset(room * 2, room * 2))
+            layout(placeable.width - room * 2, placeable.height - room * 2) { placeable.place(-room, -room) }
+        }
+        .animateContentSize(motion.fastEffectsSpec())
+        .padding(ShadowRoom)
+    Box(modifier.fillMaxWidth().then(height)) {
         AnimatedVisibility(
             names.isEmpty(),
             enter = if (reducedMotion) EnterTransition.None else fadeIn(motion.defaultEffectsSpec()),
@@ -77,8 +89,9 @@ internal fun AnimatedChipGroup(
         if (all.isNotEmpty()) FlowRow(
             // Each chip brings its gap, which closes with it; the last one of a row may reach past the edge.
             modifier = Modifier.layout { measurable, constraints ->
-                val placeable = measurable.measure(Constraints.fixedWidth(constraints.maxWidth + horizontalGap.roundToPx()))
-                layout(constraints.maxWidth, placeable.height) { placeable.placeRelative(0, 0) }
+                val gap = horizontalGap.roundToPx()
+                val placeable = measurable.measure(constraints.offset(horizontal = gap))
+                layout(placeable.width - gap, placeable.height) { placeable.placeRelative(0, 0) }
             },
             verticalArrangement = Arrangement.spacedBy(verticalGap)
         ) {

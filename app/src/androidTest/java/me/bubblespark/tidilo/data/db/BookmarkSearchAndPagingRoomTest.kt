@@ -9,6 +9,7 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListUpdateCallback
 import androidx.room.Room
 import androidx.room.withTransaction
+import androidx.sqlite.db.SimpleSQLiteQuery
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
@@ -123,6 +124,13 @@ class BookmarkSearchAndPagingRoomTest {
             // Tag Selection passes the tag as written in the query; only the whole key counts as selected.
             assertEquals(mapOf("Android Studio" to 1, "Android" to 1),
                 dao.tagCounts(BookmarkQueries.tags(setOf("Android_Studio"), true, TagKind.ENTITY)).first().associate { it.value to it.count })
+            // Through the key's index, every bookmark without the tag would walk all holders of the tag.
+            for (kind in TagKind.entries) {
+                val query = BookmarkQueries.tags(setOf("Android_Studio"), true, kind)
+                val plan = db.openHelper.readableDatabase.query(SimpleSQLiteQuery("EXPLAIN QUERY PLAN ${query.sql}", arrayOf("android_studio", "android_studio", "androidstudio")))
+                    .use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getString(3)) }.joinToString("; ") }
+                assertTrue(plan, plan.contains("SEARCH t USING INDEX index_bookmark_entities_bookmarkId"))
+            }
         } finally { db.close() }
     }
 

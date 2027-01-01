@@ -92,7 +92,8 @@ internal object BookmarkQueries {
             args.add(collectionId)
         }
         for (tag in selected) {
-            clauses.add("(b.searchCategory=? OR b.searchSubcategory=? OR EXISTS (SELECT 1 FROM bookmark_entities t WHERE t.bookmarkId=b.id AND t.skeletonKey=?))")
+            // The unary + keeps SQLite off the key's index, which would walk every holder of the tag for each bookmark.
+            clauses.add("(b.searchCategory=? OR b.searchSubcategory=? OR EXISTS (SELECT 1 FROM bookmark_entities t WHERE t.bookmarkId=b.id AND +t.skeletonKey=?))")
             repeat(2) { args.add(bookmarkSearchKey(tag)) }
             args.add(entitySkeletonKey(tag))
         }

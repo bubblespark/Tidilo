@@ -16,11 +16,21 @@
 ## 2. Seamless Hero Banner (`og:image`), Lighting & Watermark Fallback
 
 - **Full-Bleed `og:image` Placement**: Spans `fillMaxWidth()` directly beneath the status bar band (`min(maxWidth / calculateOgAspectRatio(w, h), 300.dp)`, no rounded corners or border rim). Resolved via `rememberOgImage` (`LocalCacheVisualSource`, unified with `DiscoverPlate`).
-- **Shared Hero**: The banner (`detail_hero`) receives the opening plate through `sharedBounds` keyed by the bookmark id and the route's `surface` and `from` (the bookmark whose Detail opened this one); its edge feathering travels with the image, while the status-bar band above and the downward gradient wash below stay outside it. Without the banner (no og:image) nothing is shared and Detail crossfades.
+- **Place of the banner** (`DetailBannerPlace`): the layout follows the image until 100 ms (`LATE_IMAGE_MS`) after the page is first drawn. Then it stays, so the text never moves while the user reads.
+
+  | Bookmark | From the start | Later |
+  | :--- | :--- | :--- |
+  | Without an image address | No banner: domain icon, text near the top | No change, also when it gets an address; the next opening shows the image |
+  | Image in memory | Banner at the ratio of the image | No change |
+  | Image not loaded yet | Place of 1.91:1 (at most `300.dp`) with the domain icon and its light | The image is cropped to the place and comes into focus ([UI design §4](ui_design.md#4-motion--animation-physics)) while the icon fades out |
+  | Download fails | The same | The icon and the place stay |
+
+  An answer within the 100 ms sets the final layout at once: the ratio of an image from the disk, or the layout without a banner for a failure that is already known. The place is saved with the page, so a rotation and the way back from a related bookmark keep it. While the image loads, only a cached domain icon is shown; none is downloaded until the image has failed.
+- **Shared Hero**: The banner (`detail_hero`), or its place while the image loads, receives the opening plate through `sharedBounds` keyed by the bookmark id and the route's `surface` and `from` (the bookmark whose Detail opened this one); its edge feathering travels with the image, while the status-bar band above and the downward gradient wash below stay outside it. Without an og:image, and once its download has failed, nothing is shared and Detail crossfades, so a poster never grows out of an empty place.
 - **Dynamic Edge Palette (`DetailHeroPalette`, `BookmarkDetailLighting.kt`)**: `OgImageStore` samples top ~15% (`topEdgeColor`), bottom ~15% (`bottomEdgeColor`), and dominant `accentColor` on `Dispatchers.Default`, calibrating contrast via `calibrateDetailEdgeColor` with a `350ms` `EaseOutCubic` transition (caching up to 128 palettes per source/generation).
 - **Minimal Feathering & Extensions**: Top `12.dp` / bottom `14.dp` edges feather softly on the image; above it extends `topEdgeColor` (`Transparent -> 0.50f -> 1.0f`), and below it a downward wash (`bottomEdgeColor -> 0.35f -> Transparent`) hosts the metadata and title.
-- **Ambient Bloom**: Radial bloom (`screenWidth * 1.05`) tracks the banner's root-space center on scroll alongside `detailAmbientLight`. In dark the light has the same strength with and without an image (`0.15`), and in light mode `0.07` with one and `0.10` without (`detailBloomAlpha`, `detailDownwashAlpha`), so `onSurfaceVariant` keeps 4.5:1 and `primary` 3:1 where it is brightest.
-- **No-Image Fallback (`DomainWatermark`)**: When `ogImageUrl == null` or resolution fails (`ogState.resolved`), top clearance (`statusBars + 72.dp`) protects text from the floating buttons, and `DomainWatermark` (`195.dp`, 50% saturation, `0.14f` alpha, `RoundedCornerShape(20.dp)`) renders at `Alignment.TopEnd` with domain ambient light.
+- **Ambient Bloom**: Radial bloom (`screenWidth * 1.05`) tracks the banner's root-space center on scroll alongside `detailAmbientLight`. In dark the light has the same strength with and without an image (`0.15`), and in light mode `0.07` with one and `0.10` without (`detailBloomAlpha`, `detailDownwashAlpha`), so `onSurfaceVariant` keeps 4.5:1 and `primary` 3:1 where it is brightest. A kept place has the position and the strength of a banner from the start, in the color of the domain; when the image arrives, only the color changes.
+- **No-Image Fallback (`DomainWatermark`)**: When `ogImageUrl == null`, or the failure of the image is known as the page opens, top clearance (`statusBars + 72.dp`) protects text from the floating buttons, and `DomainWatermark` (`195.dp`, 50% saturation, `0.14f` alpha, `RoundedCornerShape(20.dp)`) renders at `Alignment.TopEnd` with domain ambient light.
 
 ---
 

@@ -8,6 +8,7 @@ import me.bubblespark.tidilo.ui.theme.ModernLightColorScheme
 import me.bubblespark.tidilo.ui.theme.OnSurfaceDark
 import me.bubblespark.tidilo.ui.theme.OnSurfaceLight
 import me.bubblespark.tidilo.ui.theme.currentThemeSurfaces
+import android.os.SystemClock
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.tween
@@ -19,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -32,9 +34,46 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import me.bubblespark.tidilo.data.cache.MediaColorPalette
 import me.bubblespark.tidilo.ui.components.DomainIconVisual
+import me.bubblespark.tidilo.ui.components.DEFAULT_OG_ASPECT_RATIO
+import me.bubblespark.tidilo.ui.components.LATE_IMAGE_MS
 import me.bubblespark.tidilo.ui.components.LocalCacheVisualSource
+import me.bubblespark.tidilo.ui.components.OgImageState
+import me.bubblespark.tidilo.ui.components.calculateOgAspectRatio
 
 internal val DETAIL_HERO_MAX_BANNER_HEIGHT = 300.dp
+
+/**
+ * The place of the banner in Detail, as the aspect ratio of the image, or null for the layout without one. It follows
+ * the image until [LATE_IMAGE_MS] after the page is first drawn and then stays, so that the text below does not move.
+ * Saved with the page, which therefore looks the same after a rotation or on the way back to it.
+ */
+internal class DetailBannerPlace(private var ratio: Float? = null, private val decided: Boolean = false) {
+    private var openedAt: Long? = null
+
+    fun onDrawn(nowMs: Long = SystemClock.uptimeMillis()) {
+        if (openedAt == null) openedAt = nowMs
+    }
+
+    fun ratioFor(image: OgImageState, nowMs: Long = SystemClock.uptimeMillis()): Float? {
+        val opened = openedAt
+        if (!decided && (opened == null || nowMs - opened <= LATE_IMAGE_MS)) {
+            ratio = when {
+                image.bitmap != null -> calculateOgAspectRatio(image.bitmap.width, image.bitmap.height)
+                image.resolved -> null
+                else -> DEFAULT_OG_ASPECT_RATIO
+            }
+        }
+        return ratio
+    }
+
+    companion object {
+        private const val NO_BANNER = 0f
+        val Saver = Saver<DetailBannerPlace, Float>(
+            save = { it.ratio ?: NO_BANNER },
+            restore = { saved -> DetailBannerPlace(saved.takeIf { it != NO_BANNER }, decided = true) }
+        )
+    }
+}
 
 /**
  * Formats the plain-text Classification Breadcrumb displayed above the Bookmark Title:
@@ -179,7 +218,8 @@ internal fun rememberDetailHeroPalette(
         }
     }
     val rawPalette = when {
-        bitmap != null && domain != null -> ogPalette
+        // While the colors of a late image are being sampled, those of the domain stay.
+        bitmap != null && domain != null && (ogPalette != DetailHeroPalette.Transparent || !showFallback) -> ogPalette
         showFallback && domain != null && fallbackVisual.accentColor != Color.Unspecified -> DetailHeroPalette(
             topEdgeColor = Color.Transparent,
             bottomEdgeColor = Color.Transparent,
@@ -264,13 +304,10 @@ internal fun detailDownwashAlpha(dark: Boolean, showFallback: Boolean): Float =
 internal fun Modifier.detailAmbientLight(
     color: State<Color>,
     dark: Boolean,
-    showFallback: Boolean,
     scrollYProvider: () -> Int,
     bannerAspectRatio: Float?,
     statusBarTopPadding: Dp
 ): Modifier = drawWithCache {
-    if (bannerAspectRatio == null && !showFallback) return@drawWithCache onDrawBehind {}
-
     val accent = color.value
     if (accent.alpha == 0f) return@drawWithCache onDrawBehind {}
     val center = calculateAmbientLightCenter(
@@ -279,6 +316,7 @@ internal fun Modifier.detailAmbientLight(
         containerWidth = size.width,
         maxBannerHeightPx = DETAIL_HERO_MAX_BANNER_HEIGHT.toPx()
     )
+    val showFallback = bannerAspectRatio == null
     val strength = detailBloomAlpha(dark, showFallback)
     val bloom = Brush.radialGradient(
         0f to accent.copy(alpha = accent.alpha * strength),

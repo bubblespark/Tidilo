@@ -33,7 +33,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.gestures.ScrollableState
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -88,6 +87,7 @@ import me.bubblespark.tidilo.ui.components.domainAccent
 import me.bubblespark.tidilo.ui.components.isKnownEmpty
 import me.bubblespark.tidilo.ui.components.itemMotion
 import me.bubblespark.tidilo.ui.components.rememberItemMotion
+import me.bubblespark.tidilo.ui.components.rememberLoadingFade
 import me.bubblespark.tidilo.ui.components.AmbientLightingEffect
 import me.bubblespark.tidilo.ui.components.TidiloHeaderRow
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
@@ -533,173 +533,181 @@ fun LibraryScreen(
                         }
                     }
                     val scopeStatePadding = newestFirstStatePadding(statePadding, LocalLayoutDirection.current)
-                    if (loading && isNewestFirst) {
+                    val fade = rememberLoadingFade(loading)
+                    if (fade.showsLoading) {
+                        val shape = when {
+                            state == LibraryDisplayState.CollectionList -> LibraryLoadingShape.COLLECTIONS
+                            collectionGrid -> LibraryLoadingShape.DECKS
+                            viewMode == LibraryViewMode.GRID -> LibraryLoadingShape.PLATES
+                            else -> LibraryLoadingShape.ROWS
+                        }
                         // The scope stays adjustable while a new scope loads.
-                        Column(Modifier.fillMaxSize().padding(scopeStatePadding)) {
-                            scopeRow()
-                            SkeletonBookmarkList(Modifier.fillMaxSize())
-                        }
-                    } else if (loading) {
-                        SkeletonBookmarkList(Modifier.fillMaxSize().padding(top = stateHeaderHeight, start = 20.dp, end = 20.dp))
-                    } else if (state == LibraryDisplayState.CollectionList && collectionError != null) {
-                        Box(Modifier.fillMaxSize().padding(top = stateHeaderHeight), contentAlignment = Alignment.Center) {
-                            PagingFeedback(LoadState.Error(requireNotNull(collectionError)), viewModel::retryCollections)
-                        }
-                    } else if (refreshState is LoadState.Error && isNewestFirst) {
-                        Column(Modifier.fillMaxSize().padding(scopeStatePadding)) {
-                            scopeRow()
-                            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                        LibraryLoading(shape, statePadding, fade, leadingContent = scopeRow.takeIf { isNewestFirst })
+                    }
+                    // In Newest first only what is below the scope row fades, so that its chip keeps its strength.
+                    val belowScope = if (isNewestFirst) fade.contentLayer else Modifier
+                    if (!loading) Box(Modifier.fillMaxSize().then(if (isNewestFirst) Modifier else fade.contentLayer)) {
+                        if (state == LibraryDisplayState.CollectionList && collectionError != null) {
+                            Box(Modifier.fillMaxSize().padding(top = stateHeaderHeight), contentAlignment = Alignment.Center) {
+                                PagingFeedback(LoadState.Error(requireNotNull(collectionError)), viewModel::retryCollections)
+                            }
+                        } else if (refreshState is LoadState.Error && isNewestFirst) {
+                            Column(Modifier.fillMaxSize().padding(scopeStatePadding)) {
+                                scopeRow()
+                                Box(Modifier.fillMaxWidth().weight(1f).then(belowScope), contentAlignment = Alignment.Center) {
+                                    PagingFeedback(refreshState, bookmarks::retry)
+                                }
+                            }
+                        } else if (refreshState is LoadState.Error) {
+                            Box(Modifier.fillMaxSize().padding(top = stateHeaderHeight), contentAlignment = Alignment.Center) {
                                 PagingFeedback(refreshState, bookmarks::retry)
                             }
-                        }
-                    } else if (refreshState is LoadState.Error) {
-                        Box(Modifier.fillMaxSize().padding(top = stateHeaderHeight), contentAlignment = Alignment.Center) {
-                            PagingFeedback(refreshState, bookmarks::retry)
-                        }
-                    } else when (state) {
-                        is LibraryDisplayState.CollectionList -> if (collectionGroups.isEmpty()) {
-                            CenteredCardLight(AmbientLightingState.LIBRARY_ROOT_OWNER, empty = { true }, isScrolling = { leaving },
-                                centerKey = { null }) { null }
-                            LibraryEmptyState(LibraryEmpty.COLLECTION, contentPadding = statePadding, onAction = {
-                                editingCollectionId = null
-                                showCollectionEditorSheet = true
-                            })
-                        } else {
-                            CenteredCardLight(AmbientLightingState.LIBRARY_ROOT_OWNER, empty = { false },
-                                isScrolling = { leaving || collectionListState.isScrollInProgress },
-                                centerKey = { collectionListState.centerCardKey { it != AddCollectionKey } }
-                            ) { center -> collectionGroups.firstOrNull { it.id == center }?.accentColor }
-                            val itemMotion = rememberItemMotion()
-                            LazyColumn(
-                                state = collectionListState,
-                                modifier = Modifier.fillMaxSize(),
-                                contentPadding = statePadding,
-                                verticalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                items(
-                                    items = collectionRows,
-                                    key = { it.collection.id },
-                                    contentType = { "collection_card" }
-                                ) { row ->
-                                    CollectionCard(
-                                        item = row,
-                                        onClick = { viewModel.selectCollectionFilter(row.collection.id) },
-                                        modifier = itemMotion(itemMotion),
-                                        onLongClick = {
-                                            editingCollectionId = row.collection.id
-                                            showCollectionEditorSheet = true
-                                        }
-                                    )
-                                }
-                                item(key = AddCollectionKey, contentType = "add_collection_dummy") {
-                                    AddCollectionDummyCard(
-                                        onClick = {
-                                            editingCollectionId = null
-                                            showCollectionEditorSheet = true
-                                        },
-                                        modifier = itemMotion(itemMotion)
-                                    )
-                                }
-                            }
-                        }
-                        is LibraryDisplayState.DomainGrid, is LibraryDisplayState.RssFeedGrid -> {
-                            val rss = state is LibraryDisplayState.RssFeedGrid
-                            val overviewGridState = if (rss) rssFeedGridState else domainGridState
-                            CenteredCardLight(AmbientLightingState.LIBRARY_ROOT_OWNER,
-                                empty = { if (rss) rssFeedGroups.isEmpty() else domainGroups.isEmpty() },
-                                isScrolling = { leaving || overviewGridState.isScrollInProgress },
-                                centerKey = { overviewGridState.centerCardKey { true } }
-                            ) { center ->
-                                if (rss) rssFeedGroups.firstOrNull { it.feed.id == center }?.let { rememberFeedVisual(it.feed, context, visualSource).value.color }
-                                else domainGroups.firstOrNull { it.domain == center }?.let { domainAccent(it.domain) }
-                            }
-                            if (if (rss) rssFeedGroups.isEmpty() else domainGroups.isEmpty()) {
-                                LibraryEmptyState(
-                                    if (rss) rssEmpty(rssSubscriptionCount) else LibraryEmpty.DOMAIN,
-                                    contentPadding = statePadding,
-                                    onAction = if (rss) onOpenRssSettings else onOpenManualImport
-                                )
+                        } else when (state) {
+                            is LibraryDisplayState.CollectionList -> if (collectionGroups.isEmpty()) {
+                                CenteredCardLight(AmbientLightingState.LIBRARY_ROOT_OWNER, empty = { true }, isScrolling = { leaving },
+                                    centerKey = { null }) { null }
+                                LibraryEmptyState(LibraryEmpty.COLLECTION, contentPadding = statePadding, onAction = {
+                                    editingCollectionId = null
+                                    showCollectionEditorSheet = true
+                                })
                             } else {
-                                LazyVerticalGrid(
-                                    state = overviewGridState,
-                                    columns = GridCells.Fixed(2),
+                                CenteredCardLight(AmbientLightingState.LIBRARY_ROOT_OWNER, empty = { false },
+                                    isScrolling = { leaving || collectionListState.isScrollInProgress },
+                                    centerKey = { collectionListState.centerCardKey { it != AddCollectionKey } }
+                                ) { center -> collectionGroups.firstOrNull { it.id == center }?.accentColor }
+                                val itemMotion = rememberItemMotion()
+                                LazyColumn(
+                                    state = collectionListState,
                                     modifier = Modifier.fillMaxSize(),
                                     contentPadding = statePadding,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    verticalArrangement = Arrangement.spacedBy(LibraryGrid.CollectionGap)
                                 ) {
-                                    if (rss) {
-                                        items(items = rssFeedGroups, key = { it.feed.id }, contentType = { "rss_feed_card" }) { group ->
-                                            RssFeedCard(group, onClick = { viewModel.selectRssFeedFilter(group.feed) }, context = context)
-                                        }
-                                    } else items(
-                                        items = domainGroups,
-                                        key = { it.domain },
-                                        contentType = { "domain_card" }
-                                    ) { group ->
-                                        DomainCard(
-                                            item = group,
+                                    items(
+                                        items = collectionRows,
+                                        key = { it.collection.id },
+                                        contentType = { "collection_card" }
+                                    ) { row ->
+                                        CollectionCard(
+                                            item = row,
+                                            onClick = { viewModel.selectCollectionFilter(row.collection.id) },
+                                            modifier = itemMotion(itemMotion),
+                                            onLongClick = {
+                                                editingCollectionId = row.collection.id
+                                                showCollectionEditorSheet = true
+                                            }
+                                        )
+                                    }
+                                    item(key = AddCollectionKey, contentType = "add_collection_dummy") {
+                                        AddCollectionDummyCard(
                                             onClick = {
-                                                viewModel.selectDomainFilter(group.domain)
+                                                editingCollectionId = null
+                                                showCollectionEditorSheet = true
                                             },
-                                            context = context
+                                            modifier = itemMotion(itemMotion)
                                         )
                                     }
                                 }
                             }
-                        }
-                        is LibraryDisplayState.DomainDrillDown, is LibraryDisplayState.RssFeedDrillDown, is LibraryDisplayState.CollectionDrillDown -> {
-                            val collectionItem = (state as? LibraryDisplayState.CollectionDrillDown)?.collectionId?.let { id ->
-                                collectionGroups.firstOrNull { it.id == id }
-                            }
-                            val feed = (state as? LibraryDisplayState.RssFeedDrillDown)?.feed?.let { snapshot ->
-                                rssFeedGroups.firstOrNull { it.feed.id == snapshot.id }?.feed ?: snapshot
-                            }
-                            val feedIcon = if (feed != null) rememberFeedVisual(feed, context = context, source = visualSource).value else null
-                            val currentDomain = (state as? LibraryDisplayState.DomainDrillDown)?.domain
-                                ?: feed?.let(visualSource::feedPublisherDomain).orEmpty()
-                            val domainColor = collectionItem?.accentColor ?: feedIcon?.color ?: rememberDomainAccentColor(currentDomain)
-                                ?: visualSource.resolveInstantDomainAccentColor(currentDomain)
-
-                            val domainBookmarks = bookmarks
-
-                            CompositionLocalProvider(LocalCardAccentColor provides domainColor) {
-                                Box(
-                                    modifier = Modifier.fillMaxSize()
-                                ) {
-                                    if (domainBookmarks.itemCount == 0) {
-                                        LibraryEmptyState(LibraryEmpty.NEWEST, onAction = onOpenManualImport, contentPadding = statePadding)
-                                    } else {
-                                        val listState = if (collectionItem != null) collectionDetailListState else if (feed != null) rssDetailListState else domainDetailListState
-                                        val gridState = when (state) {
-                                            is LibraryDisplayState.CollectionDrillDown -> collectionDetailGridState
-                                            is LibraryDisplayState.RssFeedDrillDown -> rssDetailGridState
-                                            else -> domainDetailGridState
+                            is LibraryDisplayState.DomainGrid, is LibraryDisplayState.RssFeedGrid -> {
+                                val rss = state is LibraryDisplayState.RssFeedGrid
+                                val overviewGridState = if (rss) rssFeedGridState else domainGridState
+                                CenteredCardLight(AmbientLightingState.LIBRARY_ROOT_OWNER,
+                                    empty = { if (rss) rssFeedGroups.isEmpty() else domainGroups.isEmpty() },
+                                    isScrolling = { leaving || overviewGridState.isScrollInProgress },
+                                    centerKey = { overviewGridState.centerCardKey { true } }
+                                ) { center ->
+                                    if (rss) rssFeedGroups.firstOrNull { it.feed.id == center }?.let { rememberFeedVisual(it.feed, context, visualSource).value.color }
+                                    else domainGroups.firstOrNull { it.domain == center }?.let { domainAccent(it.domain) }
+                                }
+                                if (if (rss) rssFeedGroups.isEmpty() else domainGroups.isEmpty()) {
+                                    LibraryEmptyState(
+                                        if (rss) rssEmpty(rssSubscriptionCount) else LibraryEmpty.DOMAIN,
+                                        contentPadding = statePadding,
+                                        onAction = if (rss) onOpenRssSettings else onOpenManualImport
+                                    )
+                                } else {
+                                    LazyVerticalGrid(
+                                        state = overviewGridState,
+                                        columns = LibraryGrid.DeckColumns,
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentPadding = statePadding,
+                                        horizontalArrangement = Arrangement.spacedBy(LibraryGrid.DeckGap),
+                                        verticalArrangement = Arrangement.spacedBy(LibraryGrid.DeckGap)
+                                    ) {
+                                        if (rss) {
+                                            items(items = rssFeedGroups, key = { it.feed.id }, contentType = { "rss_feed_card" }) { group ->
+                                                RssFeedCard(group, onClick = { viewModel.selectRssFeedFilter(group.feed) }, context = context)
+                                            }
+                                        } else items(
+                                            items = domainGroups,
+                                            key = { it.domain },
+                                            contentType = { "domain_card" }
+                                        ) { group ->
+                                            DomainCard(
+                                                item = group,
+                                                onClick = {
+                                                    viewModel.selectDomainFilter(group.domain)
+                                                },
+                                                context = context
+                                            )
                                         }
-                                        LibraryPlates(viewMode, domainBookmarks, listState, gridState, statePadding,
-                                            includeRss = feed != null, onOpen = onNavigateToDetail, onPeek = ::openPeek,
-                                            active = state == displayState, selection = cardSelection, focus = focus)
                                     }
                                 }
                             }
-                        }
-                        is LibraryDisplayState.NewestFirst -> {
-                            CenteredCardLight(AmbientLightingState.LIBRARY_ROOT_OWNER, empty = { bookmarks.isKnownEmpty() },
-                                isScrolling = { leaving || newestFirstListState.isScrollInProgress || newestFirstGridState.isScrollInProgress },
-                                centerKey = {
-                                    if (viewMode == LibraryViewMode.LIST) newestFirstListState.centerCardKey { it != NewestFirstScopeKey }
-                                    else newestFirstGridState.centerCardKey { it != NewestFirstScopeKey }
+                            is LibraryDisplayState.DomainDrillDown, is LibraryDisplayState.RssFeedDrillDown, is LibraryDisplayState.CollectionDrillDown -> {
+                                val collectionItem = (state as? LibraryDisplayState.CollectionDrillDown)?.collectionId?.let { id ->
+                                    collectionGroups.firstOrNull { it.id == id }
                                 }
-                            ) { center ->
-                                bookmarks.itemSnapshotList.firstOrNull { it?.id == center }?.let { domainAccent(it.domain) }
+                                val feed = (state as? LibraryDisplayState.RssFeedDrillDown)?.feed?.let { snapshot ->
+                                    rssFeedGroups.firstOrNull { it.feed.id == snapshot.id }?.feed ?: snapshot
+                                }
+                                val feedIcon = if (feed != null) rememberFeedVisual(feed, context = context, source = visualSource).value else null
+                                val currentDomain = (state as? LibraryDisplayState.DomainDrillDown)?.domain
+                                    ?: feed?.let(visualSource::feedPublisherDomain).orEmpty()
+                                val domainColor = collectionItem?.accentColor ?: feedIcon?.color ?: rememberDomainAccentColor(currentDomain)
+                                    ?: visualSource.resolveInstantDomainAccentColor(currentDomain)
+
+                                val domainBookmarks = bookmarks
+
+                                CompositionLocalProvider(LocalCardAccentColor provides domainColor) {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize()
+                                    ) {
+                                        if (domainBookmarks.itemCount == 0) {
+                                            LibraryEmptyState(LibraryEmpty.NEWEST, onAction = onOpenManualImport, contentPadding = statePadding)
+                                        } else {
+                                            val listState = if (collectionItem != null) collectionDetailListState else if (feed != null) rssDetailListState else domainDetailListState
+                                            val gridState = when (state) {
+                                                is LibraryDisplayState.CollectionDrillDown -> collectionDetailGridState
+                                                is LibraryDisplayState.RssFeedDrillDown -> rssDetailGridState
+                                                else -> domainDetailGridState
+                                            }
+                                            LibraryPlates(viewMode, domainBookmarks, listState, gridState, statePadding,
+                                                includeRss = feed != null, onOpen = onNavigateToDetail, onPeek = ::openPeek,
+                                                active = state == displayState, selection = cardSelection, focus = focus)
+                                        }
+                                    }
+                                }
                             }
-                            if (bookmarks.itemCount == 0) {
-                                LibraryEmptyState(LibraryEmpty.NEWEST, onAction = onOpenManualImport,
-                                    contentPadding = statePadding, leadingContent = scopeRow)
-                            } else {
-                                LibraryPlates(viewMode, bookmarks, newestFirstListState, newestFirstGridState, statePadding,
-                                    includeRss = includeRss, onOpen = onNavigateToDetail, onPeek = ::openPeek,
-                                    active = state == displayState, selection = cardSelection, focus = focus, leadingContent = scopeRow)
+                            is LibraryDisplayState.NewestFirst -> {
+                                CenteredCardLight(AmbientLightingState.LIBRARY_ROOT_OWNER, empty = { bookmarks.isKnownEmpty() },
+                                    isScrolling = { leaving || newestFirstListState.isScrollInProgress || newestFirstGridState.isScrollInProgress },
+                                    centerKey = {
+                                        if (viewMode == LibraryViewMode.LIST) newestFirstListState.centerCardKey { it != NewestFirstScopeKey }
+                                        else newestFirstGridState.centerCardKey { it != NewestFirstScopeKey }
+                                    }
+                                ) { center ->
+                                    bookmarks.itemSnapshotList.firstOrNull { it?.id == center }?.let { domainAccent(it.domain) }
+                                }
+                                if (bookmarks.itemCount == 0) {
+                                    LibraryEmptyState(LibraryEmpty.NEWEST, onAction = onOpenManualImport,
+                                        contentPadding = statePadding, leadingContent = scopeRow, bodyModifier = belowScope)
+                                } else {
+                                    LibraryPlates(viewMode, bookmarks, newestFirstListState, newestFirstGridState, statePadding,
+                                        includeRss = includeRss, onOpen = onNavigateToDetail, onPeek = ::openPeek,
+                                        active = state == displayState, selection = cardSelection, focus = focus, leadingContent = scopeRow,
+                                        itemLayer = belowScope)
+                                }
                             }
                         }
                     }
@@ -769,7 +777,9 @@ private fun LibraryPlates(
     active: Boolean,
     selection: CardSelection?,
     focus: SelectionFocus,
-    leadingContent: (@Composable () -> Unit)? = null
+    leadingContent: (@Composable () -> Unit)? = null,
+    /** Fades the bookmarks in, but not [leadingContent]. */
+    itemLayer: Modifier = Modifier
 ) {
     // Resolved once above the lazy layouts, not per item.
     val plateTransition = rememberPlateTransition()
@@ -800,12 +810,12 @@ private fun LibraryPlates(
         fun originFocus(id: String) = if (settled && id == focus.origin) focus.target(focus.card) else Modifier
         if (mode == LibraryViewMode.GRID) {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(LibraryPlateMinCellWidth),
+                columns = LibraryGrid.PlateColumns,
                 state = gridState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = contentPadding,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp)
+                horizontalArrangement = Arrangement.spacedBy(LibraryGrid.PlateGap),
+                verticalArrangement = Arrangement.spacedBy(LibraryGrid.PlateLineGap)
             ) {
                 if (leadingContent != null) {
                     item(key = NewestFirstScopeKey, span = { GridItemSpan(maxLineSpan) }, contentType = NewestFirstScopeKey) {
@@ -813,8 +823,8 @@ private fun LibraryPlates(
                     }
                 }
                 items(count = bookmarks.itemCount, key = bookmarks.itemKey { it.id }, contentType = bookmarks.itemContentType { "library_plate_card" }) { index ->
-                    val item = bookmarks[index] ?: return@items LibraryPlatePlaceholder(grid = true)
-                    LibraryPlateCard(item, includeRss && item.rssFeedId != null, onOpen, onPeek, itemMotion(itemMotion).then(originFocus(item.id)), branchTransition,
+                    val item = bookmarks[index] ?: return@items LibraryPlatePlaceholder(grid = true, itemLayer)
+                    LibraryPlateCard(item, includeRss && item.rssFeedId != null, onOpen, onPeek, itemMotion(itemMotion).then(itemLayer).then(originFocus(item.id)), branchTransition,
                         branchSelection, highlightSpec)
                 }
             }
@@ -823,14 +833,14 @@ private fun LibraryPlates(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = contentPadding,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(LibraryGrid.RowGap)
             ) {
                 if (leadingContent != null) {
                     item(key = NewestFirstScopeKey, contentType = NewestFirstScopeKey) { leadingContent() }
                 }
                 items(count = bookmarks.itemCount, key = bookmarks.itemKey { it.id }, contentType = bookmarks.itemContentType { "library_plate_row" }) { index ->
-                    val item = bookmarks[index] ?: return@items LibraryPlatePlaceholder(grid = false)
-                    LibraryPlateRow(item, includeRss && item.rssFeedId != null, onOpen, onPeek, itemMotion(itemMotion).then(originFocus(item.id)), branchTransition,
+                    val item = bookmarks[index] ?: return@items LibraryPlatePlaceholder(grid = false, itemLayer)
+                    LibraryPlateRow(item, includeRss && item.rssFeedId != null, onOpen, onPeek, itemMotion(itemMotion).then(itemLayer).then(originFocus(item.id)), branchTransition,
                         branchSelection, highlightSpec)
                 }
             }

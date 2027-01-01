@@ -35,6 +35,8 @@ import me.bubblespark.tidilo.ui.components.screenActionInsets
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
 import me.bubblespark.tidilo.ui.components.itemMotion
 import me.bubblespark.tidilo.ui.components.rememberItemMotion
+import me.bubblespark.tidilo.ui.components.rememberLoadingFade
+import me.bubblespark.tidilo.ui.components.PageLoading
 import me.bubblespark.tidilo.ui.theme.SurfaceRole
 import me.bubblespark.tidilo.ui.theme.currentThemeSurfaces
 import java.time.Instant
@@ -82,25 +84,28 @@ fun TrashContent(state: TrashUiState, onBack: () -> Unit,
     val zone = ZoneId.systemDefault()
     TidiloScreenScaffold(contentWindowInsets = screenSystemInsets(), header = { TidiloPageHeader(stringResource(R.string.trash_title), onBack, raisedTitle = true) },
         modifier = modifier, bottomContentPadding = 24.dp) { padding ->
-        when {
-            state.loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            state.error != null && state.confirmation == null -> Column(
-                Modifier.fillMaxSize().padding(padding), verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(stringResource(R.string.trash_load_failed), color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = onRetry) { Text(stringResource(R.string.common_retry)) }
-            }
-            else -> Crossfade(state.rows.isEmpty(), Modifier.fillMaxSize(), MaterialTheme.motionScheme.defaultEffectsSpec(),
-                label = "trash_empty") { empty ->
-                if (empty) Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.trash_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    val itemMotion = rememberItemMotion()
-                    LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
-                        items(state.rows, key = { it.item.id }, contentType = { "trash" }) { row ->
-                            Column(itemMotion(itemMotion)) {
-                                TrashRow(row, state.busy, zone, onRequestAction)
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        val fade = rememberLoadingFade(state.loading)
+        if (fade.showsLoading) PageLoading(fade.loadingLayer.padding(padding))
+        if (!state.loading) Box(Modifier.fillMaxSize().then(fade.contentLayer)) {
+            when {
+                state.error != null && state.confirmation == null -> Column(
+                    Modifier.fillMaxSize().padding(padding), verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(stringResource(R.string.trash_load_failed), color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = onRetry) { Text(stringResource(R.string.common_retry)) }
+                }
+                else -> Crossfade(state.rows.isEmpty(), Modifier.fillMaxSize(), MaterialTheme.motionScheme.defaultEffectsSpec(),
+                    label = "trash_empty") { empty ->
+                    if (empty) Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                        Text(stringResource(R.string.trash_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        val itemMotion = rememberItemMotion()
+                        LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+                            items(state.rows, key = { it.item.id }, contentType = { "trash" }) { row ->
+                                Column(itemMotion(itemMotion)) {
+                                    TrashRow(row, state.busy, zone, onRequestAction)
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                }
                             }
                         }
                     }

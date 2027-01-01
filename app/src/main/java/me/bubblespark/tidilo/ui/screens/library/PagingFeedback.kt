@@ -2,7 +2,8 @@ package me.bubblespark.tidilo.ui.screens.library
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -18,12 +19,13 @@ import kotlinx.coroutines.flow.Flow
 import me.bubblespark.tidilo.R
 
 /** Displays a user-facing retry action without exposing database implementation details. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun PagingFeedback(state: LoadState, retry: () -> Unit, modifier: Modifier = Modifier) {
     Surface(modifier, shape = MaterialTheme.shapes.medium) {
         Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             when (state) {
-                is LoadState.Loading -> CircularProgressIndicator()
+                is LoadState.Loading -> LoadingIndicator()
                 is LoadState.Error -> {
                     Text(stringResource(R.string.library_load_failed))
                     TextButton(onClick = retry) { Text(stringResource(R.string.common_retry)) }

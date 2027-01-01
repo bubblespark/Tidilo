@@ -2,6 +2,7 @@ package me.bubblespark.tidilo.ui.screens.library
 
 import me.bubblespark.tidilo.ui.components.TidiloModalBottomSheet
 import me.bubblespark.tidilo.ui.components.rememberClosingSheetController
+import me.bubblespark.tidilo.ui.components.rememberLoadingFade
 
 import me.bubblespark.tidilo.ui.theme.SurfaceRole
 import me.bubblespark.tidilo.ui.theme.currentThemeSurfaces
@@ -143,7 +144,7 @@ internal fun CollectionMembershipSheet(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun CollectionMembershipContent(
     state: CollectionMembershipState, onToggle: (String) -> Unit,
@@ -195,6 +196,9 @@ internal fun CollectionMembershipContent(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
                 style = modernRaisedTextStyle(MaterialTheme.typography.titleLarge))
             val error = state.error
+            // Rows that are already there stay while they load again.
+            val loading = state.loading && state.rows.isEmpty()
+            val fade = rememberLoadingFade(loading)
             val rowSpacing = 12.dp
             val sidePadding = 24.dp
             val bottomPadding = 24.dp
@@ -216,9 +220,8 @@ internal fun CollectionMembershipContent(
             Column(Modifier.weight(1f, fill = false).fillMaxWidth().then(keepChangedRowInSight).verticalScroll(scrollState)
                 .padding(horizontal = sidePadding).padding(bottom = if (error == null) rowSpacing else 0.dp),
                 verticalArrangement = Arrangement.spacedBy(rowSpacing)) {
-                if (state.loading) CircularProgressIndicator()
-                else if (state.rows.isEmpty() && state.error == null) {
-                    Text(stringResource(R.string.collection_assign_empty))
+                if (!state.loading && state.rows.isEmpty() && state.error == null) {
+                    Text(stringResource(R.string.collection_assign_empty), fade.contentLayer)
                 }
                 val canCreateCollection = !closing && !state.loading && state.error != "load" && state.pendingIds.isEmpty()
                 Button(
@@ -237,6 +240,7 @@ internal fun CollectionMembershipContent(
                         style = modernRaisedTextStyle(LocalTextStyle.current, canCreateCollection)
                     )
                 }
+                if (loading) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { LoadingIndicator() }
                 state.rows.forEach { row ->
                     key(row.collection.id) {
                         val isTarget = row.collection.id == focusedCollectionId
@@ -259,7 +263,7 @@ internal fun CollectionMembershipContent(
                             else -> ToggleableState.Off
                         }
                         Row(
-                            rowModifier
+                            rowModifier.then(fade.contentLayer)
                                 .triStateToggleable(
                                     state = membership,
                                     enabled = row.collection.id !in state.pendingIds && !closing,
@@ -278,6 +282,8 @@ internal fun CollectionMembershipContent(
                     }
                 }
             }
+            // A repeated failure hides its message for a moment, which takes longer than the fade.
+            val loadErrorLayer = if (error == "load" && !state.messageHidden) fade.contentLayer else Modifier
             // Below the list, not in it: a long list would keep the error out of sight and unannounced.
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = sidePadding)
@@ -293,13 +299,14 @@ internal fun CollectionMembershipContent(
                         Text(
                             stringResource(if (error == "load") R.string.collection_load_failed else R.string.collection_save_failed),
                             // Keeps its height, so neither the list nor Retry moves.
-                            modifier = if (state.messageHidden) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier,
+                            modifier = if (state.messageHidden) Modifier.alpha(0f).clearAndSetSemantics {} else loadErrorLayer,
                             color = MaterialTheme.colorScheme.error
                         )
                     }
                 }
                 if (error != null) {
-                    TextButton(onClick = onRetry, enabled = state.pendingIds.isEmpty() && !state.messageHidden && !closing) {
+                    TextButton(onClick = onRetry, modifier = loadErrorLayer,
+                        enabled = state.pendingIds.isEmpty() && !state.messageHidden && !closing) {
                         Text(stringResource(R.string.common_retry))
                     }
                 }

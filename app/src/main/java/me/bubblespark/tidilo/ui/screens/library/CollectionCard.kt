@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
@@ -55,6 +56,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.bubblespark.tidilo.R
@@ -94,6 +96,19 @@ data class CollectionGroupItem(
         get() = CollectionColorPalette.getOrElse(colorIndex) { CollectionColorPalette.first() }
 }
 
+private val CollectionSheetOffset = 6.dp
+
+@Composable
+internal fun collectionSheetHeight(): Dp = (132 * LocalDensity.current.fontScale.coerceAtLeast(1f)).dp
+
+internal fun collectionDeckHeight(sheetHeight: Dp): Dp = sheetHeight + CollectionSheetOffset * 2
+
+/** The place of a sheet in a collection deck; [depth] 0 is the front. */
+internal fun Modifier.collectionSheet(depth: Int, height: Dp): Modifier = fillMaxWidth()
+    .padding(start = CollectionSheetOffset * depth, end = CollectionSheetOffset * (2 - depth))
+    .offset(y = CollectionSheetOffset * (2 - depth))
+    .height(height)
+
 /**
  * Horizontal 1-column Collection Card:
  * - Top-left: Heading title, followed by a 2-line description below it, and item count pill at bottom-left.
@@ -108,8 +123,7 @@ private fun CollectionCardVisual(
     onLongClick: (() -> Unit)? = null
 ) {
     val haptic = LocalHapticFeedback.current
-    val stackOffset = 6.dp
-    val cardHeight = (132 * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)).dp
+    val sheetHeight = collectionSheetHeight()
     val dominantColor = item.accentColor
     val gradient = remember(dominantColor) {
         Brush.linearGradient(
@@ -123,18 +137,13 @@ private fun CollectionCardVisual(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(cardHeight + 12.dp)
+            .height(collectionDeckHeight(sheetHeight))
     ) {
         // Deepest background stacked card (Layer 2, top-right peek)
         CollectionLayer(
             depth = 2,
             accent = dominantColor,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = stackOffset * 2)
-                .height(cardHeight)
-                .align(Alignment.TopStart)
-                .deckSheet(2, press)
+            modifier = Modifier.collectionSheet(2, sheetHeight).deckSheet(2, press)
         ) {
             Box(
                 modifier = Modifier
@@ -147,13 +156,7 @@ private fun CollectionCardVisual(
         CollectionLayer(
             depth = 1,
             accent = dominantColor,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = stackOffset, end = stackOffset)
-                .height(cardHeight)
-                .align(Alignment.TopStart)
-                .offset(y = stackOffset)
-                .deckSheet(1, press)
+            modifier = Modifier.collectionSheet(1, sheetHeight).deckSheet(1, press)
         ) {
             Box(
                 modifier = Modifier
@@ -170,12 +173,7 @@ private fun CollectionCardVisual(
                 { haptic.performHapticFeedback(HapticFeedbackType.LongPress); callback() }
             },
             accent = dominantColor,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(end = stackOffset * 2)
-                .height(cardHeight)
-                .align(Alignment.BottomStart)
-                .deckSheet(0, press),
+            modifier = Modifier.collectionSheet(0, sheetHeight).deckSheet(0, press),
             press = press
         ) {
             Box(

@@ -11,6 +11,7 @@ What changes for users in each version of Tidilo. Earlier versions are on the [R
 - **Livelier lists**: When a bookmark, collection, notification or recent search leaves a list, it fades out and the rest closes up. Tags spring in when you add them to a bookmark, and a check mark shows when your note is saved. When animations are turned off in Android, nothing moves.
 - **Feedback**: Settings > About Tidilo > Feedback lets you report a bug or suggest a feature. It opens a form on GitHub in your browser, so you need a GitHub account, and what you send is public. For a bug report, the app version, Android version and device model are filled in. The app shows them first and sends nothing by itself.
 - **Calmer images**: When an image is still loading, the detail page of a bookmark now keeps a place for it, so the text no longer moves while you read. On Discover, Library and the detail page, an image that arrives late comes into focus instead of popping in. When animations are turned off in Android, it is shown at once.
+- **Smoother loading**: While a tab of Library loads, it already shows the shape of its cards, and the cards then fade in at the same place. Other pages show one common loading indicator, which fades into the content. When animations are turned off in Android, the content is shown at once.
 
 ### Bug fixes
 

@@ -1,0 +1,34 @@
+# Released versions of the app link to this file name.
+name: 機能の提案（日本語）
+description: 新しい機能や、今ある機能の改善を提案する
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ご提案ありがとうございます。
+
+        **この内容は公開され、誰でも読めます。** 他の人に見せたくないリンクや、名前、メールアドレスなどの個人情報は、文章からも画像からも消してから送ってください。
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 困っていること、不便なこと
+      description: どんなときにそう感じるかも書いてください。
+      placeholder: 例：あとで読むつもりで保存したページが、ほかのブックマークに埋もれてしまいます。
+    validations:
+      required: true
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: どうなるとうれしいですか
+      placeholder: 例：まだ開いていないブックマークだけを一覧で見られるようにしてほしい。
+    validations:
+      required: true
+
+  - type: textarea
+    id: details
+    attributes:
+      label: 補足（任意）
+      description: 今の対処方法や、参考になる画像などがあれば追加してください。

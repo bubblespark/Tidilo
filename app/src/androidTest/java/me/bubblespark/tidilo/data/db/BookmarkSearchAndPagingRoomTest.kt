@@ -291,7 +291,7 @@ class BookmarkSearchAndPagingRoomTest {
             db.bookmarkDao().insertAll(rows)
             val queries = listOf(
                 "", "#", "Kotlin", "#Kotlin", "#記事", "#技術", "İSTANBUL", "istanbul",
-                "100%_", "%", "_", "\uD801\uDC00", "\uD801\uDC28", "#σ", "#Kotlin\u3000École", "#Article #Tech", "#lin", "#Kot #lin"
+                "100%_", "%", "_", "\uD801\uDC00", "\uD801\uDC28", "#σ", "#Kotlin\u3000École", "#Article #Tech", "#lin", "#Kot #lin", "#-"
             )
             for (showPrivate in listOf(false, true)) {
                 for (query in queries) {
@@ -379,10 +379,9 @@ class BookmarkSearchAndPagingRoomTest {
                                     it.enLabel.contains(tagQuery, ignoreCase = true)
                             } ?: false)
 
-                        // Entity category (specific keyword list)
-                        val entityMatch = item.tag.entities.any { entity ->
-                            entitySkeletonKey(entity).contains(entitySkeletonKey(tagQuery))
-                        }
+                        // Entity category (specific keyword list); an empty key matches no entity
+                        val queryKey = entitySkeletonKey(tagQuery)
+                        val entityMatch = queryKey.isNotEmpty() && item.tag.entities.any { entitySkeletonKey(it).contains(queryKey) }
 
                         catMatch || subMatch || entityMatch
                     }

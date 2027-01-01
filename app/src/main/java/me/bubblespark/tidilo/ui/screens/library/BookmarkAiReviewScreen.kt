@@ -53,6 +53,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -341,14 +342,18 @@ fun BookmarkAiReviewScreen(
     val detailFlow = remember(viewModel, bookmarkId, detailRetry) { viewModel.bookmarkDetails(bookmarkId) }
     val detailState by detailFlow.collectAsStateWithLifecycle(initialValue = BookmarkDetailState())
     val bookmark = detailState.bookmark
+    val pageFade = rememberLoadingFade(detailState.loading)
+    // Movable, so that the indicator goes on from the same picture when the page below it changes.
+    val pageLoading = remember { movableContentOf<Modifier> { PageLoading(it) } }
     if (detailState.loading || detailState.error != null || bookmark == null) {
         TidiloScreenScaffold(contentWindowInsets = screenSystemInsets(), 
             modifier = modifier,
             header = { TidiloPageHeader(stringResource(R.string.ai_review_title), onNavigateBack, raisedTitle = true) }
         ) { padding ->
-            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+            if (pageFade.showsLoading) pageLoading(pageFade.loadingLayer.padding(padding))
+            Box(pageFade.contentLayer.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 when {
-                    detailState.loading -> PageLoading()
+                    detailState.loading -> Unit
                     detailState.error != null -> PagingFeedback(
                         androidx.paging.LoadState.Error(requireNotNull(detailState.error)), { detailRetry++ }
                     )
@@ -374,6 +379,7 @@ fun BookmarkAiReviewScreen(
     }
 
     val fade = rememberLoadingFade(uiState == AiReviewUiState.Loading)
+    val resultLayer = pageFade.contentLayer.then(fade.contentLayer)
     TidiloScreenScaffold(contentWindowInsets = screenSystemInsets(), 
         modifier = modifier,
         bottomContentPadding = if (uiState is AiReviewUiState.Success) HeaderDefaults.AiReviewActionClearance else 0.dp,
@@ -416,7 +422,7 @@ fun BookmarkAiReviewScreen(
             if (uiState is AiReviewUiState.Success) {
                 val review = (uiState as AiReviewUiState.Success).review
                 Box(
-                    modifier = fade.contentLayer
+                    modifier = resultLayer
                         .fillMaxSize()
                         .screenActionInsets()
                         .padding(bottom = 16.dp, end = 16.dp),
@@ -482,24 +488,26 @@ fun BookmarkAiReviewScreen(
         val onRetry = {
             reviewModel.generate(bookmark.tag, retry = true) { generateProposal(bookmark.url, currentLanguage) }
         }
+        // The padding of a loading state, so that it does not move when the result brings its button.
+        val loadingPadding = if (uiState is AiReviewUiState.Success) contentPadding - PaddingValues(bottom = HeaderDefaults.AiReviewActionClearance)
+        else contentPadding
+        // Generating has an indicator of its own, which replaces that of the page at once.
+        if (pageFade.showsLoading && uiState != AiReviewUiState.Loading) pageLoading(pageFade.loadingLayer.padding(loadingPadding))
         if (fade.showsLoading) {
-            // The padding of the loading state, so that it does not move when the result brings its button.
-            val padding = if (uiState is AiReviewUiState.Success) contentPadding - PaddingValues(bottom = HeaderDefaults.AiReviewActionClearance)
-            else contentPadding
-            AiReviewStatus(AiReviewUiState.Loading, padding, onRetry, onNavigateBack, fade.loadingLayer)
+            AiReviewStatus(AiReviewUiState.Loading, loadingPadding, onRetry, onNavigateBack, fade.loadingLayer)
         }
         when (val state = uiState) {
             AiReviewUiState.Loading -> Unit
 
             AiReviewUiState.RestoredAttempt, is AiReviewUiState.Error, is AiReviewUiState.Unavailable ->
-                AiReviewStatus(state, contentPadding, onRetry, onNavigateBack, fade.contentLayer)
+                AiReviewStatus(state, contentPadding, onRetry, onNavigateBack, resultLayer)
 
             is AiReviewUiState.Success -> {
                 val review = state.review
                 val scrollState = rememberScrollState()
 
                 Column(
-                    modifier = fade.contentLayer
+                    modifier = resultLayer
                         .fillMaxSize()
                         .verticalScroll(scrollState)
                         .padding(contentPadding)

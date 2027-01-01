@@ -27,7 +27,7 @@ class EntityCanonicalizationRoomTest {
         }
     }
 
-    @Test fun indexedReplacementRefreshesLiteralSearchCountsAndVisibleAggregates() = runBlocking {
+    @Test fun indexedReplacementRefreshesSearchCountsAndVisibleAggregates() = runBlocking {
         val db = database()
         try {
             val dao = db.bookmarkDao()
@@ -43,21 +43,22 @@ class EntityCanonicalizationRoomTest {
                 assertTrue(plan, plan.contains("index_bookmark_entities_skeletonKey"))
             }
             assertEquals(2, dao.observeCount(BookmarkQueries.count("#GitHub", true)).first())
-            assertEquals(0, dao.observeCount(BookmarkQueries.count("#git-hub", true)).first())
+            assertEquals(2, dao.observeCount(BookmarkQueries.count("#git-hub", true)).first())
             assertEquals(listOf(TagCount("GitHub", 2)), dao.tagCounts(BookmarkQueries.tags(emptySet(), true, TagKind.ENTITY)).first())
             repo(db).updateBookmarkTags("current", Tag("Tool", "Tech", listOf("GitHub")), false,
                 mapOf("github" to "git-hub"), 2)
             for (showPrivate in listOf(false, true)) {
                 val expected = if (showPrivate) 2 else 1
-                for ((query, count) in listOf("#GitHub" to 0, "#git-hub" to expected)) {
+                for (query in listOf("#GitHub", "#git-hub")) {
                     val results = BookmarkQueries.results(query, showPrivate)
-                    sql.query(results).use { assertEquals(count, it.count) }
-                    assertEquals(count, dao.observeCount(BookmarkQueries.count(query, showPrivate)).first())
+                    sql.query(results).use { assertEquals(expected, it.count) }
+                    assertEquals(expected, dao.observeCount(BookmarkQueries.count(query, showPrivate)).first())
                 }
                 val tags = dao.tagCounts(BookmarkQueries.tags(emptySet(), showPrivate, TagKind.ENTITY)).first()
                 assertEquals(listOf(TagCount("git-hub", expected)), tags)
-                assertEquals(expected, dao.tagCounts(BookmarkQueries.tags(setOf("git-hub"), showPrivate, TagKind.ENTITY)).first().sumOf { it.count })
-                assertTrue(dao.tagCounts(BookmarkQueries.tags(setOf("GitHub"), showPrivate, TagKind.ENTITY)).first().isEmpty())
+                for (selected in listOf("GitHub", "git-hub")) {
+                    assertEquals(expected, dao.tagCounts(BookmarkQueries.tags(setOf(selected), showPrivate, TagKind.ENTITY)).first().sumOf { it.count })
+                }
             }
         } finally { db.close() }
     }

@@ -36,6 +36,7 @@ import me.bubblespark.tidilo.data.db.RssFeedEntity
 import me.bubblespark.tidilo.data.db.RssFeedGroup
 import me.bubblespark.tidilo.data.db.TagCount
 import me.bubblespark.tidilo.data.db.TagKind
+import me.bubblespark.tidilo.data.entitySkeletonKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
@@ -308,6 +309,24 @@ class LibraryViewModelTest {
             runCurrent()
             assertEquals("#Model", f.model.searchQuery.value)
             assertEquals("#Model", f.model.searchHistory.value.first())
+        }
+    }
+
+    @Test fun tagOfSeveralWordsIsOneTokenInTheQuery() = runTest {
+        fixture { f ->
+            f.model.onSearchQueryChanged("compose")
+            f.model.updateQueryWithSelectedTags(linkedSetOf("Android Studio", "Raspberry\u00A0Pi\u3000 5", "C++"))
+            runCurrent()
+            val query = "compose #Android_Studio #Raspberry_Pi__5 #C++"
+            assertEquals(query, f.model.searchQuery.value)
+            assertEquals(query, f.model.searchHistory.value.first())
+            val selected = f.model.getSelectedTagsFromCurrentQuery()
+            assertEquals(listOf("androidstudio", "raspberrypi5", "c++"), selected.map(::entitySkeletonKey))
+            f.model.updateQueryWithSelectedTags(selected)
+            assertEquals(query, f.model.searchQuery.value)
+
+            f.model.searchEntity("Android Studio")
+            assertEquals("#Android_Studio", f.model.searchQuery.value)
         }
     }
 

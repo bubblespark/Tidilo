@@ -57,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.Category
 import me.bubblespark.tidilo.data.Subcategory
+import me.bubblespark.tidilo.data.entitySkeletonKey
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 
@@ -93,11 +94,11 @@ fun TagSelectionScreen(
     val initializationFailure by viewModel.initializationFailure.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    // Normalize initial tags selected in search bar into canonical IDs (English ID or Entity name)
+    // Normalize initial tags selected in search bar into canonical IDs (English ID) or the entity as written in the query
     val initialSelectedTags = remember(viewModel) {
         viewModel.getSelectedTagsFromCurrentQuery().map { tag ->
             Category.fromId(tag)?.id ?: Subcategory.fromId(tag)?.id ?: tag
-        }.toSet()
+        }.distinctBy(::entitySkeletonKey).toSet()
     }
     var selectedTags by remember { mutableStateOf(initialSelectedTags) }
 
@@ -119,25 +120,26 @@ fun TagSelectionScreen(
 
     val allCategoryIds = remember(totalCategoryCounts) { (Category.entries.map { it.id } + totalCategoryCounts.keys).distinct() }
     val allSubcategoryIds = remember(totalSubcategoryCounts) { (Subcategory.entries.map { it.id } + totalSubcategoryCounts.keys).distinct() }
-    val validEntityNames = remember(activeEntityCounts, totalEntityCounts, selectedTags) {
-        activeEntityCounts.keys + selectedTags.filter { totalEntityCounts.containsKey(it) }
+    val entityKeys = remember(totalEntityCounts) { totalEntityCounts.keys.associateWith(::entitySkeletonKey) }
+    // The query can spell an entity differently, so the library's spelling is found by key.
+    val selectedEntities = remember(entityKeys, selectedTags) {
+        val selectedKeys = selectedTags.mapTo(mutableSetOf(), ::entitySkeletonKey)
+        entityKeys.filterValues { it in selectedKeys }.keys
     }
+    val validEntityNames = remember(activeEntityCounts, selectedEntities) { activeEntityCounts.keys + selectedEntities }
 
-    // Filter by tag search input (partial match without '#')
-    val cleanSearch = remember(tagSearchQuery) {
-        tagSearchQuery.removePrefix("#").trim()
-    }
+    // Filter by tag search input (partial match of the key without '#')
+    val searchKey = remember(tagSearchQuery) { entitySkeletonKey(tagSearchQuery.removePrefix("#")) }
 
     // 1. Category list (localized display, always visible even if 0 count; sorted by count desc, then name asc)
-    val categoryTags = remember(allCategoryIds, activeCategoryCounts, cleanSearch, context) {
+    val categoryTags = remember(allCategoryIds, activeCategoryCounts, searchKey, context) {
         allCategoryIds
             .map { id ->
                 val localized = Category.toLocalized(id, context)
                 TagItem(id = id, displayName = localized, count = activeCategoryCounts[id] ?: 0)
             }
             .filter { item ->
-                if (cleanSearch.isBlank()) true
-                else item.id.contains(cleanSearch, ignoreCase = true) || item.displayName.contains(cleanSearch, ignoreCase = true)
+                searchKey.isEmpty() || entitySkeletonKey(item.id).contains(searchKey) || entitySkeletonKey(item.displayName).contains(searchKey)
             }
             .sortedWith(
                 compareByDescending<TagItem> { it.count }
@@ -146,15 +148,14 @@ fun TagSelectionScreen(
     }
 
     // 2. Subcategory list (localized display, always visible even if 0 count; sorted by count desc, then name asc)
-    val subcategoryTags = remember(allSubcategoryIds, activeSubcategoryCounts, cleanSearch, context) {
+    val subcategoryTags = remember(allSubcategoryIds, activeSubcategoryCounts, searchKey, context) {
         allSubcategoryIds
             .map { id ->
                 val localized = Subcategory.toLocalized(id, context)
                 TagItem(id = id, displayName = localized, count = activeSubcategoryCounts[id] ?: 0)
             }
             .filter { item ->
-                if (cleanSearch.isBlank()) true
-                else item.id.contains(cleanSearch, ignoreCase = true) || item.displayName.contains(cleanSearch, ignoreCase = true)
+                searchKey.isEmpty() || entitySkeletonKey(item.id).contains(searchKey) || entitySkeletonKey(item.displayName).contains(searchKey)
             }
             .sortedWith(
                 compareByDescending<TagItem> { it.count }
@@ -166,14 +167,13 @@ fun TagSelectionScreen(
     var entitySortMode by rememberSaveable { mutableStateOf(EntitySortMode.COUNT) }
     var isSortMenuExpanded by remember { mutableStateOf(false) }
 
-    val entityTags = remember(validEntityNames, activeEntityCounts, cleanSearch, entitySortMode) {
+    val entityTags = remember(validEntityNames, activeEntityCounts, entityKeys, searchKey, entitySortMode) {
         validEntityNames
             .map { name ->
                 TagItem(id = name, displayName = name, count = activeEntityCounts[name] ?: 0)
             }
             .filter { item ->
-                if (cleanSearch.isBlank()) true
-                else item.displayName.contains(cleanSearch, ignoreCase = true)
+                searchKey.isEmpty() || (entityKeys[item.id] ?: entitySkeletonKey(item.id)).contains(searchKey)
             }
             .sortedWith { a, b ->
                 when (entitySortMode) {
@@ -191,12 +191,15 @@ fun TagSelectionScreen(
 
     // Apply selected tags to search bar and navigate back
     val applyAndNavigateBack = {
-        val tagsToApply = selectedTags.map { id ->
-            Category.fromId(id)?.getLabel(context)
-                ?: Subcategory.fromId(id)?.getLabel(context)
-                ?: id
-        }.toSet()
-        viewModel.updateQueryWithSelectedTags(tagsToApply)
+        // Writing the query moves words before tags, so an unchanged selection leaves it alone.
+        if (selectedTags.map(::entitySkeletonKey).toSet() != initialSelectedTags.map(::entitySkeletonKey).toSet()) {
+            val tagsToApply = selectedTags.map { id ->
+                Category.fromId(id)?.getLabel(context)
+                    ?: Subcategory.fromId(id)?.getLabel(context)
+                    ?: id
+            }.toSet()
+            viewModel.updateQueryWithSelectedTags(tagsToApply)
+        }
         viewModel.triggerSearchFocus()
         onNavigateBack()
     }
@@ -355,10 +358,10 @@ fun TagSelectionScreen(
             TagGroupSection(
                 title = stringResource(R.string.tag_group_entity),
                 tags = entityTags,
-                selectedTags = selectedTags,
+                selectedTags = selectedEntities,
                 onTagToggled = { tagId ->
-                    selectedTags = if (selectedTags.contains(tagId)) {
-                        selectedTags - tagId
+                    selectedTags = if (tagId in selectedEntities) {
+                        selectedTags.filterNot { entitySkeletonKey(it) == entityKeys[tagId] }.toSet()
                     } else {
                         selectedTags + tagId
                     }

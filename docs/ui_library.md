@@ -29,7 +29,7 @@
   4. Tag row: `FlowRow` of `[Category] > [Subcategory]` (+ `ic_lock` `Private` badge when `bookmark.isPrivate == true`, `SurfaceTone.NORMAL`, in the colors of an unmatched subcategory). `tagChipColors` gives every chip an opaque container, and a chip that matches the search is bold with a border (see [UI design §7.3](ui_design.md#73-resolved-theme-and-shared-surface-contract)). The row wraps cleanly on narrow cards and `2f` font scales.
   5. Entity tags wrap in saved order into at most 3 rows. The localized remaining count fits inside those rows and counts omitted chips. Long labels can ellipsize within a visible chip. Open the card to see the full text and all tags in Detail.
 
-Search places one localized caption above the card inside the same keyed paging item. It shows only the matching field names in the order Title, Summary, URL, Classification, Entity tags, and Alias. Alias appears when a `#` term matched an [entity alias](data_models.md#14-entity-merges-dataentitymergesuggestionskt-dataentitymergerepositorykt) source by substring (its skeleton key) and the card holds the alias target; matched terms are never listed. While Private content is hidden, aliases whose source was Private-only are ignored. Plain terms never consult aliases. It reflects the query that loaded the row, including matches outside the preview. The caption wraps at narrow widths or large font sizes. A query with no effective terms leaves no caption.
+Search places one localized caption above the card inside the same keyed paging item. It shows only the matching field names in the order Title, Summary, URL, Classification, Entity tags, and Alias. A `#` term is compared with entity tags by key (§4). Alias appears when a `#` term matched an [entity alias](data_models.md#14-entity-merges-dataentitymergesuggestionskt-dataentitymergerepositorykt) source by substring (its skeleton key) and the card holds the alias target; matched terms are never listed. While Private content is hidden, aliases whose source was Private-only are ignored. Plain terms never consult aliases. It reflects the query that loaded the row, including matches outside the preview. The caption wraps at narrow widths or large font sizes. A query with no effective terms leaves no caption.
 
 ---
 
@@ -37,12 +37,15 @@ Search places one localized caption above the card inside the same keyed paging 
 
 - **Geometry**: Vertically centered, `RoundedCornerShape(12.dp)`, with a standard `26.dp` height. List entity badges use `26.dp` as a minimum so enlarged text can fit.
 - **Layout**: `14.dp` vector icon + `6.dp` spacer + single-line label with `10.dp` horizontal padding.
-- **Search Match Highlight**: A chip that matches a `#` term is bold. In Gallery it keeps its opaque colors and gets a `2.dp` border in the content color. In Modern its neutral container changes to the tonal color of its kind.
+- **Search Match Highlight**: A chip that matches a `#` term is bold; an entity chip matches when its whole skeleton key is equal. In Gallery it keeps its opaque colors and gets a `2.dp` border in the content color. In Modern its neutral container changes to the tonal color of its kind.
 
 ---
 
 ## 4. Search Results (`SearchScreen.kt`)
 
+- **Query text**: The query splits at half- and full-width spaces, and every term must match. A `#` term is one tag. Tag Selection and Discover write a tag with `_` for each space of any kind (`#Android_Studio`, `LibraryViewModel.tagToken`), and people can type it the same way. `#Android Studio` is the tag "Android" and the word "Studio".
+- **Tag comparison**: A `#` term matches an entity whose [skeleton key](data_models.md#12-entitytagpolicy-canonical-identity--suggestions-dataentitytagpolicykt) contains the key of the term, so `#wi-fi`, `#WiFi`, and `#wi_fi` find the same bookmarks and `#android` finds "Android Studio". A term with an empty key (`#-`) matches no entity. Categories and subcategories match by their ID or either localized name.
+- **Tag Selection** (`TagSelectionScreen.kt`): Selects the tags of the query by key and shows them as the library spells them. Its search field compares by key too. Leaving it without a change keeps the query as it is.
 - **List Only**: Search always renders results as `BookmarkItemCard` (§2) with the match caption, in one column with `16.dp` spacing. It ignores `LibraryViewModel.viewMode` (§5), so the caption stays visible when Library is set to Grid.
 - **Long-press**: Opens the Peek sheet like Library cards (§9): `LongPress` haptic, `onLongClickLabel` **Peek**, available whether or not the bookmark has a summary. Opening records `PEEK` with `EngagementSurface.SEARCH`, clears Search focus, and hides the IME.
 - **Select**: a `48.dp` icon button (`search_select`, `ic_select`) at the end of the header while results show and nothing is being selected; it clears Search focus and hides the IME. It waits for the results of the current query, because just after typing the cards are still those of the last one. Selection works as in Library (§9); changing the query or Private visibility ends it, spaces around the query do not, and header Back is disabled.

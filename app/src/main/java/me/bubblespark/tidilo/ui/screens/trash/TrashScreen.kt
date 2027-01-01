@@ -4,6 +4,7 @@ import me.bubblespark.tidilo.ui.components.TidiloDropdownMenu
 
 import me.bubblespark.tidilo.ui.components.TidiloAlertDialog
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -32,6 +33,8 @@ import me.bubblespark.tidilo.ui.components.TidiloPageHeader
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
 import me.bubblespark.tidilo.ui.components.screenActionInsets
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
+import me.bubblespark.tidilo.ui.components.itemMotion
+import me.bubblespark.tidilo.ui.components.rememberItemMotion
 import me.bubblespark.tidilo.ui.theme.SurfaceRole
 import me.bubblespark.tidilo.ui.theme.currentThemeSurfaces
 import java.time.Instant
@@ -87,13 +90,20 @@ fun TrashContent(state: TrashUiState, onBack: () -> Unit,
                 Text(stringResource(R.string.trash_load_failed), color = MaterialTheme.colorScheme.error)
                 TextButton(onClick = onRetry) { Text(stringResource(R.string.common_retry)) }
             }
-            state.rows.isEmpty() -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.trash_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
-                items(state.rows, key = { it.item.id }, contentType = { "trash" }) { row ->
-                    TrashRow(row, state.busy, zone, onRequestAction)
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            else -> Crossfade(state.rows.isEmpty(), Modifier.fillMaxSize(), MaterialTheme.motionScheme.defaultEffectsSpec(),
+                label = "trash_empty") { empty ->
+                if (empty) Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                    Text(stringResource(R.string.trash_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    val itemMotion = rememberItemMotion()
+                    LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+                        items(state.rows, key = { it.item.id }, contentType = { "trash" }) { row ->
+                            Column(itemMotion(itemMotion)) {
+                                TrashRow(row, state.busy, zone, onRequestAction)
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            }
+                        }
+                    }
                 }
             }
         }

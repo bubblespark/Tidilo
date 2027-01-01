@@ -1,5 +1,7 @@
 package me.bubblespark.tidilo.ui.screens.notifications
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -16,6 +18,8 @@ import me.bubblespark.tidilo.ui.components.TidiloPageHeader
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
 import me.bubblespark.tidilo.ui.components.screenActionInsets
 import me.bubblespark.tidilo.ui.components.TidiloScreenScaffold
+import me.bubblespark.tidilo.ui.components.itemMotion
+import me.bubblespark.tidilo.ui.components.rememberItemMotion
 import me.bubblespark.tidilo.ui.screens.importscreen.ImportViewModel
 import java.time.ZoneId
 
@@ -56,27 +60,38 @@ fun NotificationContent(sections: NotificationSections, busyKeys: Set<String>, o
             }
         })
     }, bottomContentPadding = 24.dp) { padding ->
-        if (sections.isEmpty) Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-            Text(stringResource(R.string.notification_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
-            if (sections.needsAttention.isNotEmpty()) {
-                item(key = "section:attention", contentType = "section") {
-                    NotificationSectionHeader(stringResource(R.string.notification_section_attention), topPadding = 8.dp,
-                        description = stringResource(R.string.notification_section_attention_description))
-                }
-                items(sections.needsAttention, key = { it.key }, contentType = { "failure" }) { row ->
-                    NeedsAttentionRow(row, row.key in busyKeys, zone, onRetry, onDelete)
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                }
-            }
-            if (sections.history.isNotEmpty()) {
-                item(key = "section:history", contentType = "section") {
-                    NotificationSectionHeader(stringResource(R.string.notification_section_history),
-                        topPadding = if (sections.needsAttention.isEmpty()) 8.dp else 24.dp)
-                }
-                items(sections.history, key = { it.key }, contentType = { "history" }) { row ->
-                    HistoryRow(row, zone, onOpenSavedPage, onOpenKeywordModel)
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        // The sections are empty until they load, so only the way to the empty text fades.
+        val emptySpec = if (sections.isEmpty) MaterialTheme.motionScheme.defaultEffectsSpec<Float>() else snap()
+        Crossfade(sections.isEmpty, Modifier.fillMaxSize(), emptySpec, label = "notification_empty") { empty ->
+            if (empty) Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                Text(stringResource(R.string.notification_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                val itemMotion = rememberItemMotion()
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+                    if (sections.needsAttention.isNotEmpty()) {
+                        item(key = "section:attention", contentType = "section") {
+                            NotificationSectionHeader(stringResource(R.string.notification_section_attention), topPadding = 8.dp,
+                                description = stringResource(R.string.notification_section_attention_description), modifier = itemMotion(itemMotion))
+                        }
+                        items(sections.needsAttention, key = { it.key }, contentType = { "failure" }) { row ->
+                            Column(itemMotion(itemMotion)) {
+                                NeedsAttentionRow(row, row.key in busyKeys, zone, onRetry, onDelete)
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            }
+                        }
+                    }
+                    if (sections.history.isNotEmpty()) {
+                        item(key = "section:history", contentType = "section") {
+                            NotificationSectionHeader(stringResource(R.string.notification_section_history),
+                                topPadding = if (sections.needsAttention.isEmpty()) 8.dp else 24.dp, modifier = itemMotion(itemMotion))
+                        }
+                        items(sections.history, key = { it.key }, contentType = { "history" }) { row ->
+                            Column(itemMotion(itemMotion)) {
+                                HistoryRow(row, zone, onOpenSavedPage, onOpenKeywordModel)
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            }
+                        }
+                    }
                 }
             }
         }

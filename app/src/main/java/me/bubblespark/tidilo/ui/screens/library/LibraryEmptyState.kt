@@ -55,12 +55,13 @@ internal fun LibraryEmptyState(
     empty: LibraryEmpty,
     onAction: () -> Unit,
     contentPadding: PaddingValues,
-    leadingContent: @Composable () -> Unit = {}
+    leadingContent: @Composable () -> Unit = {},
+    bodyModifier: Modifier = Modifier
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding)) {
         leadingContent()
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 48.dp).testTag("library_empty_${empty.name}"),
+            bodyModifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 48.dp).testTag("library_empty_${empty.name}"),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {

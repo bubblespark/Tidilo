@@ -544,7 +544,9 @@ fun LibraryScreen(
                         // The scope stays adjustable while a new scope loads.
                         LibraryLoading(shape, statePadding, fade, leadingContent = scopeRow.takeIf { isNewestFirst })
                     }
-                    if (!loading) Box(Modifier.fillMaxSize().then(fade.contentLayer)) {
+                    // In Newest first only what is below the scope row fades, so that its chip keeps its strength.
+                    val belowScope = if (isNewestFirst) fade.contentLayer else Modifier
+                    if (!loading) Box(Modifier.fillMaxSize().then(if (isNewestFirst) Modifier else fade.contentLayer)) {
                         if (state == LibraryDisplayState.CollectionList && collectionError != null) {
                             Box(Modifier.fillMaxSize().padding(top = stateHeaderHeight), contentAlignment = Alignment.Center) {
                                 PagingFeedback(LoadState.Error(requireNotNull(collectionError)), viewModel::retryCollections)
@@ -552,7 +554,7 @@ fun LibraryScreen(
                         } else if (refreshState is LoadState.Error && isNewestFirst) {
                             Column(Modifier.fillMaxSize().padding(scopeStatePadding)) {
                                 scopeRow()
-                                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                                Box(Modifier.fillMaxWidth().weight(1f).then(belowScope), contentAlignment = Alignment.Center) {
                                     PagingFeedback(refreshState, bookmarks::retry)
                                 }
                             }
@@ -699,11 +701,12 @@ fun LibraryScreen(
                                 }
                                 if (bookmarks.itemCount == 0) {
                                     LibraryEmptyState(LibraryEmpty.NEWEST, onAction = onOpenManualImport,
-                                        contentPadding = statePadding, leadingContent = scopeRow)
+                                        contentPadding = statePadding, leadingContent = scopeRow, bodyModifier = belowScope)
                                 } else {
                                     LibraryPlates(viewMode, bookmarks, newestFirstListState, newestFirstGridState, statePadding,
                                         includeRss = includeRss, onOpen = onNavigateToDetail, onPeek = ::openPeek,
-                                        active = state == displayState, selection = cardSelection, focus = focus, leadingContent = scopeRow)
+                                        active = state == displayState, selection = cardSelection, focus = focus, leadingContent = scopeRow,
+                                        itemLayer = belowScope)
                                 }
                             }
                         }
@@ -774,7 +777,9 @@ private fun LibraryPlates(
     active: Boolean,
     selection: CardSelection?,
     focus: SelectionFocus,
-    leadingContent: (@Composable () -> Unit)? = null
+    leadingContent: (@Composable () -> Unit)? = null,
+    /** Fades the bookmarks in, but not [leadingContent]. */
+    itemLayer: Modifier = Modifier
 ) {
     // Resolved once above the lazy layouts, not per item.
     val plateTransition = rememberPlateTransition()
@@ -818,8 +823,8 @@ private fun LibraryPlates(
                     }
                 }
                 items(count = bookmarks.itemCount, key = bookmarks.itemKey { it.id }, contentType = bookmarks.itemContentType { "library_plate_card" }) { index ->
-                    val item = bookmarks[index] ?: return@items LibraryPlatePlaceholder(grid = true)
-                    LibraryPlateCard(item, includeRss && item.rssFeedId != null, onOpen, onPeek, itemMotion(itemMotion).then(originFocus(item.id)), branchTransition,
+                    val item = bookmarks[index] ?: return@items LibraryPlatePlaceholder(grid = true, itemLayer)
+                    LibraryPlateCard(item, includeRss && item.rssFeedId != null, onOpen, onPeek, itemMotion(itemMotion).then(itemLayer).then(originFocus(item.id)), branchTransition,
                         branchSelection, highlightSpec)
                 }
             }
@@ -834,8 +839,8 @@ private fun LibraryPlates(
                     item(key = NewestFirstScopeKey, contentType = NewestFirstScopeKey) { leadingContent() }
                 }
                 items(count = bookmarks.itemCount, key = bookmarks.itemKey { it.id }, contentType = bookmarks.itemContentType { "library_plate_row" }) { index ->
-                    val item = bookmarks[index] ?: return@items LibraryPlatePlaceholder(grid = false)
-                    LibraryPlateRow(item, includeRss && item.rssFeedId != null, onOpen, onPeek, itemMotion(itemMotion).then(originFocus(item.id)), branchTransition,
+                    val item = bookmarks[index] ?: return@items LibraryPlatePlaceholder(grid = false, itemLayer)
+                    LibraryPlateRow(item, includeRss && item.rssFeedId != null, onOpen, onPeek, itemMotion(itemMotion).then(itemLayer).then(originFocus(item.id)), branchTransition,
                         branchSelection, highlightSpec)
                 }
             }

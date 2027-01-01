@@ -57,7 +57,8 @@ private const val PlaceholderCount = 60
 
 /**
  * The loading state of Library in the [shape] of the content that follows. It stands still and does not scroll.
- * [leadingContent] is the scope row of Newest first, which stays usable and keeps its strength while the rest fades out.
+ * [leadingContent] is the scope row of Newest first, which stays usable. Once the content is there, its own row takes over
+ * and only the place of this one is kept: the chip is translucent, so two of them would look darker.
  */
 @Composable
 internal fun LibraryLoading(
@@ -66,31 +67,35 @@ internal fun LibraryLoading(
     fade: LoadingFade,
     leadingContent: (@Composable () -> Unit)? = null
 ) {
-    // While it leaves, the content has a scope row of its own.
     val modifier = Modifier.fillMaxSize().then(if (fade.leaving) Modifier.clearAndSetSemantics {} else Modifier)
     val layer = fade.loadingLayer
+    val scope: (@Composable () -> Unit)? = leadingContent?.let { row ->
+        { if (fade.leaving) Spacer(Modifier.height(rememberNewestFirstScopeRowHeight())) else row() }
+    }
     when (shape) {
         LibraryLoadingShape.PLATES -> LazyVerticalGrid(
             LibraryGrid.PlateColumns, modifier, contentPadding = contentPadding, userScrollEnabled = false,
             horizontalArrangement = Arrangement.spacedBy(LibraryGrid.PlateGap),
             verticalArrangement = Arrangement.spacedBy(LibraryGrid.PlateLineGap)
         ) {
-            if (leadingContent != null) item(span = { GridItemSpan(maxLineSpan) }) { leadingContent() }
-            items(PlaceholderCount) { PlateCardPlaceholder(layer) }
+            if (scope != null) item(key = NewestFirstScopeKey, span = { GridItemSpan(maxLineSpan) }, contentType = NewestFirstScopeKey) {
+                scope()
+            }
+            items(PlaceholderCount, key = { it }, contentType = { "plate_placeholder" }) { PlateCardPlaceholder(layer) }
         }
         LibraryLoadingShape.ROWS -> LazyColumn(
             modifier, contentPadding = contentPadding, userScrollEnabled = false,
             verticalArrangement = Arrangement.spacedBy(LibraryGrid.RowGap)
         ) {
-            if (leadingContent != null) item { leadingContent() }
-            items(PlaceholderCount) { PlateRowPlaceholder(layer) }
+            if (scope != null) item(key = NewestFirstScopeKey, contentType = NewestFirstScopeKey) { scope() }
+            items(PlaceholderCount, key = { it }, contentType = { "row_placeholder" }) { PlateRowPlaceholder(layer) }
         }
         LibraryLoadingShape.DECKS -> LazyVerticalGrid(
             LibraryGrid.DeckColumns, modifier, contentPadding = contentPadding, userScrollEnabled = false,
             horizontalArrangement = Arrangement.spacedBy(LibraryGrid.DeckGap),
             verticalArrangement = Arrangement.spacedBy(LibraryGrid.DeckGap)
         ) {
-            items(PlaceholderCount) {
+            items(PlaceholderCount, key = { it }, contentType = { "deck_placeholder" }) {
                 Box(layer.fillMaxWidth().height(libraryDeckHeight())) {
                     for (depth in 2 downTo 0) SheetPlaceholder(depth, Modifier.librarySheet(depth))
                 }
@@ -100,7 +105,7 @@ internal fun LibraryLoading(
             modifier, contentPadding = contentPadding, userScrollEnabled = false,
             verticalArrangement = Arrangement.spacedBy(LibraryGrid.CollectionGap)
         ) {
-            items(PlaceholderCount) {
+            items(PlaceholderCount, key = { it }, contentType = { "collection_placeholder" }) {
                 val sheetHeight = collectionSheetHeight()
                 Box(layer.fillMaxWidth().height(collectionDeckHeight(sheetHeight))) {
                     for (depth in 2 downTo 0) SheetPlaceholder(depth, Modifier.collectionSheet(depth, sheetHeight))

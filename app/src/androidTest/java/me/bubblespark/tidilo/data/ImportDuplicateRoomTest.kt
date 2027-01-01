@@ -418,6 +418,7 @@ class ImportDuplicateRoomTest {
         override fun tagCounts(query: SupportSQLiteQuery): Flow<List<TagCount>> = delegate.tagCounts(query)
         override fun observeById(id: String): Flow<BookmarkEntity?> = delegate.observeById(id)
         override fun domainCounts(showPrivate: Boolean, source: Int): Flow<List<DomainCount>> = delegate.domainCounts(showPrivate, source)
+        override suspend fun savedPages(showPrivate: Boolean): List<me.bubblespark.tidilo.data.db.SavedPageRow> = delegate.savedPages(showPrivate)
         override suspend fun distinctDomains(): List<String> = delegate.distinctDomains()
         override fun observeDistinctDomains(): Flow<List<String>> = delegate.observeDistinctDomains()
         override suspend fun updateDomainPrivate(domain: String, isPrivate: Boolean) = delegate.updateDomainPrivate(domain, isPrivate)

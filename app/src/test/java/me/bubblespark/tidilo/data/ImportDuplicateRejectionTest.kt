@@ -214,6 +214,7 @@ class ImportDuplicateRejectionTest {
         override fun tagCounts(query: SupportSQLiteQuery): Flow<List<TagCount>> = emptyFlow()
         override fun observeById(id: String): Flow<BookmarkEntity?> = emptyFlow()
         override fun domainCounts(showPrivate: Boolean, source: Int): Flow<List<DomainCount>> = emptyFlow()
+        override suspend fun savedPages(showPrivate: Boolean): List<me.bubblespark.tidilo.data.db.SavedPageRow> = emptyList()
         override suspend fun distinctDomains(): List<String> = emptyList()
         override fun observeDistinctDomains(): Flow<List<String>> = emptyFlow()
         override suspend fun updateDomainPrivate(domain: String, isPrivate: Boolean) {}

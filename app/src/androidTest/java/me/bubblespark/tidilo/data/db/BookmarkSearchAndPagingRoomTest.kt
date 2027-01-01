@@ -47,6 +47,27 @@ class BookmarkSearchAndPagingRoomTest {
     }
 
     @Test
+    fun savedPagesLeaveOutRssAndHiddenPrivate() = runBlocking {
+        val db = inMemoryDatabase()
+        try {
+            fun row(id: String, at: Long) = BookmarkEntity(id, id, "https://$id.invalid/page", "", createdAt = at, updatedAt = at)
+            db.bookmarkDao().insertAll(listOf(
+                row("opened", 1).copy(lastInteractedAt = 9),
+                row("unopened", 2),
+                row("private", 3).copy(isPrivate = true),
+                row("rss", 4).copy(rssFeedId = "feed", lastInteractedAt = 9)
+            ))
+            val opened = SavedPageRow(1, "opened.invalid", true)
+            val unopened = SavedPageRow(2, "unopened.invalid", false)
+            val private = SavedPageRow(3, "private.invalid", false)
+            assertEquals(setOf(opened, unopened), db.bookmarkDao().savedPages(showPrivate = false).toSet())
+            assertEquals(setOf(opened, unopened, private), db.bookmarkDao().savedPages(showPrivate = true).toSet())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun aliasCaptionFollowsAliasChangesWhileCollected() = runBlocking {
         val db = inMemoryDatabase()
         try {

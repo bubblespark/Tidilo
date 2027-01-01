@@ -15,6 +15,9 @@ import me.bubblespark.tidilo.data.EntityTagPolicy
 import me.bubblespark.tidilo.data.entitySkeletonKey
 import me.bubblespark.tidilo.ui.screens.library.Tag
 
+/** What the book pile of the navigation rail needs to know of one saved page. */
+data class SavedPageRow(val createdAt: Long, val domain: String?, val opened: Boolean)
+
 /**
  * Canonicalizing persistence boundary for active bookmarks.
  * Entity lists contain display values cleaned once at raw input, never raw prefixed strings.
@@ -344,6 +347,11 @@ abstract class BookmarkDao {
 
     @Query("SELECT domain, COUNT(*) AS count FROM bookmarks WHERE domain IS NOT NULL AND (:showPrivate OR NOT isPrivate) AND (:source=0 OR (:source=1 AND rssFeedId IS NULL) OR (:source=2 AND rssFeedId IS NOT NULL)) GROUP BY domain")
     abstract fun domainCounts(showPrivate: Boolean, source: Int = 0): Flow<List<DomainCount>>
+
+    /** Pages the user saved, without articles that came from a feed. */
+    @Query("""SELECT createdAt, domain, lastInteractedAt IS NOT NULL AS opened FROM bookmarks
+        WHERE rssFeedId IS NULL AND (:showPrivate OR NOT isPrivate)""")
+    abstract suspend fun savedPages(showPrivate: Boolean): List<SavedPageRow>
 
     @Query("SELECT DISTINCT domain FROM bookmarks WHERE domain IS NOT NULL ORDER BY domain")
     abstract suspend fun distinctDomains(): List<String>

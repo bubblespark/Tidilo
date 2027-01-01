@@ -77,7 +77,7 @@ import me.bubblespark.tidilo.data.Subcategory
 import me.bubblespark.tidilo.data.entitySkeletonKey
 
 /**
- * Bookmark item card (supports keyword highlighting and tag icon matching). [tagKeywords] are skeleton keys.
+ * Bookmark item card (supports keyword highlighting and tag icon matching).
  *
  * A non-null [onLongClick] adds a Peek long-press with haptic feedback, matching Library cards. With a [selection], tap
  * and long-press toggle instead, and the heart leaves its space empty so the title does not rewrap.
@@ -393,7 +393,8 @@ fun BookmarkEntityChipsFlow(
     val entityColors = surfaces.tagChipColors(TagChip.ENTITY, matched = false)
     val matchedEntityColors = surfaces.tagChipColors(TagChip.ENTITY, matched = true)
     val matchedEntities = remember(entities, tagKeywords) {
-        if (tagKeywords.isEmpty()) emptyList() else entities.filter { entitySkeletonKey(it) in tagKeywords }
+        val keys = tagKeywords.map(::entitySkeletonKey)
+        if (keys.isEmpty()) emptyList() else entities.filter { entitySkeletonKey(it) in keys }
     }
 
     val chips: @Composable () -> Unit = {

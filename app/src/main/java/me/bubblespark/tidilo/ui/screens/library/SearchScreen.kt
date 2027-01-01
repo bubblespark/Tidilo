@@ -78,7 +78,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.bubblespark.tidilo.R
 import me.bubblespark.tidilo.data.db.BookmarkMatchField
-import me.bubblespark.tidilo.data.entitySkeletonKey
 import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.ui.components.AmbientLightingState
 import me.bubblespark.tidilo.ui.components.CenteredCardLight
@@ -162,8 +161,7 @@ fun SearchScreen(
             val tokens = searchQuery.replace("　", " ").split(" ").filter { it.isNotBlank() }
             val words = tokens.filter { !it.startsWith("#") }
             val tags = tokens.filter { it.startsWith("#") && it.length > 1 }
-                .map { entitySkeletonKey(it.removePrefix("#")) }
-                .filter { it.isNotEmpty() }
+                .map { it.removePrefix("#").trim() }
             words to tags
         }
     }

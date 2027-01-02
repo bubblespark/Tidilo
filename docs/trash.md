@@ -1,6 +1,6 @@
 # Trash
 
-Trash is a secondary destination opened from the Library navigation rail (the top navigation item, above How to use Tidilo and Settings). It has Back navigation and no Library rail or floating navigation bar.
+Trash is a secondary destination opened from the Library navigation rail (the first link, above How to use Tidilo and Settings). It has Back navigation and no Library rail or floating navigation bar.
 
 ## List and actions
 

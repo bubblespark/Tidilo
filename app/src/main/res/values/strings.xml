@@ -1095,6 +1095,16 @@
     <string name="feedback_android_version">Android version</string>
     <string name="feedback_device">Device model</string>
 
+    <!-- Book pile in the navigation rail -->
+    <string name="book_pile_title">Pages you saved</string>
+    <string name="book_pile_hint">Thicker books hold more pages</string>
+    <string name="book_pile_empty">Pages you save pile up here as books</string>
+    <string name="book_pile_until">Until %1$s</string>
+    <plurals name="book_pile_count">
+        <item quantity="one">%1$,d page</item>
+        <item quantity="other">%1$,d pages</item>
+    </plurals>
+
     <!-- How to use Tidilo -->
     <string name="how_to_title">How to use Tidilo</string>
     <string name="how_to_open">See how to use Tidilo</string>

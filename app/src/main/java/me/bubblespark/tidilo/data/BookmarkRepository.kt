@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -36,6 +37,7 @@ import me.bubblespark.tidilo.data.db.BookmarkDao
 import me.bubblespark.tidilo.data.db.BookmarkEntity
 import me.bubblespark.tidilo.data.db.EntityCandidateEntity
 import me.bubblespark.tidilo.data.db.LikeRow
+import me.bubblespark.tidilo.data.db.SavedPageRow
 import me.bubblespark.tidilo.data.db.SelectedRow
 import me.bubblespark.tidilo.data.db.TrashedBookmarkEntity
 import me.bubblespark.tidilo.data.keywordmodel.KeywordTagging
@@ -539,6 +541,12 @@ class BookmarkRepository internal constructor(
 
     fun observeCount(query: String, domain: String?, showPrivate: Boolean, source: BookmarkSource = BookmarkSource.ALL, rssFeedId: String? = null): Flow<Int> =
         observeSafely { bookmarkDao.observeCount(BookmarkQueries.count(query, showPrivate, domain, source, rssFeedId)) }
+
+    /** Every page the user saved, without RSS articles; waits for the database to be ready. */
+    suspend fun savedPages(showPrivate: Boolean): List<SavedPageRow> = withContext(Dispatchers.IO) {
+        isInitialized.first { it }
+        bookmarkDao.savedPages(showPrivate)
+    }
 
     suspend fun distinctDomains(): List<String> = withContext(Dispatchers.IO) { bookmarkDao.distinctDomains() }
 

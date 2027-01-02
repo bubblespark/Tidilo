@@ -48,6 +48,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import me.bubblespark.tidilo.config.AppConfig
 import me.bubblespark.tidilo.config.BackgroundMotion
+import me.bubblespark.tidilo.data.BookmarkRepository
 import me.bubblespark.tidilo.data.ImportOutcome
 import me.bubblespark.tidilo.data.keywordmodel.KeywordTaggingJob
 import me.bubblespark.tidilo.ui.components.AmbientLightingState
@@ -433,7 +434,8 @@ fun TidiloApp(
                         onNotifications = { openDestination(Screen.Notifications.route) },
                         onSettings = { openDestination(Screen.Settings.route) },
                         onTrash = { openDestination(Screen.Trash.route) },
-                        onHowTo = { openDestination(Screen.HowTo.route) })
+                        onHowTo = { openDestination(Screen.HowTo.route) },
+                        savedPages = { BookmarkRepository.getInstance().savedPages(AppConfig.isPrivateContentVisible.value) })
                 }
 
                 LikeBurstLayer(likeBurst, Modifier.matchParentSize())

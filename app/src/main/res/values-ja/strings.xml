@@ -1030,6 +1030,15 @@
     <string name="feedback_android_version">Androidのバージョン</string>
     <string name="feedback_device">機種名</string>
 
+    <!-- Book pile in the navigation rail -->
+    <string name="book_pile_title">自分で保存したページ</string>
+    <string name="book_pile_hint">厚い本ほど、ページが多く入っています</string>
+    <string name="book_pile_empty">保存したページが、ここに本になって積まれます</string>
+    <string name="book_pile_until">%1$sまで</string>
+    <plurals name="book_pile_count">
+        <item quantity="other">%1$,d件</item>
+    </plurals>
+
     <!-- How to use Tidilo -->
     <string name="how_to_title">使い方</string>
     <string name="how_to_open">使い方を見る</string>

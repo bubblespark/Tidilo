@@ -38,7 +38,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -141,10 +144,12 @@ private fun DroppingBooks(books: List<BoundBook>, minHeight: Float) {
             val start = starts[books.lastIndex - index]
             val period = if (book.month == null) Year.of(book.year).format(yearFormat)
                 else YearMonth.of(book.year, book.month).format(monthFormat)
+            val label = if (book.until) stringResource(R.string.book_pile_until, period) else period
+            val count = pluralStringResource(R.plurals.book_pile_count, book.pages, book.pages)
             // The period decides place and width, so a book lies the same way on every opening.
             val random = Random(book.year * 12 + (book.month ?: 0))
             val width = if (book.month == null || book.until) 0.98f else 0.83f + 0.12f * random.nextFloat()
-            // One line only, so a count that does not fit beside the date is left out as a whole.
+            // One line only, so a count that does not fit beside the date is left out as a whole. It is still read aloud.
             FlowRow(
                 Modifier
                     .padding(top = BOOK_GAP.dp)
@@ -157,16 +162,15 @@ private fun DroppingBooks(books: List<BoundBook>, minHeight: Float) {
                         alpha = dropAlpha(elapsed)
                     }
                     .spine(cloth)
-                    .padding(horizontal = 25.dp),
+                    .padding(horizontal = 25.dp)
+                    .clearAndSetSemantics { text = AnnotatedString("$label, $count") },
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalArrangement = Arrangement.Center,
                 maxLines = 1
             ) {
-                Text(if (book.until) stringResource(R.string.book_pile_until, period) else period,
-                    color = PileGold, overflow = TextOverflow.Ellipsis, maxLines = 1, style = MaterialTheme.typography.labelMedium)
+                Text(label, color = PileGold, overflow = TextOverflow.Ellipsis, maxLines = 1, style = MaterialTheme.typography.labelMedium)
                 if (LocalDensity.current.fontScale <= LARGE_FONT) {
-                    Text(pluralStringResource(R.plurals.book_pile_count, book.pages, book.pages), Modifier.padding(start = 8.dp),
-                        color = PileGold, maxLines = 1, style = MaterialTheme.typography.labelMedium)
+                    Text(count, Modifier.padding(start = 8.dp), color = PileGold, maxLines = 1, style = MaterialTheme.typography.labelMedium)
                 }
             }
         }

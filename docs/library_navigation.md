@@ -40,7 +40,7 @@ The free height between the rail header and the links shows the pages the user s
 - **Large fonts**: above a font scale of 1.5, spines show only the date and the caption only its title and total. Below that, a spine too narrow for both leaves out the count.
 - **Empty library**: one sentence stands in place of the pile.
 - **Motion**: the books drop in loads of two to four, land in their final place, and bounce once ([ui_design.md §4](ui_design.md#4-motion--animation-physics)). They drop on every opening, but not again after a rotation.
-- **Screen readers** meet two stops: the caption, and the pile with all its books from the top.
+- **Screen readers** meet two stops: the caption, and the pile with all its books from the top. They hear the date and the count of every book, also where the spine shows only the date.
 
 ## Secondary destinations
 

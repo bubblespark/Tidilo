@@ -4,6 +4,8 @@ import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.runBlocking
+import me.bubblespark.tidilo.data.PublishedDate
+import me.bubblespark.tidilo.data.PublishedSource
 import me.bubblespark.tidilo.data.backup.BackupCounts
 import me.bubblespark.tidilo.data.backup.BackupSnapshotWriter
 import org.json.JSONArray
@@ -62,7 +64,7 @@ class BackupSnapshotRoomTest {
         db.bookmarkDao().insertAll(listOf(
             BookmarkEntity("a", "Title", "https://f.example/a", "Summary", "Article", "Tech", listOf("Android", "Kotlin"),
                 createdAt = 20, updatedAt = 21, note = "Note", isPrivate = true, isLiked = true, lastInteractedAt = 22,
-                ogImageUrl = "https://f.example/a.png", rssFeedId = "f", rssPublishedAt = 19),
+                ogImageUrl = "https://f.example/a.png", rssFeedId = "f", published = PublishedDate(19, dateOnly = true, PublishedSource.PAGE)),
             BookmarkEntity("b", "Plain", "https://b.example/b", "", createdAt = 30, updatedAt = 31)
         ))
         db.collectionDao().insertMemberships(listOf(BookmarkCollectionCrossRef("a", "c")))
@@ -92,14 +94,14 @@ class BackupSnapshotRoomTest {
               {"id": "a", "url": "https://f.example/a", "title": "Title", "description": "Summary", "note": "Note",
                "category": "Article", "subcategory": "Tech", "entities": ["Android", "Kotlin"], "isPrivate": true, "isLiked": true,
                "createdAt": 20, "updatedAt": 21, "lastInteractedAt": 22, "ogImageUrl": "https://f.example/a.png",
-               "rssFeedId": "f", "rssPublishedAt": 19, "collectionIds": ["c"], "pageTags": ["Compose"],
+               "rssFeedId": "f", "published": {"at": 19, "dateOnly": true, "source": "PAGE"}, "collectionIds": ["c"], "pageTags": ["Compose"],
                "taggingState": "CHECKED", "modelCandidates": [{"value": "FromTheModel", "percentage": 0.8}],
                "events": [{"type": 3, "surface": 2, "at": 21}, {"type": 2, "surface": 1, "at": 22}],
                "suppression": {"until": null, "permanent": true}},
               {"id": "b", "url": "https://b.example/b", "title": "Plain", "description": "", "note": "",
                "category": null, "subcategory": null, "entities": [], "isPrivate": false, "isLiked": false,
                "createdAt": 30, "updatedAt": 31, "lastInteractedAt": null, "ogImageUrl": null,
-               "rssFeedId": null, "rssPublishedAt": null, "collectionIds": [], "pageTags": [],
+               "rssFeedId": null, "published": null, "collectionIds": [], "pageTags": [],
                "taggingState": null, "modelCandidates": [], "events": [], "suppression": null}
             ],
             "collections": [{"id": "c", "title": "Reading", "description": "Later", "presetIconId": "folder", "customSymbol": null,

@@ -4,6 +4,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import me.bubblespark.tidilo.data.ModelName
+import me.bubblespark.tidilo.data.PublishedDate
+import me.bubblespark.tidilo.data.PublishedSource
 import me.bubblespark.tidilo.data.db.TaggingState
 import org.json.JSONObject
 import org.junit.After
@@ -119,6 +121,22 @@ class BackupFileReaderTest {
         assertEquals(listOf(TaggingState.CHECKED, TaggingState.LEFT_OVER, TaggingState.LEFT_OVER, null), bookmarks.map { it.taggingState })
         assertEquals(listOf(ModelName("Acme", 0.825), ModelName("Beta", 0.55)), bookmarks[0].modelCandidates)
         assertEquals(emptyList<ModelName>(), bookmarks[1].modelCandidates)
+    }
+
+    @Test fun publicationDatesAreReadAndOlderFilesKeepTheFeedDate() {
+        for ((stored, expected) in listOf(
+            """"published": {"at": 5, "dateOnly": true, "source": "PAGE"}""" to PublishedDate(5, true, PublishedSource.PAGE),
+            """"published": {"at": 5, "dateOnly": false, "source": "FEED"}""" to PublishedDate(5, false, PublishedSource.FEED),
+            """"published": {"at": 5, "source": "TEXT"}""" to PublishedDate(5, false, PublishedSource.TEXT),
+            """"rssPublishedAt": 7""" to PublishedDate(7, false, PublishedSource.FEED),
+            """"published": {"at": 5, "source": "FUTURE"}""" to null,
+            """"published": 5""" to null,
+            """"published": null""" to null
+        )) {
+            val contents = read(backup(bookmarks = """{"url": "https://a.example", "title": "A", "isPrivate": false, $stored}"""))
+            assertEquals(stored, emptyList<RestoreProblem>(), contents.problems)
+            assertEquals(stored, expected, bookmarks.single().entity.published)
+        }
     }
 
     @Test fun unreadableItemsAreNamedAndExplained() {

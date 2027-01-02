@@ -353,7 +353,8 @@ class ImportRepository internal constructor(
 
             is DuplicateCheckResult.MovedFromRssToDirect -> {
                 if (!result.task.articlePrepared && preparedImport == null) return DuplicateResolution.NotHandled
-                val target = preparedImport?.copy(id = result.task.id, createdAt = result.task.createdAt)
+                val target = preparedImport?.copy(id = result.task.id, createdAt = result.task.createdAt,
+                    published = preferredPublished(preparedImport.published, result.task.published))
                     ?: result.task.copy(rssFeedId = null).toImportTask()
                 onBeforeDirectSave?.invoke(target)
                 val saved = persistDirectSave(target)
@@ -627,6 +628,7 @@ class ImportRepository internal constructor(
                     description = description,
                     bodySnippet = bodySnippet,
                     ogImageUrl = ogImageUrl,
+                    published = prepared.published,
                     articlePrepared = true,
                     standardCategory = classification.category?.id,
                     standardSubcategory = classification.subcategory?.id,
@@ -778,7 +780,7 @@ class ImportRepository internal constructor(
                         task.status != "ERROR" -> ImportOutcome.AlreadySaving(url)
                         else -> {
                             val directTask = if (task.rssFeedId == null) task else {
-                                task.copy(rssFeedId = null, rssPublishedAt = null, rssItemKey = null,
+                                task.copy(rssFeedId = null, rssItemKey = null,
                                     acquisitionAttempts = 0, acquisitionRetryAt = 0).also { taskDao.update(it) }
                             }
                             enqueueRetry(directTask)
@@ -911,7 +913,7 @@ class ImportRepository internal constructor(
         ogImageUrl = target.ogImageUrl?.takeIf { it.isNotBlank() },
         createdAt = if (target.rssFeedId != null) target.createdAt else System.currentTimeMillis(),
         rssFeedId = target.rssFeedId,
-        rssPublishedAt = target.rssPublishedAt
+        published = target.published
     )
 
     private suspend fun runPostCommitMediaAndPolicy(task: ImportTask, parsed: WebArticle?) {
@@ -1029,6 +1031,7 @@ class ImportRepository internal constructor(
                     title = if (isRawUrlOrHost(target.title, target.url)) article.title else target.title,
                     siteName = article.siteName, description = article.description, bodySnippet = article.bodySnippet,
                     ogImageUrl = article.ogImageUrl, isPrivate = article.isPrivate,
+                    published = preferredPublished(article.published, target.published),
                     articlePrepared = true, status = TaskStatus.PROCESSING, errorMessage = null,
                     standardCategory = classification.category?.id,
                     standardSubcategory = classification.subcategory?.id,

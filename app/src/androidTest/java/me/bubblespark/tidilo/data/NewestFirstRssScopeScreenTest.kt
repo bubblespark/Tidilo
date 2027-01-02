@@ -62,7 +62,7 @@ class NewestFirstRssScopeScreenTest {
         val rss = (0 until 6).map {
             BookmarkEntity(
                 "$id-r$it", "$id rss $it", "https://rss-$id.invalid/$it", "",
-                createdAt = base + 1_000 + it, updatedAt = 1, rssFeedId = feed.id, rssPublishedAt = 1
+                createdAt = base + 1_000 + it, updatedAt = 1, rssFeedId = feed.id, published = PublishedDate(1, dateOnly = false, PublishedSource.FEED)
             )
         }
         val chipLabel = context.getString(R.string.library_include_rss_chip)

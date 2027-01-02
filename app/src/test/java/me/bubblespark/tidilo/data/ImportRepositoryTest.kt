@@ -177,6 +177,72 @@ class ImportRepositoryTest {
         } finally { job.cancelAndJoin() }
     }
 
+    private val pageDate = PublishedDate(1, dateOnly = true, PublishedSource.PAGE)
+    private val feedDate = PublishedDate(2, dateOnly = false, PublishedSource.FEED)
+
+    private fun datedFixture(url: String, published: PublishedDate?) =
+        directFixture(url).let { it.copy(article = it.article.copy(published = published)) }
+
+    @Test fun aManualSaveStoresThePageDate() = runBlocking {
+        val job = SupervisorJob()
+        val bookmarks = FakeBookmarkDao()
+        try {
+            val repository = ImportRepository(taskDao = FakeImportTaskDao(), bookmarkDao = bookmarks,
+                repositoryScope = CoroutineScope(coroutineContext + job), articleAcquirer = { datedFixture(it, pageDate) })
+            withTimeout(3000) { repository.importManually("https://manual.example/dated") as ImportOutcome.BookmarkSaved }
+            assertEquals(pageDate, bookmarks.savedItems.single().published)
+        } finally { job.cancelAndJoin() }
+    }
+
+    @Test fun aFailedSaveKeepsThePageDateForItsRetry() = runBlocking {
+        val job = SupervisorJob()
+        val saved = mutableListOf<BookmarkEntity>()
+        var failures = 0
+        var acquisitions = 0
+        val bookmarks = object : StubBookmarkDao() {
+            override suspend fun getBookmarkByUrl(url: String): BookmarkEntity? = null
+            override suspend fun getBookmarkById(id: String): BookmarkEntity? = null
+            override suspend fun insertReplacingUrl(bookmark: BookmarkEntity) {
+                if (failures++ == 0) throw java.io.IOException("disk full")
+                saved += bookmark
+            }
+        }
+        try {
+            val repository = ImportRepository(taskDao = FakeImportTaskDao(), bookmarkDao = bookmarks,
+                repositoryScope = CoroutineScope(coroutineContext + job),
+                articleAcquirer = { acquisitions++; datedFixture(it, pageDate) })
+            val url = "https://manual.example/dated"
+            withTimeout(3000) {
+                val failure = repository.importManually(url) as ImportOutcome.Failed
+                repository.retryManualImport(checkNotNull(failure.retryTaskId), url) as ImportOutcome.BookmarkSaved
+            }
+            assertEquals(1, acquisitions)
+            assertEquals(pageDate, saved.single().published)
+        } finally { job.cancelAndJoin() }
+    }
+
+    @Test fun takingOverAFeedArticleKeepsTheFeedDateUnlessThePageHasOne() = runBlocking {
+        for (status in listOf("ERROR", "QUEUED")) for ((page, expected) in listOf(null to feedDate, pageDate to pageDate)) {
+            val job = SupervisorJob()
+            val tasks = FakeImportTaskDao()
+            val bookmarks = FakeBookmarkDao()
+            val task = waitingEntity("feed-article").copy(status = status, articlePrepared = false, rssFeedId = "feed", published = feedDate)
+            tasks.insertOrUpdate(task)
+            try {
+                val repository = ImportRepository(taskDao = tasks, bookmarkDao = bookmarks,
+                    repositoryScope = CoroutineScope(coroutineContext + job), articleAcquirer = { datedFixture(it, page) })
+                val outcome = withTimeout(3000) {
+                    // A failed article is retried by hand; a waiting one is overtaken by saving the same URL.
+                    if (status == "ERROR") repository.retryManualImport(task.id, task.url) else repository.importManually(task.url)
+                }
+                assertTrue("$status: $outcome", outcome is ImportOutcome.BookmarkSaved)
+                val saved = bookmarks.savedItems.single()
+                assertEquals("$status with $page", expected, saved.published)
+                assertNull(saved.rssFeedId)
+            } finally { job.cancelAndJoin() }
+        }
+    }
+
     @Test fun manualRetryReturnsExactRedirectDuplicateAndHandlesMissingOrClaimedTasks() = runBlocking {
         val job = SupervisorJob()
         val tasks = FakeImportTaskDao()

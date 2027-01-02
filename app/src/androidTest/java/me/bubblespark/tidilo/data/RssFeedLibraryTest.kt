@@ -17,7 +17,7 @@ class RssFeedLibraryTest {
             db.rssDao().putFeed(RssFeedEntity("feed", "https://feed.example/rss", "Feed"))
             fun row(id: String, createdAt: Long, feed: String?, isPrivate: Boolean = false) = BookmarkEntity(id, id,
                 "https://article.example/$id", "", createdAt = createdAt, updatedAt = createdAt,
-                rssFeedId = feed, rssPublishedAt = feed?.let { 1L }, isPrivate = isPrivate)
+                rssFeedId = feed, published = feed?.let { PublishedDate(1, dateOnly = false, PublishedSource.FEED) }, isPrivate = isPrivate)
             db.bookmarkDao().insertAll(listOf(
                 row("m1", 10, null), row("r2", 10, "feed"), row("r1", 20, "feed"), row("p", 30, "feed", isPrivate = true)
             ))

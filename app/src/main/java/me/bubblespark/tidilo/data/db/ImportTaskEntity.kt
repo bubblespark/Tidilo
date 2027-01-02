@@ -1,9 +1,11 @@
 package me.bubblespark.tidilo.data.db
 
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import me.bubblespark.tidilo.data.ImportTask
+import me.bubblespark.tidilo.data.PublishedDate
 import me.bubblespark.tidilo.data.TaskStatus
 
 /**
@@ -35,7 +37,7 @@ data class ImportTaskEntity(
     val bodySnippet: String = "",
     val ogImageUrl: String? = null,
     val rssFeedId: String? = null,
-    val rssPublishedAt: Long? = null,
+    @Embedded val published: PublishedDate? = null,
     val ogImageKey: String? = bookmarkOgImageKey(url, ogImageUrl),
     @androidx.room.ColumnInfo(defaultValue = "0") val articlePrepared: Boolean = false,
     @androidx.room.ColumnInfo(defaultValue = "'AI'") val intendedMode: String = "DIRECT",
@@ -64,7 +66,7 @@ data class ImportTaskEntity(
             description = description,
             bodySnippet = bodySnippet,
             rssFeedId = rssFeedId,
-            rssPublishedAt = rssPublishedAt,
+            published = published,
             ogImageUrl = ogImageUrl,
             articlePrepared = articlePrepared, intendedMode = intendedMode, rssItemKey = rssItemKey,
             acquisitionAttempts = acquisitionAttempts, acquisitionRetryAt = acquisitionRetryAt,
@@ -90,7 +92,7 @@ data class ImportTaskEntity(
                 description = task.description,
                 bodySnippet = task.bodySnippet,
                 rssFeedId = task.rssFeedId,
-                rssPublishedAt = task.rssPublishedAt,
+                published = task.published,
                 ogImageUrl = task.ogImageUrl,
                 articlePrepared = task.articlePrepared, intendedMode = task.intendedMode, rssItemKey = task.rssItemKey,
                 acquisitionAttempts = task.acquisitionAttempts, acquisitionRetryAt = task.acquisitionRetryAt,

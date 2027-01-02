@@ -1,9 +1,11 @@
 package me.bubblespark.tidilo.data.db
 
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ColumnInfo
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import me.bubblespark.tidilo.data.PublishedDate
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
 import me.bubblespark.tidilo.ui.screens.library.TrashedBookmarkItem
 
@@ -35,7 +37,7 @@ data class TrashedBookmarkEntity(
     val ogImageUrl: String? = null,
     val trashedAt: Long,
     val rssFeedId: String? = null,
-    val rssPublishedAt: Long? = null,
+    @Embedded val published: PublishedDate? = null,
     val ogImageKey: String? = bookmarkOgImageKey(url, ogImageUrl)
 ) {
     fun toTrashedBookmarkItem(): TrashedBookmarkItem {
@@ -52,7 +54,7 @@ data class TrashedBookmarkEntity(
             isLiked = isLiked,
             lastInteractedAt = lastInteractedAt,
             rssFeedId = rssFeedId,
-            rssPublishedAt = rssPublishedAt,
+            published = published,
             ogImageUrl = ogImageUrl
         )
         return TrashedBookmarkItem(
@@ -79,7 +81,7 @@ data class TrashedBookmarkEntity(
                 isLiked = b.isLiked,
                 lastInteractedAt = b.lastInteractedAt,
                 rssFeedId = b.rssFeedId,
-                rssPublishedAt = b.rssPublishedAt,
+                published = b.published,
                 ogImageUrl = b.ogImageUrl,
                 trashedAt = item.trashedAt
             )

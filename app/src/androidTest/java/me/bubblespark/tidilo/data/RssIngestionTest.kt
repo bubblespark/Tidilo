@@ -34,7 +34,7 @@ class RssIngestionTest {
             }
             assertTrue(db.rssDao().feed(feed.id)!!.deleted)
             assertEquals(20, db.rssDao().savedCount(feed.id))
-            db.bookmarkDao().insertOrUpdate(BookmarkEntity("extra", "Late save", entry(21).url, "", createdAt = 200, updatedAt = 200, rssFeedId = feed.id, rssPublishedAt = 21))
+            db.bookmarkDao().insertOrUpdate(BookmarkEntity("extra", "Late save", entry(21).url, "", createdAt = 200, updatedAt = 200, rssFeedId = feed.id, published = PublishedDate(21, dateOnly = false, PublishedSource.FEED)))
             try { store.registerFeed(resumed, consent); fail("Changed count requires new consent") }
             catch (required: me.bubblespark.tidilo.data.rss.RssRegistrationConfirmationRequired) {
                 assertEquals(21, required.snapshot.savedCount)
@@ -113,7 +113,7 @@ class RssIngestionTest {
             assertFalse(db.rssDao().imageReferenced(key))
         } finally { db.close() }
     }
-    private fun entry(id: Int) = RssEntry("id:$id", "https://rss.example/$id", "Post $id", "Text", "Text", null, id.toLong())
+    private fun entry(id: Int) = RssEntry("id:$id", "https://rss.example/$id", "Post $id", "Text", "Text", null, PublishedDate(id.toLong(), dateOnly = false, PublishedSource.FEED))
     @Test fun directImportsIgnoreLegacyCountAndReceiptsPreventReplay() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(InstrumentationRegistry.getInstrumentation().targetContext, AppDatabase::class.java).build()
         try {

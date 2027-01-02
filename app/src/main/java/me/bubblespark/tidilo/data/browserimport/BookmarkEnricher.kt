@@ -108,6 +108,7 @@ internal class BookmarkEnricher(
         val filled = current.copy(
             description = current.description.ifBlank { article.description.ifBlank { bodyLead(article.bodySnippet) } },
             ogImageUrl = current.ogImageUrl ?: article.ogImageUrl?.takeIf { it.isNotBlank() },
+            published = current.published ?: article.published,
             category = if (unclassified) page.classification.category?.id else current.category,
             subcategory = if (unclassified) page.classification.subcategory?.id else current.subcategory
         )

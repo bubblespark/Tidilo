@@ -10,25 +10,27 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class RssSourceMappingTest {
+    private val published = PublishedDate(42, dateOnly = true, PublishedSource.TEXT)
+
     @Test fun bookmarkAndTrashRoundTripsPreserveFeedOwnershipAndPublication() {
         val item = BookmarkItem("id", "Title", "https://example.com/post", "Body", Tag.createEmpty(),
-            rssFeedId = "feed", rssPublishedAt = 42)
+            rssFeedId = "feed", published = published)
         val row = BookmarkEntity.fromBookmarkItem(item)
         assertEquals("feed", row.rssFeedId)
-        assertEquals(42L, row.rssPublishedAt)
+        assertEquals(published, row.published)
         assertEquals(item, row.toBookmarkItem())
         val trash = TrashedBookmarkItem(item, 90)
         val trashRow = TrashedBookmarkEntity.fromTrashedBookmarkItem(trash)
         assertEquals("feed", trashRow.rssFeedId)
-        assertEquals(42L, trashRow.rssPublishedAt)
+        assertEquals(published, trashRow.published)
         assertEquals(trash, trashRow.toTrashedBookmarkItem())
     }
     @Test fun importTaskRoundTripPreservesFeedOwnershipAndPublication() {
         val task = ImportTask(url = "https://example.com/post", title = "Post", status = TaskStatus.QUEUED,
-            statusText = "Ready", rssFeedId = "feed", rssPublishedAt = 42)
+            statusText = "Ready", rssFeedId = "feed", published = published)
         val row = ImportTaskEntity.fromImportTask(task)
         assertEquals("feed", row.rssFeedId)
-        assertEquals(42L, row.rssPublishedAt)
+        assertEquals(published, row.published)
         assertEquals(task, row.toImportTask())
     }
 }

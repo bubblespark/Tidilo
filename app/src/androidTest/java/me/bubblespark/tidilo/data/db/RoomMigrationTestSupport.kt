@@ -39,6 +39,7 @@ internal fun openMigratedDatabase(context: Context, name: String): AppDatabase =
             AppDatabase.MIGRATION_29_30,
             AppDatabase.MIGRATION_30_31,
             AppDatabase.MIGRATION_31_32,
+            AppDatabase.MIGRATION_32_33,
         )
         .addCallback(AppDatabase.DERIVED_DATA_CALLBACK)
         .build()
@@ -77,8 +78,25 @@ internal fun restoreLegacyAiSkippedColumns(execSql: (String) -> Unit) {
     execSql("ALTER TABLE trashed_bookmarks ADD COLUMN isAiSkipped INTEGER NOT NULL DEFAULT 0")
 }
 
-/** Undoes v32 on a current-schema database: removes the numbers of a keyword run. */
+/** The current name of a column that a migration renamed. */
+internal fun currentColumn(name: String): String = when (name) {
+    "isNsfw" -> "isPrivate"
+    "rssPublishedAt" -> "publishedAt"
+    else -> name
+}
+
+/** Undoes v33 on a current-schema database: keeps only the feed's date of an article. */
+internal fun undoVersion33(execSql: (String) -> Unit) {
+    for (table in listOf("bookmarks", "trashed_bookmarks", "import_tasks")) {
+        execSql("ALTER TABLE `$table` RENAME COLUMN `publishedAt` TO `rssPublishedAt`")
+        execSql("ALTER TABLE `$table` DROP COLUMN `publishedDateOnly`")
+        execSql("ALTER TABLE `$table` DROP COLUMN `publishedSource`")
+    }
+}
+
+/** Undoes v33 and v32 on a current-schema database: also removes the numbers of a keyword run. */
 internal fun undoVersion32(execSql: (String) -> Unit) {
+    undoVersion33(execSql)
     execSql("ALTER TABLE `keyword_tagging` DROP COLUMN `emptyAtStart`")
     execSql("DROP TABLE `keyword_run_result`")
 }

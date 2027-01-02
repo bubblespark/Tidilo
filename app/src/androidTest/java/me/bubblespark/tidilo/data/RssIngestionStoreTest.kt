@@ -36,7 +36,8 @@ class RssIngestionStoreTest {
             val url = "https://example.com/manual-retry"
             db.rssDao().putFeed(feed)
             val store = RssIngestionStore(db)
-            assertTrue(store.stage(feed, listOf(RssEntry("key", url, "Article", "", "", null, null, emptyList())), 100))
+            val feedDate = PublishedDate(42, dateOnly = false, PublishedSource.FEED)
+            assertTrue(store.stage(feed, listOf(RssEntry("key", url, "Article", "", "", null, feedDate, emptyList())), 100))
             val tasks = db.importTaskDao()
             val rssTask = tasks.getAllTasks().single()
             store.failArticle(feed, rssTask, java.io.IOException("Offline"), true)
@@ -65,6 +66,7 @@ class RssIngestionStoreTest {
                 val saved = checkNotNull(db.bookmarkDao().getBookmarkById(rssTask.id))
                 assertNull(saved.rssFeedId)
                 assertEquals(rssTask.title, saved.title)
+                assertEquals(feedDate, saved.published)
             }
         } finally {
             repositoryJob.cancelAndJoin()
@@ -171,6 +173,26 @@ class RssIngestionStoreTest {
             }
             assertEquals(TaggingState.WAITING, db.keywordTaggingDao().find(save("https://example.com/on", true))?.state)
             assertEquals(null, db.keywordTaggingDao().find(save("https://example.com/off", false)))
+        } finally { db.close() }
+    }
+
+    @Test fun completionStoresThePageDateThenTheFeedDateThenTheEstimate() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(InstrumentationRegistry.getInstrumentation().targetContext, AppDatabase::class.java).build()
+        try {
+            val feed = RssFeedEntity("feed", "https://example.com/feed", "Feed")
+            db.rssDao().putFeed(feed)
+            val store = RssIngestionStore(db)
+            val page = PublishedDate(1, dateOnly = true, PublishedSource.PAGE)
+            val fromFeed = PublishedDate(2, dateOnly = false, PublishedSource.FEED)
+            val text = PublishedDate(3, dateOnly = true, PublishedSource.TEXT)
+            for ((index, dates) in listOf(Triple(page, fromFeed, page), Triple(text, fromFeed, fromFeed), Triple(text, null, text),
+                Triple(null, null, null)).withIndex()) {
+                val (pageDate, feedDate, expected) = dates
+                val url = "https://example.com/$index"
+                assertTrue(store.stage(feed, listOf(RssEntry(url, url, "Post", "", "", null, feedDate)), 100))
+                assertTrue(store.complete(feed, db.importTaskDao().getAllTasks().single(), article(url).copy(published = pageDate)))
+                assertEquals(expected, db.bookmarkDao().getBookmarkByUrl(url)!!.published)
+            }
         } finally { db.close() }
     }
 

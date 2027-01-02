@@ -12,6 +12,8 @@ import me.bubblespark.tidilo.data.CollectionPolicy
 import me.bubblespark.tidilo.data.DomainIconManager
 import me.bubblespark.tidilo.data.DomainPolicyStore
 import me.bubblespark.tidilo.data.ModelName
+import me.bubblespark.tidilo.data.PublishedDate
+import me.bubblespark.tidilo.data.PublishedSource
 import me.bubblespark.tidilo.data.Subcategory
 import me.bubblespark.tidilo.data.db.BookmarkEntity
 import me.bubblespark.tidilo.data.db.CollectionEntity
@@ -261,7 +263,7 @@ private class ItemReader(private val exportedAt: Long?, private val includesPriv
                 lastInteractedAt = item.long("lastInteractedAt"),
                 ogImageUrl = item.string("ogImageUrl"),
                 rssFeedId = item.string("rssFeedId"),
-                rssPublishedAt = item.long("rssPublishedAt")
+                published = published(item)
             ),
             collectionIds = item.strings("collectionIds").distinct(),
             pageTags = item.strings("pageTags"),
@@ -287,6 +289,15 @@ private class ItemReader(private val exportedAt: Long?, private val includesPriv
                 ModelName(value, percentage)
             }
         )
+    }
+
+    /** Files from before `published` hold only the feed's date. An unreadable date never costs the bookmark. */
+    private fun published(item: Map<*, *>?): PublishedDate? {
+        val stored = item?.get("published") as? Map<*, *>
+        val at = stored.long("at")
+        val source = PublishedSource.entries.firstOrNull { it.name == stored.string("source") }
+        if (at != null && source != null) return PublishedDate(at, stored.boolean("dateOnly") ?: false, source)
+        return item.long("rssPublishedAt")?.let { PublishedDate(it, dateOnly = false, PublishedSource.FEED) }
     }
 
     private fun collection(item: Map<*, *>?) {

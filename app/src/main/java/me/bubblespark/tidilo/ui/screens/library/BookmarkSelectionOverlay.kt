@@ -76,6 +76,7 @@ import me.bubblespark.tidilo.ui.components.SelectionPanel
 import me.bubblespark.tidilo.ui.components.TidiloAlertDialog
 import me.bubblespark.tidilo.ui.components.iconPop
 import me.bubblespark.tidilo.ui.components.rememberIconPop
+import me.bubblespark.tidilo.ui.components.rememberLikeTouch
 import me.bubblespark.tidilo.ui.components.screenSystemInsets
 import me.bubblespark.tidilo.ui.theme.SurfaceRole
 import me.bubblespark.tidilo.ui.theme.ThemeCorner
@@ -237,9 +238,9 @@ private fun noticeText(notice: SelectionNotice): String = when (notice) {
 @Composable
 private fun counted(@PluralsRes id: Int, count: Int) = pluralStringResource(id, count, count)
 
-/** [on] is the state that the icon shows, for an action that has one. */
+/** [on] is the state that the icon shows, for an action that has one. [burst] scatters hearts when turned on. */
 private class PanelAction(val label: String, val description: String, val icon: ImageVector, val tint: Color, val tag: String,
-    val on: Boolean = false, val run: () -> Unit)
+    val on: Boolean = false, val burst: Boolean = false, val run: () -> Unit)
 
 /** The count with Select all and Cancel, above one equal-width button per action. */
 @Composable
@@ -291,7 +292,7 @@ private fun panelActions(selection: BookmarkSelection, actions: SelectionActions
         PanelAction(stringResource(if (liked) R.string.bookmark_unlike else R.string.bookmark_like),
             counted(if (liked) R.plurals.selection_unlike_description else R.plurals.selection_like_description, count),
             ImageVector.vectorResource(if (liked) R.drawable.ic_favorite_filled else R.drawable.ic_favorite),
-            if (liked) colors.error else colors.onSurfaceVariant, "selection_like", on = liked) { actions.setLiked(!liked) },
+            if (liked) colors.error else colors.onSurfaceVariant, "selection_like", on = liked, burst = true) { actions.setLiked(!liked) },
         PanelAction(stringResource(if (private) R.string.selection_not_private else R.string.selection_private),
             counted(if (private) R.plurals.selection_not_private_description else R.plurals.selection_private_description, count),
             ImageVector.vectorResource(if (private) R.drawable.ic_lock_open else R.drawable.ic_lock), colors.onSurfaceVariant, "selection_private") { actions.setPrivate(!private) },
@@ -331,10 +332,11 @@ private fun ActionGrid(actions: List<PanelAction>, enabled: Boolean) {
 private fun ActionButton(action: PanelAction, enabled: Boolean, labelBaseline: Dp, modifier: Modifier) {
     val disabled = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
     val pop = rememberIconPop(action.on)
+    val likeTouch = if (action.burst) rememberLikeTouch(pop) else null
     Column(
         modifier.clip(MaterialTheme.shapes.medium)
             .clickable(enabled = enabled, role = Role.Button, onClick = {
-                pop.arm()
+                if (likeTouch != null) likeTouch.onTap(!action.on) else pop.arm()
                 action.run()
             })
             .semantics(mergeDescendants = true) { contentDescription = action.description }
@@ -342,7 +344,8 @@ private fun ActionButton(action: PanelAction, enabled: Boolean, labelBaseline: D
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
     ) {
-        Icon(action.icon, contentDescription = null, tint = if (enabled) action.tint else disabled, modifier = Modifier.size(22.dp).iconPop(pop))
+        Icon(action.icon, contentDescription = null, tint = if (enabled) action.tint else disabled,
+            modifier = Modifier.size(22.dp).then(likeTouch?.anchor ?: Modifier).iconPop(pop))
         // The description names the action and the count, so the label is not read again.
         Text(action.label, Modifier.paddingFromBaseline(top = labelBaseline).clearAndSetSemantics {}, style = MaterialTheme.typography.labelMedium,
             color = if (enabled) MaterialTheme.colorScheme.onSurface else disabled, maxLines = 1, overflow = TextOverflow.Ellipsis)

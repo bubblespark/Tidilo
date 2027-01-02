@@ -4,6 +4,10 @@ What changes for users in each version of Tidilo. Earlier versions are on the [R
 
 ## [Unreleased]
 
+### Other changes
+
+- **Heart effect everywhere**: Liking from the Shuffle deck on Discover or while selecting bookmarks in Library and Search now scatters small hearts around your finger too, and active heart icons are red everywhere including the Shuffle deck and Peek. When animations are turned off in Android, nothing moves.
+
 ## [0.7.1] - 2027-01-02
 
 ### New features

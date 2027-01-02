@@ -53,4 +53,10 @@ class TextContrastTest {
         val contrast = contrastRatio(indicatorColor(scheme.inverseSurface), scheme.inverseSurface)
         assertTrue("$case: indicator has contrast $contrast", contrast >= 3f)
     }
+
+    @Test
+    fun likedHeartIsVisibleOnTonalButton() = eachTheme { case, scheme, _ ->
+        val contrast = contrastRatio(scheme.error, scheme.secondaryContainer)
+        assertTrue("$case: liked heart on tonal button has contrast $contrast", contrast >= 3f)
+    }
 }

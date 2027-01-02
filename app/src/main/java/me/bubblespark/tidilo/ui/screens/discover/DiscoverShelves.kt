@@ -114,8 +114,11 @@ import me.bubblespark.tidilo.data.keywordmodel.KeywordRunCard
 import me.bubblespark.tidilo.ui.components.KeywordRunCardContent
 import me.bubblespark.tidilo.ui.components.LocalCacheVisualSource
 import me.bubblespark.tidilo.ui.components.PlateCarousel
+import me.bubblespark.tidilo.ui.components.iconPop
 import me.bubblespark.tidilo.ui.components.plateRowFit
 import me.bubblespark.tidilo.ui.components.rememberCardPress
+import me.bubblespark.tidilo.ui.components.rememberIconPop
+import me.bubblespark.tidilo.ui.components.rememberLikeTouch
 import me.bubblespark.tidilo.ui.screens.library.rememberDetailHeroPalette
 
 internal val ShelfMargin = 16.dp
@@ -602,7 +605,7 @@ internal fun DeckShelf(deck: DeckState, actions: DiscoverActions, reducedMotion:
                 Icon(
                     ImageVector.vectorResource(R.drawable.ic_favorite_filled),
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = MaterialTheme.colorScheme.error,
                     modifier = Modifier.size(72.dp).graphicsLayer {
                         alpha = burst.value
                         val scale = 1.4f - 0.4f * burst.value
@@ -622,15 +625,21 @@ internal fun DeckShelf(deck: DeckState, actions: DiscoverActions, reducedMotion:
                 FilledTonalButton(onClick = ::triggerNextCard, modifier = Modifier.testTag("discover_deck_next")) {
                     Text(nextLabel)
                 }
+                val likePop = rememberIconPop(liked)
+                val likeTouch = rememberLikeTouch(likePop)
                 IconToggleButton(
                     checked = liked,
-                    onCheckedChange = { actions.onToggleDeckLike(current) },
+                    onCheckedChange = {
+                        likeTouch.onTap(!liked)
+                        actions.onToggleDeckLike(current)
+                    },
                     modifier = Modifier.size(48.dp).testTag("discover_deck_like")
                 ) {
                     Icon(
                         ImageVector.vectorResource(if (liked) R.drawable.ic_favorite_filled else R.drawable.ic_favorite),
                         contentDescription = likeLabel,
-                        tint = if (liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = if (liked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.then(likeTouch.anchor).iconPop(likePop)
                     )
                 }
             } else {

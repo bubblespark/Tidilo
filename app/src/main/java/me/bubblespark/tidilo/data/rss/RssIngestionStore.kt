@@ -55,7 +55,7 @@ internal class RssIngestionStore(
             } else true
         }.map { entry ->
             ImportTaskEntity(UUID.randomUUID().toString(), entry.url, entry.title, "QUEUED", "",
-                assignedTags = entry.categories, createdAt = now, rssFeedId = feed.id, rssPublishedAt = entry.publishedAt,
+                assignedTags = entry.categories, createdAt = now, rssFeedId = feed.id, rssPublishedAt = entry.published?.at,
                 intendedMode = "DIRECT", rssItemKey = entry.key)
         }
         database.importTaskDao().insertAll(fresh)

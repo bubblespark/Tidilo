@@ -34,7 +34,7 @@ Supports **Material You Dynamic Color** (Android 12+) with fallback M3 Expressiv
   | `background`, `surface`, `surfaceContainerLowest` to `surfaceContainerHigh` | `onSurface`, `onSurfaceVariant`, `primary`, `secondary`, `tertiary`, `error` |
   | `surfaceContainerHighest`, `surfaceVariant` | `onSurface`, `onSurfaceVariant` |
   | An accent or container color `X` | `onX` |
-  | The page itself on Discover, Library, Search, and Detail, where a moving background or light can show | `onSurface`, `onSurfaceVariant`; `primary` (3:1) only for large text and icons |
+  | The page itself on Discover, Library, Search, and Detail, where a moving background or light can show | `onSurface`, `onSurfaceVariant`; `primary` (3:1) only for large text and icons; `error` (3:1) only for icons |
   | An image, or a color taken from one | A color calibrated for it: `posterInk`, `calibrateDetailEdgeColor` |
 
 - A translucent container is safe for a text color that is safe both on the container color and on what is behind it.

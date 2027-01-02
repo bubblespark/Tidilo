@@ -243,6 +243,29 @@ class ImportRepositoryTest {
         }
     }
 
+    @Test fun takingOverAFeedArticleOfflineKeepsTheFeedDateForItsRetry() = runBlocking {
+        val job = SupervisorJob()
+        val tasks = FakeImportTaskDao()
+        val bookmarks = FakeBookmarkDao()
+        val task = waitingEntity("feed-article").copy(status = "QUEUED", articlePrepared = false, rssFeedId = "feed", published = feedDate)
+        tasks.insertOrUpdate(task)
+        var offline = true
+        try {
+            val repository = ImportRepository(taskDao = tasks, bookmarkDao = bookmarks, repositoryScope = CoroutineScope(coroutineContext + job),
+                articleAcquirer = { if (offline) throw java.io.IOException("offline") else datedFixture(it, null) })
+            withTimeout(3000) {
+                assertEquals(ImportOutcome.Failed(task.url, task.id), repository.importManually(task.url))
+                val failed = checkNotNull(tasks.getTaskById(task.id))
+                assertEquals("ERROR", failed.status)
+                assertNull(failed.rssFeedId)
+                assertEquals(feedDate, failed.published)
+                offline = false
+                assertEquals(ImportOutcome.BookmarkSaved(task.id, task.url), repository.retryManualImport(task.id, task.url))
+            }
+            assertEquals(feedDate, bookmarks.savedItems.single().published)
+        } finally { job.cancelAndJoin() }
+    }
+
     @Test fun manualRetryReturnsExactRedirectDuplicateAndHandlesMissingOrClaimedTasks() = runBlocking {
         val job = SupervisorJob()
         val tasks = FakeImportTaskDao()

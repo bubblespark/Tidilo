@@ -716,7 +716,8 @@ class ImportRepository internal constructor(
                         fallbackItem = fallbackItem.copy(isPrivate = domainPolicyAdapter.isPrivateDomainCommitted(domain))
                         val fallbackCheck = checkDuplicate(normalized)
                         if (fallbackCheck is DuplicateCheckResult.MovedFromRssToDirect) {
-                            taskDao.insertOrUpdate(ImportTaskEntity.fromImportTask(fallbackItem.copy(id = fallbackCheck.task.id)))
+                            taskDao.insertOrUpdate(ImportTaskEntity.fromImportTask(
+                                fallbackItem.copy(id = fallbackCheck.task.id, published = fallbackCheck.task.published)))
                             fallbackCheck.task.id
                         } else if (fallbackCheck !is DuplicateCheckResult.NoDuplicate) {
                             handleDuplicateOrConflict(normalized, fallbackCheck, importing.id, recordDuplicateOutcome)

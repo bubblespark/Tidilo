@@ -136,7 +136,7 @@ private const val MIX_STEPS = 4
 private const val STRENGTH_STEP = 0.01f
 
 /**
- * The largest strength up to [requested] at which supporting text keeps 4.5:1 and `primary` labels keep 3:1
+ * The largest strength up to [requested] at which supporting text keeps 4.5:1 and `primary` / `error` icons keep 3:1
  * on every one of the [mixes] the background can reach.
  */
 internal fun legibleStrength(
@@ -150,7 +150,9 @@ internal fun legibleStrength(
     while (strength > 0f) {
         val legible = mixes.all {
             val behind = backgroundAt(it, strength, canvas, isDark)
-            contrastRatio(scheme.onSurfaceVariant, behind) >= 4.5f && contrastRatio(scheme.primary, behind) >= 3f
+            contrastRatio(scheme.onSurfaceVariant, behind) >= 4.5f &&
+                contrastRatio(scheme.primary, behind) >= 3f &&
+                contrastRatio(scheme.error, behind) >= 3f
         }
         if (legible) return strength
         strength -= STRENGTH_STEP

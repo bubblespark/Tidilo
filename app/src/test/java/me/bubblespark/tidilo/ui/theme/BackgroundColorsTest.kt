@@ -29,6 +29,7 @@ class BackgroundColorsTest {
                     val behind = backgroundAt(mix, strength * part, canvas, dark)
                     assertTrue(case, contrastRatio(scheme.onSurfaceVariant, behind) >= 4.5f)
                     assertTrue(case, contrastRatio(scheme.primary, behind) >= 3f)
+                    assertTrue(case, contrastRatio(scheme.error, behind) >= 3f)
                 }
             }
         }
@@ -81,7 +82,19 @@ class BackgroundColorsTest {
                 val case = "$theme $colors at $strength"
                 assertTrue(case, contrastRatio(scheme.onSurfaceVariant, behind) >= 4.5f)
                 assertTrue(case, contrastRatio(scheme.primary, behind) >= 3f)
+                assertTrue(case, contrastRatio(scheme.error, behind) >= 3f)
             }
+        }
+    }
+
+    @Test
+    fun dimErrorTokenLowersBackgroundStrength() {
+        val scheme = darkColorScheme(error = Color(0xFF9A6A68))
+        val mixes = BackgroundPalette.SUNSET.colors(null, primary).mixes()
+        val strength = legibleStrength(mixes, scheme, scheme.background, isDark = true, requested = 0.40f)
+        for (mix in mixes) {
+            val behind = backgroundAt(mix, strength, scheme.background, isDark = true)
+            assertTrue("strength=$strength", contrastRatio(scheme.error, behind) >= 3f)
         }
     }
 

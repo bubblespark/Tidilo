@@ -64,7 +64,11 @@ class PagePublishedDateTest {
         assertEquals(day(12), read("""{"@type":"Product","review":[{"@type":"Review","datePublished":"2026-12-12"}]}"""))
         assertEquals(day(13), read("""{"@type":"WebPage","mainEntity":{"@type":"Article","datePublished":"2026-12-13"}}"""))
         assertNull("reviews of readers", read("""{"@type":"Product","review":[{"datePublished":"2026-12-12"},{"datePublished":"2026-12-13"}]}"""))
-        assertNull(read("""[{"@type":"Comment","datePublished":"2026-12-12"},{"@type":"Review","datePublished":"2026-12-13"}]"""))
+        assertNull(read("""[{"@type":"Comment","datePublished":"2026-12-12"}]"""))
+        assertNull(read("""[{"@type":"Review","datePublished":"2026-12-12"},{"@type":"Review","datePublished":"2026-12-13"}]"""))
+        val review = """{"@type":"Review","datePublished":"2026-12-12","itemReviewed":{"@type":"Product"}}"""
+        assertEquals("a page that is a review", day(12), read(review))
+        assertEquals(day(13), read("""[$review,{"@type":"WebPage","datePublished":"2026-12-13"}]"""))
     }
 
     @Test fun nestedJsonLdStaysOutOfPageTagsAndClassification() {
@@ -87,9 +91,23 @@ class PagePublishedDateTest {
             """<time datetime="2026-12-31">Updated December 31, 2026</time>""",
             """<span>更新日：</span><span>2026年12月31日</span>""",
             """<time datetime="2026-12-31">2026/12/31</time>に更新""",
-            """<span>2026/12/31</span><span>（更新）</span>"""
+            """<span>2026/12/31</span><span>（更新）</span>""",
+            """<p>Last update: <time datetime="2026-12-31">December 31, 2026</time></p>""",
+            """<span>Last update:</span> <span>December 31, 2026</span>""",
+            """<span>Update: </span><time datetime="2026-12-31"></time>""",
+            """<div class="update-date">2026/12/31</div>""",
+            """<div class="post-update"><time datetime="2026-12-31"></time></div>""",
+            """<span class="lastmod">2026-12-31</span>""",
+            """<div class="published-meta"><span>Updated:</span> <time datetime="2026-12-31">2026/12/31</time></div>""",
+            """<div class="post-updated"><time class="published" datetime="2026-12-31"></time></div>"""
         )) assertNull(update, published(heading + update, """<meta property="og:updated_time" content="2026-12-31">""" +
             jsonLd("""{"@type":"Article","dateModified":"2026-12-31"}""")))
+    }
+
+    @Test fun theLabelOfAnEmptyTimeElementAtTheEndOfThePageCounts() {
+        val page = """<html><head><title>A new thing</title></head><body><p>The text of the article.</p>$heading
+            <p>Updated: <time datetime="2026-12-31"></time></p></body></html>"""
+        assertNull(WebArticleExtractor.extractDocument("https://example.com/post", Jsoup.parse(page), now).article.published)
     }
 
     @Test fun thePublicationBesideAnUpdateIsFound() {
@@ -101,8 +119,12 @@ class PagePublishedDateTest {
             "${time(30)} <b>Updated</b> ${time(31)}",
             "${time(30)} Updated ${time(31)}",
             """<time class="updated" datetime="2026-12-31"></time><time class="entry-date published" datetime="2026-12-30"></time>""",
-            """<time class="entry-date published updated" datetime="2026-12-30">December 30, 2026</time>"""
+            """<time class="entry-date published updated" datetime="2026-12-30">December 30, 2026</time>""",
+            """<span class="post-update"><i></i>${time(31)}</span>${time(30)}""",
+            "<span>Product update</span> ${time(30)}"
         )) assertEquals(dates, day(30), published("$heading<div>$dates</div>"))
+        assertEquals(day(30, PublishedSource.TEXT),
+            published("""$heading<p class="published">公開日 <span>2026/12/30</span> 更新日 ${time(31)}</p>"""))
     }
 
     @Test fun datesOfOtherArticlesAreIgnored() {
@@ -116,6 +138,14 @@ class PagePublishedDateTest {
         assertNull(published("""$heading<div itemscope itemtype="https://schema.org/Comment"><meta itemprop="datePublished" content="2026-12-31"></div>"""))
         assertNull(published("""$heading<div class="comments"><time itemprop="datePublished" datetime="2026-12-31"></time></div>"""))
         assertNull("a date in a sentence", published("$heading<p>It came out on December 31, 2026.</p>"))
+        val other = """<a href="/other">Other</a><time itemprop="datePublished" datetime="2026-12-31"></time>"""
+        for (area in listOf("""<ul class="latest-posts"><li itemscope itemtype="https://schema.org/BlogPosting">$other</li></ul>""",
+            """<footer><div itemscope itemtype="https://schema.org/BlogPosting">$other</div></footer>""")) {
+            assertNull(area, published(heading + area))
+            assertNull(area, published("""<article itemscope itemtype="https://schema.org/BlogPosting">$heading$area</article>"""))
+        }
+        assertEquals("microdata in the list of an article with a scope", day(31), published("""<article itemscope
+            itemtype="https://schema.org/BlogPosting">$heading<ul class="post-meta"><li><time itemprop="datePublished" datetime="2026-12-31"></time></li></ul></article>"""))
         assertEquals("microdata in the article's own list", day(31),
             published("""$heading<ul class="post-meta"><li><time itemprop="datePublished" datetime="2026-12-31"></time></li></ul>"""))
     }
@@ -129,12 +159,22 @@ class PagePublishedDateTest {
             published("""<div class="has-sidebar">$heading<time datetime="2026-12-31"></time></div>"""))
     }
 
+    @Test fun aHeadingInATemplateIsNoTitle() {
+        val template = "<template>$heading<time datetime='2026-12-01'></time></template>"
+        val time = """<time datetime="2026-12-31"></time>"""
+        assertEquals(day(31), published(heading + time, head = template))
+        assertEquals(day(31), published(template + heading + time))
+        assertNull(published("<p>No heading here</p>$time", head = template))
+        assertNull(published("<p>No date here</p>", head = template))
+    }
+
     @Test fun onlyAFullDateInThePathOfTheUrlCounts() {
         for (url in listOf("https://example.com/2026/12/31/", "https://example.com/blog/2026-12-31-post", "https://example.com/2026/12/31/post.html")) {
             assertEquals(url, day(31), published(heading, url = url))
         }
         for (url in listOf("https://example.com/2026/12/post", "https://example.com/p?d=/2026/12/31/", "https://example.com/20261231",
-            "https://example.com/2026/13/31/", "https://example.com/1234/12/31/")) assertNull(url, published(heading, url = url))
+            "https://example.com/2026/13/31/", "https://example.com/1234/12/31/",
+            "https://2026-12-31.example.com/post", "https://2026-12-31.example.com")) assertNull(url, published(heading, url = url))
     }
 
     @Test fun theDateIsReadBeforeTheDocumentIsCleaned() {

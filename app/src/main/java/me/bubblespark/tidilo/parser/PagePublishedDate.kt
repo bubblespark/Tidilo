@@ -13,20 +13,22 @@ import org.jsoup.select.NodeVisitor
 
 private val META_KEYS = listOf("article:published_time", "og:article:published_time", "datePublished", "parsely-pub-date", "pubdate",
     "publishdate", "DC.date.issued", "DCTERMS.issued", "citation_publication_date")
+/** Written by readers about the page, unless the page itself is one review. */
 private val READER_CONTENT_TYPES = setOf("Comment", "Review")
 private val URL_DATE = Regex("""/((?:199|2\d\d)\d)([/-])(\d{1,2})\2(\d{1,2})(?=[/_.-]|$)""")
 
 /** How much other text may stand between the title and a date that belongs to it. */
 private const val MAX_TITLE_DISTANCE = 200
 private val LIST_TAGS = setOf("ul", "ol", "li", "footer")
-private val OTHER_AREA_TAGS = setOf("a", "nav", "aside")
+private val OTHER_AREA_TAGS = setOf("a", "nav", "aside", "template")
 private val OTHER_AREA_WORDS = setOf("comment", "comments", "related", "recommend", "recommended", "sidebar", "widget", "ranking",
     "popular", "breadcrumb", "breadcrumbs")
-private val UPDATE_WORDS = setOf("updated", "modified")
+private val UPDATE_WORDS = setOf("update", "updated", "modified", "lastmod")
 private val WORD_BREAK = Regex("""[\s_-]+|(?<=[a-z])(?=[A-Z])""")
 private val WHITESPACE = Regex("""\s+""")
 
-private const val UPDATE_LABEL = """(?:updated|modified|revised|(?:更新|改訂)(?:日時?)?)"""
+/** "Update" alone can be a category, such as "Product update". */
+private const val UPDATE_LABEL = """(?:updated|last\s+update|update(?=\s*[:：])|modified|revised|(?:更新|改訂)(?:日時?)?)"""
 private const val PUBLICATION_LABEL = """(?:published|posted|(?:公開|投稿|掲載|配信)(?:日時?)?)"""
 private const val LABEL_END = """(?:\s+(?:on|at))?[\s:：]*$"""
 private val ENDS_IN_UPDATE = Regex(UPDATE_LABEL + LABEL_END, RegexOption.IGNORE_CASE)
@@ -59,7 +61,7 @@ private fun metaDates(page: PageMetadata): Sequence<String> = META_KEYS.asSequen
         .map { it.content }
 }
 
-/** Articles first, then other objects, then a single `review` or `mainEntity` inside them. */
+/** Articles first, then other objects, then a single `review` or `mainEntity` inside them or a single review of its own. */
 private fun jsonLdDates(nodes: List<JSONObject>): Sequence<String> {
     fun JSONObject.date() = opt("datePublished") as? String
     val own = nodes.filter { node -> node.typeNames().none { it in READER_CONTENT_TYPES } }
@@ -75,7 +77,8 @@ private fun jsonLdDates(nodes: List<JSONObject>): Sequence<String> {
             }
         }
     }
-    return ((articles + others).asSequence() + nested).mapNotNull { it.date() }
+    val review = nodes.filter { "Review" in it.typeNames() }.singleOrNull()
+    return ((articles + others).asSequence() + nested + listOfNotNull(review)).mapNotNull { it.date() }
 }
 
 private fun JSONObject.typeNames(): List<String> = when (val type = opt("@type")) {
@@ -93,11 +96,13 @@ private fun microdataDates(doc: Document, title: Element?): Sequence<String> =
         .filterNot { element ->
             element.parents().any { it.hasAttr("itemscope") && it.attr("itemtype").substringAfterLast('/') in READER_CONTENT_TYPES }
         }
-        // Themes put an article's own microdata into lists and footers.
         .filterNot { it.isInOtherArea(title, OTHER_AREA_TAGS) }
+        // Themes put an article's own date into a list or footer; there, an item of its own is another article.
+        .filterNot { it.closest("[itemscope]")?.isInOtherArea(title, LIST_TAGS) == true }
         .flatMap { sequenceOf(it.attr("content"), it.attr("datetime"), it.text()) }
 
-private fun urlDates(url: String): Sequence<String> = URL_DATE.findAll(url.substringBefore('?').substringBefore('#'))
+private fun urlDates(url: String): Sequence<String> = URL_DATE
+    .findAll("/" + url.substringBefore('?').substringBefore('#').substringAfter("://").substringAfter('/', ""))
     .map { match -> match.groupValues.let { "${it[1]}-${it[3]}-${it[4]}" } }
 
 /**
@@ -107,7 +112,8 @@ private fun urlDates(url: String): Sequence<String> = URL_DATE.findAll(url.subst
 private fun titleHeading(doc: Document, page: PageMetadata): Element? {
     fun normalized(text: String) = text.replace(WHITESPACE, " ").trim().lowercase(Locale.ROOT)
     val siteName = page.meta.ogpTags["og:site_name"]?.let(::normalized)
-    val headings = doc.select("h1, h2").map { it to normalized(it.text()) }.filter { (_, text) -> text.isNotEmpty() && text != siteName }
+    val headings = doc.body().select("h1, h2").filter { it.closest("template") == null }
+        .map { it to normalized(it.text()) }.filter { (_, text) -> text.isNotEmpty() && text != siteName }
     return listOfNotNull(page.meta.ogpTags["og:title"], page.title).map(::normalized).firstNotNullOfOrNull { name ->
         headings.filter { (_, text) -> text in name }
             .maxWithOrNull(compareBy({ (_, text) -> name.startsWith(text) }, { (_, text) -> text.length }))
@@ -179,13 +185,12 @@ private class DatesNearTitle(body: Element, private val title: Element, private 
             if (area.attr("itemprop").contains("dateModified", ignoreCase = true)) return true
             val words = area.words("class", "id")
             // Themes mark a date as "published updated" until the article has an update of its own.
-            if ("published" in words) return false
-            if (words.any { it in UPDATE_WORDS }) return true
+            if ("published" !in words && words.any { it in UPDATE_WORDS }) return true
         }
         val own = (part.node as? Element)?.text().orEmpty()
         if (HAS_UPDATE.containsMatchIn(own)) return !HAS_PUBLICATION.containsMatchIn(own)
 
-        val first = texts.indexOfFirst { it.end > part.start }
+        val first = texts.indexOfFirst { it.end > part.start }.takeIf { it >= 0 } ?: texts.size
         val before = textAt(first - 1)
         val next = texts.indexOfFirst { it.start >= part.end }.takeIf { it >= 0 } ?: texts.size
         val after = textAt(next)

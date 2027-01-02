@@ -111,7 +111,7 @@ data class PublishedDate(val at: Long, val dateOnly: Boolean, val source: Publis
   | | Source | `PublishedSource` |
   | ---: | :--- | :--- |
   | 1 | Meta tags: `article:published_time`, then its relatives (`META_KEYS`) | `PAGE` |
-  | 2 | JSON-LD `datePublished`: articles, then other objects except `Comment` and `Review`, then a single `review` or `mainEntity` inside an object | `PAGE` |
+  | 2 | JSON-LD `datePublished`: articles, then other objects except `Comment` and `Review`, then a single `review` or `mainEntity` inside an object, then the page's only `Review` | `PAGE` |
   | 3 | Microdata `itemprop="datePublished"` | `PAGE` |
   | 4 | `<time>` next to the title | `PAGE` |
   | 5 | A full date in the path of the URL, such as `/2026/12/31/` | `PAGE` |
@@ -119,7 +119,7 @@ data class PublishedDate(val at: Long, val dateOnly: Boolean, val source: Publis
   | 7 | A date that stands alone as text next to the title | `TEXT` |
 
 - **Reading** (`parser/PagePublishedDate.kt`, `parser/PublishedDates.kt`): `WebArticleExtractor` reads sources 1 to 5 and 7 from the parsed document before it is cleaned, without a further request, and returns one date in `PreparedArticle.published`. `preferredPublished` puts the feed's date between them.
-- **Next to the title**: at most 200 characters of other text between the title heading and the date. Lists, links, sidebars, footers, and comments are skipped, because their dates belong to other articles.
+- **Next to the title**: at most 200 characters of other text between the title heading and the date. Lists, links, sidebars, footers, and comments are skipped, because their dates belong to other articles. Microdata in a list or footer counts unless it belongs to an item of its own there.
 - **Updates**: a date that the page calls updated or modified, in its markup or in the words beside it, is never taken. A page that shows only its update has no date.
 - **Valid dates**: `parsePublishedDate` reads ISO 8601, RFC 1123, and the written forms `2026/12/31`, `2026.12.31`, `2026年12月31日`, `31 December 2026`, and `December 31, 2026`. A date in the future, before 1800, or on 1970-01-01 is ignored, and the next source is tried.
 - **Keeping it**: the import queue carries the date through failures and retries. Trash, restore, promotion of an RSS article, and Library Backup keep it. Saving again replaces it only with a date that the page states.

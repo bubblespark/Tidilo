@@ -158,7 +158,17 @@ internal class BackupSnapshotWriter(
         name("lastInteractedAt").value(bookmark.lastInteractedAt)
         name("ogImageUrl").value(bookmark.ogImageUrl)
         name("rssFeedId").value(bookmark.rssFeedId)
-        name("rssPublishedAt").value(bookmark.rssPublishedAt)
+        name("published")
+        val published = bookmark.published
+        if (published == null) {
+            nullValue()
+        } else {
+            beginObject()
+            name("at").value(published.at)
+            name("dateOnly").value(published.dateOnly)
+            name("source").value(published.source.name)
+            endObject()
+        }
         strings("collectionIds", memberships.map { it.collectionId })
         strings("pageTags", pageTags.map { it.value })
         name("taggingState").value(

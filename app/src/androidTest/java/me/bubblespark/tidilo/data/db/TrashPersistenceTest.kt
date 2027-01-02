@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import me.bubblespark.tidilo.data.BookmarkRepository
+import me.bubblespark.tidilo.data.PublishedDate
+import me.bubblespark.tidilo.data.PublishedSource
 import me.bubblespark.tidilo.data.engagement.EngagementSurface
 import me.bubblespark.tidilo.data.engagement.EngagementType
 import me.bubblespark.tidilo.data.TrashMutationResult
@@ -27,7 +29,7 @@ class TrashPersistenceTest {
         id, "Saved title", url, "Saved summary", category = "Article", subcategory = "Tech",
         entities = listOf("Kotlin"), createdAt = 11, updatedAt = 22, note = "saved memo", isLiked = true,
         lastInteractedAt = 18,
-        ogImageUrl = "https://example.com/image.png", rssFeedId = "removed-feed", rssPublishedAt = 7
+        ogImageUrl = "https://example.com/image.png", rssFeedId = "removed-feed", published = PublishedDate(7, dateOnly = true, PublishedSource.TEXT)
     )
 
     private suspend fun trash(db: AppDatabase, row: BookmarkEntity = bookmark(), at: Long = 30) {

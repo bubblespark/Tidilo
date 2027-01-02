@@ -1,18 +1,16 @@
 package me.bubblespark.tidilo.parser
 
 import java.net.URI
-import java.time.Instant
-import java.time.OffsetDateTime
-import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import org.jsoup.parser.Parser
 import me.bubblespark.tidilo.data.EntityTagPolicy
+import me.bubblespark.tidilo.data.PublishedDate
+import me.bubblespark.tidilo.data.PublishedSource
 
 /** Categories are cleaned display values; consumers must not strip a leading hash again. */
 data class RssEntry(val key: String, val url: String, val title: String, val description: String,
-    val bodySnippet: String, val imageUrl: String?, val publishedAt: Long?, val categories: List<String> = emptyList())
+    val bodySnippet: String, val imageUrl: String?, val published: PublishedDate?, val categories: List<String> = emptyList())
 data class RssFeedDocument(val title: String, val entries: List<RssEntry>,
     val iconUrl: String? = null, val siteUrl: String? = null)
 
@@ -27,7 +25,7 @@ internal object RssFeedParser {
     val NOT_A_FEED_MESSAGES = setOf(MISSING_DOCUMENT, UNEXPECTED_KIND, MISSING_CHANNEL)
 
     /** Parses feed metadata only; article HTML and AI execution are outside this boundary. */
-    fun parse(xml: String, responseUrl: String): RssFeedDocument {
+    fun parse(xml: String, responseUrl: String, now: Long = System.currentTimeMillis()): RssFeedDocument {
         require(httpUrl(responseUrl, responseUrl) != null) { "Invalid feed URL" }
         val document = Jsoup.parse(xml, responseUrl, Parser.xmlParser())
         val root = document.children().firstOrNull() ?: throw IllegalArgumentException(MISSING_DOCUMENT)
@@ -55,10 +53,10 @@ internal object RssFeedParser {
                 it.attr("rel").let { rel -> rel.isBlank() || rel == "alternate" } &&
                 it.attr("type").let { type -> type.isBlank() || type == "text/html" || type == "application/xhtml+xml" }
         }.firstNotNullOfOrNull { url(it, "href") } else url(metadataChild(channel, "link"))
-        return RssFeedDocument(title, items.mapNotNull { item -> entry(item, responseUrl, kind == "feed") }, icon, site)
+        return RssFeedDocument(title, items.mapNotNull { item -> entry(item, responseUrl, kind == "feed", now) }, icon, site)
     }
 
-    private fun entry(item: Element, responseUrl: String, atom: Boolean): RssEntry? {
+    private fun entry(item: Element, responseUrl: String, atom: Boolean, now: Long): RssEntry? {
         val link = if (atom) item.children().firstOrNull {
             it.localName() == "link" && it.attr("rel").let { rel -> rel.isBlank() || rel == "alternate" } &&
                 it.attr("type").let { type -> type.isBlank() || type == "text/html" || type == "application/xhtml+xml" }
@@ -101,7 +99,8 @@ internal object RssFeedParser {
                 .asIterable()
         )
         return RssEntry(key, url, item.child("title")?.let(::plain).orEmpty().ifBlank { url },
-            description?.let(::plain).orEmpty(), snippet, image, published?.let(::date), categories)
+            description?.let(::plain).orEmpty(), snippet, image,
+            published?.let { parsePublishedDate(it, PublishedSource.FEED, now) }, categories)
     }
 
     private fun Element.localName() = tagName().substringAfterLast(':').lowercase()
@@ -119,12 +118,6 @@ internal object RssFeedParser {
             if (node.hasAttr("xml:base")) result = runCatching { URI(result).resolve(node.attr("xml:base")).toString() }.getOrDefault(result)
         }
         return result
-    }
-    private fun date(value: String): Long? {
-        val text = value.trim()
-        return runCatching { Instant.parse(text).toEpochMilli() }.getOrNull()
-            ?: runCatching { OffsetDateTime.parse(text).toInstant().toEpochMilli() }.getOrNull()
-            ?: runCatching { ZonedDateTime.parse(text, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli() }.getOrNull()
     }
 
     /** Preserve query identity while dropping fragments, which are not sent in HTTP requests. */

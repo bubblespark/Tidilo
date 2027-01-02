@@ -1,10 +1,12 @@
 package me.bubblespark.tidilo.data.db
 
+import androidx.room.Embedded
 import me.bubblespark.tidilo.data.DomainIconManager
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import me.bubblespark.tidilo.data.PublishedDate
 import me.bubblespark.tidilo.ui.screens.library.BookmarkItem
 import me.bubblespark.tidilo.ui.screens.library.Tag
 
@@ -50,7 +52,7 @@ data class BookmarkEntity(
     val searchCategory: String? = category?.let(::bookmarkSearchKey),
     val searchSubcategory: String? = subcategory?.let(::bookmarkSearchKey),
     val rssFeedId: String? = null,
-    val rssPublishedAt: Long? = null,
+    @Embedded val published: PublishedDate? = null,
     val ogImageKey: String? = bookmarkOgImageKey(url, ogImageUrl)
 ) {
     /** Recomputes derived fields after copies, ensuring every DAO write stays consistent. */
@@ -78,7 +80,7 @@ data class BookmarkEntity(
             isLiked = isLiked,
             lastInteractedAt = lastInteractedAt,
             rssFeedId = rssFeedId,
-            rssPublishedAt = rssPublishedAt,
+            published = published,
             ogImageUrl = ogImageUrl,
             domain = domain,
             ogImageFilename = ogImageKey
@@ -102,7 +104,7 @@ data class BookmarkEntity(
                 isLiked = item.isLiked,
                 lastInteractedAt = item.lastInteractedAt,
                 rssFeedId = item.rssFeedId,
-                rssPublishedAt = item.rssPublishedAt,
+                published = item.published,
                 ogImageUrl = item.ogImageUrl,
                 domain = item.domain,
                 ogImageKey = item.ogImageFilename

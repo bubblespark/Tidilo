@@ -6,6 +6,7 @@ import java.io.IOException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import me.bubblespark.tidilo.data.ImportNotificationMessages
+import me.bubblespark.tidilo.data.PublishedSource
 import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.db.BookmarkEnrichmentEntity
 import me.bubblespark.tidilo.data.db.BookmarkEnrichmentEntity.Companion.FAILED
@@ -37,7 +38,7 @@ class BookmarkEnricherTest {
     private fun page(description: String = "From the page", body: String = "A first sentence. A second one.") =
         WebArticleExtractor.extractHtml("https://a.example/", """<html><head><title>Page title</title>
             <meta name="description" content="$description"><meta property="og:image" content="https://a.example/i.png">
-            <meta name="keywords" content="Compose, Room"><meta property="og:type" content="article"></head>
+            <meta name="datePublished" content="2026-12-31"><meta name="keywords" content="Compose, Room"><meta property="og:type" content="article"></head>
             <body><article><p>$body</p></article></body></html>""")
 
     private suspend fun queued(id: String, url: String = "https://$id.example/", createdAt: Long = 10, description: String = ""): BookmarkEntity {
@@ -64,7 +65,9 @@ class BookmarkEnricherTest {
         assertEquals(article.classification.category?.id, after.category)
         assertTrue(after.category != null)
         assertEquals(before.copy(description = after.description, ogImageUrl = after.ogImageUrl, category = after.category,
-            subcategory = after.subcategory).withSearchFields(), after)
+            subcategory = after.subcategory, published = after.published).withSearchFields(), after)
+        assertEquals(article.article.published, after.published)
+        assertEquals(PublishedSource.PAGE, after.published?.source)
         val (pageTags, names) = db.entityCandidateDao().forBookmark("a").partition { it.source == CandidateSource.PAGE }
         assertEquals(listOf("Kotlin", "Compose", "Room"), pageTags.map { it.value })
         assertEquals(listOf("Acme"), names.map { it.value })

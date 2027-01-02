@@ -103,7 +103,7 @@ class RssFeedParserTest {
         assertEquals("Short & sweet", entry.description)
         assertEquals("Long content", entry.bodySnippet)
         assertEquals("https://example.com/media.png", entry.imageUrl)
-        assertNotNull(entry.publishedAt)
+        assertNotNull(entry.published)
     }
     @Test fun atomResolvesAlternateLinksXmlBaseAndInlineImages() {
         val xml = """<feed xmlns="http://www.w3.org/2005/Atom" xml:base="https://site.example/base/"><title>Atom</title><entry xml:base="posts/"><id>tag:example,1</id><link rel="self" href="entry.xml"/><link rel="alternate" type="text/html" href="article"/><title>Post</title><content type="html">&lt;p&gt;Body&lt;/p&gt;&lt;img src="picture.png"&gt;</content><updated>2026-10-23T12:00:00Z</updated></entry></feed>"""
@@ -111,13 +111,28 @@ class RssFeedParserTest {
         assertEquals("https://site.example/base/posts/article", entry.url)
         assertEquals("https://site.example/base/posts/picture.png", entry.imageUrl)
         assertEquals("Body", entry.bodySnippet)
-        assertNull("updated is not a publication date", entry.publishedAt)
+        assertNull("updated is not a publication date", entry.published)
+    }
+    @Test fun publicationDatesOfEveryFormAreRead() {
+        val now = java.time.Instant.parse("2026-11-01T00:00:00Z").toEpochMilli()
+        fun published(date: String) = RssFeedParser.parse(
+            "<rss><channel><item><link>https://example.com/a</link><pubDate>$date</pubDate></item></channel></rss>",
+            "https://example.com/feed", now).entries.single().published
+        fun at(text: String) = java.time.Instant.parse(text).toEpochMilli()
+        assertEquals(PublishedDate(at("2026-10-23T00:00:00Z"), true, PublishedSource.FEED), published("2026-10-23"))
+        for ((text, instant) in listOf(
+            "2026-10-23T12:00:00+0900" to "2026-10-23T03:00:00Z",
+            "Fri, 23 Oct 2026 12:00:00 UTC" to "2026-10-23T12:00:00Z",
+            "Fri, 23 Oct 2026 12:00:00 EST" to "2026-10-23T17:00:00Z",
+            "Fri, 23 Oct 2026 12:00:00 +0900" to "2026-10-23T03:00:00Z"
+        )) assertEquals(text, PublishedDate(at(instant), false, PublishedSource.FEED), published(text))
+        assertNull(published("Sat, 23 Oct 2027 12:00:00 GMT"))
     }
     @Test fun rdfInvalidEntriesMissingDatesAndEmptyBodiesAreHandled() {
         val xml = """<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel><title>RDF</title></channel><item rdf:about="urn:1"><title>Empty</title><link>https://example.com/one</link><dc:date>invalid</dc:date></item><item><link>javascript:bad()</link></item></rdf:RDF>"""
         val entry = RssFeedParser.parse(xml, "https://example.com/feed").entries.single()
         assertEquals("", entry.bodySnippet)
-        assertNull(entry.publishedAt)
+        assertNull(entry.published)
         assertEquals("urn:1", entry.key)
     }
     @Test fun truncatesBodyAndRejectsHtmlAndBrokenFeedDocuments() {

@@ -3,6 +3,7 @@ package me.bubblespark.tidilo.parser
 import java.io.ByteArrayInputStream
 import java.net.URI
 import me.bubblespark.tidilo.data.DomainIconCandidate
+import me.bubblespark.tidilo.data.PublishedDate
 import org.json.JSONArray
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
@@ -29,7 +30,8 @@ data class PreparedArticle(
     val description: String,
     val bodySnippet: String,
     val ogImageUrl: String?,
-    val isPrivate: Boolean
+    val isPrivate: Boolean,
+    val published: PublishedDate? = null
 )
 
 /** Source-independent field fallbacks shared by every acquisition path. */
@@ -102,18 +104,20 @@ internal object WebArticleExtractor {
     fun extractDocument(
         requestedUrl: String,
         doc: Document,
+        now: Long = System.currentTimeMillis(),
         readability: (String, Document) -> ExtractedArticle? = WebPageParser::extractReadabilityArticle
     ): WebArticle {
         val finalUrl = doc.location()
         val page = WebPageParser.readPageMetadata(doc, finalUrl)
+        val resolvedUrl = page.resolvedUrl(requestedUrl, finalUrl)
+        val published = readPublishedDate(doc, page, resolvedUrl, now)
         WebPageParser.removeBoilerplateBlocks(doc)
         val article = if (doc.body().text().isBlank()) null else readability(finalUrl, doc)
         val body = article?.textContent?.takeIf { it.isNotBlank() } ?: WebPageParser.extractJsoupCleanText(doc)
 
-        val resolvedUrl = page.resolvedUrl(requestedUrl, finalUrl)
         val meta = page.meta
         val prepared = preparedArticle(resolvedUrl, page.title, meta.ogpTags, meta.twitterTags, meta.standardMetaTags,
-            body, page.imageBaseUrl, page.isPrivateSignal())
+            body, page.imageBaseUrl, page.isPrivateSignal()).copy(published = published)
         if (page.isChallengePage(body)) throw ArticleAccessBlocked()
         if (prepared.bodySnippet.isBlank() && prepared.description.isBlank()) throw ArticleContentUnavailable()
 

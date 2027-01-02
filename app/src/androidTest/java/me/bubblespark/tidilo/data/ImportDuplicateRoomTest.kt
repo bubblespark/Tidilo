@@ -157,7 +157,7 @@ class ImportDuplicateRoomTest {
         val task = ImportTaskEntity("recovered", "https://example.com/new", "New", "WAITING_AI", "",
             createdAt = 100, rssFeedId = feedId, articlePrepared = true)
         val oldest = task.copy(id = "recovered-oldest", url = "https://example.com/oldest",
-            rssPublishedAt = -1, ogImageUrl = "https://example.com/oldest.png")
+            published = PublishedDate(-1, dateOnly = false, PublishedSource.FEED), ogImageUrl = "https://example.com/oldest.png")
         database.importTaskDao().insertAll(listOf(task, oldest))
         val notifications = database.rssNotificationDao()
         notifications.putRun(me.bubblespark.tidilo.data.db.RssNotificationRunEntity("run", "work", 1, true, completed = true))

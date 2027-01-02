@@ -33,7 +33,8 @@ One UTF-8 JSON object, uncompressed. The suggested name is `tidilo-backup-YYYYMM
       "category": "Article", "subcategory": "Tech", "entities": ["Android"],
       "isPrivate": false, "isLiked": true,
       "createdAt": 0, "updatedAt": 0, "lastInteractedAt": null,
-      "ogImageUrl": null, "rssFeedId": null, "rssPublishedAt": null,
+      "ogImageUrl": null, "rssFeedId": null,
+      "published": { "at": 0, "dateOnly": false, "source": "PAGE" },
       "collectionIds": ["…"],
       "pageTags": ["…"],
       "taggingState": "CHECKED",
@@ -57,6 +58,7 @@ One UTF-8 JSON object, uncompressed. The suggested name is `tidilo-backup-YYYYMM
 - `pageTags` holds only the bookmark's entity candidates from page tags; no name of the keyword model appears there. `entities` keeps the stored order.
 - `taggingState` is `"CHECKED"`, `"LEFT_OVER"`, or `null` (no state). A bookmark that was waiting is written as `"LEFT_OVER"`.
 - `modelCandidates` holds the bookmark's candidates and suggestions from the keyword model, each with `value` and `percentage` (from `0` to `1`).
+- `published` is the [publication date](data_models.md#16-publication-date-datapublisheddatekt), or `null`. `source` is `"PAGE"`, `"FEED"`, or `"TEXT"`. Files from before it hold `rssPublishedAt` instead, which is read as a `FEED` date. Older app versions ignore `published`.
 - Derived values (domain, search fields, image key) are not written.
 - `subscribed: false` marks an unsubscribed feed, written only because a saved bookmark still belongs to it. `enabled` is the fetch switch and is independent of it.
 - `rssFeedId` can name a feed that is not in `feeds`, because the feed was left out (§2).
@@ -186,7 +188,7 @@ A run requested before the old marker was read gives way to this message, so it 
 - **Private.** Bookmarks already here become Private only when this restore turns their domain Private. An added bookmark keeps the flag of the file when the file lists its domain as Private, and becomes Private when only the device does. A bookmark the user made public therefore stays public.
 - **Keywords.** Aliases are added before bookmarks. Page tags and `modelCandidates` become entity candidates directly, without promotion, so keywords of other bookmarks do not change. Every added bookmark gets the exact `taggingState` of the backup (`WAITING` becomes `LEFT_OVER`; `null` clears any older state left on the device for the same ID), with its run record cleared; a restore never starts tagging by itself.
 - **Events** of one bookmark are inserted by time, because maintenance takes the highest row ID for the latest one. Events left from a copy in Trash are merged by count, since former counters were migrated to several identical rows.
-- **RSS dates.** Every added article starts over on the day of the restore, or most would expire in the next maintenance run. A read one gets the restore time as `lastInteractedAt`; an unread one as `createdAt`, 1 ms apart in the old order. `rssPublishedAt` and all other bookmarks keep their dates.
+- **RSS dates.** Every added article starts over on the day of the restore, or most would expire in the next maintenance run. A read one gets the restore time as `lastInteractedAt`; an unread one as `createdAt`, 1 ms apart in the old order. The publication date and all other bookmarks keep their dates.
 - A bookmark whose feed is not in the file is restored as a manual bookmark.
 
 ### Result
@@ -231,7 +233,7 @@ A backup made with 0.6.3 must stay restorable in every later version.
 
 - **Keep reading.** Every version reads format version 1 and all later ones up to its own. Unknown keys are ignored and missing optional values get their default, so adding an optional value does not raise `version`.
 - **Raise `version` when a meaning changes.** An app update converts the database but not backup files. A change to the meaning of a saved value, such as renaming a category, reusing a code, or building keyword keys differently, raises `version` and converts older files on reading, in the same pull request.
-- **Sample file.** `app/src/androidTest/assets/backup-v1.json` uses every original key, category, code, and icon of version 1; it does not include optional values added later (such as `pinnedAt`, `taggingState`, and `modelCandidates`). An Android test restores it completely. The JVM test `BackupSampleCompatibilityTest` checks that its values still mean the same, because pull requests run only JVM tests. Never edit the file to make a later change pass.
+- **Sample file.** `app/src/androidTest/assets/backup-v1.json` uses every original key, category, code, and icon of version 1; it does not include optional values added later (such as `pinnedAt`, `taggingState`, `modelCandidates`, and `published`). An Android test restores it completely. The JVM test `BackupSampleCompatibilityTest` checks that its values still mean the same, because pull requests run only JVM tests. Never edit the file to make a later change pass.
 
 ---
 
@@ -295,7 +297,7 @@ The unique WorkManager work `browser-bookmark-details` (`BookmarkEnrichmentWorke
 
 - **Fetch.** `WebArticleExtractor`, as a Direct save, newest bookmark first, at most 4 at a time, 30 s per bookmark. It uses its own `DirectArticleNetwork` transports, apart from the shared one of manual saves, shares, and AI review, so those never wait behind it.
 - **Wi-Fi only.** The RSS **Fetch only over Wi-Fi** setting applies. The work has `RssScheduler.constraints(wifiOnly)`, and each request picks a network as RSS does (validated Wi-Fi first; none on mobile data while the setting is on), binds a transport to it (`HttpEngine.bindToNetwork`), and checks the setting and the transport again right before it starts. Without an allowed network the run stops, counts no attempt, and tries again after a minute at the earliest. Saving the settings with another Wi-Fi value replaces the work, which cancels a running request without counting an attempt.
-- **What is filled.** Only fields that are still empty when the page arrives, re-read in the write transaction: the description (the page description, else the lead of its body), `ogImageUrl`, and the standard category and subcategory when both are empty. Page tags become entity candidates after the file's `TAGS`, and corroborated ones are promoted as for a Direct save; a promotion leaves `updatedAt` alone. Title, URL, note, Like, dates (`updatedAt` too), memberships, and `isPrivate` never change. A bookmark deleted meanwhile is skipped. Images and icons are left to on-demand recovery. Discover is marked stale once at the end of a run that filled any bookmark.
+- **What is filled.** Only fields that are still empty when the page arrives, re-read in the write transaction: the description (the page description, else the lead of its body), `ogImageUrl`, the publication date, and the standard category and subcategory when both are empty. Page tags become entity candidates after the file's `TAGS`, and corroborated ones are promoted as for a Direct save; a promotion leaves `updatedAt` alone. Title, URL, note, Like, dates (`updatedAt` too), memberships, and `isPrivate` never change. A bookmark deleted meanwhile is skipped. Images and icons are left to on-demand recovery. Discover is marked stale once at the end of a run that filled any bookmark.
 - **Retries.** A transient failure (timeout, connection error, HTTP 408, 429, 5xx) increments `attempts` and sets `retryAt` 15 min after the first failure and 1 h after the second; the third makes the row `FAILED`. A permanent failure (any other HTTP status, a host that does not resolve, not HTML, a challenge page, or no readable content) makes it `FAILED` at once. A larger page is read up to its first 2 MiB, as a Direct save. A request that fails because its network went away, or is no longer allowed, counts no attempt and waits like a run without a network. When only later `retryAt` rows remain, the next run is delayed until the earliest.
 - **Summary.** When no row is `WAITING` and at least one is `FAILED`, one transaction writes a single Notification history row and deletes the `FAILED` rows ([notifications.md](notifications.md)). The bookmarks stay. Nothing is written to `import_tasks`, so Needs attention shows nothing, and there is no OS notification.
 

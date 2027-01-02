@@ -6,6 +6,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import me.bubblespark.tidilo.data.BookmarkRepository
+import me.bubblespark.tidilo.data.PublishedDate
+import me.bubblespark.tidilo.data.PublishedSource
 import me.bubblespark.tidilo.ui.screens.library.Tag
 import org.junit.Assert.*
 import org.junit.Test
@@ -112,7 +114,7 @@ class EntityCanonicalizationRoomTest {
     @Test fun tagCommitReplacesHiddenRowsAndPreservesUnrelatedFieldsAndOrder() = runBlocking {
         val db = database()
         try {
-            val hidden = row("hidden", "Before", "GitHub", "After").copy(isPrivate = true, note = "Keep note", rssFeedId = "feed", rssPublishedAt = 77)
+            val hidden = row("hidden", "Before", "GitHub", "After").copy(isPrivate = true, note = "Keep note", rssFeedId = "feed", published = PublishedDate(77, dateOnly = false, PublishedSource.FEED))
             db.bookmarkDao().insertAll(listOf(row("current", "GitHub", "# C", "C"), hidden, row("unrelated", "Other")))
             repo(db).updateBookmarkTags("current", Tag("Tool", "Tech", listOf("git-hub", "GIT_HUB", "# C", "C")), false,
                 mapOf("github" to "git-hub", "#c" to requireNotNull(me.bubblespark.tidilo.data.EntityTagPolicy.clean("##C"))), 5)

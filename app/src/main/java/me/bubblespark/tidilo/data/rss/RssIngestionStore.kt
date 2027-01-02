@@ -3,6 +3,7 @@ package me.bubblespark.tidilo.data.rss
 import androidx.room.withTransaction
 import me.bubblespark.tidilo.data.db.AppDatabase
 import me.bubblespark.tidilo.data.db.RssFeedEntity
+import me.bubblespark.tidilo.data.preferredPublished
 import me.bubblespark.tidilo.parser.RssEntry
 import java.util.UUID
 import me.bubblespark.tidilo.config.AppConfig
@@ -55,7 +56,7 @@ internal class RssIngestionStore(
             } else true
         }.map { entry ->
             ImportTaskEntity(UUID.randomUUID().toString(), entry.url, entry.title, "QUEUED", "",
-                assignedTags = entry.categories, createdAt = now, rssFeedId = feed.id, rssPublishedAt = entry.publishedAt,
+                assignedTags = entry.categories, createdAt = now, rssFeedId = feed.id, published = entry.published,
                 intendedMode = "DIRECT", rssItemKey = entry.key)
         }
         database.importTaskDao().insertAll(fresh)
@@ -100,7 +101,7 @@ internal class RssIngestionStore(
                     entities = EntityTagPolicy.dropWeakerForms(actual.assignedTags.filterNot(EntityTagPolicy::isAutomaticNoise)),
                     createdAt = task.createdAt,
                     updatedAt = System.currentTimeMillis(), isPrivate = isPrivate,
-                    ogImageUrl = article.ogImageUrl, rssFeedId = feed.id, rssPublishedAt = task.rssPublishedAt))
+                    ogImageUrl = article.ogImageUrl, rssFeedId = feed.id, published = preferredPublished(article.published, actual.published)))
                 if (keywordTagging.isOn) database.keywordTaggingDao().insertNew(listOf(KeywordTaggingEntity(task.id, TaggingState.WAITING)))
             }
             database.importTaskDao().deleteById(task.id)

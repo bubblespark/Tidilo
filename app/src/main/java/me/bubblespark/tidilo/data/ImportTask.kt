@@ -42,7 +42,7 @@ data class ImportTask(
     val bodySnippet: String = "",
     val ogImageUrl: String? = null,
     val rssFeedId: String? = null,
-    val rssPublishedAt: Long? = null,
+    val published: PublishedDate? = null,
     val articlePrepared: Boolean = false,
     val intendedMode: String = "DIRECT",
     val rssItemKey: String? = null,

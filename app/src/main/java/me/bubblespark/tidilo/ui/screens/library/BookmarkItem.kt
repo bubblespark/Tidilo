@@ -5,6 +5,7 @@ import me.bubblespark.tidilo.data.EntityTagPolicy
 import me.bubblespark.tidilo.data.OgImageManager
 
 import androidx.compose.runtime.Immutable
+import me.bubblespark.tidilo.data.PublishedDate
 
 /**
  * Tag classification: 3-tier structure of category, subcategory, and entities.
@@ -67,7 +68,7 @@ data class BookmarkItem(
     val lastInteractedAt: Long? = null,
     val ogImageUrl: String? = null,
     val rssFeedId: String? = null,
-    val rssPublishedAt: Long? = null,
+    val published: PublishedDate? = null,
     val domain: String? = DomainIconManager.extractDomain(url),
     val ogImageFilename: String? = ogImageUrl?.takeIf { it.isNotBlank() }?.let { ogUrl ->
         val resolved = OgImageManager.resolveImageUrl(url, ogUrl)

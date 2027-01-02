@@ -813,7 +813,8 @@ internal fun mergeWithExistingBookmark(
         note = if (incoming.note.isNotBlank()) incoming.note else existing.note,
         createdAt = existing.createdAt,
         isLiked = existing.isLiked,
-        lastInteractedAt = existing.lastInteractedAt
+        lastInteractedAt = existing.lastInteractedAt,
+        published = preferredPublished(incoming.published, existing.published)
     )
 }
 

@@ -35,9 +35,9 @@ The free height between the rail header and the links shows the pages the user s
 - **What counts**: bookmarks without a feed (`BookmarkDao.savedPages`, `rssFeedId IS NULL`), so RSS articles join only once the user saves them. Private bookmarks count only while **Show Private Content** is on. The rail reads them again on every opening. Nothing is stored for the pile.
 - **Books**: the newest on top, one per month for this year and last year and one per older year, in the device's time zone. A month without a saved page has no book. Each spine shows year and month, and the count. The caption above the pile shows the total and explains the thickness.
 - **Thickness**: `18 + 3.5 × √pages` dp, at least the text height plus `8.dp`, at most `56.dp` for a month and `72.dp` for a year or a joined book. Without the cap, one busy month would push the others out.
-- **Room**: when the pile is too high, the two oldest books are joined until it fits, and the lowest one reads "Until Feb 2026". Below `100.dp` plus two lines of text, as on a phone in landscape, neither pile nor caption appears.
+- **Room**: when the pile is too high, the two oldest books are joined until it fits, and the lowest one reads "Until Feb 2026". When the place is too low for the longest caption and one book, as on a phone in landscape, neither pile nor caption appears.
 - **Cloth**: the color of the site with most pages in that period, duller when fewer of them were opened (`lastInteractedAt`), darkened until the gold lettering has a contrast of 5:1. It is the same in light and dark themes. The period also decides width and position, so a book lies the same way on every opening.
-- **Large fonts**: above a font scale of 1.5, spines show only the date and the caption only its title and total.
+- **Large fonts**: above a font scale of 1.5, spines show only the date and the caption only its title and total. Below that, a spine too narrow for both leaves out the count.
 - **Empty library**: one sentence stands in place of the pile.
 - **Motion**: the books drop in loads of two to four, land in their final place, and bounce once ([ui_design.md §4](ui_design.md#4-motion--animation-physics)). They drop on every opening, but not again after a rotation.
 - **Screen readers** meet two stops: the caption, and the pile with all its books from the top.

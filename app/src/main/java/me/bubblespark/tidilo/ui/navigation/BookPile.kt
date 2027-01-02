@@ -52,7 +52,7 @@ internal fun bookHeight(book: PileBook, minHeight: Float): Float {
 internal fun pileHeight(books: List<PileBook>, minHeight: Float): Float =
     books.fold(0f) { sum, book -> sum + bookHeight(book, minHeight) + BOOK_GAP }
 
-/** Joins the two oldest books until the pile is at most [room] dp high. */
+/** Joins the two oldest books until the pile is at most [room] dp high. A last single book gets thinner in the layout. */
 internal fun fitBooks(books: List<PileBook>, room: Float, minHeight: Float): List<PileBook> {
     val fitted = books.toMutableList()
     while (fitted.size > 1 && pileHeight(fitted, minHeight) > room) {

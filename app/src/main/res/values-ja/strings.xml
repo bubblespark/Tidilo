@@ -1032,7 +1032,7 @@
 
     <!-- Book pile in the navigation rail -->
     <string name="book_pile_title">自分で保存したページ</string>
-    <string name="book_pile_hint">厚い本ほど、多く保存した月です</string>
+    <string name="book_pile_hint">厚い本ほど、ページが多く入っています</string>
     <string name="book_pile_empty">保存したページが、ここに本になって積まれます</string>
     <string name="book_pile_until">%1$sまで</string>
     <plurals name="book_pile_count">

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -41,6 +40,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.Year
@@ -59,13 +59,14 @@ private data class BoundBook(val book: PileBook, val cloth: Color)
 /**
  * The pages the user saved as a pile of books, for the free part of the navigation rail. Display only.
  *
- * Draws nothing when the place is too low for a caption and a few books, as on a phone in landscape.
+ * Draws nothing when the place is too low for the caption and one book, as on a phone in landscape.
  */
 @Composable
 internal fun BookPile(books: List<PileBook>, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier, contentAlignment = Alignment.BottomCenter) {
-        val twoLines = with(LocalDensity.current) { 40.sp.toDp() }
-        if (maxHeight < 100.dp + twoLines) return@BoxWithConstraints
+        // The most lines that the caption takes on a narrow rail: three of title and total, and two of the sentence.
+        val caption = with(LocalDensity.current) { 20.sp.toDp() * 3 + if (fontScale > LARGE_FONT) 0.dp else 16.sp.toDp() * 2 }
+        if (maxHeight < 72.dp + caption) return@BoxWithConstraints
         // The ground that the books lie on.
         HorizontalDivider()
         if (books.isEmpty()) {
@@ -127,6 +128,8 @@ private fun DroppingBooks(books: List<BoundBook>, minHeight: Float) {
     LaunchedEffect(Unit) {
         dropped = true
         if (drops) clock.animateTo(duration.toFloat(), tween(duration, easing = LinearEasing))
+        // Books that appear later, when the rail grows, start later than the clock has run. They lie in place at once.
+        clock.snapTo(Float.MAX_VALUE)
     }
     val starts = remember(books.size) { dropStarts(books.size) }
     val locale = currentAppLocale()
@@ -141,7 +144,8 @@ private fun DroppingBooks(books: List<BoundBook>, minHeight: Float) {
             // The period decides place and width, so a book lies the same way on every opening.
             val random = Random(book.year * 12 + (book.month ?: 0))
             val width = if (book.month == null || book.until) 0.98f else 0.83f + 0.12f * random.nextFloat()
-            Row(
+            // One line only, so a count that does not fit beside the date is left out as a whole.
+            FlowRow(
                 Modifier
                     .padding(top = BOOK_GAP.dp)
                     .align(BiasAlignment.Horizontal(random.nextFloat() * 2f - 1f))
@@ -155,12 +159,13 @@ private fun DroppingBooks(books: List<BoundBook>, minHeight: Float) {
                     .spine(cloth)
                     .padding(horizontal = 25.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.Center,
+                maxLines = 1
             ) {
                 Text(if (book.until) stringResource(R.string.book_pile_until, period) else period,
-                    color = PileGold, maxLines = 1, style = MaterialTheme.typography.labelMedium)
+                    color = PileGold, overflow = TextOverflow.Ellipsis, maxLines = 1, style = MaterialTheme.typography.labelMedium)
                 if (LocalDensity.current.fontScale <= LARGE_FONT) {
-                    Text(pluralStringResource(R.plurals.book_pile_count, book.pages, book.pages),
+                    Text(pluralStringResource(R.plurals.book_pile_count, book.pages, book.pages), Modifier.padding(start = 8.dp),
                         color = PileGold, maxLines = 1, style = MaterialTheme.typography.labelMedium)
                 }
             }

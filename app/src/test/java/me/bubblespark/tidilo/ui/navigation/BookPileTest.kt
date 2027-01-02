@@ -80,6 +80,17 @@ class BookPileTest {
     }
 
     @Test
+    fun oneBookWithEveryPageStaysInARoomBelowItsCap() {
+        val books = List(13) { month(2027 - it / 12, 12 - it % 12, pages = 5_000) }
+        for (room in listOf(-3f, 0f, 25f, 40f, 73f)) {
+            val book = fitBooks(books, room, 24f).single()
+            assertTrue(book.until)
+            assertEquals(65_000, book.pages)
+        }
+        assertEquals("the cap fits exactly", 1, fitBooks(books, 73.5f, 24f).size)
+    }
+
+    @Test
     fun joinedBookTakesTheSiteWithMostPages() {
         val newer = PileBook(2026, 2, false, mapOf("a.test" to 5, "b.test" to 4), opened = 3)
         val older = PileBook(2026, 1, false, mapOf("c.test" to 6, "b.test" to 4), opened = 2)

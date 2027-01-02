@@ -11,7 +11,8 @@ import me.bubblespark.tidilo.data.PublishedSource
 private const val TIME = """(\d{1,2}):(\d{2})(?::(\d{2})(?:[.,](\d{1,9}))?)?"""
 private const val WEEKDAY = """(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+)?"""
 
-private val ISO_DATE = Regex("""(\d{4})-(\d{1,2})-(\d{1,2})(?:(?:T|\s+)$TIME\s*([a-z]{1,5}|[+-]\d{2}(?::?\d{2})?)?)?""", RegexOption.IGNORE_CASE)
+/** A zone name can follow the offset: `2026-12-31 00:00:00 +0000 UTC`, the format of sites built with Hugo. */
+private val ISO_DATE = Regex("""(\d{4})-(\d{1,2})-(\d{1,2})(?:(?:T|\s+)$TIME\s*([a-z]{1,5}|[+-]\d{2}(?::?\d{2})?)?(?:\s+[a-z]{3,5})?)?""", RegexOption.IGNORE_CASE)
 /** Also RFC 1123, whose weekday, seconds, and zone are optional here. */
 private val DAY_MONTH_YEAR = Regex("""$WEEKDAY(\d{1,2})\s+([a-z]{3,9})\.?,?\s+(\d{4})(?:\s+$TIME\s*([a-z]{1,5}|[+-]\d{2}:?\d{2})?)?""", RegexOption.IGNORE_CASE)
 private val MONTH_DAY_YEAR = Regex("""$WEEKDAY([a-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})""", RegexOption.IGNORE_CASE)

@@ -26,7 +26,8 @@ class PublishedDatesTest {
 
     @Test fun offsetsGiveTheSameInstant() {
         for (text in listOf("2026-12-31T09:00:00+09:00", "2026-12-31T09:00:00+0900", "2026-12-31T09:00+09:00", "2026-12-31T09:00:00+09",
-            "2026-12-31T00:00:00Z", "2026-12-31 00:00:00 UTC", "Thu, 31 Dec 2026 00:00:00 GMT", "Thu, 31 Dec 2026 00:00:00 UTC",
+            "2026-12-31T00:00:00Z", "2026-12-31 00:00:00 UTC", "2026-12-31 00:00:00 +0000 UTC",
+            "2026-12-31 09:00:00 +0900 JST", "Thu, 31 Dec 2026 00:00:00 GMT", "Thu, 31 Dec 2026 00:00:00 UTC",
             "Thu, 31 Dec 2026 09:00:00 +0900", "31 Dec 2026 00:00 GMT", "Wed, 30 Dec 2026 19:00:00 EST")) {
             assertEquals(text, PublishedDate(lastDay, dateOnly = false, PublishedSource.PAGE), read(text))
         }

@@ -23,6 +23,7 @@ app/src/main/java/me/bubblespark/tidilo/
 │   ├── DomainPolicyManager.kt / DomainPolicyStore.kt
 │   ├── ImportOutcome.kt / ImportRepository.kt / ImportTask.kt / ImportNotificationMessages.kt / ImportTaskErrorMessages.kt
 │   ├── EntityCandidateExtractor.kt / EntityCandidateStore.kt / EntityMergeRepository.kt / EntityMergeSuggestions.kt / EntitySkeletonKey.kt / EntityTagPolicy.kt / PageTags.kt / VocabularyHealth.kt
+│   ├── PublishedDate.kt                 # Publication date, its origin, and which one wins
 │   ├── LostJob.kt                       # Tells background workers whether Android gave up their job
 │   ├── RelatedScoring.kt                # Keyword weights and card selection for related bookmarks
 │   ├── LibraryVocabulary.kt             # Library spellings matched against the page of an AI review
@@ -46,6 +47,7 @@ app/src/main/java/me/bubblespark/tidilo/
 │   ├── RssFeedParser.kt / OpmlParser.kt # RSS2/Atom/RDF & OPML XML parsing
 │   ├── StandardBookmarkClassifier.kt    # Schema.org JSON-LD / Open Graph taxonomy classification
 │   ├── PageMetadata.kt                  # Shared non-destructive page reads and parsed JSON-LD blocks
+│   ├── PagePublishedDate.kt / PublishedDates.kt  # Publication date of a page & reading of date text
 │   ├── WebArticleExtractor.kt           # Single-pass acquisition, preparation, classification, page tags
 │   ├── WebPageInspector.kt              # Debug Web Parser inspection over the extractor's fetch
 │   └── WebPageData.kt / WebPageParser.kt

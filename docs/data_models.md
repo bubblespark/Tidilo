@@ -1,6 +1,6 @@
 # Data Models, State Flows, & Persistence Interfaces
 
-This document specifies Tidilo's core domain models, entity-tag normalization, import state machine, taxonomy, domain policies, reactive streams, and Room (`AppDatabase` v32) persistence contracts.
+This document specifies Tidilo's core domain models, entity-tag normalization, import state machine, taxonomy, domain policies, reactive streams, and Room (`AppDatabase` v33) persistence contracts.
 
 ## Related Specifications
 | Domain / Feature | Specification |
@@ -34,7 +34,7 @@ data class BookmarkItem(
     val lastInteractedAt: Long? = null,
     val ogImageUrl: String? = null,
     val rssFeedId: String? = null,
-    val rssPublishedAt: Long? = null,
+    val published: PublishedDate? = null,
     val domain: String? = DomainIconManager.extractDomain(url),
     val ogImageFilename: String? = ogImageUrl?.takeIf { it.isNotBlank() }?.let { ogUrl ->
         val resolved = OgImageManager.resolveImageUrl(url, ogUrl)
@@ -99,6 +99,31 @@ data class TrashedBookmarkItem(
 - **Candidates**: active bookmarks including RSS, without the open one, and without Private ones while Private content is hidden. Discover's suppressions and topic mutes do not apply.
 - **Updates**: `BookmarkRepository.observeRelated` loads at once, then reloads 300 ms after the last change to bookmarks or their entities; a failed load gives an empty list until the next change. `LibraryViewModel.relatedBookmarks` follows the Private visibility and runs the work on the compute dispatcher.
 
+### 1.6 Publication Date (`data/PublishedDate.kt`)
+
+```kotlin
+enum class PublishedSource { PAGE, FEED, TEXT }
+data class PublishedDate(val at: Long, val dateOnly: Boolean, val source: PublishedSource)
+```
+- **Meaning**: when the page was published, or `null` when nothing says so. No screen shows it yet. `at` is in epoch milliseconds. With `dateOnly`, it is 00:00 UTC of a day that came without a time zone: read it in UTC, so it is the same day on every device. `TEXT` marks an estimate. The names of `PublishedSource` are stored.
+- **Order**: the first source with a valid date wins, for every way of saving. Dates are never compared.
+
+  | | Source | `PublishedSource` |
+  | ---: | :--- | :--- |
+  | 1 | Meta tags: `article:published_time`, then its relatives (`META_KEYS`) | `PAGE` |
+  | 2 | JSON-LD `datePublished`: articles, then other objects except `Comment` and `Review`, then a single `review` or `mainEntity` inside an object | `PAGE` |
+  | 3 | Microdata `itemprop="datePublished"` | `PAGE` |
+  | 4 | `<time>` next to the title | `PAGE` |
+  | 5 | A full date in the path of the URL, such as `/2026/12/31/` | `PAGE` |
+  | 6 | The date in the feed (RSS only) | `FEED` |
+  | 7 | A date that stands alone as text next to the title | `TEXT` |
+
+- **Reading** (`parser/PagePublishedDate.kt`, `parser/PublishedDates.kt`): `WebArticleExtractor` reads sources 1 to 5 and 7 from the parsed document before it is cleaned, without a further request, and returns one date in `PreparedArticle.published`. `preferredPublished` puts the feed's date between them.
+- **Next to the title**: at most 200 characters of other text between the title heading and the date. Lists, links, sidebars, footers, and comments are skipped, because their dates belong to other articles.
+- **Updates**: a date that the page calls updated or modified, in its markup or in the words beside it, is never taken. A page that shows only its update has no date.
+- **Valid dates**: `parsePublishedDate` reads ISO 8601, RFC 1123, and the written forms `2026/12/31`, `2026.12.31`, `2026年12月31日`, `31 December 2026`, and `December 31, 2026`. A date in the future, before 1800, or on 1970-01-01 is ignored, and the next source is tried.
+- **Keeping it**: the import queue carries the date through failures and retries. Trash, restore, promotion of an RSS article, and Library Backup keep it. Saving again replaces it only with a date that the page states.
+
 ---
 
 ## 2. Taxonomy System (`data/Taxonomy.kt`)
@@ -149,9 +174,9 @@ sequenceDiagram
 
 ---
 
-## 6. Persistence & Room Schema (`AppDatabase` v32)
+## 6. Persistence & Room Schema (`AppDatabase` v33)
 
-- **Room Tables (26 entities in `AppDatabase` v32)**:
+- **Room Tables (26 entities in `AppDatabase` v33)**:
   - Core & derived: `bookmarks`, `bookmark_entities` (`bookmarkId, position, value, searchValue, skeletonKey`), `entity_candidates` (`bookmarkId, source, position` key; `source` `PAGE` or `MODEL`, `value`, `skeletonKey`, `percentage` from 0 to 1 for `MODEL` only; foreign key to `bookmarks(id)` `ON DELETE CASCADE`, so Trash, purge, and RSS expiry remove candidates and restore does not recreate them), `trashed_bookmarks`, `domain_policies` (`domain, isPrivate, displayName`), `import_tasks` (including `pageTags`, default `[]`), `entity_aliases` (`fromKey` key; `fromValue`, `fromPrivateOnly`, `toKey` (indexed), `toValue`, `createdAt`; every row points at a final target), `entity_merge_dismissals` (`firstKey, secondKey` key, sorted so either direction is one pair; `reason` `USER`, or `AI` in rows from versions that dismissed on AI's answer, `createdAt`; skeleton keys only).
   - Keyword model: `keyword_tagging` (`bookmarkId` key; `state` `WAITING`, `LEFT_OVER`, or `CHECKED`, `inRun`, `attempts` (how often the model began to read it without a result), `emptyAtStart` (had no keyword when the run started); no row means no state), `keyword_run_additions` (`bookmarkId, skeletonKey` key; the keywords that the open [run over existing bookmarks](keyword_model.md#run-over-existing-bookmarks) added), and `keyword_run_result` (at most one row; `added`, `emptyBefore`, `emptyAfter` of the last finished run, until the user closes it). None has a foreign key, so Trash and every write that builds a bookmark row again keep the state; daily maintenance deletes the rows of bookmarks that are gone.
   - Page details queue: `bookmark_enrichment_queue` (`bookmarkId` key with a foreign key to `bookmarks(id)` `ON DELETE CASCADE`; `attempts`, `retryAt` (epoch ms, `0` = now), `state` `WAITING` or `FAILED`). Adding browser bookmarks writes one `WAITING` row per added bookmark in its transaction, so a kill loses nothing. A fill deletes the row; a transient failure keeps it `WAITING` with `attempts` and a later `retryAt`; the third transient or any permanent failure makes it `FAILED`; once none is `WAITING`, the `FAILED` rows are replaced by one Notification history row ([backup_restore.md](backup_restore.md) §9). Not `import_tasks`, whose rows are URLs that are not bookmarks yet and whose failures appear in Needs attention.
@@ -176,4 +201,5 @@ sequenceDiagram
   - `MIGRATION_29_30`: Creates the empty `keyword_tagging` and `keyword_run_additions` tables and builds `entity_candidates` anew, because `source` joins its primary key. Every existing candidate becomes a `PAGE` row.
   - `MIGRATION_30_31`: Adds `keyword_tagging.attempts` (`0`). It changes no stored state.
   - `MIGRATION_31_32`: Adds `keyword_tagging.emptyAtStart` (`0`) and creates the empty `keyword_run_result` table. It changes no stored state.
+  - `MIGRATION_32_33`: Renames `rssPublishedAt` to `publishedAt` in `bookmarks`, `trashed_bookmarks`, and `import_tasks` and adds `publishedDateOnly` and `publishedSource`. An existing date becomes an exact `FEED` date. All three columns are `NULL` without a date.
   - `MIGRATION_17_18`: Maps legacy `READY`, `WAITING_AI`, `PROCESSING_AI`, and awaiting-acquisition `ERROR` tasks to `QUEUED` and resets modes to `DIRECT`.
